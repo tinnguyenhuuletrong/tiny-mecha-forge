@@ -5,7 +5,7 @@ import { validate, validateModule } from "../src/validate.ts";
 import { find, library, names } from "./lib.ts";
 
 const want = process.argv.slice(2),
-  lib = await library();
+  lib = library();
 let bad = 0;
 for (const n of want.length ? want : [...names("mechs"), ...names("modules"), ...names("loadouts")]) {
   const f = await find(n);

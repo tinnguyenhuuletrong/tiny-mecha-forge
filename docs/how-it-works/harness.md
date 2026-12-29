@@ -33,11 +33,11 @@ That thing around the model is the **harness**.
           |     +------------+-------------+
           |                  v
           |     +------------+-------------+
-          |     |        inspect           |  0.4 s   "cuts 5u into the chest,
+          |     |        inspect           |  1-4 s   "cuts 5u into the chest,
           |     +------------+-------------+           move it 2u up"
           |                  v
           |     +------------+-------------+
-          |     |         shot             |  3 s     a picture
+          |     |         shot             |  5-9 s   a picture
           |     +------------+-------------+
           |                  |
           +---- fix it ------+

@@ -33,7 +33,7 @@ import { glb as exported } from "./export.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 setDefaultTimeout(60_000); // the checks build every design; slow machines need the time
-const lib = await library(),
+const lib = library(),
   loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
 const mech = (n: string): Mech => lib.mechs[n]!;
 /** A copy of the template that a test may spoil, wrong keys and all. */

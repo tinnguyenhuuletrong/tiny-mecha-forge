@@ -20,7 +20,7 @@ import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
 import type { GameShot, Shot, Sheet } from "../viewer/studio.ts";
 import { openPage } from "./browser.ts";
-import { ROOT, find, library, load, names } from "./lib.ts";
+import { ROOT, find, library, load, names, values } from "./lib.ts";
 
 const [name, ...rest] = process.argv.slice(2),
   on = rest.find((w) => w.startsWith("on:"))?.slice(3),
@@ -32,7 +32,7 @@ if (!name) {
   );
   process.exit(1);
 }
-const lib = await library(),
+const lib = library(),
   f = await find(name),
   { errors } = f.kind === "module" ? validateModule(f.module) : validate(f.mech, { motion: false, loadout: f.loadout, library: lib });
 if (errors.length) {
@@ -46,7 +46,7 @@ const id = f.kind === "module" ? `modules/${f.module.name}` : (f.loadout.name ??
 // A module borrows colours, so show it in those of a mech that carries it.
 const carries = (m: { slots?: object }) => f.kind === "module" && Object.values(m.slots ?? {}).includes(f.module.name),
   refit = (await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)))).find(carries),
-  wearer = on ? lib.mechs[on] : (Object.values(lib.mechs).find(carries) ?? (refit && lib.mechs[refit.base]) ?? lib.mechs.kestrel);
+  wearer = on ? lib.mechs[on] : (values(lib.mechs).find(carries) ?? (refit && lib.mechs[refit.base]) ?? lib.mechs.kestrel);
 if (on && !wearer) {
   console.error(`on:${on}: there is no such mech.`);
   process.exit(1);

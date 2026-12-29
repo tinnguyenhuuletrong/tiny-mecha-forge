@@ -16,7 +16,7 @@ const inside: BunPlugin = {
 };
 
 async function page(extra = ""): Promise<string> {
-  const lib = await library(),
+  const lib = library(),
     loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
   // The welding engine (manifold-3d) needs a module script, and asks for "module" only when it runs in Node.
   const out = await Bun.build({

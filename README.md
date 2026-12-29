@@ -20,8 +20,8 @@ One run animation, nine robots. Nobody animated them one by one.
                       into the  |         v
                       chest,   +-----------+
                       move it  | check     |  0.1 s   is the text right?
-                      2u up"   | inspect   |  0.4 s   does the thing work?
-                      + a      | shot      |  3 s     how does it look?
+                      2u up"   | inspect   |  1-4 s   does the thing work?
+                      + a      | shot      |  5-9 s   how does it look?
                       picture  +-----------+
 ```
 

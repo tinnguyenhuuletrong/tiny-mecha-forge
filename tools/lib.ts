@@ -16,25 +16,46 @@ export const fail = (text: string): never => {
   process.exit(1);
 };
 
-async function read<T extends Mech | Module | Loadout>(kind: Kind, name: string): Promise<T> {
-  const file = `${kind}/${name}.ts`,
-    { default: def } = (await import(ROOT + file).catch((e: Error) => {
-      throw new Error(`${file} does not run: ${e.message}`);
-    })) as { default?: T };
+const parse = <T extends Mech | Module | Loadout>(kind: Kind, name: string, def?: T): T => {
+  const file = `${kind}/${name}.ts`;
   if (!def) throw new Error(`${file} has no default export. Write: export default define...({ ... })`);
   if (def.name !== name) throw new Error(`${file} calls itself "${def.name}". The name and the file name must match.`);
   return JSON.parse(JSON.stringify(def)) as T;
-}
-/** Runs a definition file and returns what it exports, as plain data. */
-export const load = <T extends Mech | Module | Loadout>(kind: Kind, name: string): Promise<T> =>
-  read<T>(kind, name).catch((e: Error) => fail(e.message));
-/** One broken file must not stop work on the others: it is left out, and said so. */
-const all = async <T extends Mech | Module>(kind: Kind): Promise<Record<string, T>> => {
-  const made = await Promise.all(names(kind).map((n) => read<T>(kind, n).catch((e: Error) => console.error(`Left out: ${e.message}`))));
-  return Object.fromEntries(made.flatMap((d) => (d ? [[d.name, d]] : [])));
 };
+const broken = (kind: Kind, name: string, e: unknown) => `${kind}/${name}.ts does not run: ${(e as Error).message}`;
+/** Runs a definition file and returns what it exports, as plain data. */
+export async function load<T extends Mech | Module | Loadout>(kind: Kind, name: string): Promise<T> {
+  const { default: def } = (await import(`${ROOT}${kind}/${name}.ts`).catch((e) => fail(broken(kind, name, e)))) as { default?: T };
+  try {
+    return parse(kind, name, def);
+  } catch (e) {
+    return fail((e as Error).message);
+  }
+}
+/** Each file runs when somebody asks for it: a hundred designs must not make the check of one slower. A broken one is left out, and said so. */
+const all = <T extends Mech | Module>(kind: Kind): Record<string, T> => {
+  const out = {} as Record<string, T>;
+  for (const name of names(kind))
+    Object.defineProperty(out, name, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        let def: T | undefined;
+        try {
+          def = parse<T>(kind, name, require(`${ROOT}${kind}/${name}.ts`).default);
+        } catch (e) {
+          console.error(`Left out: ${/^\w+\//.test((e as Error).message) ? (e as Error).message : broken(kind, name, e)}`);
+        }
+        Object.defineProperty(out, name, { value: def, enumerable: true, configurable: true, writable: true });
+        return def;
+      },
+    });
+  return out;
+};
+/** The ones that run. */
+export const values = <T>(list: Record<string, T>): T[] => Object.values(list).filter(Boolean);
 /** Every mech and module on disk, by name. */
-export const library = async (): Promise<Library> => ({ mechs: await all<Mech>("mechs"), modules: await all<Module>("modules") });
+export const library = (): Library => ({ mechs: all<Mech>("mechs"), modules: all<Module>("modules") });
 
 export type Found =
   { kind: "mech" | "loadout"; mech: Mech; loadout: Partial<Loadout>; module?: undefined } | { kind: "module"; module: Module; mech?: undefined };

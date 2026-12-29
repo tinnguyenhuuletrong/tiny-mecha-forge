@@ -4,11 +4,11 @@
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import type { Loadout } from "../src/types.ts";
-import { ROOT, library, load, names } from "./lib.ts";
+import { ROOT, library, load, names, values } from "./lib.ts";
 
 const PAGE = `${ROOT}docs/reference/gallery.md`,
   PICTURES = "docs/assets/gallery",
-  { mechs, modules } = await library(),
+  { mechs, modules } = library(),
   loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
 
 const cell = (s: string) => s.replace(/\|/g, "\\|"),
@@ -33,7 +33,7 @@ ${Object.keys(mechs).length} mechs, ${Object.keys(modules).length} modules, ${lo
 
 ${table(
   ["", "Name", "Idea", "Carries", "Turns into"],
-  Object.values(mechs).map((m) => [
+  values(mechs).map((m) => [
     picture(m.name, m.title),
     `**${m.title}**<br/>\`mechs/${m.name}.ts\``,
     m.concept,
@@ -48,7 +48,7 @@ A module fits any mech that has the slot free.
 
 ${table(
   ["", "Name", "Idea", "Slot", "Size"],
-  Object.values(modules).map((m) => [
+  values(modules).map((m) => [
     picture(m.name, m.title),
     `**${m.title}**<br/>\`modules/${m.name}.ts\``,
     m.concept,

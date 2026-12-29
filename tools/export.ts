@@ -37,7 +37,7 @@ if (import.meta.main) {
     }
     await write(`out/clips${n ? `-${n}` : ""}.glb`, await glb(g, null, m ? { "hand.R": { hold: m.hold!, second: m.second } } : undefined));
   } else {
-    const lib = await library(),
+    const lib = library(),
       styles = (["one", "parts"] as Style[]).filter((s) => args.includes(`--${s}`)),
       wanted = args.filter((a) => !a.startsWith("--"));
     for (const n of wanted.length ? wanted : [...names("mechs"), ...names("modules"), ...names("loadouts")]) {
