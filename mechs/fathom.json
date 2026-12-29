@@ -8,6 +8,8 @@
     "rubber": { "color": "#23262e", "finish": "matte" }, "glass": { "color": "#59e0c5", "finish": "glow" }, "lamp": { "color": "#ffd76a", "finish": "glow" }
   },
   "omitFrame": ["neck", "wingmount"],
+  "slots": {"hand.R": "gaff"},
+  "mounts": { "crest": false },
   "parts": [
     { "name": "helmet", "bone": "head", "shape": "ball", "color": "navy", "size": [39, 36, 38], "pos": [0, 15, 0] },
     { "name": "neckring", "bone": "head", "shape": "cyl", "color": "brass", "r": 14, "r2": 13, "h": 4, "sides": 28, "pos": [0, 0, 0] },
@@ -61,17 +63,5 @@
     { "name": "screwguard", "bone": "back", "shape": "ring", "color": "brass", "r": 7, "thick": 1.8, "pos": [0, -10, -18.5] },
     { "name": "screwhub", "bone": "back", "shape": "cyl", "color": "brass", "r": 2, "h": 9, "axis": "z", "pos": [0, -10, -15] },
     { "name": "screwblade", "bone": "back", "shape": "box", "color": "canvas", "size": [2.6, 13, 0.9], "chamfer": 0.3, "pos": [0, -10, -18.5], "copies": { "n": 2, "turn": [0, 0, 90] } }
-  ],
-  "gear": [
-    { "name": "gaff", "hold": "gun", "bone": "hand.R", "parts": [
-      { "name": "grip", "shape": "box", "color": "rubber", "size": [2.8, 7, 3.6], "pos": [0, -0.5, 0], "rot": [14, 0, 0] },
-      { "name": "body", "shape": "cyl", "color": "coral", "r": 4.6, "h": 22, "axis": "z", "pos": [0, 6.4, 5] },
-      { "name": "collar", "shape": "cyl", "color": "brass", "r": 5.4, "h": 2.6, "axis": "z", "pos": [0, 6.4, -2], "copies": { "n": 2, "step": [0, 0, 15] } },
-      { "name": "reel", "shape": "cyl", "color": "canvas", "r": 4.4, "h": 5, "axis": "x", "pos": [0, 12.6, 1] },
-      { "name": "reelcap", "shape": "cyl", "color": "brass", "r": 5, "h": 1.2, "axis": "x", "pos": [3, 12.6, 1], "mirror": true },
-      { "name": "spear", "shape": "cyl", "color": "canvas", "r": 1.2, "h": 17, "axis": "z", "sides": 12, "pos": [0, 6.4, 22] },
-      { "name": "spearhead", "shape": "plate", "color": "brass", "outline": [[0, 9], [5.4, -2], [1.6, 0], [1.6, -3], [-1.6, -3], [-1.6, 0], [-5.4, -2]], "depth": 2, "pos": [0, 6.4, 32], "rot": [90, 0, 90] },
-      { "name": "tail", "shape": "ball", "color": "brass", "size": [7, 7, 7], "pos": [0, 6.4, -6.6] }
-    ] }
   ]
 }

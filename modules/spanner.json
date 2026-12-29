@@ -1,0 +1,14 @@
+{
+  "name": "spanner",
+  "title": "Spanner",
+  "fits": ["hand"],
+  "size": "L",
+  "hold": "blade",
+  "palette": {"soot": {"color": "#1d1c20", "finish": "matte"}, "ash": {"color": "#d8d2c2", "finish": "matte"}, "signal": "#c93a2b"},
+  "parts": [
+    { "name": "shank", "shape": "box", "color": "ash", "size": [4, 7, 30], "chamfer": 1, "pos": [0, 0, 7], "inset": {"color": "signal", "margin": 1.8, "face": "left"} },
+    { "name": "wrap", "shape": "box", "color": "soot", "size": [5, 6, 9], "chamfer": 1.2, "pos": [0, 0, 0] },
+    { "name": "jaw", "shape": "plate", "color": "ash", "outline": [[-10, -4], [-6, -9.6], [0, -12.4], [6.6, -12.4], [12, -9.6], [12, -6], [1, -6], [-2, 0], [1, 6], [12, 6], [12, 9.6], [6.6, 12.4], [0, 12.4], [-6, 9.6], [-10, 4]], "depth": 6, "bevel": 1, "pos": [0, 0, 28], "rot": [0, -90, 15] },
+    { "name": "boxend", "shape": "ring", "color": "ash", "r": 6, "thick": 4, "axis": "x", "pos": [0, 0, -13] }
+  ]
+}

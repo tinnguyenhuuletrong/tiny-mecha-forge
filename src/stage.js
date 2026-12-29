@@ -18,16 +18,17 @@ export function makeStage(canvas, { ground = "#34506b", preserve = false } = {})
   return { renderer, scene, floor, key, setGround };
 }
 
-/** Panel lines along every hard edge, riding on the bones. */
+/** Panel lines along every hard edge, riding on the bones. Each piece keeps its own, so they leave with it. */
 export function inkLines(mech, color = "#14161c") {
-  const pos = mech.mesh.geometry.attributes.position, skin = mech.mesh.geometry.attributes.skinIndex, by = new Map();
-  for (let i = 0; i < pos.count; i += 3) { const b = skin.getX(i); if (!by.has(b)) by.set(b, []); for (let k = 0; k < 3; k++) by.get(b).push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)); }
-  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 }), lines = [];
-  for (const [b, list] of by) {
-    const bone = mech.skeleton.bones[b], g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
-    g.applyMatrix4(mech.skeleton.boneInverses[b]);
-    const l = new THREE.LineSegments(new THREE.EdgesGeometry(g, 34), material); l.name = "ink"; bone.add(l); lines.push(l);
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 }), all = [];
+  for (const piece of Object.values(mech.pieces)) {
+    const g0 = piece.mesh.geometry, pos = g0.attributes.position, skin = g0.attributes.skinIndex, by = new Map(); piece.lines = [];
+    for (let i = 0; i < pos.count; i += 3) { const b = skin.getX(i); if (!by.has(b)) by.set(b, []); for (let k = 0; k < 3; k++) by.get(b).push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)); }
+    for (const [b, list] of by) {
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(list, 3)); g.applyMatrix4(mech.skeleton.boneInverses[b]);
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(g, 34), material); l.name = "ink"; l.raycast = () => {}; mech.skeleton.bones[b].add(l); piece.lines.push(l); all.push(l);
+    }
+    for (const m of piece.mesh.material) { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; }
   }
-  for (const m of mech.mesh.material) { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; }
-  return lines;
+  return all;
 }

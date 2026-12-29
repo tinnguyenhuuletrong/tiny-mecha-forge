@@ -1,0 +1,16 @@
+{
+  "name": "ember-saber",
+  "title": "Ember sabre",
+  "concept": "A glass-blower's rod: the blade is the glowing end, slightly curved, never quite cool.",
+  "fits": ["hand"],
+  "size": "L",
+  "hold": "blade",
+  "palette": { "hilt": { "color": "#2b2e36", "finish": "matte" }, "guard": "@accent", "edge": { "color": "#ff6a3c", "finish": "glow" }, "core": { "color": "#ffe2b0", "finish": "glow" } },
+  "parts": [
+    { "name": "hilt", "shape": "cyl", "color": "hilt", "r": 1.7, "h": 15, "axis": "z", "sides": 12, "pos": [0, 0, 0] },
+    { "name": "pommel", "shape": "ball", "color": "guard", "size": [4.4, 4.4, 4.4], "pos": [0, 0, -8] },
+    { "name": "guard", "shape": "plate", "color": "guard", "outline": [[-2.4, 5], [2.4, 5], [3, 0], [1.6, -7], [-1.6, -7], [-3, 0]], "depth": 2.6, "pos": [0, 0, 7.6] },
+    { "name": "blade", "shape": "plate", "color": "edge", "outline": [[0, -2.6], [22, -2.9], [38, -1.2], [48, 3.4], [36, 2.8], [20, 1.8], [0, 1.8]], "depth": 1.8, "bevel": 0.8, "pos": [0, 0, 8.4], "rot": [0, -90, 0] },
+    { "name": "core", "shape": "plate", "color": "core", "outline": [[0, -1], [22, -1.2], [37, 0.5], [42, 2], [34, 1.5], [20, 0.5], [0, 0.6]], "depth": 2.3, "bevel": 0.3, "pos": [0, 0, 8.6], "rot": [0, -90, 0] }
+  ]
+}

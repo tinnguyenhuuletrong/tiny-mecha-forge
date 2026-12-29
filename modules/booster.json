@@ -1,0 +1,17 @@
+{
+  "name": "booster",
+  "title": "Twin-kettle booster",
+  "concept": "Two round-bellied boilers that turn water into speed.",
+  "fits": ["back"],
+  "size": "M",
+  "hp": 45,
+  "palette": { "body": "@main", "trim": "@second", "steel": { "color": "#6a717c", "finish": "metal" }, "burn": { "color": "#ffb64a", "finish": "glow" } },
+  "parts": [
+    { "name": "plate", "shape": "box", "color": "steel", "size": [13, 4, 13], "pos": [0, 0.6, 0] },
+    { "name": "kettle", "shape": "lathe", "color": "body", "axis": "z", "sides": 20, "profile": [[0, -8], [3.6, -7.4], [5.6, -3], [5.6, 4], [3.4, 9.4], [0, 11]], "pos": [6.6, 6.6, 1], "mirror": true },
+    { "name": "band", "shape": "ring", "color": "trim", "r": 5.5, "thick": 1.4, "axis": "z", "pos": [6.6, 6.6, 3], "mirror": true, "copies": { "n": 2, "step": [0, 0, -5] } },
+    { "name": "bell", "shape": "lathe", "color": "steel", "axis": "z", "sides": 18, "profile": [[0, -2], [3.4, -7], [4.4, -7], [2.4, 0], [0, 0]], "pos": [6.6, 6.6, -6.4], "mirror": true },
+    { "name": "flame", "shape": "cyl", "color": "burn", "r": 3, "h": 1, "axis": "z", "sides": 16, "pos": [6.6, 6.6, -11], "mirror": true },
+    { "name": "fin", "shape": "plate", "color": "trim", "outline": [[0, 6], [0, -9], [6, -13], [6, -3]], "depth": 1.6, "pos": [0, 5, 0], "rot": [90, 0, 90] }
+  ]
+}

@@ -28,6 +28,7 @@ const TABLE = [
   ["upperLeg.L", "hips", [9, 35, 0]],
   ["lowerLeg.L", "upperLeg.L", [10, 22, 0]],
   ["foot.L", "lowerLeg.L", [10, 8, 0]],
+  ["drone.L", "root", [40, 84, -8]], // touches nothing: a place in the air for things that fly beside the mech
 ];
 
 const right = (n) => (n && n.endsWith(".L") ? n.slice(0, -2) + ".R" : n);

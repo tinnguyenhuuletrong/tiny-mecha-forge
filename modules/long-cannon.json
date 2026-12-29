@@ -1,0 +1,19 @@
+{
+  "name": "long-cannon",
+  "title": "Bellwether cannon",
+  "concept": "A siege gun with a bell for a muzzle: slow, loud, heard before it is felt.",
+  "fits": ["shoulder"],
+  "size": "L",
+  "muzzles": [[0, 10, 31]],
+  "palette": { "body": "@second", "trim": "@main", "steel": { "color": "#59606b", "finish": "metal" }, "bell": { "color": "#c4964a", "finish": "metal" } },
+  "parts": [
+    { "name": "turntable", "shape": "cyl", "color": "steel", "r": 4.6, "h": 4, "pos": [0, 0.6, 0], "sides": 16 },
+    { "name": "cradle", "shape": "box", "color": "trim", "size": [3, 10, 10], "taper": [1, 0.6], "pos": [5, 6.6, 0], "mirror": true },
+    { "name": "breech", "shape": "box", "color": "body", "size": [9, 10, 18], "chamfer": 2, "pos": [0, 10, -6], "inset": { "color": "trim", "margin": 2.4, "face": "top" } },
+    { "name": "barrel", "shape": "cyl", "color": "steel", "r": 3, "r2": 2.5, "h": 26, "axis": "z", "sides": 18, "pos": [0, 10, 14] },
+    { "name": "recoil", "shape": "cyl", "color": "body", "r": 1.6, "h": 16, "axis": "z", "sides": 12, "pos": [0, 14.4, 8] },
+    { "name": "recoilclamp", "shape": "box", "color": "trim", "size": [4.6, 8, 2.4], "chamfer": 0.6, "pos": [0, 12, 14] },
+    { "name": "bell", "shape": "lathe", "color": "bell", "axis": "z", "sides": 22, "profile": [[2.6, 0], [3.4, 1.5], [3.8, 4], [5.6, 7], [5.8, 8], [4.4, 8], [2.6, 4], [0, 4]], "pos": [0, 10, 23] },
+    { "name": "counterweight", "shape": "cyl", "color": "bell", "r": 3.6, "h": 5, "axis": "z", "sides": 18, "pos": [0, 10, -17] }
+  ]
+}

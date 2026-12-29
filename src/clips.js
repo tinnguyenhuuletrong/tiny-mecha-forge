@@ -8,10 +8,10 @@
 //                                     pitch + = heel up, yaw + = toes out. Knees are solved from this.
 //   wings, shield  0..1  wings spread / shield turned square to the front
 // Shoulders and skirt armour follow the limbs by themselves (see solve).
-import { AnimationClip, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
-import { BONES, BONE, SOLE, U, runtimeName } from "./skeleton.js";
+import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { BONES, BONE, SOLE } from "./skeleton.js";
 
-const DEG = Math.PI / 180, FPS = 30;
+const DEG = Math.PI / 180;
 const Q = () => new Quaternion(), V = (a) => new Vector3(...a);
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 const turnQ = (axis, deg) => Q().setFromAxisAngle(axis, deg * DEG);
@@ -73,26 +73,32 @@ export const CLIPS = {
     armL: { fwd: -22 + c, out: 34, bend: 28 }, armR: { fwd: -14 + c, out: 30, bend: 40 } }); } },
 
   jump: { time: 1.2, pose: keyed([[0, {}],
-    [0.18, { hips: { y: -11, lean: 16 }, chest: { lean: 10 }, head: { lean: -20 }, armL: { fwd: -38, bend: 20 }, armR: { fwd: -38, bend: 20 } }],
+    [0.18, { hips: { y: -11, lean: 16 }, chest: { lean: 10 }, head: { lean: -20 }, armL: { fwd: -38, bend: 20 }, armR: { fwd: -6, out: 44, bend: 66 } }],
     [0.34, { hips: { y: 10, lean: 2 }, chest: { lean: -4 }, footL: { y: 9, z: 1, pitch: 42 }, footR: { y: 6, z: -6, pitch: 50 }, armL: { fwd: 30, out: 40 }, armR: { fwd: 30, out: 40 }, wings: 1 }, "out"],
     [0.6, { hips: { y: 22, lean: 8 }, chest: { lean: 6 }, footL: { y: 27, z: 9, pitch: 12 }, footR: { y: 20, z: -8, pitch: 36 }, armL: { out: 58, bend: 40 }, armR: { out: 58, bend: 40 }, wings: 1 }, "out"],
     [0.86, { hips: { y: 0 }, footL: { y: 0.5, pitch: 10 }, footR: { y: 0.5, pitch: 10 }, armL: { out: 62 }, armR: { out: 62 }, wings: 0.8 }, "in"],
-    [0.95, { hips: { y: -11, lean: 14 }, chest: { lean: 12 }, head: { lean: -16 }, armL: { out: 40, bend: 20 }, armR: { out: 40, bend: 20 } }, "out"],
+    [0.95, { hips: { y: -11, lean: 14 }, chest: { lean: 12 }, head: { lean: -16 }, armL: { out: 40, bend: 20 }, armR: { out: 42, bend: 56 } }, "out"],
     [1.2, {}]]) },
 
   // Overhead cut with a blade in the right hand. `hit` is the moment to deal damage.
-  slash: { time: 0.9, hit: 0.36, pose: keyed([[0, {}],
+  slash: { time: 0.9, hit: 0.36, use: "hand", pose: keyed([[0, {}],
     [0.13, { hips: { y: -6, turn: -10 }, chest: { turn: -18 }, head: { turn: 20 }, armR: { fwd: 62, out: 62, bend: 40 }, armL: { fwd: 20, bend: 50 } }, "linear"],
     [0.26, { hips: { y: -4, turn: -16, lean: -4 }, chest: { turn: -30, lean: -6 }, head: { turn: 36 }, armR: { fwd: 150, out: 40, bend: 50 }, armL: { fwd: 34, out: 30, bend: 60 }, footR: { z: -9 }, wings: 0.7 }],
-    [0.36, { hips: { y: -8, z: 5, turn: 14, lean: 14 }, chest: { turn: 26, lean: 14 }, head: { turn: -30, lean: -20 }, armR: { fwd: 72, in: 20, out: 6, bend: 6, wrist: 50 }, armL: { fwd: -30, out: 34 }, footL: { z: 13 }, footR: { z: -11, pitch: 16 }, wings: 1 }, "in"],
-    [0.5, { hips: { y: -9, z: 5, turn: 18, lean: 16 }, chest: { turn: 32, lean: 18 }, head: { turn: -36, lean: -24 }, armR: { fwd: 58, in: 28, out: 6, bend: 8, wrist: 50 }, armL: { fwd: -34, out: 36 }, footL: { z: 13 }, footR: { z: -11, pitch: 18 }, wings: 0.8 }, "out"],
+    [0.36, { hips: { y: -8, z: 5, turn: 14, lean: 14 }, chest: { turn: 26, lean: 14 }, head: { turn: -30, lean: -10 }, armR: { fwd: 72, in: 20, out: 6, bend: 6, wrist: 50 }, armL: { fwd: -30, out: 34 }, footL: { z: 13 }, footR: { z: -11, pitch: 16 }, wings: 1 }, "in"],
+    [0.5, { hips: { y: -9, z: 5, turn: 18, lean: 16 }, chest: { turn: 32, lean: 18 }, head: { turn: -34, lean: -12 }, armR: { fwd: 58, in: 28, out: 6, bend: 8, wrist: 50 }, armL: { fwd: -34, out: 36 }, footL: { z: 13 }, footR: { z: -11, pitch: 18 }, wings: 0.8 }, "out"],
     [0.68, { hips: { y: -6 }, chest: { turn: 8 }, armR: { fwd: 34, out: 34, bend: 40 }, footL: { z: 8 } }], [0.9, {}]]) },
 
   // Level the right arm, fire once, ride the recoil.
-  shoot: { time: 0.8, hit: 0.26, pose: (() => {
+  shoot: { time: 0.8, hit: 0.26, use: "hand", pose: (() => {
     const aim = { hips: { turn: 10, y: -5.5 }, chest: { turn: 14, lean: 2 }, head: { turn: -22 }, armR: { fwd: 84, in: -24, out: 0, bend: 3 }, armL: { fwd: 20, out: 26, bend: 62 }, footL: { z: 7 }, footR: { z: -7 } };
     const kick = { ...aim, hips: { turn: 6, y: -6, z: -2.5, lean: -4 }, chest: { turn: 6, lean: -5 }, armR: { fwd: 100, in: -18, bend: 26 } };
     return keyed([[0, {}], [0.2, aim, "back"], [0.26, aim], [0.31, kick, "out"], [0.5, aim], [0.8, {}]]); })() },
+
+  // Brace and let the shoulder, back or crest weapons go. `hit` is when the first round leaves.
+  launch: { time: 1.3, hit: 0.42, use: "shoulder", pose: (() => {
+    const brace = { hips: { y: -11, lean: 10 }, chest: { lean: 4 }, head: { lean: -10 }, armL: { fwd: -6, out: 44, bend: 66 }, armR: { fwd: 0, out: 56, bend: 58 }, footL: { x: 16, z: 7 }, footR: { x: 16, z: -7 }, wings: 0.8 };
+    const kick = { ...brace, hips: { y: -12.5, z: -3, lean: 0 }, chest: { lean: -6 }, head: { lean: -2 } };
+    return keyed([[0, {}], [0.3, brace, "back"], [0.42, brace], [0.48, kick, "out"], [0.62, brace], [0.68, kick, "out"], [0.95, brace], [1.3, {}]]); })() },
 
   guard: { time: 1.6, loop: true, pose: (t) => { const b = sin(t / 1.6); return over(READY, {
     hips: { y: -8 + b * 0.4, lean: 8, turn: -10 }, chest: { lean: 6, turn: -12 }, head: { lean: -10, turn: 20 }, shield: 1,
@@ -105,9 +111,9 @@ export const CLIPS = {
 
   // Power fails: down on one knee, head drops, arms go slack. Holds the last frame.
   shutdown: { time: 1.6, pose: (() => {
-    const knee = { hips: { y: -15.5, lean: 10 }, chest: { lean: 16 }, head: { lean: 10 }, footL: { x: 13, z: 12, yaw: 12 }, footR: { x: 11, z: -12, pitch: 62, yaw: 2 }, armL: { fwd: 14, out: 26, bend: 18 }, armR: { fwd: 14, out: 28, bend: 18 }, wings: 0 };
+    const knee = { hips: { y: -15.5, lean: 10 }, chest: { lean: 16 }, head: { lean: 10 }, footL: { x: 13, z: 12, yaw: 12 }, footR: { x: 11, z: -12, pitch: 62, yaw: 2 }, armL: { fwd: 14, out: 26, bend: 18 }, armR: { fwd: 14, out: 62, bend: 40 }, wings: 0 };
     return keyed([[0, {}], [0.25, { hips: { y: -5, lean: -4 }, chest: { lean: -6 }, head: { lean: -14 } }], [0.75, knee, "in"],
-      [0.9, { ...knee, hips: { y: -14.6, lean: 11 }, chest: { lean: 18 } }, "out"], [1.25, { ...knee, chest: { lean: 24 }, head: { lean: 26, tilt: 6 } }], [1.6, { ...knee, chest: { lean: 24 }, head: { lean: 25, tilt: 6 } }]]); })() },
+      [0.9, { ...knee, hips: { y: -14.6, lean: 11 }, chest: { lean: 18 } }, "out"], [1.25, { ...knee, chest: { lean: 24 }, head: { lean: 18, tilt: 6 } }], [1.6, { ...knee, chest: { lean: 24 }, head: { lean: 17, tilt: 6 } }]]); })() },
 
   victory: { time: 2.0, pose: (() => {
     const up = { hips: { y: -3, lean: -3, turn: 10 }, chest: { lean: -5, turn: 10 }, head: { lean: -8, turn: -16 }, armR: { fwd: 158, out: 34, bend: 14 }, armL: { fwd: -8, out: 42, bend: 86, twist: 40 }, footL: { x: 15 }, footR: { x: 15 }, wings: 1 };
@@ -166,26 +172,7 @@ export function solve(pose) {
     back.push(-fwd);
   }
   q.skirtB = turnQ(X, Math.max(0, ...back) * 0.7);
-  return { q, hipsAt };
+  // Drones hold their place in the air and trail the body a little.
+  const drones = {}; for (const [S, s] of [["L", 1], ["R", -1]]) drones["drone." + S] = V(BONE["drone." + S].world).add(new Vector3(pose.hips.x * 0.5, (pose.hips.y + 4) * 0.7 + s * 1.2, pose.hips.z * 0.4));
+  return { q, hipsAt, drones };
 }
-
-/** The clip as a three.js AnimationClip. Rotations for every bone, position for the hips only. */
-export function makeClip(name) {
-  const c = CLIPS[name], n = Math.round(c.time * FPS), times = [], rot = Object.fromEntries(BONES.map((b) => [b.name, []])), hips = [];
-  for (let i = 0; i <= n; i++) {
-    const t = (c.time * i) / n; times.push(t);
-    const s = solve(c.pose(c.loop && i === n ? 0 : t));
-    for (const b of BONES) {
-      const a = rot[b.name], v = s.q[b.name];
-      if (i && v.x * a.at(-4) + v.y * a.at(-3) + v.z * a.at(-2) + v.w * a.at(-1) < 0) v.set(-v.x, -v.y, -v.z, -v.w);
-      a.push(v.x, v.y, v.z, v.w);
-    }
-    hips.push(...s.hipsAt.multiplyScalar(U).toArray());
-  }
-  const tracks = [new VectorKeyframeTrack("hips.position", times, hips)];
-  for (const b of BONES) tracks.push(new QuaternionKeyframeTrack(runtimeName(b.name) + ".quaternion", times, rot[b.name]));
-  const clip = new AnimationClip(name, c.time, tracks).optimize();
-  clip.userData = { loop: !!c.loop, ...(c.speed && { speed: c.speed * U }), ...(c.hit && { hit: c.hit }) };
-  return clip;
-}
-export const makeAllClips = () => Object.keys(CLIPS).map(makeClip);
