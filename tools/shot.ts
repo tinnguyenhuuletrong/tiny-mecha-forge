@@ -5,7 +5,7 @@
 //   silhouette      black on white                head   the head from four sides
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
-//   close:<bone>    one place from near, such as close:back; a slot works too: close:shin
+//   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in the ship: close:head@ship
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
@@ -28,7 +28,7 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|game|close:<bone>|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|game|close:<bone>[@ship]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -104,6 +104,13 @@ try {
               { view: "rear", pose: "ready", label: "from behind" },
               { view: "left", pose: "ready", label: "left" },
               ...(last ? [{ view: "hero", pose: "ready", picture: last, label: "your round before" } as const] : []),
+              ...modes.flatMap((m) =>
+                (["hero", "left", "top", "front"] as const).map((view): Shot => ({
+                  view,
+                  pose: { clip: m, time: 0 },
+                  label: view === "hero" ? m : `${m}, ${view}`,
+                })),
+              ),
             ],
             { cols: 4, cell: 480, same: f.kind === "loadout" },
           ],
@@ -196,17 +203,24 @@ try {
     }
     const clip = w.startsWith("strip:") ? w.slice(6) : "",
       c = clips[clip],
-      place = w.startsWith("close:") ? w.slice(6) : "",
+      [place = "", inMode] = w.startsWith("close:") ? w.slice(6).split("@") : [],
       near = BONE[(SLOTS[place as SlotName] ?? SLOTS[`${place}.L` as SlotName])?.bone ?? (place as Bone)],
       away = near ? gear.filter((g) => SLOTS[g as SlotName].bone !== near.name) : []; // or a long weapon hides what you came to see
     const sheet: [Shot[], Sheet] | null | undefined = c
       ? null
       : near
-        ? [four("rest", near.name).map((s) => ({ ...s, broken: away, label: `${s.label}, arms down, other gear off` })), { cols: 4, cell: 520 }]
+        ? [
+            four("rest", near.name).map((s) =>
+              inMode && clips[inMode]
+                ? { ...s, pose: { clip: inMode, time: 0 }, label: `${s.label}, ${inMode}` }
+                : { ...s, broken: away, label: `${s.label}, arms down, other gear off` },
+            ),
+            { cols: 4, cell: 520 },
+          ]
         : sheets[w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}. Use ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone or slot>, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}. Use ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone or slot>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;

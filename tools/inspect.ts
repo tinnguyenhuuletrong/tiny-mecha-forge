@@ -21,7 +21,9 @@ for (const n of want.length ? want : [...names("mechs"), ...names("modules"), ..
   for (const h of hints) console.log(`  look   ${h}`);
   if (report && want.length) console.log(`  ${JSON.stringify(report)}`);
   if (want.length && !errors.length)
-    console.log(`  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : "; when it looks right: motion"}`);
+    console.log(
+      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${f.mech.modes ? " mode" : ""}`}`,
+    );
   bad += errors.length;
 }
 process.exit(bad ? 1 : 0);

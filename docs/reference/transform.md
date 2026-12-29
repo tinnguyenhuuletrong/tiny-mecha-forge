@@ -53,12 +53,13 @@ Your entry replaces only the keys you give. `pos` and `rot` are zero where the t
 
 ### Useful turns
 
-| To                                                               | `rot`                                         |
-| ---------------------------------------------------------------- | --------------------------------------------- |
-| Keep a part upright while the body tips over (a cabin, a funnel) | `[-90, 0, 0]`, with the same `when` as `hips` |
-| Lay it along the ship (the default for anything on the body)     | `[0, 0, 0]`                                   |
-| Open a wing sideways                                             | `[0, 0, 76]`                                  |
-| Turn a tail plate round to point forward, its face outward       | `[180, 90, 0]`                                |
+| To                                                               | `rot`                                                                                                 |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Keep a part upright while the body tips over (a cabin, a funnel) | `[-90, 0, 0]`, with the same `when` as `hips`                                                         |
+| Lay it along the ship (the default for anything on the body)     | `[0, 0, 0]`                                                                                           |
+| Open a wing sideways                                             | `[0, 0, 76]`                                                                                          |
+| Turn a tail plate round to point forward, its face outward       | `[180, 90, 0]`                                                                                        |
+| Turn a plate over like a page (half a moon that becomes a wing)  | `aim([0.62, -0.78, 0], [0, 0, -1])`; it lands on the other side of its joint, so `pos` brings it back |
 
 A bone that hangs from a **turned** bone turns with it. To keep a wing level while `back` swings by -110, give the wing `rot: [110, 0, 0]` and turn its slide back too. `mechs/riposte.ts` does it with one line of maths (`turnX`).
 
@@ -115,6 +116,7 @@ Leave `tuck` off anything that could not slide in: a hammer head, a scythe.
 
 ```
 bun run shot <name> mode              robot, the change step by step from both sides, and the ship all round
+bun run shot <name> close:head@ship   one place of the finished ship from near
 bun run shot <name> strip:from-ship   the way back
 ```
 

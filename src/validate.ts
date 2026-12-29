@@ -795,7 +795,12 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       if (first) {
         seen.add(first);
         const d = first.rest.distanceToPoint(j);
-        if (d > 7) warn(`"${first.id}" starts ${d.toFixed(1)}u from its joint (${bone}), so it will look detached.`);
+        const held = () =>
+          solids.some((o) => o.bone !== bone && !o.gear && gapOf(o.rest, first.rest) < 1.5 && airBetween(o as Shaped, first as Shaped) < 1.5);
+        if (d > 7 && !held())
+          warn(
+            `"${first.id}" starts ${d.toFixed(1)}u from its joint (${bone}) and touches nothing else, so it will look detached. Reach for the joint.`,
+          );
       }
     }
     const loose = floating(

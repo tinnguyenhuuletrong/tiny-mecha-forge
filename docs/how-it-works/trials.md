@@ -69,27 +69,30 @@ Then we did it as a loop. The agent may make [any shape](../reference/blueprint.
         +--------------------------------------------------------------+
 ```
 
-| Lines from the checker | Round 3       | Round 4             | Round 5          |
-| ---------------------- | ------------- | ------------------- | ---------------- |
-| Robot                  | 60 (Colophon) | 37 (another scribe) | 45 (a shoe)      |
-| Transformer            | 32 (Sastruga) | 19 (Riposte)        | 42 (a flat iron) |
-| Upgrade set            | 42 (Stoop)    | 53 (Talon)          | 30 (a smithy)    |
+| Lines from the checker | Round 3       | Round 4      | Round 5          | Round 6           |
+| ---------------------- | ------------- | ------------ | ---------------- | ----------------- |
+| Robot                  | 60 (Colophon) | 37 (Rubric)  | 45 (a shoe)      | 39 (Fenwarden)    |
+| Transformer            | 32 (Sastruga) | 19 (Riposte) | 42 (a flat iron) | 25 (Perigee)      |
+| Upgrade set            | 42 (Stoop)    | 53 (Talon)   | 30 (a smithy)    | 24 (Giant's Heir) |
+| **Marks of a judge**   | 57 of 90      | **69**       | 41               | 56                |
+
+The judge is a strong model that sees only pictures and does not know which round is which. It gives marks for hero, idea and craft. **Fewer lines is not a better robot:** lines count the trouble on the way, marks count what came out.
 
 What these rounds taught us:
 
-| We saw                                                                                                                               | So we                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| "Move it toward -z" did not work, four times                                                                                         | the checker **tries** a change first, and prints it only if it works                   |
-| Parts that touch with one corner, and nobody noticed                                                                                 | a check for seams, `weld`, and `inlay()`                                               |
-| One small error, and no picture at all: 13 blind rounds                                                                              | there is always a picture                                                              |
-| A part 0.3u too big hid all the clashes                                                                                              | one error does not stop the other checks                                               |
-| A shoulder cut a shield in two. We tested 12 animations, and never the robot that stands still                                       | the check "as it stands"                                                               |
-| Five lines for one shoulder, each with a small change. The answer was to move the whole thing                                        | one line: where to put the hardpoint. Five clashes gone                                |
-| An agent wrote its own search script                                                                                                 | **the best hint of all**: what an agent must search for, the checker should search for |
-| Two agents, the same photo, the same idea: a knight made of pen nibs                                                                 | the skill asks for five ideas first                                                    |
-| A judge who did not know the rounds put **round 5 last in all three jobs**. "The idea nobody expects" gave us a shoe and a flat iron | the skill now asks for the strongest **fighter** among the ideas nobody expects        |
-| One warning cost an agent five rounds. The parts only rubbed: the checker measured the filled hull of a hollow shell                 | it measures the real skins now                                                         |
-| "Move the shield out", we said. Out it went, off the arm                                                                             | a shield must touch its arm                                                            |
+| We saw                                                                                                                               | So we                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| "Move it toward -z" did not work, four times                                                                                         | the checker **tries** a change first, and prints it only if it works                                                                |
+| Parts that touch with one corner, and nobody noticed                                                                                 | a check for seams, `weld`, and `inlay()`                                                                                            |
+| One small error, and no picture at all: 13 blind rounds                                                                              | there is always a picture                                                                                                           |
+| A part 0.3u too big hid all the clashes                                                                                              | one error does not stop the other checks                                                                                            |
+| A shoulder cut a shield in two. We tested 12 animations, and never the robot that stands still                                       | the check "as it stands"                                                                                                            |
+| Five lines for one shoulder, each with a small change. The answer was to move the whole thing                                        | one line: where to put the hardpoint. Five clashes gone                                                                             |
+| An agent wrote its own search script                                                                                                 | **the best hint of all**: what an agent must search for, the checker should search for                                              |
+| Two agents, the same photo, the same idea: a knight made of pen nibs                                                                 | the skill asks for five ideas first                                                                                                 |
+| A judge who did not know the rounds put **round 5 last in all three jobs**. "The idea nobody expects" gave us a shoe and a flat iron | first we asked for "the strongest **fighter** nobody expects": better, not enough. Now "nobody expects" is gone: take the best hero |
+| One warning cost an agent five rounds. The parts only rubbed: the checker measured the filled hull of a hollow shell                 | it measures the real skins now                                                                                                      |
+| "Move the shield out", we said. Out it went, off the arm                                                                             | a shield must touch its arm                                                                                                         |
 
 The skill got shorter each time, and the checker got smarter. That is the right direction: a rule in a text is forgotten, a message at the right moment is not.
 

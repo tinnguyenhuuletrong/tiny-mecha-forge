@@ -1,0 +1,137 @@
+import { defineModule, free } from "../src/forge.ts";
+import { nib } from "../parts/notary.ts";
+
+const Y = 6.5;
+// Lying forward: its face looks up, its tip is the front of the gun.
+const point = nib({
+  spine: [
+    [-13, 0.6],
+    [-20, 1.4],
+    [-28, 0.8],
+    [-37, -2.4],
+  ],
+  half: 7.2,
+  arch: 3.2,
+  thick: 1.6,
+  tail: 0.7,
+  tip: 0.1,
+  shoulder: 0.34,
+});
+
+export default defineModule({
+  name: "stylograph",
+  title: "Stylograph",
+  concept:
+    "A fountain pen as long as an arm. It signs its name through a wall: a bottle of ink below, a gold nib in front, a pocket clip for a sight.",
+  fits: ["hand"],
+  size: "L",
+  hold: "gun",
+  second: { at: [0, -1, 15.5], along: "y" },
+  muzzles: [[0, 4.4, 34.6]],
+  palette: {
+    barrel: { color: "#ddd0b2", finish: "gloss" },
+    cap: "@main",
+    gold: "@accent",
+    dark: { color: "#1b1a20", finish: "matte" },
+    steel: { color: "#aab2bd", finish: "metal" },
+    ink: { color: "#36c6ff", finish: "glow" },
+  },
+  parts: [
+    { name: "grip", shape: "box", color: "dark", size: [2.8, 7.4, 3.6], pos: [0, -0.4, 0], rot: [12, 0, 0] },
+    {
+      name: "barrel",
+      shape: "lathe",
+      color: "barrel",
+      axis: "z",
+      sides: 18,
+      profile: [
+        [0, -14],
+        [5, -14],
+        [5.6, -8],
+        [5.6, 4],
+        [4.8, 11],
+        [3.6, 15],
+        [0, 15],
+      ],
+      pos: [0, Y, 0],
+    },
+    {
+      name: "cap",
+      shape: "lathe",
+      color: "cap",
+      axis: "z",
+      sides: 18,
+      profile: [
+        [0, -23],
+        [3, -23],
+        [4.6, -21],
+        [6, -14],
+        [6.2, -9],
+        [0, -9],
+      ],
+      pos: [0, Y, 0],
+    },
+    { name: "capband", shape: "cyl", color: "gold", r: 6.6, h: 2, axis: "z", sides: 18, pos: [0, Y, -9] },
+    { name: "capband-thin", shape: "cyl", color: "gold", r: 6.5, h: 0.9, axis: "z", sides: 18, pos: [0, Y, -11.8] },
+    { name: "window", shape: "cyl", color: "ink", r: 5.8, h: 3, axis: "z", sides: 18, pos: [0, Y, 5] },
+    { name: "windowring", shape: "cyl", color: "gold", r: 6, h: 0.9, axis: "z", sides: 18, pos: [0, Y, 2.9], copies: { n: 2, step: [0, 0, 4.2] } },
+    { name: "collar", shape: "cyl", color: "gold", r: 4.4, h: 1.6, axis: "z", sides: 20, pos: [0, Y, 14] },
+    { name: "feed", tuck: true, shape: "cyl", color: "steel", r: 2.6, r2: 2, h: 20, axis: "z", sides: 16, pos: [0, 4.6, 23] },
+    {
+      name: "feedfin",
+      tuck: true,
+      shape: "cyl",
+      color: "dark",
+      r: 3.3,
+      h: 1,
+      axis: "z",
+      sides: 16,
+      pos: [0, 4.6, 17.4],
+      copies: { n: 5, step: [0, 0, 2.4], scale: 0.96 },
+    },
+    { name: "muzzle", tuck: true, shape: "ring", color: "steel", r: 2, thick: 1.2, axis: "z", pos: [0, 4.6, 33] },
+    { name: "spark", tuck: true, shape: "ball", color: "ink", size: [2.8, 2.8, 1.4], pos: [0, 4.6, 33] },
+    { name: "nib", tuck: true, shape: "free", color: "gold", pos: [0, Y + 0.4, 0], rot: [-90, 0, 0], mesh: free(point.body) },
+    {
+      name: "nibslit",
+      tuck: true,
+      shape: "free",
+      color: "dark",
+      pos: [0, Y + 0.4, 0],
+      rot: [-90, 0, 0],
+      mesh: free(point.slit(0.42, 0.9, 0.98, 0.4)),
+    },
+    { name: "nibhole", tuck: true, shape: "cyl", color: "dark", r: 1.3, h: 2, axis: "y", sides: 14, pos: [0, Y + 4.6, 22.6] },
+    // the clip: sight and carrying handle
+    {
+      name: "clip",
+      shape: "tube",
+      color: "gold",
+      r: [1.4, 1.4, 1.2, 1, 0.9],
+      path: [
+        [0, Y + 4, -17],
+        [0, Y + 8, -16],
+        [0, Y + 8.4, -8],
+        [0, Y + 7.6, 2],
+        [0, Y + 6.8, 8],
+      ],
+    },
+    { name: "clipball", shape: "ball", color: "gold", size: [3, 3, 3.6], pos: [0, Y + 6, 8.6] },
+    // the ink bottle, neck up, and the bar for the other hand
+    {
+      name: "bottle",
+      shape: "loft",
+      color: "ink",
+      corner: 0.28,
+      pos: [0, -5, 7.4],
+      rings: [
+        { y: 0, w: 7.4, d: 7 },
+        { y: 5, w: 7.4, d: 7 },
+        { y: 6.6, w: 4, d: 4 },
+      ],
+    },
+    { name: "bottleneck", shape: "cyl", color: "gold", r: 2.7, h: 2.4, sides: 12, pos: [0, 2, 7.4] },
+    { name: "bottlefoot", shape: "box", color: "dark", size: [8.2, 1.8, 7.8], chamfer: 0.6, pos: [0, -5, 7.4] },
+    { name: "foregrip", shape: "box", color: "dark", size: [2.8, 8, 3.2], pos: [0, 0, 15.5] },
+  ],
+});
