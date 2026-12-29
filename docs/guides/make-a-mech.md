@@ -71,11 +71,11 @@ bun run shot teapot
 
 ## When the checker complains
 
-It tells you where to move the part:
+It tells you what to change. It tried the change first:
 
 ```text
 In "shutdown" at 1.37s, "jaw" cuts 5.5u into "bellbody".
-Up to 4u is let pass, so 1.6u is enough: move "jaw" toward +y on its bone.
+Add [0, 1.5, 0] to the "pos" of "jaw": tried, and it clears this pair in every clip.
 ```
 
 Lines that start with `look` are not errors. They say "this looks plain". Do not answer with small rivets. Make a bigger, clearer shape.

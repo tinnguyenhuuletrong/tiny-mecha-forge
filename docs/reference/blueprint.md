@@ -25,7 +25,7 @@ export default defineMech({
 
 Light adds to a colour: lit faces come out paler than the hex, most of all on `gloss`, so pick a shade darker than you want to see. Finishes: `gloss` (wet lacquer, use it on the big plates of a show machine), `armor` (default, semi-gloss), `matte`, `frame`, `metal`, `glow`. The palette always has `frame`; redefine it to change the inner frame. The first three colours are what modules borrow as main, second and accent; `theme: { accent: "steel" }` names others.
 
-Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
+Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars (`inner` is a share of `r`, below 1), `aim(along, face)` for a `rot` you do not want to work out: the part's +Y then runs along the first direction and its +Z faces the second, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
 
 `omitFrame` drops parts of the inner frame: `pelvis waist core neck skull skulljaw skulleye backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`.
 
@@ -56,17 +56,17 @@ World position of each joint, and the armour that usually sits there (size w × 
 
 ## Every part
 
-| Key                      | Meaning                                                                                                                                                                                                                      |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                   | Unique and plain: the checker talks about parts by name                                                                                                                                                                      |
-| `bone`, `shape`, `color` | Required. `color` is a palette key                                                                                                                                                                                           |
-| `pos`, `rot`             | From the joint; `rot` is turned about x, then y, then z of the part's own axes                                                                                                                                               |
-| (on a `.L` bone)         | Copied to `.R` by itself. `side: "only"` stops that                                                                                                                                                                          |
-| `mirror: true`           | Also copies across x = 0 of the same bone: eyes, cheeks, twin nozzles                                                                                                                                                        |
-| `weld: "bell"`           | Pulls this part's back onto the part it names, on the same bone, so there is no air along the seam. See [Seams](#seams-how-a-part-sits-on-its-body)                                                                          |
-| `copies`                 | `{ n: 4, step: [x,y,z], turn: [x,y,z], scale: 0.94, orbit: [0, 45, 0], orbitAt: [x,y,z] }`. `turn` spins each copy in place, `orbit` carries it round `orbitAt` (the joint if left out): battlements, bolts, vents, feathers |
-| `inset`                  | On `box` and `plate`: a raised panel in a second colour, `{ color: "cream", margin: 2, lift: 0.35, face: "front" }`. Faces: front, back, and for boxes left, right, top. The cheapest good detail there is                   |
-| `note`                   | Ignored. Write why, for the next reader                                                                                                                                                                                      |
+| Key                      | Meaning                                                                                                                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                   | Unique and plain: the checker talks about parts by name                                                                                                                                                                                    |
+| `bone`, `shape`, `color` | Required. `color` is a palette key                                                                                                                                                                                                         |
+| `pos`, `rot`             | From the joint; `rot` is turned about x, then y, then z of the part's own axes                                                                                                                                                             |
+| (on a `.L` bone)         | Copied to `.R` by itself. `side: "only"` stops that                                                                                                                                                                                        |
+| `mirror: true`           | Also copies across x = 0 of the same bone: eyes, cheeks, twin nozzles                                                                                                                                                                      |
+| `weld: "bell"`           | Pulls this part's back onto the part it names, on the same bone, so there is no air along the seam. See [Seams](#seams-how-a-part-sits-on-its-body)                                                                                        |
+| `copies`                 | `{ n: 4, step: [x,y,z], turn: [x,y,z], scale: 0.94, orbit: [0, 45, 0], orbitAt: [x,y,z] }`. `turn` spins each copy in place, `orbit` carries it round `orbitAt` (the joint if left out): battlements, bolts, vents, feathers               |
+| `inset`                  | On `box` and `plate`: a raised panel in a second colour, `{ color: "cream", margin: 2, lift: 0.35, face: "front" }`. Faces: front, back, both (a sword shows two sides), and for boxes left, right, top. The cheapest good detail there is |
+| `note`                   | Ignored. Write why, for the next reader                                                                                                                                                                                                    |
 
 ## Shapes
 
@@ -96,7 +96,7 @@ Outlines must not cross themselves. Either direction round is fine.
 | A blade along the fist                  | `rot: [0, -90, 0]` makes outline +x run to the tip and -y the cutting edge                                           |
 | A plate standing on edge along a shield | `rot: [90, 90, 0]`: outline +x runs up the shield, +y points out of its face, and the depth lies sideways            |
 | A `loft` lying forward                  | Lofts climb +Y. `rot: [90, 0, 0]`: loft y becomes +Z, loft z becomes DOWN                                            |
-| No flicker                              | Two faces in one plane fight. Move one by 0.3u or more                                                               |
+| Any other way                           | `rot: aim([1, 1, 0], [0, 0, 1])`: +Y runs up and out, +Z faces the front. Works in `put()` and in a mode too         |
 
 ## Free shapes: anything you can make
 
@@ -145,7 +145,7 @@ Makers, all from `forge.ts`. Each returns a three.js geometry, so they mix with 
 
 `range(n, (i, t) => ...)` is handy for sections: `i` counts 0, 1, 2..., `t` runs 0 to 1. For a closed ring of 12 points use `i / 12`, not `t`, or the first and last point fall together.
 
-A skin closes its own ends. A helper that a mech and a module share goes into a file in `parts/`.
+A skin closes its own ends. A helper that a mech and a module share goes into a file in `parts/`; `parts/stoop.ts` gives one falcon head to five modules. For a stripe on a thin `sheet`, cut the formula into strips side by side: two sheets on top of each other weave through one another.
 
 ### Seams: how a part sits on its body
 
@@ -232,6 +232,8 @@ A module is drawn once in its own space with its plug at the origin. The mount t
 
 Width × height × depth, x × y × z. The room is not centred on the plug; `bun run new module <name> <slot> <size>` writes the exact limits into the file with a block that fills them. `inspect` refuses a module that sticks out of its size and says when a smaller size would do. Sizes also set hp: 20, 40, 70.
 
+`bun run shot kestrel sockets` draws the room of size L around each slot, on a robot. Look at it before you plan a module: the room of `back` ends at the chin, so make a pack for a finished robot wide, not tall. Your own robot can lift the plug: `mounts: { back: { pos: [0, 8, -8] } }`.
+
 ## Modules
 
 ```ts
@@ -278,7 +280,7 @@ second: { at: [0, 0, 16] }, // where the other fist closes, 7 to 20u from the gr
 - `gatling`, `kettle-bazooka`, `tide-scythe` and `furrow` are examples of each.
 - In a game, play the plain clips (`out/clips.glb`) once the weapon is knocked away. `bun run export --clips <weapon>` writes the two-handed set, which fits every mech.
 
-`mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly. On `arm`, `pos` is an offset from the usual strap, in the shield's own directions (`[0, 0, 3]` is 3u further from the arm, `[0, 4, 0]` is 4u towards its top): at rest a shield faces outward and a little forward, and its back shows from the other side, so finish both; `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front. In `guard` it faces front. A `hand` cannot be moved.
+`mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly. On `arm`, `pos` is an offset from the usual strap, in the shield's own directions (`[0, 0, 3]` is 3u further from the arm, `[0, 4, 0]` is 4u towards its top): at rest a shield leans with the bent arm, about 45 degrees, faces outward and a little forward, and shows its back from the other side, so finish both and put the emblem high; `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front. In `guard` it faces front. A `hand` cannot be moved.
 
 ## Loadouts
 
@@ -293,13 +295,13 @@ export default defineLoadout({
 });
 ```
 
-An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`. Borrowed armour keeps its own colours and its own mounts.
+An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`. Borrowed armour keeps its own colours and its own mounts; `mounts` in the loadout moves a hardpoint for this refit only.
 
 ## Limits
 
 The head share counts head solids over 5u in width, height and depth. 30,000 triangles (42,000 with a loadout), 260 solids, armour within 75u of the middle.
 
-`inspect` samples every shared clip and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. It cannot see two faces lying in exactly the same plane, which flicker: keep a panel or a sole light 0.3u proud of its neighbour, or behind it. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine. A gun is not judged in `slash` nor a blade in `shoot`.
+`inspect` samples every shared clip and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine. A gun is not judged in `slash` nor a blade in `shoot`.
 
 ## The clips
 

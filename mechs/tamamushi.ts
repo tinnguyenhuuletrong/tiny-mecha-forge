@@ -18,6 +18,7 @@ export default defineMech({
   theme: { main: "emerald", second: "lacquer", accent: "gold" },
   omitFrame: ["neck"],
   slots: { "hand.R": "snout-rifle", "arm.L": "elytron" },
+  mounts: { "arm.L": { pos: [6, -10, 2] } },
   parts: [
     // head: a domed shell, a black face, two big faceted eyes and lamellate antennae
     {

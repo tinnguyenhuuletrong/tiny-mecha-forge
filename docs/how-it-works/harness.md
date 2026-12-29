@@ -73,12 +73,14 @@ Where does a shield sit on a round shoulder? There is a right answer, so the com
 
 ```text
    bad:    Error: collision detected
-   good:   In "run" at 0.07s, "rim" cuts 4.5u into "wing".
-           Up to 4u is let pass, so 0.6u is enough:
-           move "rim" toward +z on its bone, or trim that side of it.
+   better: In "run" at 0.07s, "rim" cuts 5.5u into "wing".
+           Move "rim" toward +z.
+   best:   In "run" at 0.07s, "rim" cuts 5.5u into "wing".
+           Add [0, 0, 1.5] to the "pos" of "rim":
+           tried, and it clears this pair in every clip.
 ```
 
-The good message has: when, which parts, how much, which way. A model fixes this in one try.
+We had the middle one first. The direction was sometimes wrong, and an agent followed it four times without result. **So the checker now tries the move itself before it prints it.** It is cheap: the computer tries 30 moves while a model thinks about one. One round of this took the clash lines from about 40 for each agent to about 15.
 
 ### 5. A false alarm is worse than a missed error
 

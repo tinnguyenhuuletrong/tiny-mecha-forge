@@ -2,6 +2,7 @@
 // The definition must come out as plain data (numbers, strings, lists), but how you compute it is up to you.
 export { cut, faces, free, group, hull, inlay, join, overlap, put, sheet, skin, warp } from "./free.ts";
 export { glb } from "./glb.ts";
+import { Euler, Matrix4, Vector3 } from "three";
 import type { Loadout, Mech, Module, Vec2, Vec3 } from "./types.ts";
 
 export type { Fold, Mode, Part, Ring, Shape, Solid, Vec2, Vec3 } from "./types.ts";
@@ -23,7 +24,17 @@ export const symmetric = (half: readonly Vec2[]): Vec2[] => [
     .toReversed()
     .map(([x, y]): Vec2 => [-x, y]),
 ];
-/** Corners of a regular polygon; `inner` below 1 makes a star, gear or flower. */
+/**
+ * The `rot` that makes a part's +Y run along `along` and turns its +Z to face `face` (as near as it can). For any `rot`:
+ * a plate, a free shape in put(), a bone in a mode.   rot: aim([1, 1, 0], [0, 0, 1])
+ */
+export const aim = (along: Vec3, face: Vec3): Vec3 => {
+  const y = new Vector3(...along).normalize(),
+    x = new Vector3().crossVectors(y, new Vector3(...face)).normalize(),
+    { x: a, y: b, z: c } = new Euler().setFromRotationMatrix(new Matrix4().makeBasis(x, y, x.clone().cross(y)));
+  return [a, b, c].map((v) => +((v * 180) / Math.PI).toFixed(2)) as unknown as Vec3;
+};
+/** Corners of a regular polygon. `inner`, a share of `r` below 1, makes a star, gear or flower: polygon(8, 10, 0.6). */
 export const polygon = (n: number, r: number, inner = 1, turn = 0): Vec2[] =>
   range(inner === 1 ? n : n * 2, (i) => {
     const a = ((turn + (360 * i) / (inner === 1 ? n : n * 2)) * Math.PI) / 180,

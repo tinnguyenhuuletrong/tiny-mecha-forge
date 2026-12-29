@@ -38,7 +38,9 @@ export function buildShape(p: Shape & { color: string }): { geometry: Geo; color
   if (p.shape === "free") return p.mesh.map((m) => ({ geometry: baked(m), color: m.color ?? p.color }));
   const main = (MAKERS[p.shape] as (q: Shape) => Geo)(p);
   const out = [{ geometry: finish(main), color: p.color }];
-  if ("inset" in p && p.inset) out.push({ geometry: finish(insetOf(p as Insettable)), color: p.inset.color });
+  if ("inset" in p && p.inset)
+    for (const face of p.inset.face === "both" ? (["front", "back"] as const) : [p.inset.face])
+      out.push({ geometry: finish(insetOf({ ...p, inset: { ...p.inset, face } } as Insettable)), color: p.inset.color });
   return out;
 }
 
@@ -210,7 +212,8 @@ const MAKERS: { [S in Exclude<Shape["shape"], "free">]: (p: Of<S>) => Geo } = {
 // A raised panel in another colour on a plate or box.
 // {color, margin, lift? (> 0), face?: front|back|left|right|top}
 function insetOf(p: Insettable): Geo {
-  const { margin = 1.2, lift = 0.35, face = "front" } = p.inset;
+  const { margin = 1.2, lift = 0.35, face: named = "front" } = p.inset,
+    face = named === "both" ? "front" : named;
   if (p.shape === "plate") {
     const flip = face === "back" ? -1 : 1,
       t = Math.abs(lift) + 0.4;

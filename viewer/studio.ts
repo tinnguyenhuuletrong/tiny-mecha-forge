@@ -6,7 +6,7 @@ import { CLIPS, READY } from "../src/clips.ts";
 import { type Holds, type Sample, bothOf, clipsOf, posed, sample } from "../src/modes.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { BONES, U } from "../src/skeleton.ts";
-import { slotNames } from "../src/slots.ts";
+import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Library, Loadout, Mech, Module } from "../src/types.ts";
 
 export interface Shot {
@@ -19,6 +19,8 @@ export interface Shot {
   look?: Look;
   /** From far away: does it still read when it is small? */
   small?: boolean;
+  /** The mech without its refit. */
+  plain?: boolean;
   /** A finished picture to put here instead (a data URL). */
   picture?: string;
   label: string;
@@ -84,52 +86,56 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
   r.setScissorTest(true);
   const clay = new THREE.MeshStandardMaterial({ color: "#c9c6bf", roughness: 0.8 }),
     black = new THREE.MeshBasicMaterial({ color: "#0b0d11" });
-  let object: THREE.Object3D,
-    mech: BuiltMech | null = null,
-    clips: ReturnType<typeof clipsOf> = {},
-    holds: Holds = {};
-  if (module) object = buildModule(module, bp);
-  else if (!bp) throw new Error("nothing to draw");
-  else {
-    const a = assemble(bp, loadout, library);
-    mech = buildMech(a);
-    inkLines(mech);
-    clips = clipsOf(bp, a.holds);
-    holds = a.holds;
-    object = mech.object;
-  }
-  const meshes: THREE.Mesh[] = [],
-    lines: THREE.Object3D[] = [];
-  object.traverse((o) => {
-    if (o instanceof THREE.Mesh) meshes.push(o);
-    if (o instanceof THREE.LineSegments) lines.push(o);
-  });
-  if (module)
-    for (const o of meshes)
-      o.add(
-        new THREE.LineSegments(
-          new THREE.EdgesGeometry(o.geometry, 34),
-          new THREE.LineBasicMaterial({ color: "#14161c", transparent: true, opacity: 0.55 }),
-        ),
-      );
-  const paint = new Map(meshes.map((o) => [o, o.material]));
-  const dress = (as: Look) => {
-    const flat = as === "clay" ? clay : as === "silhouette" ? black : null;
+  const make = (loadout?: Partial<Loadout>) => {
+    let object: THREE.Object3D,
+      mech: BuiltMech | null = null,
+      clips: ReturnType<typeof clipsOf> = {},
+      holds: Holds = {};
+    if (module) object = buildModule(module, bp);
+    else if (!bp) throw new Error("nothing to draw");
+    else {
+      const a = assemble(bp, loadout, library);
+      mech = buildMech(a);
+      inkLines(mech);
+      clips = clipsOf(bp, a.holds);
+      holds = a.holds;
+      object = mech.object;
+    }
+    const meshes: THREE.Mesh[] = [],
+      lines: THREE.Object3D[] = [];
+    object.traverse((o) => {
+      if (o instanceof THREE.Mesh) meshes.push(o);
+      if (o instanceof THREE.LineSegments) lines.push(o);
+    });
+    if (module)
+      for (const o of meshes)
+        o.add(
+          new THREE.LineSegments(
+            new THREE.EdgesGeometry(o.geometry, 34),
+            new THREE.LineBasicMaterial({ color: "#14161c", transparent: true, opacity: 0.55 }),
+          ),
+        );
+    return { object, mech, clips, holds, lines, paint: new Map(meshes.map((o) => [o, o.material])) };
+  };
+  const full = make(loadout),
+    plain = shots.some((s) => s.plain) ? make() : full;
+  const sockets: [string, number, number][] = [];
+  shots.forEach((s, i) => {
+    const { object, mech, clips, holds, lines, paint } = s.plain ? plain : full;
+    stage.scene.remove(full.object, plain.object).add(object);
+    if (mech) {
+      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? posed(READY, bothOf(holds)) : sample(clips[s.pose.clip]!, s.pose.time));
+      const pieces = (Object.keys(mech.pieces) as (keyof BuiltMech["pieces"])[]).filter((k) => k !== "frame");
+      for (const k of pieces) mech.attach(k);
+      for (const k of pieces) if (s.broken?.includes(k)) mech.detach(k); // after the rest: a leg takes its shin module along
+    }
+    const as = s.look ?? look,
+      flat = as === "clay" ? clay : as === "silhouette" ? black : null;
     for (const [o, own] of paint) o.material = flat ? (Array.isArray(own) ? own.map(() => flat) : flat) : own;
     for (const l of lines) if (as === "silhouette") l.visible = false;
     stage.setGround(as === "silhouette" ? "#f2f2ee" : "#7d8b99");
     stage.floor.visible = !module && as !== "silhouette";
     r.toneMapping = as === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
-  };
-  stage.scene.add(object);
-  const sockets: [string, number, number][] = [];
-  shots.forEach((s, i) => {
-    if (mech) {
-      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? posed(READY, bothOf(holds)) : sample(clips[s.pose.clip]!, s.pose.time));
-      for (const k of Object.keys(mech.pieces) as (keyof BuiltMech["pieces"])[])
-        if (k !== "frame") (s.broken?.includes(k) ? mech.detach : mech.attach)(k);
-    }
-    dress(s.look ?? look);
     const box = new THREE.Box3();
     if (mech)
       for (const p of Object.values(mech.pieces)) {
@@ -149,7 +155,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     // Fit what this camera sees, not the box's longest side: a long blade held at a slant needs more room.
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
       above = new THREE.Vector3().crossVectors(eye, right);
-    let half = mech ? 1.1 : 0.05;
+    let half = s.sockets ? 1.6 : mech ? 1.1 : 0.05;
     for (let c = 0; c < 8; c++) {
       const v = new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).sub(at);
       half = Math.max(half, Math.abs(v.dot(right)), Math.abs(v.dot(above)));
@@ -165,14 +171,24 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       row = Math.floor(i / cols);
     r.setViewport(x, H - cell * (1 + row), cell, cell);
     r.setScissor(x, H - cell * (1 + row), cell, cell);
-    r.render(stage.scene, cam);
+    const rooms: THREE.Object3D[] = [];
     if (s.sockets)
       for (const slot of slotNames) {
         const o = object.getObjectByName(`socket_${slot.replace(".", "_")}`);
         if (!o) continue;
+        const { type, side } = SLOTS[slot],
+          [lo, hi] = SLOT_TYPES[type].box.L.map((p) => new THREE.Vector3(...p).multiplyScalar(U)) as [THREE.Vector3, THREE.Vector3];
+        if (!SLOT_TYPES[type].fixed && side !== "R") {
+          // The room of the largest size, so that nobody has to work out how high a backpack can go.
+          const room = new THREE.Box3Helper(new THREE.Box3(lo, hi), "#ffd23f");
+          o.add(room);
+          rooms.push(room);
+        }
         const v = o.getWorldPosition(new THREE.Vector3()).project(cam);
         sockets.push([slot, x + ((v.x + 1) / 2) * cell, row * cell + ((1 - v.y) / 2) * cell]);
       }
+    r.render(stage.scene, cam);
+    for (const o of rooms) o.removeFromParent();
   });
   const names = document.querySelector<HTMLElement>("#names")!;
   names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:#fff`;
@@ -189,7 +205,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       }),
     ),
   );
-  stage.scene.remove(object);
+  stage.scene.remove(full.object, plain.object);
   return { W, H };
 };
 /** Photographs finished game files: loaded back from the bytes, one level at a time, in the middle of a move. */

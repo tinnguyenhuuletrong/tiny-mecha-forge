@@ -17,6 +17,7 @@ import type { Bone } from "../src/types.ts";
 import { stowShare } from "../src/modes.ts";
 import { assemble } from "../src/build.ts";
 import { type Style, gameFiles } from "../src/game.ts";
+import { rmSync } from "node:fs";
 import type { GameShot, Shot, Sheet } from "../viewer/studio.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, find, library } from "./lib.ts";
@@ -35,8 +36,9 @@ const lib = await library(),
   f = await find(name),
   { errors } = f.kind === "module" ? validateModule(f.module) : validate(f.mech, { motion: false, loadout: f.loadout, library: lib });
 if (errors.length) {
-  console.error(errors.join("\n"));
-  process.exit(1);
+  // Too big or too far out is easier to mend when you can see it, so the picture is made anyway where that is possible.
+  console.error(`${errors.join("\n")}\nTrying the picture anyway:`);
+  process.exitCode = 1;
 }
 if (f.kind !== "module" && without.length)
   f.loadout = { ...f.loadout, slots: { ...f.loadout.slots, ...Object.fromEntries(without.map((k) => [k, "none"])) } };
@@ -84,10 +86,14 @@ try {
           hero: [[{ view: "hero", pose: "ready", label: "" }], { cols: 1, cell: 640 }],
           review: [
             [
-              { view: "front", pose: "ready", look: "silhouette", broken: gear, label: "shape, without gear" },
+              f.kind === "loadout"
+                ? { view: "hero", pose: "ready", look: "silhouette", plain: true, label: `shape of ${f.mech.name}` }
+                : { view: "front", pose: "ready", look: "silhouette", broken: gear, label: "shape, without gear" },
               { view: "hero", pose: "ready", look: "silhouette", label: "shape, with gear" },
               { view: "hero", pose: "ready", small: true, label: "small: does it still read?" },
-              { view: "front", pose: "rest", focus: "head", label: "face" },
+              f.kind === "loadout"
+                ? { view: "hero", pose: "ready", plain: true, label: `${f.mech.name}, to compare` }
+                : { view: "front", pose: "rest", focus: "head", label: "face" },
               { view: "hero", pose: "ready", label: "now" },
               { view: "rear", pose: "ready", label: "from behind" },
               { view: "left", pose: "ready", label: "left" },
@@ -145,6 +151,11 @@ try {
                   [
                     ["hero", "ready", "robot"],
                     ...changeSteps(clips[`to-${m}`]!).map(([time, label]) => ["hero", { clip: `to-${m}`, time }, label]),
+                    ...changeSteps(clips[`to-${m}`]!)
+                      .slice(-6)
+                      .map(([time, label]) => ["rear", { clip: `to-${m}`, time }, `${label}, from behind`]),
+                    ["low", { clip: m, time: 0 }, `${m} from below`],
+                    ["hero", { clip: m, time: 0 }, m],
                     ["front", { clip: m, time: 0 }, `${m} from ahead`],
                     ["left", { clip: m, time: 0 }, `${m} from its left`],
                     ["top", { clip: m, time: 0 }, `${m} from above`],
@@ -189,24 +200,30 @@ try {
       continue;
     }
     const [shots, opt]: [Shot[], Sheet] = sheet ?? [
-      [...Array(8).keys()].map((i) => {
-        const time = (c!.time * i) / (c!.loop ? 8 : 7);
-        return { view: "hero", pose: { clip, time }, label: `${time.toFixed(2)}s` };
-      }),
+      (["hero", "rear"] as const).flatMap((view) =>
+        [...Array(8).keys()].map((i): Shot => {
+          const time = (c!.time * i) / (c!.loop ? 8 : 7);
+          return { view, pose: { clip, time }, label: `${time.toFixed(2)}s${view === "rear" ? ", from behind" : ""}` };
+        }),
+      ),
       { cols: 4, cell: 420 },
     ];
+    const variant = [on && `on-${on}`, ...without.map((k) => `without-${k}`)].filter(Boolean).map((v) => `.${v}`), // so it does not replace the plain sheet
+      file = `${ROOT}out/${id}/${w.replace(":", "-")}${variant.join("")}.png`;
+    rmSync(file, { force: true }); // an old picture must not pass for a new one
     const { W, H } = await page.evaluate(([b, s, o]) => window.sheet(b, s, o), [
       f.kind === "module" ? { module: f.module, mech: wearer, library: lib } : { mech: f.mech, loadout: f.loadout, library: lib },
       shots,
       opt,
     ] as Parameters<typeof window.sheet>);
     await page.setViewportSize({ width: W, height: H });
-    const variant = [on && `on-${on}`, ...without.map((k) => `without-${k}`)].filter(Boolean).map((v) => `.${v}`), // so it does not replace the plain sheet
-      file = `${ROOT}out/${id}/${w.replace(":", "-")}${variant.join("")}.png`;
     await Bun.write(file, await page.screenshot());
     if (w === "review") await Bun.write(before, await page.screenshot({ type: "jpeg", clip: { x: 0, y: 512, width: 480, height: 448 } }));
     console.log(file);
   }
+} catch (e) {
+  if (!errors.length) throw e;
+  console.error("It cannot be drawn yet. Mend the lines above first.");
 } finally {
   await close();
 }

@@ -16,7 +16,7 @@ export default defineMech({
   },
   omitFrame: ["neck", "wingmount"],
   slots: { "hand.R": "keystone", "arm.L": "drawbridge" },
-  mounts: { crest: false, shoulder: { pos: [10, 14, 0] } },
+  mounts: { crest: false, shoulder: { pos: [10, 14, 0] }, "arm.L": { pos: [0, -8, 6] } },
   parts: [
     { name: "keep", bone: "head", shape: "cyl", color: "stone", r: 16.4, r2: 16, h: 24, sides: 16, pos: [0, 12, 0], bevel: 1.5 },
     { name: "parapet", bone: "head", shape: "cyl", color: "shade", r: 17, r2: 19.5, h: 5, sides: 16, pos: [0, 25.5, 0], bevel: 0.8 },

@@ -74,7 +74,7 @@ export default defineMech({
   theme: { main: "lacquer", second: "velvet", accent: "gilt" },
   omitFrame: ["neck", "skull", "skulljaw", "skulleye"],
   slots: { "hand.R": "mooring-gun", "arm.L": "half-gondola" },
-  mounts: { "arm.L": { pos: [0, 3, 2], rot: [0, -18, -8] } },
+  mounts: { "arm.L": { pos: [0, 1, 4], rot: [0, -18, -8] } },
   parts: [
     // head
     {
@@ -338,7 +338,7 @@ export default defineMech({
         { y: -3, w: 15, d: 13 },
         { y: 5, w: 21, d: 19, z: 0.5 },
         { y: 13, w: 23, d: 21, z: 0.5 },
-        { y: 16, w: 20, d: 18 },
+        { y: 16.4, w: 20, d: 18 },
       ],
     },
     {

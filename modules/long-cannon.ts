@@ -20,7 +20,7 @@ export default defineModule({
       pos: [0, 10, -6],
       inset: { color: "trim", margin: 2.4, face: "top" },
     },
-    { name: "barrel", shape: "cyl", color: "steel", r: 3, r2: 2.5, h: 26, axis: "z", sides: 18, pos: [0, 10, 14] },
+    { name: "barrel", shape: "cyl", color: "steel", r: 3, r2: 2.5, h: 25.4, axis: "z", sides: 18, pos: [0, 10, 13.7] },
     { name: "recoil", shape: "cyl", color: "body", r: 1.6, h: 16, axis: "z", sides: 12, pos: [0, 14.4, 8] },
     { name: "recoilclamp", shape: "box", color: "trim", size: [4.6, 8, 2.4], chamfer: 0.6, pos: [0, 12, 14] },
     {

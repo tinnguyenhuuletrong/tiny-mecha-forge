@@ -16,20 +16,23 @@ export const fail = (text: string): never => {
   process.exit(1);
 };
 
-/** Runs a definition file and returns what it exports, as plain data. */
-export async function load<T extends Mech | Module | Loadout>(kind: Kind, name: string): Promise<T> {
-  const file = `${ROOT}${kind}/${name}.ts`;
-  try {
-    const { default: def } = (await import(file)) as { default?: T };
-    if (!def) return fail(`${kind}/${name}.ts has no default export. Write: export default define...({ ... })`);
-    if (def.name !== name) return fail(`${kind}/${name}.ts calls itself "${def.name}". The name and the file name must match.`);
-    return JSON.parse(JSON.stringify(def)) as T;
-  } catch (e) {
-    return fail(`${kind}/${name}.ts does not run: ${(e as Error).message}`);
-  }
+async function read<T extends Mech | Module | Loadout>(kind: Kind, name: string): Promise<T> {
+  const file = `${kind}/${name}.ts`,
+    { default: def } = (await import(ROOT + file).catch((e: Error) => {
+      throw new Error(`${file} does not run: ${e.message}`);
+    })) as { default?: T };
+  if (!def) throw new Error(`${file} has no default export. Write: export default define...({ ... })`);
+  if (def.name !== name) throw new Error(`${file} calls itself "${def.name}". The name and the file name must match.`);
+  return JSON.parse(JSON.stringify(def)) as T;
 }
-const all = async <T extends Mech | Module>(kind: Kind): Promise<Record<string, T>> =>
-  Object.fromEntries(await Promise.all(names(kind).map(async (n) => [n, await load<T>(kind, n)] as const)));
+/** Runs a definition file and returns what it exports, as plain data. */
+export const load = <T extends Mech | Module | Loadout>(kind: Kind, name: string): Promise<T> =>
+  read<T>(kind, name).catch((e: Error) => fail(e.message));
+/** One broken file must not stop work on the others: it is left out, and said so. */
+const all = async <T extends Mech | Module>(kind: Kind): Promise<Record<string, T>> => {
+  const made = await Promise.all(names(kind).map((n) => read<T>(kind, n).catch((e: Error) => console.error(`Left out: ${e.message}`))));
+  return Object.fromEntries(made.flatMap((d) => (d ? [[d.name, d]] : [])));
+};
 /** Every mech and module on disk, by name. */
 export const library = async (): Promise<Library> => ({ mechs: await all<Mech>("mechs"), modules: await all<Module>("modules") });
 

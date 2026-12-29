@@ -60,7 +60,7 @@ Your entry replaces only the keys you give. `pos` and `rot` are zero where the t
 | Open a wing sideways                                             | `[0, 0, 76]`                                  |
 | Turn a tail plate round to point forward, its face outward       | `[180, 90, 0]`                                |
 
-Turns happen about x, then y, then z of the part's own axes.
+Turns happen about x, then y, then z of the part's own axes. A turn is counted from the parent, so when the arm is already turned, the forearm turns from there: `upperArm.L` `[0, 0, 90]` puts the arm out sideways as an outrigger, and the forearm then needs only its own bend.
 
 This gives the mech four clips: `to-ship`, `ship` (loop), `ship-roll`, `from-ship`. In the GLB each change carries `stowed`, the second at which weapons are locked away.
 
@@ -90,7 +90,15 @@ Beats 1, 2 and 4 and every weapon are done for you. You design beat 3.
 
 ## Weapons
 
-Nothing to place. A held weapon docks by itself: along the keel, muzzle ahead, sunk a little into the lowest armour there. Two weapons go side by side. That works for any module because the seat is measured. In the module, mark the end that slides in:
+A held weapon docks by itself: along the keel, muzzle ahead, its middle under the chest joint, sunk a little into the lowest armour there. Two weapons go side by side. So any module fits under any ship.
+
+If the weapon is a real part of the ship (the prow, the keel, a runner), move it from there with `dock: [left, forward, down]` in the mode, in u, and shape the hull around it:
+
+```ts
+modes: { ship: { dock: [0, 14, 2], bones: { ... } } },     // 14u further ahead, 2u lower
+```
+
+In the module, mark the end that slides in:
 
 ```ts
 { name: "blade", tuck: true, shape: "plate", ... }    // a glowing blade goes out
@@ -101,10 +109,10 @@ Leave `tuck` off anything that could not slide in: a hammer head, a scythe.
 
 ## Checking it
 
-`bun run inspect <name>` films the fold and says, for example, `on the way (0.57 of the fold), "pauldron" passes 11.2u through "wing"`, and which way to bend the route. It also says when a part hangs clear of the mech. Shares are of the fold, the same clock as `when` and as the labels on the `mode` sheet. Try in this order: move the start of the later part's `when`, give one of them a `via` in the direction named, make the part smaller. After two tries by hand, script it: loop over a few `when` and `via` values with `validate` from `src/validate.ts` and keep the cleanest. Then:
+`bun run inspect <name>` films the fold and says, for example, `on the way (0.57 of the fold), "pauldron" passes 11.2u through "wing"`, and which `when` or `via` clears it, if one change can. It also says when a part hangs clear of the mech. Shares are of the fold, the same clock as `when` and as the labels on the `mode` sheet. Then:
 
 ```
-bun run shot <name> mode              robot, the change step by step, four views of the ship
+bun run shot <name> mode              robot, the change step by step from both sides, and the ship all round
 bun run shot <name> strip:from-ship   the way back
 ```
 

@@ -225,7 +225,7 @@ export default defineMech({
       ],
       mirror: true,
     },
-    { name: "belt", bone: "hips", shape: "box", color: "iron", size: [17, 5, 14], chamfer: 1.2, pos: [0, 1, 0] },
+    { name: "belt", bone: "hips", shape: "box", color: "iron", size: [17, 5.4, 14], chamfer: 1.2, pos: [0, 1.2, 0] },
     { name: "nut", bone: "hips", shape: "cyl", color: "brass", r: 5, h: 4.4, axis: "z", sides: 6, pos: [0, 0.5, 8.2] },
     { name: "nuthole", bone: "hips", shape: "cyl", color: "soot", r: 3.4, h: 1, axis: "z", sides: 20, pos: [0, 0.5, 10.2] },
     {

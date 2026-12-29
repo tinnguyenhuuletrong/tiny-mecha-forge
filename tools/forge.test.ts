@@ -6,6 +6,8 @@ import {
   type BufferAttribute,
   BoxGeometry,
   Euler,
+  LineCurve3,
+  TubeGeometry,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -15,9 +17,10 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
-import { cut, faces, free, glb, inlay, put } from "../src/forge.ts";
+import { aim, cut, faces, free, glb, inlay, put } from "../src/forge.ts";
 import { gameFiles, gameModel } from "../src/game.ts";
 import { bothOf, clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
 import { leaks } from "../src/leaks.ts";
@@ -467,4 +470,49 @@ test("clash advice works when it is followed", () => {
     }
   }
   expect(tried).toBeGreaterThan(0);
+});
+
+test("two bodies that share an edge are both turned to face out", () => {
+  const box = (x: number) => new BoxGeometry(4, 4, 4).translate(x, x, 0),
+    pair = mergeGeometries([box(0), box(4)]),
+    index = pair.index!.array as Uint16Array;
+  for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1]!, index[i]!]; // inside out
+  const m = free(pair)[0]!,
+    corner = (i: number) => new Vector3().fromArray(m.at as number[], m.tri[i]! * 3);
+  let volume = 0;
+  for (let i = 0; i < m.tri.length; i += 3) volume += corner(i).dot(corner(i + 1).cross(corner(i + 2))) / 6;
+  expect(volume).toBeCloseTo(128, 0);
+});
+test("the open ends of a pipe get a lid", () => {
+  const [pipe] = free(new TubeGeometry(new LineCurve3(new Vector3(0, 0, 0), new Vector3(0, 20, 0)), 4, 2, 10, false));
+  expect(leaks(pipe!.at, pipe!.tri).share).toBeLessThan(0.01);
+  expect(new Box3().setFromArray(pipe!.at as number[]).max.x).toBeLessThan(2.01); // a lid, not a thick wall
+});
+test("aim() points a part where it is told", () => {
+  const way = new Vector3(0, 1, 0).applyEuler(new Euler(...(aim([1, 1, 0], [0, 0, 1]).map((d) => (d * Math.PI) / 180) as [number, number, number])));
+  expect(way.distanceTo(new Vector3(1, 1, 0).normalize())).toBeLessThan(0.001);
+});
+test("two colours in one plane are told, and a shield that is cut in two", () => {
+  const m = structuredClone(mech("kestrel")) as Mech;
+  (m.parts as unknown[]).push(
+    { name: "one", bone: "chest", shape: "box", color: "cream", size: [8, 8, 8], pos: [0, 6, 14] },
+    { name: "two", bone: "chest", shape: "box", color: "teal", size: [4, 4, 8], pos: [0, 6, 14] },
+  );
+  m.slots = { "arm.L": "leaf-buckler" };
+  m.mounts = { "arm.L": { pos: [0, 8, -4] } };
+  const said = validate(m, { library: lib }).warnings;
+  expect(said.some((w) => /"one" and "two".*flicker/.test(w))).toBe(true);
+  const [, at] =
+    /"leaf-buckler" is inside.*Set mounts: \{ "arm.L": \{ pos: \[(.*?)\]/.exec(said.find((w) => w.startsWith("As it stands")) ?? "") ?? [];
+  m.mounts = { "arm.L": { pos: at!.split(",").map(Number) as unknown as Vec3 } };
+  expect(validate(m, { library: lib }).warnings.some((w) => w.startsWith("As it stands"))).toBe(false);
+});
+test("the advice about a fold works when it is followed", () => {
+  const m = structuredClone(mech("sastruga")),
+    head = m.modes!.ship!.bones!.head!;
+  delete (head as { via?: unknown }).via;
+  const line = validate(m, { library: lib }).warnings.find((w) => w.includes("tried"))!,
+    [, at] = /Give "head" via: \{ pos: \[(.*?)\] \}/.exec(line)!;
+  Object.assign(head, { via: { pos: at!.split(",").map(Number) } });
+  expect(validate(m, { library: lib }).warnings).toEqual([]);
 });

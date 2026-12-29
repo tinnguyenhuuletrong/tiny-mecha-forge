@@ -12,6 +12,9 @@ export const GROUND: Record<string, string> = {
   dynast: "#e9a25f",
   barcarole: "#e7d3b1",
   carillon: "#e3b25a",
+  colophon: "#e8b04a",
+  sastruga: "#7fb4d6",
+  "stoop-kestrel": "#ee9a6a",
   "harbour-guard": "#f08f73",
   "siege-kestrel": "#e9c46a",
 };

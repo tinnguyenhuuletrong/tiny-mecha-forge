@@ -107,7 +107,7 @@ export default defineMech({
   },
   omitFrame: ["neck"],
   slots: { "hand.R": "longtongue", "arm.L": "wingcase" },
-  mounts: { "arm.L": { rot: [0, -28, 0] } },
+  mounts: { "arm.L": { pos: [-3, -2, 9], rot: [0, -28, 0] } },
   parts: [
     // ---- head ----
     { name: "helmet", bone: "head", shape: "free", color: "shell", mesh: free(dome) },
@@ -360,7 +360,7 @@ export default defineMech({
     },
 
     // ---- waist ----
-    { name: "beltplate", bone: "hips", shape: "box", color: "gold", size: [13, 4, 14], chamfer: 1, pos: [0, 2, 0] },
+    { name: "beltplate", bone: "hips", shape: "box", color: "gold", size: [13.8, 4, 14], chamfer: 1, pos: [0, 2, 0] },
     { name: "codpiece", bone: "hips", shape: "box", color: "night", size: [8, 8, 13], taper: [1.3, 1], pos: [0, -2, 0.5] },
     {
       name: "tasset",

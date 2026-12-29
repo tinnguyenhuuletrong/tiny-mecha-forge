@@ -32,7 +32,7 @@ export function free<const C extends string = never>(source: Source<C>, { thick 
   for (const { geometry, color } of list) {
     if (!(geometry instanceof THREE.BufferGeometry))
       throw new Error("free() wants a three.js geometry, a Mesh or Group, or a list of { geometry, color }.");
-    const m = solidify(weld(geometry), thick),
+    const m = solidify(lidded(weld(geometry)), thick),
       out = by.get(color ?? "") ?? { ...(color && { color }), at: [], tri: [] },
       base = out.at.length / 3;
     out.at.push(...m.at.flatMap((p) => p.map((n) => Math.round(n * 1000) / 1000)));
@@ -140,7 +140,7 @@ function turnOut(m: Welded): Welded {
         fight = p > 0 === q > 0;
       next[a]!.push([b, fight]);
       next[b]!.push([a, fight]);
-    } else for (const f of fs) single.add(Math.abs(f) - 1);
+    } else if (fs.length % 2) for (const f of fs) single.add(Math.abs(f) - 1); // four faces on one edge are two bodies that touch, not a hole
   const flip = new Array<boolean | undefined>(m.tri.length);
   for (let s = 0; s < m.tri.length; s++) {
     if (flip[s] !== undefined) continue;
@@ -164,6 +164,46 @@ function turnOut(m: Welded): Welded {
     if (volume < 0) for (const f of lump) flip[f] = !flip[f];
   }
   return { at: m.at, tri: m.tri.map((t, i) => (flip[i] ? [t[0], t[2], t[1]] : t)) };
+}
+/** Puts a lid on small flat openings: the ends of a pipe that a program left open. A bowl or a cape has a big rim and stays as it is. */
+function lidded(m: Welded): Welded {
+  const next = new Map<number, number>(),
+    walked = new Set(m.tri.flatMap(([a, b, c]) => [`${a},${b}`, `${b},${c}`, `${c},${a}`]));
+  for (const e of walked) {
+    const [a, b] = e.split(",").map(Number) as [number, number];
+    if (!walked.has(`${b},${a}`)) {
+      if (next.has(b)) return m; // rims that touch: not a plain opening
+      next.set(b, a);
+    }
+  }
+  const lids: Welded["tri"] = [];
+  while (next.size) {
+    const rim: number[] = [];
+    for (let v: number | undefined = next.keys().next().value; v !== undefined && next.has(v);) {
+      rim.push(v);
+      const to: number = next.get(v)!;
+      next.delete(v);
+      v = to;
+    }
+    const p = rim.map((i) => v3(m.at[i] as unknown as Vec3)),
+      middle = p.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(p.length),
+      n = p
+        .reduce(
+          (s, q, i) =>
+            s.add(
+              q
+                .clone()
+                .sub(middle)
+                .cross(p[(i + 1) % p.length]!.clone().sub(middle)),
+            ),
+          new THREE.Vector3(),
+        )
+        .normalize(),
+      wide = Math.max(...p.map((q) => q.distanceTo(middle)));
+    if (rim.length < 3 || wide > 6 || p.some((q) => Math.abs(q.clone().sub(middle).dot(n)) > wide * 0.05)) return m;
+    for (let i = 1; i < rim.length - 1; i++) lids.push([rim[0]!, rim[i]!, rim[i + 1]!]);
+  }
+  return { at: m.at, tri: [...m.tri, ...lids] };
 }
 /** Gives an open sheet a back and a rim, so that it is a real plate from every side. */
 function solidify(m: Welded, thick: number): Welded {

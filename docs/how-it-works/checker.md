@@ -30,7 +30,10 @@ It builds the robot, plays **every move**, and measures.
 | Check                 | Says                                                          |
 | --------------------- | ------------------------------------------------------------- |
 | **Floats**            | which part, how far, and the nearest part it could touch      |
-| **Clashes in motion** | which move, which second, how deep, and which way to move it  |
+| **Clashes in motion** | which move, which second, how deep, and a change that ends it |
+| **As it stands**      | a shield that is cut in two by a shoulder, and a better strap |
+| **Seams**             | a part that touches its body with one corner only             |
+| **Flicker**           | two colours in exactly one plane                              |
 | **Proportions**       | the head is too small or too big for the style                |
 | **Size**              | the module does not fit its slot, or a smaller size is enough |
 | **Free shapes**       | outside the room of the bone, not closed, or too heavy        |
@@ -48,6 +51,9 @@ Why so kind? Because of [rule 5](harness.md#5-a-false-alarm-is-worse-than-a-miss
 
 - If the face is boring.
 - If the colours are ugly.
-- Two flat faces in exactly the same place. They flicker. Keep them 0.3u apart.
 
-For these: `bun run shot kestrel turn head motion`, and look.
+For these: `bun run shot kestrel`, and look.
+
+## Which robots it judges
+
+The designs in the repository, each with the gear its author gave it. In the hangar you can put any shoulder with any shield, and some mixes will cut each other. That is fine: nobody can make every mix good. But the look a design comes with must be right, so there the checker is strict.

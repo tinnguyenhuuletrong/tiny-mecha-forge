@@ -34,7 +34,7 @@ export default defineMech({
   },
   omitFrame: ["neck"],
   slots: { "hand.R": "bassoon", "arm.L": "soundboard" },
-  mounts: { crest: false, back: false },
+  mounts: { crest: false, back: false, "arm.L": { pos: [3, 0, 2] } },
   parts: [
     // ---- head: a cello's front, seen as a face
     {
@@ -464,9 +464,9 @@ export default defineMech({
       bone: "hips",
       shape: "box",
       color: "ebony",
-      size: [9, 9, 14],
+      size: [9, 9.6, 14],
       taper: [1.3, 1],
-      pos: [0, -1, 0.5],
+      pos: [0, -0.7, 0.5],
       inset: { color: "brass", margin: 2 },
     },
     {

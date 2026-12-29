@@ -3,7 +3,7 @@
 // REGIONS are the mech's own armour, cut into pieces that break off or swap with another mech's.
 // SLOTS are hardpoints where a module (gun, shield, rocket pod...) plugs in.
 
-import type { Bone, Mech, Mount, RegionName, Size, SlotName, SlotType, Vec3 } from "./types.ts";
+import type { Bone, Loadout, Mech, Mount, RegionName, Size, SlotName, SlotType, Vec3 } from "./types.ts";
 
 /** region -> the bones whose armour belongs to it. Hardpoints in `carries` fall with it. */
 type Region = { bones: Bone[]; carries: SlotName[]; hp: number };
@@ -321,4 +321,8 @@ export function spread<K extends string, V>(map: Partial<Record<string, V>> | un
   for (const [k, v] of all) if (has(k)) out[k] = v;
   return out;
 }
-export const mountOf = (mech: Pick<Mech, "mounts">, slot: SlotName): Mount | undefined => spread<SlotName, Mount>(mech.mounts, SLOTS)[slot];
+/** How a hardpoint sits: what the mech says, then what the refit changes about it. */
+export function mountOf(mech: Pick<Mech, "mounts">, slot: SlotName, refit?: Loadout["mounts"]): Mount | undefined {
+  const [own, more] = [mech.mounts, refit].map((m) => spread<SlotName, Mount>(m, SLOTS)[slot]);
+  return own && more ? { ...own, ...more } : (more ?? own);
+}

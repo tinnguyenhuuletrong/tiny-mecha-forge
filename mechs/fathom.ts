@@ -220,7 +220,7 @@ export default defineMech({
       ],
     },
     { name: "toebrass", bone: "foot.L", shape: "ball", color: "brass", size: [15, 9, 13], cut: 0.4, pos: [0.6, -5.4, 8.6] },
-    { name: "packplate", bone: "back", shape: "box", color: "rubber", size: [22, 15, 6], pos: [0, -2.5, -2.6] },
+    { name: "packplate", bone: "back", shape: "box", color: "rubber", size: [22, 15.6, 6], pos: [0, -2.2, -2.6] },
     {
       name: "tank",
       bone: "back",

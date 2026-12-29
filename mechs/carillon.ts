@@ -16,6 +16,7 @@ export default defineMech({
   },
   omitFrame: ["neck"],
   slots: { "hand.R": "organ-pipe", "arm.L": "gong-shield" },
+  mounts: { "arm.L": { pos: [0, -2, 6] } },
   parts: [
     {
       name: "bellhead",

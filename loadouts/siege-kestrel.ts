@@ -7,4 +7,5 @@ export default defineLoadout({
   base: "kestrel",
   regions: { pauldron: "rampart", leg: "rampart", pack: "none" },
   slots: { "hand.R": "gatling", "arm.L": "leaf-buckler", back: "booster", hip: "micro-missiles" },
+  mounts: { "arm.L": { pos: [3, -2, 4] } },
 });

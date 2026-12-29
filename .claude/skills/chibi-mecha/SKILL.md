@@ -51,5 +51,6 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 
 - `inspect` is clean, or you can say why what is left is harmless.
 - You looked at the sheet and at `motion` (and `mode` if it transforms) after your last change, and you cannot name one thing you would still fix.
+- `bun run docs` was run: it adds the design to the gallery, and `bun run verify` is red without it.
 - Name, silhouette and emblem are its own.
 - Tell the user what it is, what you kept and changed from their reference, and what you are still not happy with. Show the picture. If the docs or a message misled you, say where: the harness gets better that way.
