@@ -1,0 +1,33 @@
+// The hobby-shelf look: soft key light, cool rim, painted backdrop, dark panel lines.
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+
+export function makeStage(canvas, { ground = "#34506b", preserve = false } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: preserve });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(ground);
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5;
+  const key = new THREE.DirectionalLight("#fff3e2", 2.6); key.position.set(2.6, 5, 4); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -2.6, right: 2.6, top: 3, bottom: -2, near: 0.5, far: 14 }); key.shadow.normalBias = 0.012; key.shadow.radius = 4;
+  const rim = new THREE.DirectionalLight("#a9d4ff", 1.8); rim.position.set(-4, 3, -4);
+  const fill = new THREE.HemisphereLight("#dfeaff", "#54463c", 0.55);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(80, 48).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.38 })); floor.receiveShadow = true;
+  scene.add(key, rim, fill, floor);
+  const setGround = (c) => { scene.background.set(c); };
+  return { renderer, scene, floor, key, setGround };
+}
+
+/** Panel lines along every hard edge, riding on the bones. */
+export function inkLines(mech, color = "#14161c") {
+  const pos = mech.mesh.geometry.attributes.position, skin = mech.mesh.geometry.attributes.skinIndex, by = new Map();
+  for (let i = 0; i < pos.count; i += 3) { const b = skin.getX(i); if (!by.has(b)) by.set(b, []); for (let k = 0; k < 3; k++) by.get(b).push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)); }
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 }), lines = [];
+  for (const [b, list] of by) {
+    const bone = mech.skeleton.bones[b], g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
+    g.applyMatrix4(mech.skeleton.boneInverses[b]);
+    const l = new THREE.LineSegments(new THREE.EdgesGeometry(g, 34), material); l.name = "ink"; bone.add(l); lines.push(l);
+  }
+  for (const m of mech.mesh.material) { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; }
+  return lines;
+}

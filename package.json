@@ -1,0 +1,20 @@
+{
+  "name": "chibi-mecha-forge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A modelling harness that lets an LLM design super-deformed mecha as JSON blueprints on one shared, pre-animated skeleton.",
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "check": "node tools/check.mjs",
+    "shot": "node tools/shot.mjs",
+    "export": "node tools/export.mjs",
+    "new": "node tools/new.mjs",
+    "build": "node tools/dev.mjs --build",
+    "test": "node --test tools/forge.test.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.0",
+    "three": "^0.180.0"
+  }
+}
