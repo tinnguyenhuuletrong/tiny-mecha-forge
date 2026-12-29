@@ -34,7 +34,7 @@ bun run shot <name> motion                  every clip at its key moment
 bun fmt && bun run export <name>            out/<name>/<name>.glb
 ```
 
-Two judges, two jobs: `bun check` reads the text, `inspect` measures the built thing. Neither can see whether it looks good. You can: open the pictures.
+Two judges, two jobs: `bun check` reads the text, `inspect` measures the built thing. Neither can see whether it looks good. You can: open the pictures. **Clean is the start, not the end**: a plain lump passes every test. `inspect` adds `look` lines when a mech has far fewer parts than the finished ones; answer them with a picture, not with filler.
 
 Work from large to small, one pass each, and look after every pass:
 
@@ -45,9 +45,11 @@ Work from large to small, one pass each, and look after every pass:
 5. **Detail.** Insets, bolts, vents, straps, in clusters at the chest, shoulders and weapon. Leave the big plates calm.
 6. **Motion.** Clear the clash warnings, then look at `motion` and at `strip:slash` or `strip:shoot`.
 
-Three to six rounds is normal. Do not stop at the first picture that builds.
+After pass 5 open your `head` picture next to `bun run shot kestrel head`. Is there a dark recess with the eyes inside it, a brow over it, a jaw under it? If the face is bumps on a ball, go back to pass 3.
 
-Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `strip:<clip>` (eight frames of one clip). Modules take `turn` and `clay`, and their pictures go to `out/modules/<name>/`.
+Three to six rounds is normal, and at least two of them should change the mech itself after seeing it, not only its modules. Do not stop at the first picture that builds.
+
+Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `strip:<clip>` (eight frames of one clip). Modules take `turn` and `clay`, `on:<mech>` paints them in its colours; `motion without:arm.L` shows a two-handed weapon in both hands on a mech that carries a shield, and their pictures go to `out/modules/<name>/`.
 
 ## What makes it look right
 

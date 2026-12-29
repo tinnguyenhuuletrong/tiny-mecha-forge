@@ -3,17 +3,21 @@
 //   silhouette      black on white                head   the head from four sides
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
+//   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
-// A module name works too and gives its own turn sheet.
+// A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { createRequire } from "node:module";
 import { validate, validateModule } from "../src/validate.ts";
 import { stowShare } from "../src/modes.ts";
 import type { Shot, Sheet } from "../viewer/studio.ts";
 import { ROOT, find, library } from "./lib.ts";
 
-const [name, ...want] = process.argv.slice(2);
+const [name, ...rest] = process.argv.slice(2),
+  on = rest.find((w) => w.startsWith("on:"))?.slice(3),
+  without = rest.filter((w) => w.startsWith("without:")).map((w) => w.slice(8)),
+  want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
-  console.error("Usage: bun run shot <name> [turn|clay|silhouette|head|motion|sockets|break|mode|strip:<clip> ...]");
+  console.error("Usage: bun run shot <name> [turn|clay|silhouette|head|motion|sockets|break|mode|strip:<clip> ...] [on:<mech>] [without:<slot>]");
   process.exit(1);
 }
 const lib = await library(),
@@ -23,7 +27,15 @@ if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
 }
+if (f.kind !== "module" && without.length)
+  f.loadout = { ...f.loadout, slots: { ...f.loadout.slots, ...Object.fromEntries(without.map((k) => [k, "none"])) } };
 const id = f.kind === "module" ? `modules/${f.module.name}` : (f.loadout.name ?? f.mech.name);
+
+const wearer = on ? lib.mechs[on] : undefined;
+if (on && !wearer) {
+  console.error(`on:${on}: there is no such mech.`);
+  process.exit(1);
+}
 
 const require = createRequire(import.meta.url),
   globalRoot = () => Bun.spawnSync(["npm", "root", "-g"]).stdout.toString().trim();
@@ -104,7 +116,22 @@ try {
               [],
               ["head"],
               ["head", "pauldron.L", "sleeve.L", "arm.L"],
-              ["head", "chest", "pauldron.L", "pauldron.R", "sleeve.L", "sleeve.R", "waist", "leg.L", "leg.R", "pack", "hand.R"],
+              [
+                "head",
+                "chest",
+                "pauldron.L",
+                "pauldron.R",
+                "sleeve.L",
+                "sleeve.R",
+                "waist",
+                "leg.L",
+                "leg.R",
+                "pack",
+                "hand.R",
+                "hand.L",
+                "arm.L",
+                "arm.R",
+              ],
             ].map((broken): Shot => ({
               view: "hero",
               pose: "ready",
@@ -150,7 +177,7 @@ try {
       { cols: 4, cell: 420 },
     ];
     const { W, H } = await page.evaluate(([b, s, o]) => window.sheet(b, s, o), [
-      f.kind === "module" ? { module: f.module, library: lib } : { mech: f.mech, loadout: f.loadout, library: lib },
+      f.kind === "module" ? { module: f.module, mech: wearer, library: lib } : { mech: f.mech, loadout: f.loadout, library: lib },
       shots,
       opt,
     ] as Parameters<typeof window.sheet>);

@@ -12,7 +12,7 @@
 //   wings, shield  0..1  wings spread / shield turned square to the front
 // Shoulders and skirt armour follow the limbs by themselves (see solve).
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
-import { BONES, BONE, SOLE } from "./skeleton.ts";
+import { BONES, BONE, HOLDS, SOLE } from "./skeleton.ts";
 import type { Bone, Vec3 } from "./types.ts";
 
 const DEG = Math.PI / 180;
@@ -623,7 +623,7 @@ export function solve(pose: Pose) {
     q[`wing.${S}`] = turnQ(Z, s * pose.wings * 26).multiply(turnQ(Y, -s * pose.wings * 12));
     if (pose.shield) {
       const world = q.hips.clone().multiply(q.chest).multiply(q[`upperArm.${S}`]).multiply(q[`foreArm.${S}`]);
-      q[`shield.${S}`] = Q().slerp(world.invert().multiply(turnQ(Y, -s * 90)), pose.shield);
+      q[`shield.${S}`] = Q().slerp(world.invert().multiply(turnQ(Y, -HOLDS.shield[S][1])), pose.shield);
     }
 
     // Leg: put the sole where the pose says, then solve hip and knee.

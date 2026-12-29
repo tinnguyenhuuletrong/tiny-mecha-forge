@@ -47,7 +47,6 @@ Ships usually lead with the shield or the backpack, hide the head behind it, and
 
 Say so instead of faking it:
 
-- Two hands on one weapon. The left hand does not follow the grip.
 - Four legs, wheels instead of legs, tank tracks. The skeleton is a biped; tracks can only be armour on the legs.
 - Several mechs combining into one.
 - Forms other than the lying ship need `base: "none"` and every bone placed by hand.

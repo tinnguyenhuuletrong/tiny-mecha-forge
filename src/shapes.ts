@@ -13,7 +13,7 @@ type Insettable = (Of<"box"> | Of<"plate">) & { inset: Inset };
 const DEG = Math.PI / 180;
 
 // key -> [kind, required?]. Kinds are checked by validate.js.
-export type Kind = "num" | "vec2" | "vec3" | "axis" | "outline" | "path" | "rings" | "inset";
+export type Kind = "num" | "bool" | "vec2" | "vec3" | "axis" | "outline" | "path" | "rings" | "inset";
 export const SHAPES: Record<Shape["shape"], Record<string, [Kind, 1?]>> = {
   box: { size: ["vec3", 1], chamfer: ["num"], taper: ["vec2"], shear: ["vec2"], inset: ["inset"] },
   plate: { outline: ["outline", 1], depth: ["num", 1], bevel: ["num"], bend: ["num"], inset: ["inset"] },
@@ -22,7 +22,7 @@ export const SHAPES: Record<Shape["shape"], Record<string, [Kind, 1?]>> = {
   lathe: { profile: ["outline", 1], sides: ["num"], axis: ["axis"] },
   ball: { size: ["vec3", 1], cut: ["num"] },
   ring: { r: ["num", 1], thick: ["num", 1], axis: ["axis"], arc: ["num"] },
-  tube: { path: ["path", 1], r: ["num", 1], ribs: ["num"] },
+  tube: { path: ["path", 1], r: ["num", 1], ribs: ["num"], straight: ["bool"] },
 };
 
 /** Returns [{geometry, color}] because an inset adds a second colour. */
@@ -151,13 +151,16 @@ const MAKERS: { [S in Shape["shape"]]: (p: Of<S>) => Geo } = {
   },
 
   // path [[x,y,z]...] smoothed. ribs > 0 gives a segmented hose with that many ribs.
-  tube({ path, r, ribs = 0 }) {
-    const curve = new THREE.CatmullRomCurve3(
-      path.map((q) => new V3(...q)),
-      false,
-      "centripetal",
-    );
-    const segs = ribs ? ribs * 4 : path.length * 4;
+  tube({ path, r, ribs = 0, straight = false }) {
+    const pts = path.map((q) => new V3(...q));
+    // Straight runs: every corner is pinned from both sides, so the curve has no room to swing out.
+    const pin = straight
+        ? pts.flatMap((p, i) =>
+            [pts[i - 1], undefined, pts[i + 1]].flatMap((o, k) => (k === 1 ? [p] : o ? [p.clone().lerp(o, Math.min(0.3, r / p.distanceTo(o)))] : [])),
+          )
+        : pts,
+      curve = new THREE.CatmullRomCurve3(pin, false, "centripetal");
+    const segs = ribs ? ribs * 4 : pin.length * 4;
     const g = new THREE.TubeGeometry(curve, segs, r, 8, false);
     if (ribs) {
       const at = g.getAttribute("position"),

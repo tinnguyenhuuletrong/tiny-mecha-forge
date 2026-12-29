@@ -74,12 +74,12 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
         : null;
   stage.setGround(look === "silhouette" ? "#f2f2ee" : "#7d8b99");
   stage.floor.visible = !module && look !== "silhouette";
-  r.toneMapping = look === "silhouette" ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  r.toneMapping = look === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
   let object: THREE.Object3D,
     mech: BuiltMech | null = null,
     clips: ReturnType<typeof clipsOf> = {},
     holds: Holds = {};
-  if (module) object = buildModule(module);
+  if (module) object = buildModule(module, bp);
   else if (!bp) throw new Error("nothing to draw");
   else {
     const a = assemble(bp, loadout, library);

@@ -14,7 +14,7 @@ export type Bone =
   | "back"
   | `${"skirtF" | "skirtS" | "wing" | "shoulder" | "upperArm" | "foreArm" | "hand" | "grip" | "tip" | "shield" | "upperLeg" | "lowerLeg" | "foot" | "drone"}.${Side}`;
 
-export type Finish = "armor" | "matte" | "frame" | "metal" | "glow";
+export type Finish = "gloss" | "armor" | "matte" | "frame" | "metal" | "glow";
 export type Paint = string | { color: string; finish?: Finish };
 export type Palette = Readonly<Record<string, Paint>>;
 
@@ -61,7 +61,7 @@ export type Shape<C extends string = string> =
   | { shape: "lathe"; profile: readonly Vec2[]; sides?: number; axis?: Axis }
   | { shape: "ball"; size: Vec3; cut?: number }
   | { shape: "ring"; r: number; thick: number; axis?: Axis; arc?: number }
-  | { shape: "tube"; path: readonly Vec3[]; r: number; ribs?: number };
+  | { shape: "tube"; path: readonly Vec3[]; r: number; ribs?: number; straight?: boolean };
 
 /** A solid of a module: the slot decides the bone. */
 export type Solid<C extends string = string> = Common<C> &

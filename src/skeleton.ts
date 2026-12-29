@@ -65,8 +65,8 @@ export const HOLDS: Record<"gun" | "blade" | "shield", { at: Vec3; L: Vec3; R: V
   gun: { L: [90, 0, 0], R: [90, 0, 0], at: [0, 0, 0] },
   // Stands across the forearm: forward when the arm hangs, upright when the forearm is level.
   blade: { L: [0, 0, 0], R: [0, 0, 0], at: [0, 0, 0] },
-  // Strapped to the outside of the forearm, face outward.
-  shield: { L: [0, 90, 0], R: [0, -90, 0], at: [0, 0, 0] },
+  // Strapped to the outside of the forearm, face outward and somewhat forward, so that it shows from the front.
+  shield: { L: [0, 60, 0], R: [0, -60, 0], at: [0, 0, 0] },
 };
 
 /** Sole corners used to keep feet on the ground (relative to the foot joint). */

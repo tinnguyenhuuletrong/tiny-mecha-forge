@@ -47,7 +47,7 @@ export default defineModule({
   title: "${title}",
   concept: "One sentence: what everyday thing is it made from, and what does it do?",
   fits: ["${type}"],
-  size: "${size}",${type === "hand" ? '\n  hold: "gun", // or "blade"\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick' : ""}
+  size: "${size}",${type === "hand" ? `\n  hold: "${size === "L" ? "blade" : "gun"}", // "gun" or "blade"; a gun ends at z = 38 or it cuts the floor\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick` : ""}
   muzzles: [], // where shots leave, if it shoots
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
   parts: [

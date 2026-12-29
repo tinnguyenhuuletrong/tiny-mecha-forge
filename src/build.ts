@@ -72,6 +72,7 @@ type Loose = THREE.Mesh<THREE.BufferGeometry, THREE.Material[]>;
 const EMPTY: Library = { mechs: {}, modules: {} };
 
 export const FINISHES: Record<Finish, THREE.MeshPhysicalMaterialParameters & { glow?: number }> = {
+  gloss: { roughness: 0.16, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.08 },
   armor: { roughness: 0.36, metalness: 0.05, clearcoat: 0.5, clearcoatRoughness: 0.35 },
   matte: { roughness: 0.75, metalness: 0 },
   frame: { roughness: 0.55, metalness: 0.35 },
@@ -243,7 +244,7 @@ export function solidsOf(chunk: Chunk): Placed[] {
   return out;
 }
 
-/** Where a module's space sits on its bone. Hands and arms are fixed; the rest come to rest on the armour. */
+/** Where a module's space sits on its bone. A hand holds, an arm carries at a fixed strap; the rest come to rest on the armour. */
 export function seat({ slot, mount, module }: { slot: SlotName; mount?: Mount; module?: Module }, solids: Placed[] = []): THREE.Matrix4 {
   const { type, side, bone } = SLOTS[slot],
     t = SLOT_TYPES[type],
@@ -254,7 +255,8 @@ export function seat({ slot, mount, module }: { slot: SlotName; mount?: Mount; m
   }
   if (type === "arm") {
     const h = HOLDS.shield,
-      m = matrix(h.at, h.L);
+      own = mount || undefined,
+      m = matrix(h.at, h.L).multiply(matrix(own?.pos, own?.rot)); // moved and turned in the shield's own directions
     return right ? flipX().multiply(m) : m;
   }
   if (t.fixed) return right ? flipX() : new THREE.Matrix4();

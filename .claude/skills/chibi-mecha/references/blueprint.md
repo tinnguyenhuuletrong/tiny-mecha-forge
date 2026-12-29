@@ -20,9 +20,9 @@ export default defineMech({
 
 `bun check` rejects a wrong bone, slot, key or a colour that is not in the palette. A file may compute its values, but what it exports must be plain data (numbers, strings, lists).
 
-Finishes: `armor` (default, semi-gloss), `matte`, `frame`, `metal`, `glow`. The palette always has `frame`; redefine it to change the inner frame. The first three colours are what modules borrow as main, second and accent; `theme: { accent: "steel" }` names others.
+Light adds to a colour: lit faces come out paler than the hex, most of all on `gloss`, so pick a shade darker than you want to see. Finishes: `gloss` (wet lacquer, use it on the big plates of a show machine), `armor` (default, semi-gloss), `matte`, `frame`, `metal`, `glow`. The palette always has `frame`; redefine it to change the inner frame. The first three colours are what modules borrow as main, second and accent; `theme: { accent: "steel" }` names others.
 
-Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `symmetric(halfOutline)`, `polygon(n, r, inner?)` for gears and stars, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
+Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
 
 `omitFrame` drops parts of the inner frame: `pelvis waist core neck skull skulljaw skulleye backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`.
 
@@ -68,16 +68,16 @@ World position of each joint, and the armour that usually sits there (size w × 
 
 All are centred on `pos` unless said otherwise.
 
-| Shape   | Keys                                                                                                | Use for                                                                                         |
-| ------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `box`   | `size` [w,h,d], `chamfer`, `taper` [x,z] scale of the TOP face, `shear` [x,z] slide of the top face | Most armour. `taper` [0.8, 0.7] makes a boot, [1.1, 1] a chest                                  |
-| `loft`  | `rings` [{y, w, d, x?, z?, corner?}] bottom to top, `corner` 0-0.5                                  | Helmets, chests, shins, beaks: anything whose section changes. y is from the joint, not centred |
-| `plate` | `outline` [[x,y]...] seen from the front, `depth`, `bevel`, `bend` degrees wrapped round the body   | Skirts, fins, feathers, shields, blades, emblems                                                |
-| `cyl`   | `r` bottom, `r2` top, `h`, `axis` x/y/z, `sides`, `bevel`                                           | Barrels, joints, towers, cones. `sides` 6-8 gives nuts and roofs                                |
-| `lathe` | `profile` [[radius, along]...] from low to high, `axis`, `sides`                                    | Nozzles, tanks, bells                                                                           |
-| `ball`  | `size` [w,h,d], `cut` 0-1 taken off the bottom                                                      | Domes, lamps, eyes. 0.5 is a dome                                                               |
-| `ring`  | `r`, `thick`, `axis` it faces, `arc` degrees                                                        | Rims, handles, bands                                                                            |
-| `tube`  | `path` [[x,y,z]...], `r`, `ribs`                                                                    | Hoses, cables, antennae                                                                         |
+| Shape   | Keys                                                                                                             | Use for                                                                                         |
+| ------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `box`   | `size` [w,h,d], `chamfer`, `taper` [x,z] scale of the TOP face, `shear` [x,z] slide of the top face              | Most armour. `taper` [0.8, 0.7] makes a boot, [1.1, 1] a chest                                  |
+| `loft`  | `rings` [{y, w, d, x?, z?, corner?}] bottom to top, `corner` 0-0.5                                               | Helmets, chests, shins, beaks: anything whose section changes. y is from the joint, not centred |
+| `plate` | `outline` [[x,y]...] seen from the front, `depth`, `bevel`, `bend` degrees wrapped round the body                | Skirts, fins, feathers, shields, blades, emblems                                                |
+| `cyl`   | `r` bottom, `r2` top, `h`, `axis` x/y/z, `sides`, `bevel`                                                        | Barrels, joints, towers, cones. `sides` 6-8 gives nuts and roofs                                |
+| `lathe` | `profile` [[radius, along]...] from low to high, `axis`, `sides`                                                 | Nozzles, tanks, bells                                                                           |
+| `ball`  | `size` [w,h,d], `cut` 0-1 taken off the bottom                                                                   | Domes, lamps, eyes. 0.5 is a dome                                                               |
+| `ring`  | `r`, `thick`, `axis` it faces, `arc` degrees                                                                     | Rims, handles, bands                                                                            |
+| `tube`  | `path` [[x,y,z]...], `r`, `ribs`; a smooth curve through the points, `straight: true` for taut runs with corners | Hoses, cables, antennae                                                                         |
 
 Outlines must not cross themselves. Either direction round is fine.
 
@@ -134,6 +134,7 @@ export default defineModule({
 
 - `@main`, `@second`, `@accent` take the mech's own colours, so an add-on looks as if it belongs. Keep one or two colours of its own.
 - Parts take no `bone`. `mirror` works; there is no `.L`.
+- "Held" means a chain of touching solids back to the plug (on a mech: back to the bone's frame). A cap on a loose pipe floats as long as the pipe does.
 - Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
 - `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38, because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
 - `tuck: true` on the blade or barrel lets it slide in when a transforming mech stows the weapon. See [transform.md](transform.md).
@@ -159,7 +160,7 @@ second: { at: [0, 0, 16] }, // where the other fist closes, 7 to 20u from the gr
 - `gatling`, `kettle-bazooka`, `tide-scythe` and `furrow` are examples of each.
 - In a game, play the plain clips (`out/clips.glb`) once the weapon is knocked away. `bun run export --clips <weapon>` writes the two-handed set, which fits every mech.
 
-`mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly.
+`mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly. On `arm` they work in the shield's own directions: at rest a shield faces outward and a little forward, and its back shows from the other side, so finish both; `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front. In `guard` it faces front. A `hand` cannot be moved.
 
 ## Loadouts
 

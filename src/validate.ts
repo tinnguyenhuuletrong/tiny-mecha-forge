@@ -32,6 +32,8 @@ interface Posed {
 export interface Result {
   errors: string[];
   warnings: string[];
+  /** Not faults: things worth another look. */
+  hints?: string[];
   report: Record<string, unknown> | null;
 }
 // The files were typed, but an LLM may hand us anything, so shapes of values are checked again here.
@@ -41,6 +43,7 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 const vec = (n: number) => (v: unknown) => Array.isArray(v) && v.length === n && v.every(isNum);
 const KIND: Record<Kind, [(v: Any) => boolean, string]> = {
   num: [isNum, "a number"],
+  bool: [(v) => typeof v === "boolean", "true or false"],
   vec3: [vec(3), "[x, y, z]"],
   vec2: [vec(2), "[x, z]"],
   axis: [(v) => ["x", "y", "z"].includes(v), '"x", "y" or "z"'],
@@ -164,6 +167,8 @@ function fitSchema(bp: Mech, loadout: Partial<Loadout>, library: Library, err: S
     const under = regionUnder(slot),
       lender = under && spread<RegionName, string>(loadout.regions, REGIONS)[under],
       mount = mountOf((lender && library.mechs[lender]) || bp, slot);
+    if (mount && type === "hand" && (mount.pos || mount.rot))
+      err(`mounts.${slot}: a fist cannot be moved or turned. Turn the parts of "${name}" instead.`);
     if (mount === false) err(`slots.${slot}: ${lender && lender !== "none" ? lender : bp.name} has no mount there.`);
     else if (mount?.max && SIZES.indexOf(m.size) > SIZES.indexOf(mount.max))
       err(`slots.${slot}: "${name}" is size ${m.size}; this mount takes up to ${mount.max}.`);
@@ -185,7 +190,7 @@ function pointsOf(solid: Placed) {
   return { pts: dedupe(pts), area, triangles };
 }
 /** Solids that no chain of touching boxes ties to `seeds`: [{solid, gap}]. */
-function floating<T extends Placed>(solids: T[], seeds: T[], box: (s: T) => Box): { solid: T; gap: number }[] {
+function floating<T extends Placed>(solids: T[], seeds: T[], box: (s: T) => Box): { solid: T; gap: number; from: string }[] {
   const seen = new Set(seeds);
   for (let grew = true; grew;) {
     grew = false;
@@ -195,7 +200,57 @@ function floating<T extends Placed>(solids: T[], seeds: T[], box: (s: T) => Box)
         grew = true;
       }
   }
-  return solids.filter((s) => !seen.has(s)).map((s) => ({ solid: s, gap: Math.min(...[...seen].map((o) => gapOf(box(o), box(s)))) }));
+  return solids
+    .filter((s) => !seen.has(s))
+    .map((s) => {
+      const [gap, o] = [...seen].map((x): [number, T] => [gapOf(box(x), box(s)), x]).sort((a, b) => a[0] - b[0])[0]!;
+      return { solid: s, gap, from: o.id };
+    });
+}
+/**
+ * How much of a solid can be seen, 0 to 1: points spread over its faces, minus those inside another solid.
+ * A dark visor sunk a little too deep into a helmet passes every other test and shows nothing.
+ */
+function shown(s: Placed, others: { tris: Float32Array | number[]; box: Box }[]): number {
+  const pts: [V, number][] = [];
+  for (const { geometry } of solidGeometry(s)) {
+    const t = floats(geometry);
+    for (let i = 0; i < t.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((k) => new THREE.Vector3(t[i + k], t[i + k + 1], t[i + k + 2])) as [V, V, V],
+        size = areaOf([...t.slice(i, i + 9)]),
+        n = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(size) / 2)));
+      for (let u = 0; u < n; u++)
+        for (let v = 0; v < n - u; v++) {
+          const x = (u + 1 / 3) / n,
+            y = (v + 1 / 3) / n;
+          pts.push([
+            a
+              .clone()
+              .multiplyScalar(1 - x - y)
+              .addScaledVector(b, x)
+              .addScaledVector(c, y),
+            size / ((n * (n + 1)) / 2),
+          ]);
+        }
+    }
+  }
+  const way = new THREE.Vector3(0.31, 0.83, 0.46).normalize(), // any direction no face is likely to lie along
+    [a, b, c, at] = [0, 0, 0, 0].map(() => new THREE.Vector3()) as [V, V, V, V];
+  const inside = (p: V, o: { tris: Float32Array | number[]; box: Box }) => {
+    if (!o.box.containsPoint(p)) return false;
+    const ray = new THREE.Ray(p, way);
+    let hits = 0;
+    for (let i = 0; i < o.tris.length; i += 9)
+      if (ray.intersectTriangle(a.fromArray(o.tris, i), b.fromArray(o.tris, i + 3), c.fromArray(o.tris, i + 6), false, at)) hits++;
+    return hits % 2 === 1;
+  };
+  let all = 0,
+    open = 0;
+  for (const [p, w] of pts) {
+    all += w;
+    if (!others.some((o) => inside(p, o))) open += w;
+  }
+  return all ? open / all : 1;
 }
 
 /** Is there a bar to hold where the second fist closes, is it thin enough, and do both arms reach in every clip? */
@@ -283,7 +338,9 @@ export function validateModule(m: Module): Result {
     const over = out(m.size),
       fit = SIZES.find((s) => !out(s).length);
     if (over.length)
-      err(`Too big for a size ${m.size} ${f} slot: ${over.join("; ")}.${fit ? ` It would fit as size ${fit}.` : " It is too big for any size."}`);
+      err(
+        `Too big for a size ${m.size} ${f} slot: ${over.join("; ")}.${fit ? ` It would fit as size ${fit}.` : " L is the largest there is, so trim it by that much."}`,
+      );
     else if (fit !== m.size) warn(`On ${f} it would fit in size ${fit}. Use the room, or call it ${fit}.`);
   }
   const o = new THREE.Vector3(),
@@ -293,8 +350,15 @@ export function validateModule(m: Module): Result {
     warn(
       `Nothing is at the plug: the nearest solid, "${first.id}", is ${d.toFixed(1)}u from the origin. ${m.fits.includes("hand") ? "Put the grip there." : "Put a mounting foot there, from y = -1 up."}`,
     );
-  for (const { solid, gap } of floating(solids, [first], (s) => s.box))
-    if (!solid.mirrored) warn(`"${solid.id}" floats, ${gap.toFixed(1)}u from the nearest solid that is held.`);
+  for (const { solid, gap, from } of floating(solids, [first], (s) => s.box))
+    if (!solid.mirrored)
+      warn(
+        `"${solid.id}" floats ${gap.toFixed(1)}u from "${from}", the nearest solid that is held (held = a chain of touching solids back to the plug). Sink it 1u in.`,
+      );
+  if (m.hold === "gun" && hi[2]! > 39)
+    warn(
+      `The barrel ends at z = ${hi[2]!.toFixed(0)}. A gun in one hand points at the floor when the arm hangs and cuts it past z = 38; only blades may use the room beyond.`,
+    );
   if (m.second) checkSecond(m, m.second, solids, warn);
   for (const p of m.muzzles ?? [])
     if (all.distanceToPoint(new THREE.Vector3(...p)) > 4)
@@ -375,13 +439,13 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         if (d > 7) warn(`"${first.id}" starts ${d.toFixed(1)}u from its joint (${bone}), so it will look detached.`);
       }
     }
-    for (const { solid, gap } of floating(
+    for (const { solid, gap, from } of floating(
       here.filter((s) => !s.gear),
       [...seen],
       (s) => s.rest,
     ))
       if (!solid.mirrored)
-        warn(`"${solid.id}" on ${bone} floats: ${gap.toFixed(1)}u from the nearest solid that is held. Move it in or add a mount.`);
+        warn(`"${solid.id}" on ${bone} floats ${gap.toFixed(1)}u from "${from}", the nearest solid that is held. Sink it 1u in, or add a mount.`);
   }
 
   for (const s of own) {
@@ -406,18 +470,55 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   const clashes = motion ? clashIn(solids, assembly.holds) : [];
   for (const c of clashes.slice(0, 8))
     warn(
-      `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a}" cuts ${c.depth.toFixed(1)}u into "${c.b}".${c.way ? ` Moving it ${c.way} on its bone, or trimming that side, clears it.` : ""}`,
+      `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a}" cuts ${c.depth.toFixed(1)}u into "${c.b}".${c.way ? ` Up to ${LIMITS.clip}u is let pass, so ${(c.depth - LIMITS.clip + 0.1).toFixed(1)}u is enough: move "${c.a}" ${c.way} on its bone, or trim that side of it.` : ""}`,
     );
   if (clashes.length > 8) warn(`...and ${clashes.length - 8} more pairs clash in motion.`);
 
   const modes: Record<string, unknown> = {};
   for (const [name, mode] of Object.entries(bp.modes ?? {})) modes[name] = checkMode(name, mode, solids, warn, assembly.holds);
 
+  const hints: string[] = [];
+  if (!loadout.base) {
+    const groups = new Map<Bone, (Measured & { tris: number[]; box: Box })[]>();
+    for (const s of solids.filter((x) => !x.gear)) {
+      const g = groups.get(s.bone) ?? [];
+      g.push({ ...s, tris: solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)]), box: boxOf(s.pts) });
+      groups.set(s.bone, g);
+    }
+    for (const g of groups.values())
+      for (const s of g) {
+        if (s.frame || s.mirrored || s.part.note) continue; // a note says it is meant
+        const open = shown(
+          s,
+          g.filter((o) => o !== s),
+        );
+        if (open < 0.12)
+          warn(
+            `"${s.id}" is ${Math.round((1 - open) * 100)}% inside other solids, so it hardly shows. Move it 1-3u out of them or delete it; if it is meant, say why in its "note".`,
+          );
+      }
+    // What the finished mechs here have. A count is no proof of beauty, but a head of six solids has never had a face.
+    const FULL: [RegionName, number, string][] = [
+      ["head", 11, "brow, dark recess, eyes, cheeks, jaw and one odd feature"],
+      ["chest", 4, "collar, vents or an emblem over the core"],
+      ["pack", 4, "nozzles, tanks, a spine: a game shows the back most"],
+    ];
+    for (const [region, least, what] of FULL) {
+      const n = own.filter((s) => !s.gear && REGION_OF[s.bone] === region).length;
+      if (n < least)
+        hints.push(`The ${region} has ${n} solids; the finished mechs here have ${least} or more. Look at the picture: does it need ${what}?`);
+    }
+    const flat = own.filter((s) => !s.gear && !s.bone.endsWith(".R")).length;
+    if (flat < 45)
+      hints.push(`${flat} solids of armour (one side counted) reads as a sketch; the finished mechs here have 50 to 90. Go back to passes 3 and 5.`);
+  }
+
   const size = all.getSize(new THREE.Vector3()),
     bs = bodyBox.getSize(new THREE.Vector3());
   return {
     errors,
     warnings,
+    hints,
     report: {
       solids: own.length,
       triangles,

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { Euler, type Object3D, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { assemble, buildMech, buildModule } from "../src/build.ts";
+import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
 import { bothOf, clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
 import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
@@ -157,6 +157,24 @@ test("a bad second grip is explained", () => {
   expect(pole([0, 0, 40]).errors.join()).toMatch(/40.0u from the grip/);
   expect(pole([8, 0, 12]).warnings.join()).toMatch(/Nothing to hold/);
   expect(pole([0, 0, 16], 5).warnings.join()).toMatch(/thick/);
+});
+test("a buried part and a bare head are pointed out, a noted one is not", () => {
+  const see = (depth: number, note?: string) => {
+    const m = starter();
+    m.parts.push({ name: "coin", bone: "chest", shape: "ball", color: Object.keys(m.palette)[0], size: [3, 3, 3], pos: [0, 8, depth], note });
+    return validate(m, { motion: false }).warnings.join();
+  };
+  expect(see(0)).toMatch(/"coin" is \d+% inside/);
+  expect(see(0, "the pilot")).not.toMatch(/"coin" is/);
+  expect(validate(starter(), { motion: false }).hints?.join()).toMatch(/The head has/);
+  expect(validate(mech("kestrel"), { motion: false, library: lib }).hints).toEqual([]);
+});
+test("a shield can be turned on its strap, a fist cannot", () => {
+  const at = (rot: [number, number, number]) => seat({ slot: "arm.L", mount: { rot } });
+  expect(new Vector3(0, 0, 1).transformDirection(at([0, 0, 0])).x).toBeCloseTo(Math.sin(Math.PI / 3));
+  expect(new Vector3(0, 0, 1).transformDirection(at([0, -60, 0])).z).toBeCloseTo(1);
+  const bad = { ...mech("kestrel"), mounts: { "hand.R": { rot: [0, 40, 0] as const } } };
+  expect(validate(bad, { motion: false, library: lib }).errors.join()).toMatch(/fist cannot be/);
 });
 test("a part thrown clear of the mech on the way is reported, a hinged one is not", () => {
   const thrown = JSON.parse(JSON.stringify(mech("mantle")));

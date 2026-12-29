@@ -354,7 +354,7 @@ export default defineMech({
       rot: [0, 0, 10],
       mirror: true,
     },
-    { name: "hoodeye", bone: "back", shape: "ball", color: "lure", size: [3, 6, 4], pos: [17.4, 41, -18.5], mirror: true },
+    { name: "hoodeye", bone: "back", shape: "ball", color: "lure", size: [3, 6, 4], pos: [18.8, 41, -18.5], mirror: true },
     { name: "hoodstripe", bone: "back", shape: "box", color: "mint", size: [3, 32, 2], chamfer: 0.5, pos: [0, 28, -25], rot: [2, 0, 0] },
     {
       name: "wing",
