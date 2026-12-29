@@ -681,7 +681,6 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       headShare: +share.toFixed(2),
       bodySize: bs.toArray().map(Math.round),
       sizeWithGear: size.toArray().map(Math.round),
-      colorMix: Object.fromEntries(mixOf),
       ...handsOf(assembly),
       ...(bp.modes && { modes }),
     },

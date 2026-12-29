@@ -1,15 +1,18 @@
 // bun run shot <name> [sheet ...]     Pictures without a window, into out/<name>/.
 //   hero            one good picture, for a gallery
-//   turn (default)  front, left, back, hero       clay   the same without paint: judge the shapes
+//   review          the default for a mech: shape, face, back, small, and your round before, on one sheet
+//   turn            front, left, back, hero       clay   the same without paint: judge the shapes
 //   silhouette      black on white                head   the head from four sides
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
+//   close:<bone>    one place from near, such as close:back
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the two files for a game, loaded back, at each level of detail
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { validate, validateModule } from "../src/validate.ts";
 import { BONE } from "../src/skeleton.ts";
+import { SLOTS } from "../src/slots.ts";
 import type { Bone } from "../src/types.ts";
 import { stowShare } from "../src/modes.ts";
 import { assemble } from "../src/build.ts";
@@ -24,7 +27,7 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [turn|clay|silhouette|head|motion|sockets|break|mode|game|close:<bone>|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|game|close:<bone>|strip:<clip> ...] [on:<mech>] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -64,6 +67,11 @@ try {
     modes = Object.keys(f.mech?.modes ?? {});
   const four = (pose: Shot["pose"], focus?: Shot["focus"]): Shot[] =>
     (["front", "left", "back", "hero"] as const).map((view) => ({ view, pose, focus, label: view }));
+  const gear = Object.entries(SLOTS).map(([slot]) => slot),
+    before = `${ROOT}out/${id}/.before.jpg`,
+    last = (await Bun.file(before).exists())
+      ? `data:image/jpeg;base64,${Buffer.from(await Bun.file(before).arrayBuffer()).toString("base64")}`
+      : undefined;
   const key: Record<string, number> = { walk: 0.05, run: 0.05, jump: 0.6, hit: 0.08, shutdown: 1.6, victory: 1.1 };
   const sheets: Record<string, [Shot[], Sheet]> =
     f.kind === "module"
@@ -74,6 +82,19 @@ try {
         }
       : {
           hero: [[{ view: "hero", pose: "ready", label: "" }], { cols: 1, cell: 640 }],
+          review: [
+            [
+              { view: "front", pose: "ready", look: "silhouette", broken: gear, label: "shape, without gear" },
+              { view: "hero", pose: "ready", look: "silhouette", label: "shape, with gear" },
+              { view: "hero", pose: "ready", small: true, label: "small: does it still read?" },
+              { view: "front", pose: "rest", focus: "head", label: "face" },
+              { view: "hero", pose: "ready", label: "now" },
+              { view: "rear", pose: "ready", label: "from behind" },
+              { view: "left", pose: "ready", label: "left" },
+              ...(last ? [{ view: "hero", pose: "ready", picture: last, label: "your round before" } as const] : []),
+            ],
+            { cols: 4, cell: 480 },
+          ],
           turn: [four("ready"), { cols: 4, cell: 520 }],
           clay: [four("ready"), { cols: 4, cell: 520, look: "clay" }],
           silhouette: [four("ready"), { cols: 4, cell: 360, look: "silhouette" }],
@@ -135,7 +156,7 @@ try {
             ],
           }),
         };
-  for (const w of want.length ? want : ["turn"]) {
+  for (const w of want.length ? want : [f.kind === "module" ? "turn" : "review"]) {
     if (w === "game") {
       const styles: Style[] = f.kind === "module" ? ["one"] : ["one", "parts"],
         attack = f.mech?.attack ?? "slash",
@@ -184,6 +205,7 @@ try {
     const variant = [on && `on-${on}`, ...without.map((k) => `without-${k}`)].filter(Boolean).map((v) => `.${v}`), // so it does not replace the plain sheet
       file = `${ROOT}out/${id}/${w.replace(":", "-")}${variant.join("")}.png`;
     await Bun.write(file, await page.screenshot());
+    if (w === "review") await Bun.write(before, await page.screenshot({ type: "jpeg", clip: { x: 0, y: 512, width: 480, height: 448 } }));
     console.log(file);
   }
 } finally {

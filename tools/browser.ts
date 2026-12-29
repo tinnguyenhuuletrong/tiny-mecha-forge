@@ -10,7 +10,7 @@ export interface Page {
   addScriptTag(o: { content: string }): Promise<unknown>;
   evaluate<A, R>(fn: (a: A) => R, a: A): Promise<Awaited<R>>;
   setViewportSize(s: { width: number; height: number }): Promise<void>;
-  screenshot(): Promise<Uint8Array>;
+  screenshot(options?: { type?: "png" | "jpeg"; clip?: { x: number; y: number; width: number; height: number } }): Promise<Uint8Array>;
 }
 interface Browser {
   newPage(): Promise<Page>;

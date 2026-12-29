@@ -73,7 +73,7 @@ Open http://localhost:5173. Pick a robot, click its head to knock it off, swap i
 | `bun run new loadout <name> <mech>`          | A refit of a mech                                 |
 | `bun check`                                  | Types: wrong bone, slot, key or colour            |
 | `bun run inspect <name>`                     | The built thing: floats, clashes, too big, hidden |
-| `bun run shot <name> turn head motion`       | Pictures, in `out/<name>/`                        |
+| `bun run shot <name>`                        | One sheet to judge it by, in `out/<name>/`        |
 | `bun run export <name>`                      | GLB for Unity, Godot, Unreal, Blender, three.js   |
 | `bun run verify`                             | Everything. Run it before a commit                |
 

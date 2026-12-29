@@ -11,7 +11,7 @@ console.log(`
   CHECK                                       (in this order)
     bun check                                 types: wrong bone, slot, key or colour
     bun run inspect <name>                    the built thing: floats, clashes, too big, hidden
-    bun run shot <name> turn head motion      pictures in out/<name>/. Then LOOK at them
+    bun run shot <name>                       one sheet to judge it by, in out/<name>/review.png. Then LOOK at it
     bun run verify                            everything, for every design. Run it before a commit
 
   USE
@@ -24,7 +24,10 @@ console.log(`
     bun run site                              this project's website at http://localhost:3000
     bun run docs                              the gallery page and its pictures
     bun run film [name]                       the short films (needs ffmpeg)
+    bun run log <agent.jsonl>                 what an agent did: time, tokens, and which messages came back
 
+  sheets: review turn clay silhouette head motion mode break sockets game close:<bone> strip:<clip>
+          on:<mech> paints a module in a mech's colours; without:<slot> leaves a slot empty
   slots:  gun blade arm shoulder back hip shin crest drone
   shapes: box loft plate cyl lathe ball ring tube, and free: any mesh you make
 `);

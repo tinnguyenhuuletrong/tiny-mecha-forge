@@ -56,7 +56,7 @@ Do one pass, take a picture, then do the next one.
 ```
 
 ```bash
-bun run shot teapot silhouette turn
+bun run shot teapot
 ```
 
 **The black shape test:** can a friend say "teapot" when they see only the silhouette? If not, go back to pass 1. Small details will not save it.

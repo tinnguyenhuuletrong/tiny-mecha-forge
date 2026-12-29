@@ -14,75 +14,42 @@ You write TypeScript data; the harness builds, checks, photographs and exports i
 | a refit of what exists                    | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                 |
 | robot to ship                             | a `modes` entry in the mech                                                        | [docs/reference/transform.md](../../../docs/reference/transform.md) |
 
-Read [docs/reference/blueprint.md](../../../docs/reference/blueprint.md) before writing anything: bones, shapes, slots, sizes. Read [docs/reference/genre.md](../../../docs/reference/genre.md) when choosing what to make. `mechs/kestrel.ts` is the best first example, `modules/thermal.ts` for a gun, `mechs/mantle.ts` for a transformation (`lantern.ts` for one that keeps its head).
+Before you write, read [the blueprint](../../../docs/reference/blueprint.md): bones, shapes, free shapes, seams, slots, which way things face. When you choose what to make, read [the genre page](../../../docs/reference/genre.md). `mechs/kestrel.ts` is the short example, `mechs/barcarole.ts` the rich one with free shapes; `modules/thermal.ts` is a gun, `mechs/mantle.ts` a transformation.
 
-## Make it original
+## The idea
 
-Take the _grammar_ of the SD genre: big head, stubby limbs, layered plates, oversized weapon. Do not rebuild an existing franchise machine, even with other colours or another name. If the user shows a picture of one, ask what they like about it (proportions? layering? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name. If nobody can answer, choose yourself. Tell the user what you kept and what you changed.
+**Original.** Take the _grammar_ of the genre: big head, stubby limbs, layered plates, oversized weapon. Never rebuild a franchise machine, even with other colours or another name. If there is a reference picture, decide what is good about it (proportions? layers? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name.
 
-An original mech starts from something that is not a mech: Kestrel is a falcon, Rampart a castle, Fathom a diver, Caboose a locomotive, Mantle a manta ray, Lantern a lighthouse. Weapons too: a scythe that is a breaking wave, a bazooka that is a kettle. Write the idea in `concept`: what it is, its job, the shape it repeats. Every part answers to that sentence.
+**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Write in `concept` what it is, its job, and the one shape it repeats. Every part answers to that sentence, the weapon too.
 
 ## The loop
 
-```
-bun run new mech <name>
-(edit the file)
-bun check                                   wrong key, bone, slot or colour: the compiler says so
-bun run inspect <name>                      does it touch, balance, fit, and clear itself in motion?
-bun run shot <name> silhouette turn         then LOOK at out/<name>/*.png
-bun run shot <name> motion                  every clip at its key moment
-bun fmt && bun run export <name> --parts    out/<name>/<name>-parts.glb, ready for a game (--one: a single low-poly mesh)
+```text
+  write --> bun check --> bun run inspect --> bun run shot --> LOOK --+
+    ^        names          measures           one sheet              |
+    |                                                                 |
+    +----- write down the 3 worst things you see, fix those ----------+
 ```
 
-Two judges, two jobs: `bun check` reads the text, `inspect` measures the built thing. Neither can see whether it looks good. You can: open the pictures. **Clean is the start, not the end**: a plain lump passes every test. `inspect` adds `look` lines when a mech looks plain next to the finished ones. Do not answer them with small parts: rivets silence the line and change nothing. Answer with bigger, clearer shapes, and judge by the picture.
+`bun run shot <name>` puts shape, face, back, a small view and your round before on one sheet. `inspect` tells what comes next. `bun run help` lists the rest: other sheets, `close:<bone>`, one clip as a strip.
 
-Work from large to small, one pass each, and look after every pass:
+The tools measure; only you can see. **Clean means it can be judged, not that it is good.** A plain lump passes every check. When a check and the picture disagree, the picture wins: say why in the part's `note`. If your edit does not show on the sheet, it was too small.
 
-1. **Silhouette.** Head, shoulders, feet, backpack, weapon as 1-2 solids each. Someone should name the concept from the black shape alone.
-2. **Volumes.** Chest over core, collar over chest, skirts over hips. `loft` and `taper`, so nothing is a plain cube; `free` for the two or three forms that carry the idea.
-3. **Face.** More parts than anywhere else: brow, dark recess, eyes, cheeks, one odd feature. The recess is darker than the eyes.
-4. **Colour.** About 60% main, 25% second, 10% dark or metal, 5% accent and glow. `inspect <name>` prints `colorMix`. It counts whole surfaces, buried faces too, so trust the picture over the number.
-5. **Detail.** Insets, bolts, vents, straps, in clusters at the chest, shoulders and weapon. Leave the big plates calm.
-6. **Motion.** Clear the clash warnings, then look at `motion` and at `strip:slash` or `strip:shoot`.
+## Principles
 
-After pass 5 open your `head` picture next to `bun run shot kestrel head`. Is there a dark recess with the eyes inside it, a brow over it, a jaw under it? If the face is bumps on a ball, go back to pass 3.
+1. **Large to small.** Silhouette, then volumes, then face, then colour, then detail. Do not go on while the step before is weak. A stranger should name the concept from the black shape without gear.
+2. **Loud and quiet.** One or two dense places (usually the face, and the weapon or the chest), and large calm surfaces around them. Trim on every edge is the same as trim on none.
+3. **The face gets the most care.** A dark recess, eyes inside it that you can see from far, a brow over it, a jaw under it, one odd feature.
+4. **One colour owns the machine**, one supports it, and the accent is small and sits where the eye should land. Dark on dark is lost.
+5. **Free shapes for the forms people remember**: the head, the shoulders, the weapon, the shield. If you stack five boxes to fake one curve, it is one free shape. Plain shapes for the rest.
+6. **Everything is held.** A part sits in its body with its whole back, not on one corner: sink it, `weld` it, or cut it from the body's own skin with `inlay`.
+7. **Let the frame show** at elbows, knees and waist. That dark gap says "machine", and it is what people see when armour breaks off.
+8. **Finish the back.** A game shows the back of the head, the pack and the rear skirt most.
+9. **It moves.** Look at `motion` before you are done: what is fine at rest can cut, hide or look stiff in a run.
 
-**Two ways to make a form.** The eight plain shapes are quick: use them for most parts. For the forms people should remember (the head, the shoulders, the weapon, the shield) make your own mesh with `shape: "free"`: `skin` over sections you draw, `cut` an eye slit, `warp` a plate, or any three.js code, in any colours. It may be anything inside the bone's room. If you catch yourself stacking five boxes to fake one curve, that is a free shape. See "Free shapes" in the blueprint.
+## Done
 
-Three to six rounds is normal, and at least two of them should change the mech itself after seeing it, not only its modules. Do not stop at the first picture that builds.
-
-Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `game` (the exported files at each level of detail) `strip:<clip>` (eight frames of one clip). `close:<bone>` looks at one place from near, such as `close:back`.
-
-- A module alone: `bun run shot <module> turn on:<mech>`. Without `on:` it is painted in stand-in greys. The pictures go to `out/modules/<name>/`.
-- A two-handed weapon on a mech that also carries a shield: `bun run shot <mech> motion without:arm.L`.
-
-## What makes it look right
-
-- Head 28-45% of the height, horns and narrow crests not counted. Sunk, so the chin nearly touches the chest.
-- Feet 22-28u long and 14-18u wide. The sole is at foot-local y = -8 exactly.
-- Shins flare towards the foot, forearms towards the wrist; shoulders are wider than the hips.
-- Every solid is sunk 1u or more into another along its **whole** back, not at one corner. If the body curves away behind it, add `weld: "<that part>"`; for a panel on a curved free shape use `inlay()`.
-- Plates are 2u thick or more. Leave the default chamfer: the bright edge it catches is what looks like a model kit.
-- Let the dark inner frame show at elbows, knees and waist. That gap says "machine", and it is what people see when armour breaks off.
-- Look from behind. A game shows the backpack and rear skirt most.
-
-## Common faults
-
-| You see                                   | Do                                                                                                          |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Part on the wrong side, or no twin        | `.L` parts mirror to `.R` by themselves. `mirror: true` is a second copy across the middle of the SAME bone |
-| Something flickers, or an inset is hidden | Two faces share a plane, or a solid is in front. Move one by 0.3u or more                                   |
-| Plate faces sideways                      | Plates are drawn facing +Z. `rot: [0, 90, 0]` faces it to the mech's left, and outline +x then points BACK  |
-| Blade lies flat across the fist           | `rot: [0, -90, 0]` makes outline +x run to the tip and -y the cutting edge                                  |
-| Pointed `loft` stands upright             | Lofts climb +Y. `rot: [90, 0, 0]` lays it forward: loft y becomes +Z, loft z becomes DOWN                   |
-| Gun cuts the floor                        | It reaches more than about 38u ahead of the grip. Shorten it. Blades may go to 62u                          |
-| Head hits the backpack                    | Keep pack solids below back-local y = 10, or curve them round behind z = -10                                |
-| Module sits oddly on one mech             | Fix that mech's `mounts`, not the module                                                                    |
-
-## Changing the animations
-
-Shared clips live in `src/clips.ts` as poses that say what the mech does (`armR: { fwd: 84, bend: 3 }`); feet are solved onto the floor. A weapon in both hands is moved with `carry`, and the arms follow. A new clip is one more entry in `CLIPS` and then exists for every mech. Run `bun run verify` afterwards. **Never change `src/skeleton.ts` for one mech**: every clip and exported model depends on it.
-
-## Before saying it is done
-
-`bun run inspect <name>` is clean, or you can say why what is left is harmless. You have looked at `turn` (the back too), `motion`, and `mode` if it transforms. Name, silhouette and emblem are its own. Tell the user what it is, and show the picture.
+- `inspect` is clean, or you can say why what is left is harmless.
+- You looked at the sheet and at `motion` (and `mode` if it transforms) after your last change, and you cannot name one thing you would still fix.
+- Name, silhouette and emblem are its own.
+- Tell the user what it is, what you kept and changed from their reference, and what you are still not happy with. Show the picture. If the docs or a message misled you, say where: the harness gets better that way.

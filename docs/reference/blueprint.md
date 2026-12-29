@@ -87,6 +87,17 @@ All are centred on `pos` unless said otherwise.
 
 Outlines must not cross themselves. Either direction round is fine.
 
+## Which way things face
+
+| You want                                | Do                                                                                                                   |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| A twin on the other side of the body    | Nothing: `.L` parts mirror to `.R` by themselves. `mirror: true` is a second copy across the middle of the SAME bone |
+| A plate that faces sideways             | Plates are drawn facing +Z. `rot: [0, 90, 0]` faces it to the mech's left, and outline +x then points BACK           |
+| A blade along the fist                  | `rot: [0, -90, 0]` makes outline +x run to the tip and -y the cutting edge                                           |
+| A plate standing on edge along a shield | `rot: [90, 90, 0]`: outline +x runs up the shield, +y points out of its face, and the depth lies sideways            |
+| A `loft` lying forward                  | Lofts climb +Y. `rot: [90, 0, 0]`: loft y becomes +Z, loft z becomes DOWN                                            |
+| No flicker                              | Two faces in one plane fight. Move one by 0.3u or more                                                               |
+
 ## Free shapes: anything you can make
 
 When the eight do not say what you mean, make the mesh yourself. A free part is like a small GLB file of your own: any shape, any colours. The harness looks only at the outside:

@@ -3,6 +3,15 @@ import * as THREE from "three";
 import type { BuiltMech } from "./build.ts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+// The sun's own highlight on gloss paint is so strong that a flat plate turns pure white when it faces the right way, and
+// then nobody can judge its colour. So it gets a ceiling. The soft reflections of the room stay as they are.
+const LIGHTS = "lights_physical_pars_fragment",
+  CEILING = "vec3( 0.22 )";
+THREE.ShaderChunk[LIGHTS] = THREE.ShaderChunk[LIGHTS].replace(
+  /(clearcoatSpecularDirect|reflectedLight\.directSpecular) \+= (\w+ \* BRDF_GGX\w*\([^;]+\));/g,
+  `$1 += min( $2, ${CEILING} );`,
+);
+
 export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", preserve = false, clear = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: preserve, alpha: clear });
   renderer.toneMapping = THREE.NeutralToneMapping; // keeps a palette colour close to its hex; filmic curves turn red to orange

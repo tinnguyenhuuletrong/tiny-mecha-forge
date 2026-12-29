@@ -1,4 +1,4 @@
-// Runs inside headless Chromium for tools/shot.mjs. Same picture every time: fixed poses, no clock.
+// Runs inside headless Chromium for tools/shot.ts. Same picture every time: fixed poses, no clock.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
@@ -15,12 +15,19 @@ export interface Shot {
   focus?: Bone;
   broken?: string[];
   sockets?: boolean;
+  /** For this shot only; the sheet's look if left out. */
+  look?: Look;
+  /** From far away: does it still read when it is small? */
+  small?: boolean;
+  /** A finished picture to put here instead (a data URL). */
+  picture?: string;
   label: string;
 }
+type Look = "paint" | "clay" | "silhouette";
 export interface Sheet {
   cols: number;
   cell: number;
-  look?: "paint" | "clay" | "silhouette";
+  look?: Look;
 }
 export interface GameShot {
   data: string;
@@ -75,15 +82,8 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
   r.setPixelRatio(1);
   r.setSize(W, H, true);
   r.setScissorTest(true);
-  const flat =
-    look === "clay"
-      ? new THREE.MeshStandardMaterial({ color: "#c9c6bf", roughness: 0.8 })
-      : look === "silhouette"
-        ? new THREE.MeshBasicMaterial({ color: "#0b0d11" })
-        : null;
-  stage.setGround(look === "silhouette" ? "#f2f2ee" : "#7d8b99");
-  stage.floor.visible = !module && look !== "silhouette";
-  r.toneMapping = look === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+  const clay = new THREE.MeshStandardMaterial({ color: "#c9c6bf", roughness: 0.8 }),
+    black = new THREE.MeshBasicMaterial({ color: "#0b0d11" });
   let object: THREE.Object3D,
     mech: BuiltMech | null = null,
     clips: ReturnType<typeof clipsOf> = {},
@@ -93,15 +93,16 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
   else {
     const a = assemble(bp, loadout, library);
     mech = buildMech(a);
-    if (look === "silhouette") for (const p of Object.values(mech.pieces)) p.lines = [];
-    else inkLines(mech);
+    inkLines(mech);
     clips = clipsOf(bp, a.holds);
     holds = a.holds;
     object = mech.object;
   }
-  const meshes: THREE.Mesh[] = [];
+  const meshes: THREE.Mesh[] = [],
+    lines: THREE.Object3D[] = [];
   object.traverse((o) => {
     if (o instanceof THREE.Mesh) meshes.push(o);
+    if (o instanceof THREE.LineSegments) lines.push(o);
   });
   if (module)
     for (const o of meshes)
@@ -111,7 +112,15 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
           new THREE.LineBasicMaterial({ color: "#14161c", transparent: true, opacity: 0.55 }),
         ),
       );
-  if (flat) for (const o of meshes) o.material = Array.isArray(o.material) ? o.material.map(() => flat) : flat;
+  const paint = new Map(meshes.map((o) => [o, o.material]));
+  const dress = (as: Look) => {
+    const flat = as === "clay" ? clay : as === "silhouette" ? black : null;
+    for (const [o, own] of paint) o.material = flat ? (Array.isArray(own) ? own.map(() => flat) : flat) : own;
+    for (const l of lines) if (as === "silhouette") l.visible = false;
+    stage.setGround(as === "silhouette" ? "#f2f2ee" : "#7d8b99");
+    stage.floor.visible = !module && as !== "silhouette";
+    r.toneMapping = as === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+  };
   stage.scene.add(object);
   const sockets: [string, number, number][] = [];
   shots.forEach((s, i) => {
@@ -120,6 +129,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       for (const k of Object.keys(mech.pieces) as (keyof BuiltMech["pieces"])[])
         if (k !== "frame") (s.broken?.includes(k) ? mech.detach : mech.attach)(k);
     }
+    dress(s.look ?? look);
     const box = new THREE.Box3();
     if (mech)
       for (const p of Object.values(mech.pieces)) {
@@ -144,7 +154,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       const v = new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).sub(at);
       half = Math.max(half, Math.abs(v.dot(right)), Math.abs(v.dot(above)));
     }
-    const dist = (s.focus ? 0.575 : half * 1.08) / Math.tan((6 * Math.PI) / 180);
+    const dist = ((s.focus ? 0.575 : half * 1.08) * (s.small ? 4 : 1)) / Math.tan((6 * Math.PI) / 180);
     cam.position.copy(eye).multiplyScalar(dist).add(at);
     cam.near = dist * 0.3;
     cam.far = dist * 3;
@@ -165,9 +175,14 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       }
   });
   const names = document.querySelector<HTMLElement>("#names")!;
-  names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:${look === "silhouette" ? "#333" : "#fff"}`;
+  names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:#fff`;
   names.replaceChildren(
-    ...shots.map((s) => tag(s.label)),
+    ...shots.map((s) => {
+      const t = tag(s.label);
+      if ((s.look ?? look) === "silhouette") t.style.color = "#333";
+      if (s.picture) t.style.background = `url(${s.picture}) center/cover`;
+      return t;
+    }),
     ...sockets.map(([n, x, y]) =>
       Object.assign(tag(n!), {
         style: `position:absolute;left:${x - 4}px;top:${y - 9}px;font:600 12px sans-serif;background:#111c;border-left:8px solid #ffd23f;padding:1px 5px`,
