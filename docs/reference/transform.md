@@ -1,4 +1,7 @@
-# Transforming mechs
+---
+title: Transformations
+description: How to write a mode, the base form, the staging and the rules.
+---
 
 A mode is a second pose of the SAME bones. Nothing appears, vanishes or swaps. If the viewer cannot tell where a part went, the design is wrong, not the camera.
 

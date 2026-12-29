@@ -5,13 +5,17 @@
   "type": "module",
   "description": "A modelling harness that lets an LLM design super-deformed mecha in TypeScript on one shared, pre-animated skeleton.",
   "scripts": {
+    "help": "bun tools/help.ts",
     "dev": "bun tools/dev.ts",
     "new": "bun tools/new.ts",
     "inspect": "bun tools/inspect.ts",
     "shot": "bun tools/shot.ts",
     "export": "bun tools/export.ts",
     "build": "bun tools/dev.ts --build",
-    "verify": "bun check && bun fmt --check && bun test && bun run inspect"
+    "docs": "bun tools/docs.ts",
+    "film": "bun tools/film.ts",
+    "site": "cd website && bun install && bun run start",
+    "verify": "bun check && bun fmt --check && bun test && bun run inspect && bun run docs --check"
   },
   "dependencies": {
     "three": "0.180.0"
@@ -19,5 +23,7 @@
   "devDependencies": {
     "@types/bun": "^1.5.0",
     "@types/three": "0.180.0"
-  }
+  },
+  "license": "Apache-2.0",
+  "packageManager": "bun@1.4.5"
 }

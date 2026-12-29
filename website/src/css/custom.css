@@ -1,0 +1,174 @@
+/* Fonts come from npm, not from a font server. Infima variables: https://infima.dev */
+
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/geist-mono";
+
+/* The colours of the hangar (viewer/index.html): paper, ink, and the yellow wall. */
+:root {
+  --paper: #fffdf7;
+  --ink: #1a1c22;
+  --soft: #ece7da;
+  --quiet: #5c584d;
+  --wall: #f3c64e;
+
+  /* 5.4:1 on paper. */
+  --ifm-color-primary: #b0401a;
+  --ifm-color-primary-dark: #9e3a17;
+  --ifm-color-primary-darker: #963616;
+  --ifm-color-primary-darkest: #7b2d12;
+  --ifm-color-primary-light: #c2461d;
+  --ifm-color-primary-lighter: #ca491e;
+  --ifm-color-primary-lightest: #e05a2c;
+
+  --ifm-font-family-base: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --ifm-font-family-monospace: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ifm-line-height-base: 1.65;
+  --ifm-heading-font-weight: 700;
+  --ifm-font-color-base: var(--ink);
+  --ifm-heading-color: var(--ink);
+  --ifm-background-color: var(--paper);
+  --ifm-background-surface-color: var(--paper);
+  --ifm-color-emphasis-600: var(--quiet);
+  --ifm-navbar-background-color: var(--paper);
+  --ifm-footer-background-color: var(--paper);
+  --ifm-navbar-shadow: none;
+
+  --ifm-code-font-size: 88%;
+  --ifm-code-border-radius: 4px;
+  --ifm-code-background: var(--soft);
+  --ifm-global-radius: 6px;
+  --ifm-toc-border-color: var(--soft);
+  --ifm-hr-border-color: var(--soft);
+  --ifm-table-border-color: var(--soft);
+  --ifm-table-stripe-background: transparent;
+  --ifm-menu-color-background-active: var(--soft);
+  --ifm-menu-color-background-hover: var(--soft);
+}
+
+html[data-theme="dark"] {
+  --paper: #1d1f24;
+  --ink: #f4f0e6;
+  --soft: #30333c;
+  --quiet: #b5b0a3;
+
+  /* Infima sets these for its own dark theme, so they are said again here. */
+  --ifm-background-color: var(--paper);
+  --ifm-background-surface-color: var(--paper);
+  --ifm-navbar-background-color: var(--paper);
+  --ifm-footer-background-color: var(--paper);
+  --ifm-code-background: var(--soft);
+  --ifm-toc-border-color: var(--soft);
+  --ifm-hr-border-color: var(--soft);
+  --ifm-table-border-color: var(--soft);
+  --ifm-table-stripe-background: transparent;
+  --ifm-menu-color-background-active: var(--soft);
+  --ifm-menu-color-background-hover: var(--soft);
+
+  --ifm-color-primary: #ffb27d;
+  --ifm-color-primary-dark: #ff9b56;
+  --ifm-color-primary-darker: #ff9043;
+  --ifm-color-primary-darkest: #ff6d08;
+  --ifm-color-primary-light: #ffc9a4;
+  --ifm-color-primary-lighter: #ffd4b7;
+  --ifm-color-primary-lightest: #fff5ee;
+}
+
+/* The wide cut is the voice of the hangar's title. Only for names and titles. */
+h1,
+.navbar__title {
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.markdown h1:first-child {
+  --ifm-h1-font-size: 2.5rem;
+}
+
+.navbar {
+  border-bottom: 1px solid var(--soft);
+}
+
+.footer--light {
+  border-top: 1px solid var(--soft);
+}
+
+/* GitHub icon link in the navbar (masked so it takes the text colour in both themes). */
+.navbar-github {
+  display: flex;
+  align-items: center;
+}
+
+.navbar-github::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3'/%3E%3C/svg%3E")
+    no-repeat center / contain;
+}
+
+.markdown img {
+  display: block;
+  border-radius: 6px;
+}
+
+.theme-code-block {
+  font-size: 0.875rem;
+  border: 1px solid var(--soft);
+  box-shadow: none;
+}
+
+/* The highlighter writes its own colours into the tag. */
+.theme-code-block pre {
+  background: color-mix(in srgb, var(--soft) 45%, var(--paper)) !important;
+}
+
+/* Drawings made of letters: the lines must touch. */
+.language-text code {
+  line-height: 1.3;
+}
+.language-text .token-line {
+  color: var(--ink) !important;
+}
+
+/* The hangar is part of this site, so no "leaves the site" arrow. */
+.navbar__link[href$="play/index.html"] svg {
+  display: none;
+}
+
+.markdown code {
+  border: none;
+}
+
+.markdown table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  font-size: 0.925rem;
+}
+
+.markdown table th {
+  text-align: left;
+}
+
+/* A table without titles has an empty first row. */
+.markdown table thead:not(:has(th:not(:empty))) {
+  display: none;
+}
+
+.markdown table td {
+  vertical-align: top;
+}
+
+.markdown table td > img {
+  width: 9rem;
+  min-width: 7rem;
+}
+
+.alert {
+  --ifm-alert-border-width: 1px;
+  --ifm-alert-border-left-width: 1px;
+  box-shadow: none;
+}

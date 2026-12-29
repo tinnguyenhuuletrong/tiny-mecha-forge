@@ -1,4 +1,5 @@
 // bun run shot <name> [sheet ...]     Pictures without a window, into out/<name>/.
+//   hero            one good picture, for a gallery
 //   turn (default)  front, left, back, hero       clay   the same without paint: judge the shapes
 //   silhouette      black on white                head   the head from four sides
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
@@ -6,10 +7,10 @@
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
-import { createRequire } from "node:module";
 import { validate, validateModule } from "../src/validate.ts";
 import { stowShare } from "../src/modes.ts";
 import type { Shot, Sheet } from "../viewer/studio.ts";
+import { openPage } from "./browser.ts";
 import { ROOT, find, library } from "./lib.ts";
 
 const [name, ...rest] = process.argv.slice(2),
@@ -37,33 +38,6 @@ if (on && !wearer) {
   process.exit(1);
 }
 
-const require = createRequire(import.meta.url),
-  globalRoot = () => Bun.spawnSync(["npm", "root", "-g"]).stdout.toString().trim();
-interface Page {
-  on(e: "pageerror", fn: (e: Error) => void): void;
-  setContent(h: string): Promise<void>;
-  addScriptTag(o: { content: string }): Promise<unknown>;
-  evaluate<A, R>(fn: (a: A) => R, a: A): Promise<Awaited<R>>;
-  setViewportSize(s: { width: number; height: number }): Promise<void>;
-  screenshot(): Promise<Uint8Array>;
-}
-interface Browser {
-  newPage(): Promise<Page>;
-  close(): Promise<void>;
-}
-let playwright: { chromium: { launch(o: { args: string[] }): Promise<Browser> } };
-try {
-  playwright = require("playwright");
-} catch {
-  try {
-    playwright = require(`${globalRoot()}/playwright`);
-  } catch {
-    console.error("Pictures need Playwright: bun add -d playwright && bunx playwright install chromium");
-    process.exit(1);
-  }
-}
-const built = await Bun.build({ entrypoints: [`${ROOT}viewer/studio.ts`], minify: true, format: "iife", target: "browser" }),
-  js = await built.outputs[0]!.text();
 /** The change step by step, labelled on the clock that `when` and the checker use. */
 function changeSteps({ time, stowed }: { time: number; stowed?: number }): [number, string][] {
   const start = stowed ?? time * stowShare(false);
@@ -75,17 +49,8 @@ function changeSteps({ time, stowed }: { time: number; stowed?: number }): [numb
     ]),
   ];
 }
-const browser = await playwright.chromium.launch({
-  args: ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-});
+const { page, close } = await openPage("viewer/studio.ts");
 try {
-  const page = await browser.newPage();
-  page.on("pageerror", (e) => {
-    console.error("page:", e.message);
-    process.exitCode = 1;
-  });
-  await page.setContent(`<body style="margin:0;position:relative"><canvas style="display:block"></canvas><div id="names"></div></body>`);
-  await page.addScriptTag({ content: js });
   const clips = f.mech
       ? await page.evaluate(([b]) => window.clipsFor(b), [{ mech: f.mech, loadout: f.loadout, library: lib }] as Parameters<typeof window.clipsFor>)
       : ({} as ReturnType<typeof window.clipsFor>),
@@ -95,8 +60,13 @@ try {
   const key: Record<string, number> = { walk: 0.05, run: 0.05, jump: 0.6, hit: 0.08, shutdown: 1.6, victory: 1.1 };
   const sheets: Record<string, [Shot[], Sheet]> =
     f.kind === "module"
-      ? { turn: [four("rest"), { cols: 4, cell: 420 }], clay: [four("rest"), { cols: 4, cell: 420, look: "clay" }] }
+      ? {
+          hero: [[{ view: "hero", pose: "rest", label: "" }], { cols: 1, cell: 480 }],
+          turn: [four("rest"), { cols: 4, cell: 420 }],
+          clay: [four("rest"), { cols: 4, cell: 420, look: "clay" }],
+        }
       : {
+          hero: [[{ view: "hero", pose: "ready", label: "" }], { cols: 1, cell: 640 }],
           turn: [four("ready"), { cols: 4, cell: 520 }],
           clay: [four("ready"), { cols: 4, cell: 520, look: "clay" }],
           silhouette: [four("ready"), { cols: 4, cell: 360, look: "silhouette" }],
@@ -188,5 +158,5 @@ try {
     console.log(file);
   }
 } finally {
-  await browser.close();
+  await close();
 }

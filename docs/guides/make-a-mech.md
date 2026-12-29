@@ -1,0 +1,75 @@
+---
+title: Make a mech
+description: Six passes, from a black shape to a finished robot.
+---
+
+```bash
+bun run new mech teapot
+```
+
+You get `mechs/teapot.ts` with a plain block on every bone. It already walks. Now make it yours.
+
+## A part
+
+```ts
+{ name: "cap", bone: "head", shape: "box", size: [32, 28, 30], pos: [0, 15, 0], color: "main" }
+```
+
+"A box, on the head, 32 wide, 28 high, 30 deep, 15u above the neck joint."
+
+There are eight shapes:
+
+```text
+  box       loft       plate      cyl       lathe     ball     ring     tube
+  +---+     /---\      /\         |===|     )   (     .--.     (  )     ~~~~~
+  |   |    /     \    /  \        |===|      ) (      (  )      ()      ~~~~~
+  +---+    \-----/    \__/        |===|     (   )     '--'     (  )
+  armour    helmet    skirt, fin   barrel   nozzle     eye     rim      hose
+            chest     blade
+```
+
+All keys are in the [Blueprint](../reference/blueprint.md).
+
+## Work from big to small
+
+Do one pass, take a picture, then do the next one.
+
+```text
+  1 SILHOUETTE    2 VOLUMES     3 FACE        4 COLOUR      5 DETAIL      6 MOTION
+
+     ####          /---\         /---\         60% main      bolts         does it
+    ######         \___/         |o o|         25% second    vents         hit itself
+     ####         [_____]        \_=_/         10% dark      straps        when it runs?
+    ##  ##        /_| |_\                       5% glow
+```
+
+```bash
+bun run shot teapot silhouette turn
+```
+
+**The black shape test:** can a friend say "teapot" when they see only the silhouette? If not, go back to pass 1. Small details will not save it.
+
+## What makes it look right
+
+- The head is 28 to 45% of the height. The chin almost touches the chest.
+- Big feet. Shins get wider toward the foot.
+- The face has more parts than any other place: brow, dark hole, eyes, cheeks, jaw.
+- Let the dark frame show at elbows, knees and waist.
+- Look from **behind**. In a game you see the back most.
+
+## When the checker complains
+
+It tells you where to move the part:
+
+```text
+In "shutdown" at 1.37s, "jaw" cuts 5.5u into "bellbody".
+Up to 4u is let pass, so 1.6u is enough: move "jaw" toward +y on its bone.
+```
+
+Lines that start with `look` are not errors. They say "this looks plain". Do not answer with small rivets. Make a bigger, clearer shape.
+
+## Done?
+
+- `bun run inspect teapot` is clean.
+- You looked at `turn`, `head` and `motion`.
+- `bun run docs` added it to the [gallery](../reference/gallery.md).

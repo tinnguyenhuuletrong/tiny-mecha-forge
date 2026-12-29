@@ -1,0 +1,193 @@
+import Link from "@docusaurus/Link";
+import useBaseUrl from "@docusaurus/useBaseUrl";
+import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
+import Layout from "@theme/Layout";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import styles from "./index.module.css";
+
+/** One of the films in docs/assets, made by `bun run film`. Stands still for people who asked for less motion. */
+function Film({ name, label }: { name: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      ref.current?.pause();
+      if (ref.current) ref.current.controls = true;
+    }
+  }, []);
+  return (
+    <video
+      ref={ref}
+      className={styles.film}
+      src={useBaseUrl(`/${name}.mp4`)}
+      poster={useBaseUrl(`/${name}.jpg`)}
+      width={1280}
+      height={720}
+      autoPlay
+      muted
+      loop
+      playsInline
+      aria-label={label}
+    />
+  );
+}
+
+function Copy({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () =>
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  return (
+    <div className={styles.command}>
+      <code>{text}</code>
+      <button type="button" onClick={copy}>
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
+function Feature(p: { title: string; to: string; link: string; film: string; label: string; children: ReactNode }) {
+  return (
+    <section className={styles.feature}>
+      <Film name={p.film} label={p.label} />
+      <div>
+        <h2>{p.title}</h2>
+        <p>{p.children}</p>
+        <Link to={p.to}>{p.link}</Link>
+      </div>
+    </section>
+  );
+}
+
+const LOOP = `
+              "a lighthouse that turns into a boat"
+                               |
+                               v
+                       +---------------+
+          +----------->|   THE MODEL   |
+          |            +-------+-------+
+          |                    |  writes TypeScript
+          |                    v
+          |      +-------------+-------------+
+          |      |  check      0.1 s         |  "no bone called haed"
+          |      |  inspect    0.4 s         |  "cuts 4u into the chest,
+          |      |                           |   move it toward +y"
+          |      |  shot       3 s           |  a picture, to look at
+          |      +-------------+-------------+
+          |                    |
+          +------ fix it ------+---- good ---->  robot.glb
+`.slice(1, -1);
+
+const TRIALS = [
+  ["Medium", "3.3 min", "A jewel beetle. Clean and rich."],
+  ["Large", "5.8 min", "A cello player. Clean and rich."],
+  ["Small", "3.5 min", "Clean, but plain."],
+  ["Small, after we fixed the harness", "4.8 min", "Clean, and a clear shape. Still the plainest."],
+];
+
+export default function Home(): ReactNode {
+  const { organizationName, projectName, tagline } = useDocusaurusContext().siteConfig,
+    play = useBaseUrl("/play/index.html"),
+    clone = `git clone https://github.com/${organizationName}/${projectName} && cd ${projectName} && bun install && bun run dev`;
+  return (
+    <Layout description={tagline}>
+      <main className={styles.page}>
+        <header className={styles.hero}>
+          <Film name="one-skeleton" label="Nine different robots take turns in the same run, without missing a step" />
+          <div className={styles.heroText}>
+            <h1>Small robots, written by an AI</h1>
+            <div>
+              <p>
+                The agent writes TypeScript. The forge gives it a body that already moves, a ruler and a pair of eyes. Out comes a robot that walks,
+                fights, breaks apart and turns into a ship.
+              </p>
+              <div className={styles.buttons}>
+                <Link className="button button--primary button--lg" to="/docs/getting-started/quickstart">
+                  Get started
+                </Link>
+                <a className="button button--outline button--secondary button--lg" href={play}>
+                  Play with the robots
+                </a>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <section className={styles.loop}>
+          <div>
+            <h2>What is around the model matters</h2>
+            <p>
+              An AI that makes 3D models works blind. So we do not ask for a better model. We build a better <strong>harness</strong>: a small
+              language it knows, a shared body, checks that say what to do, and pictures it must look at.
+            </p>
+            <Link to="/docs/how-it-works/harness">The six rules we learned</Link>
+          </div>
+          <pre aria-label="The loop: the model writes TypeScript, three tools answer, it fixes, until the robot is good">{LOOP}</pre>
+        </section>
+
+        <Feature
+          title="Everything breaks, everything swaps"
+          film="break-and-refit"
+          label="A falcon robot loses all its armour, then comes back with the shoulders and legs of a castle"
+          to="/docs/getting-started/concepts"
+          link="Regions, slots and sizes"
+        >
+          Armour comes in ten pieces. Weapons, shields and rockets plug into 13 slots, in three sizes. A gun made for the falcon fits the castle too,
+          and any robot made later.
+        </Feature>
+        <Feature
+          title="A robot folds into a ship"
+          film="transform"
+          label="A lighthouse robot folds into a boat, a manta ray robot folds into a flying ship"
+          to="/docs/guides/transform"
+          link="The four beats"
+        >
+          First the weapon goes away. Then a leap, then part after part turns on its own joint, then a snap. No piece appears and no piece goes away.
+        </Feature>
+        <Feature
+          title="Big weapons take two hands"
+          film="two-hands"
+          label="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands"
+          to="/docs/guides/make-a-weapon"
+          link="Make a weapon"
+        >
+          Say where the second fist closes. The moves carry the weapon, and both arms find their way to it.
+        </Feature>
+
+        <section className={styles.trial}>
+          <h2>Does it work? We read the logs</h2>
+          <p>Three AI models that had never seen the project got the same job. One run each, so this is a hint, not a proof.</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Time</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TRIALS.map((row) => (
+                <tr key={row[0]}>
+                  {row.map((c) => (
+                    <td key={c}>{c}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Link to="/docs/how-it-works/trials">What went wrong, and what we changed</Link>
+        </section>
+
+        <section className={styles.start}>
+          <h2>Run it</h2>
+          <p>
+            You need <Link href="https://bun.sh">Bun</Link>, nothing else. Then open http://localhost:5173.
+          </p>
+          <Copy text={clone} />
+        </section>
+      </main>
+    </Layout>
+  );
+}

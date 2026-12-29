@@ -7,14 +7,14 @@ description: Design super-deformed (SD / chibi) mecha in TypeScript on the share
 
 You write TypeScript data; the harness builds, checks, photographs and exports it. The skeleton, inner frame and animations exist already and are the same for every mech.
 
-| The user wants                            | You write                                                                          | Start with                                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
-| a mech                                    | `mechs/<name>.ts`: a palette and armour solids pinned to bones                     | `bun run new mech <name>`                          |
-| a gun, blade, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot> <S\|M\|L>`       |
-| a refit of what exists                    | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                |
-| robot to ship                             | a `modes` entry in the mech                                                        | [references/transform.md](references/transform.md) |
+| The user wants                            | You write                                                                          | Start with                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| a mech                                    | `mechs/<name>.ts`: a palette and armour solids pinned to bones                     | `bun run new mech <name>`                                           |
+| a gun, blade, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot> <S\|M\|L>`                        |
+| a refit of what exists                    | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                 |
+| robot to ship                             | a `modes` entry in the mech                                                        | [docs/reference/transform.md](../../../docs/reference/transform.md) |
 
-Read [references/blueprint.md](references/blueprint.md) before writing anything: bones, shapes, slots, sizes. Read [references/genre.md](references/genre.md) when choosing what to make. `mechs/kestrel.ts` is the best first example, `modules/thermal.ts` for a gun, `mechs/mantle.ts` for a transformation (`lantern.ts` for one that keeps its head).
+Read [docs/reference/blueprint.md](../../../docs/reference/blueprint.md) before writing anything: bones, shapes, slots, sizes. Read [docs/reference/genre.md](../../../docs/reference/genre.md) when choosing what to make. `mechs/kestrel.ts` is the best first example, `modules/thermal.ts` for a gun, `mechs/mantle.ts` for a transformation (`lantern.ts` for one that keeps its head).
 
 ## Make it original
 

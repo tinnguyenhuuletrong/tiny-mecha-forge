@@ -1,0 +1,40 @@
+{
+  "name": "chibi-mecha-forge-website",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Documentation site for chibi-mecha-forge (Docusaurus; content lives in ../docs)",
+  "scripts": {
+    "hangar": "bun ../tools/dev.ts --build website/static/play/index.html",
+    "start": "bun run hangar && BASE_URL=/ docusaurus start",
+    "build": "bun run hangar && docusaurus build",
+    "serve": "docusaurus serve",
+    "clear": "docusaurus clear"
+  },
+  "dependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
+    "@easyops-cn/docusaurus-search-local": "0.55.3",
+    "@fontsource-variable/archivo": "^5.2.0",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@mdx-js/react": "3.1.1",
+    "prism-react-renderer": "2.4.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@docusaurus/module-type-aliases": "3.10.2",
+    "@docusaurus/types": "3.10.2"
+  },
+  "browserslist": {
+    "production": [
+      ">0.5%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 3 chrome version",
+      "last 3 firefox version",
+      "last 5 safari version"
+    ]
+  }
+}

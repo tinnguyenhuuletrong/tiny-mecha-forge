@@ -1,5 +1,5 @@
 // bun run dev     Viewer at http://localhost:5173, rebuilt and reloaded when any source file changes.
-// bun run build   The same page as one file, dist/index.html.
+// bun run build   The same page as one file, dist/index.html, or the path given after it.
 import { watch } from "node:fs";
 import { ROOT, library, load, names } from "./lib.ts";
 import type { Loadout } from "../src/types.ts";
@@ -17,8 +17,9 @@ async function page(extra = ""): Promise<string> {
 }
 
 if (process.argv.includes("--build")) {
-  await Bun.write(`${ROOT}dist/index.html`, await page());
-  console.log("dist/index.html");
+  const to = process.argv[process.argv.indexOf("--build") + 1] ?? "dist/index.html";
+  await Bun.write(ROOT + to, await page());
+  console.log(to);
 } else if (process.argv.includes("--page")) {
   process.stdout.write(await page('<script>new EventSource("/live").onmessage=()=>location.reload()</script>'));
 } else {

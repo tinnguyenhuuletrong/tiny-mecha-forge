@@ -1,4 +1,7 @@
-# Blueprint reference
+---
+title: Blueprint
+description: Bones, shapes, regions, slots, sizes and every key a design file may use.
+---
 
 Units are **u**: soles at 0, top of the head near 100. **+Y up, +Z forward, +X the mech's own LEFT.** Angles in degrees. Every bone rests unrotated, so `pos` is simply the distance from the joint, in the same directions on every bone.
 

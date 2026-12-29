@@ -8,6 +8,7 @@ import { REGIONS, SIZES, SLOTS, mountOf, regionNames, regionUnder, slotNames, sp
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
 import { validate } from "../src/validate.ts";
+import { GROUND } from "./colors.ts";
 
 declare global {
   interface Window {
@@ -46,20 +47,6 @@ const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.ge
 const LIB = window.FORGE,
   mechNames = Object.keys(LIB.mechs),
   calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const GROUND: Record<string, string> = {
-  all: "#f3c64e",
-  kestrel: "#ef8f62",
-  rampart: "#4f9c94",
-  fathom: "#f3c64e",
-  caboose: "#8fb8d6",
-  mantle: "#8fd3b4",
-  lantern: "#8fb6dd",
-  tamamushi: "#e58aa0",
-  cadenza: "#7fb7ae",
-  carillon: "#e3b25a",
-  "harbour-guard": "#f08f73",
-  "siege-kestrel": "#e9c46a",
-};
 const state: State = { pick: "all", clip: "idle", ink: true, clay: false, bare: false, play: !calm, text: {}, kits: {} };
 const stage = makeStage($<HTMLCanvasElement>("view")),
   cam = new THREE.PerspectiveCamera(24, 1, 0.1, 100),

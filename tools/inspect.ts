@@ -20,6 +20,8 @@ for (const n of want.length ? want : [...names("mechs"), ...names("modules"), ..
   for (const w of warnings) console.log(`  warn   ${w}`);
   for (const h of hints) console.log(`  look   ${h}`);
   if (report && want.length) console.log(`  ${JSON.stringify(report)}`);
+  if (want.length && !errors.length)
+    console.log(`  next   bun run shot ${n} ${f.kind === "module" ? "turn" : "silhouette turn head motion"}   then open the pictures`);
   bad += errors.length;
 }
 process.exit(bad ? 1 : 0);

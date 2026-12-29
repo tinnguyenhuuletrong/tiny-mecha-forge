@@ -1,4 +1,7 @@
-# The genre, by function
+---
+title: The genre, by function
+description: Proportions, weapons, roles and what the harness cannot do yet.
+---
 
 What SD and "real robot" mecha are made of, as jobs to be done, not as machines to copy. Use it to decide what a design needs, then answer with your own shapes.
 
