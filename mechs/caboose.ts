@@ -5,7 +5,6 @@ export default defineMech({
   title: "Caboose",
   concept:
     "A retired shunting engine that repairs what it can and hits what it cannot: everything on it is a drum, a wheel or a nut, and every line frowns.",
-  attack: "slash",
   palette: {
     olive: "#6d7a2e",
     iron: { color: "#3f434b", finish: "metal" },

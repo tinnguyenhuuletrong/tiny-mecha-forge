@@ -4,7 +4,6 @@ export default defineMech({
   name: "kestrel",
   title: "Kestrel",
   concept: "A long-range scout built like a small falcon: hooked beak, wide eyes, feather plates that all sweep back from the beak.",
-  attack: "shoot",
   palette: {
     teal: "#1c7c86",
     cream: "#f2ead6",

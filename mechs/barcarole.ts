@@ -60,7 +60,6 @@ export default defineMech({
   title: "Barcarole",
   concept:
     "A gondolier who wears the gondola: he brings masked guests home after the carnival and lets nobody else on the canal. Every plate is a black lacquered hull that sweeps up to a point.",
-  attack: "shoot",
   palette: {
     lacquer: { color: "#1b1a28", finish: "gloss" },
     velvet: { color: "#c42a68", finish: "armor" },

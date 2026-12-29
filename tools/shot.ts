@@ -1,11 +1,11 @@
 // bun run shot <name> [sheet ...]     Pictures without a window, into out/<name>/.
 //   hero            one good picture, for a gallery
-//   review          the default for a mech: shape, face, back, small, and your round before, on one sheet
+//   review          the default for a mech: shape, face, back, and your round before, on one sheet
 //   turn            front, left, back, hero       clay   the same without paint: judge the shapes
 //   silhouette      black on white                head   the head from four sides
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
-//   close:<bone>    one place from near, such as close:back
+//   close:<bone>    one place from near, such as close:back; a slot works too: close:shin
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
@@ -13,14 +13,14 @@
 import { validate, validateModule } from "../src/validate.ts";
 import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
-import type { Bone } from "../src/types.ts";
+import type { Bone, Loadout, SlotName } from "../src/types.ts";
 import { stowShare } from "../src/modes.ts";
 import { assemble } from "../src/build.ts";
 import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
 import type { GameShot, Shot, Sheet } from "../viewer/studio.ts";
 import { openPage } from "./browser.ts";
-import { ROOT, find, library } from "./lib.ts";
+import { ROOT, find, library, load, names } from "./lib.ts";
 
 const [name, ...rest] = process.argv.slice(2),
   on = rest.find((w) => w.startsWith("on:"))?.slice(3),
@@ -44,7 +44,10 @@ if (f.kind !== "module" && without.length)
   f.loadout = { ...f.loadout, slots: { ...f.loadout.slots, ...Object.fromEntries(without.map((k) => [k, "none"])) } };
 const id = f.kind === "module" ? `modules/${f.module.name}` : (f.loadout.name ?? f.mech.name);
 
-const wearer = on ? lib.mechs[on] : undefined;
+// A module borrows colours, so show it in those of a mech that carries it.
+const carries = (m: { slots?: object }) => f.kind === "module" && Object.values(m.slots ?? {}).includes(f.module.name),
+  refit = (await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)))).find(carries),
+  wearer = on ? lib.mechs[on] : (Object.values(lib.mechs).find(carries) ?? (refit && lib.mechs[refit.base]) ?? lib.mechs.kestrel);
 if (on && !wearer) {
   console.error(`on:${on}: there is no such mech.`);
   process.exit(1);
@@ -90,7 +93,9 @@ try {
                 ? { view: "hero", pose: "ready", look: "silhouette", plain: true, label: `shape of ${f.mech.name}` }
                 : { view: "front", pose: "ready", look: "silhouette", broken: gear, label: "shape, without gear" },
               { view: "hero", pose: "ready", look: "silhouette", label: "shape, with gear" },
-              { view: "hero", pose: "ready", small: true, label: "small: does it still read?" },
+              f.kind === "loadout"
+                ? { view: "front", pose: "ready", label: "front" }
+                : { view: "front", pose: "ready", broken: gear, label: "without gear" }, // a two-handed weapon hides the chest everywhere else
               f.kind === "loadout"
                 ? { view: "hero", pose: "ready", plain: true, label: `${f.mech.name}, to compare` }
                 : { view: "front", pose: "rest", focus: "head", label: "face" },
@@ -170,7 +175,7 @@ try {
   for (const w of want.length ? want : [f.kind === "module" ? "turn" : "review"]) {
     if (w === "game") {
       const styles: Style[] = f.kind === "module" ? ["one"] : ["one", "parts"],
-        attack = f.mech?.attack ?? "slash",
+        attack = f.mech && Object.values(assemble(f.mech, f.loadout, lib).holds).some((h) => h.hold === "gun") ? "shoot" : "slash",
         shots: GameShot[] = [];
       for (const style of styles) {
         const g = await gameFiles(f.kind === "module" ? f.module : assemble(f.mech, f.loadout, lib), style, id);
@@ -190,11 +195,17 @@ try {
     }
     const clip = w.startsWith("strip:") ? w.slice(6) : "",
       c = clips[clip],
-      near = w.startsWith("close:") ? BONE[w.slice(6) as Bone] : undefined;
-    const sheet: [Shot[], Sheet] | null | undefined = c ? null : near ? [four("rest", near.name), { cols: 4, cell: 520 }] : sheets[w];
+      place = w.startsWith("close:") ? w.slice(6) : "",
+      near = BONE[(SLOTS[place as SlotName] ?? SLOTS[`${place}.L` as SlotName])?.bone ?? (place as Bone)],
+      away = near ? gear.filter((g) => SLOTS[g as SlotName].bone !== near.name) : []; // or a long weapon hides what you came to see
+    const sheet: [Shot[], Sheet] | null | undefined = c
+      ? null
+      : near
+        ? [four("rest", near.name).map((s) => ({ ...s, broken: away, label: `${s.label}, arms down` })), { cols: 4, cell: 520 }]
+        : sheets[w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}. Use ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone>, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}. Use ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone or slot>, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;
@@ -218,7 +229,8 @@ try {
     ] as Parameters<typeof window.sheet>);
     await page.setViewportSize({ width: W, height: H });
     await Bun.write(file, await page.screenshot());
-    if (w === "review") await Bun.write(before, await page.screenshot({ type: "jpeg", clip: { x: 0, y: 512, width: 480, height: 448 } }));
+    if (w === "review" && !errors.length)
+      await Bun.write(before, await page.screenshot({ type: "jpeg", clip: { x: 0, y: 512, width: 480, height: 448 } }));
     console.log(file);
   }
 } catch (e) {

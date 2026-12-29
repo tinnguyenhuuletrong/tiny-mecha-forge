@@ -5,7 +5,6 @@ export default defineMech({
   title: "Carillon",
   concept:
     "A temple bell that learned to walk. Its head and skirts are inverted bells, its chest is the bell body, a lacquer rim marks where it would strike, and its weapons are a church organ and a temple gong. Every shape is a bell, a rim or a pipe.",
-  attack: "shoot",
   palette: {
     verdigris: "#3f8a7b",
     bronze: "#a8763e",

@@ -15,6 +15,8 @@ export const GROUND: Record<string, string> = {
   colophon: "#e8b04a",
   sastruga: "#7fb4d6",
   "stoop-kestrel": "#ee9a6a",
+  "stormstoop-kestrel": "#f0b27a",
+  riposte: "#f2c14e",
   "harbour-guard": "#f08f73",
   "siege-kestrel": "#e9c46a",
 };

@@ -4,7 +4,6 @@ export default defineMech({
   name: "starter",
   title: "Starter",
   concept: "A plain block on every bone. Reshape all of it.",
-  attack: "slash",
   palette: { main: "#8d99a6", second: "#e6e2d8", accent: "#d9822b", eye: { color: "#8ff0ff", finish: "glow" } },
   slots: {},
   parts: [

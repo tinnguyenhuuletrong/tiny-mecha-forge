@@ -118,7 +118,6 @@ export default defineMech({
   title: "Sastruga",
   concept:
     "An ice yacht that stands up to skate: its helmet is the bow worn upside down, its two wings are the halves of one sail, its arms are the outriggers, and the sword is the steering runner. Everything repeats one shape: a skate runner, long and flat with a turned-up toe.",
-  attack: "slash",
   palette: {
     hull: { color: "#e09a12", finish: "gloss" },
     canvas: "#ece8dc",

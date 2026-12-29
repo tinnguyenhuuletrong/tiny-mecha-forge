@@ -21,7 +21,7 @@ modes: {
 | ------ | --------------------------------------------------------------------------- |
 | `pos`  | How far the joint slides from its rest place, u, along its parent's axes    |
 | `rot`  | How the bone is turned from rest, degrees. `[0, 0, 0]` = as at rest         |
-| `when` | `[start, end]` of its move as shares of the fold, 0 to 1                    |
+| `when` | `[start, end]` of its move as shares of the fold, 0 to 1, at least 0.1 long |
 | `via`  | `{ pos?, rot? }` the route bends towards, so a part can swing round another |
 
 `.L` entries mirror to `.R`. What you leave out comes from the base form `ship`: face down, back up, head top forward, soles as engines, arms along the body, fists drawn into the sleeves. **In the ship, bone +Y is forward, bone -Z is up, bone +X is still left.**
@@ -60,6 +60,8 @@ Your entry replaces only the keys you give. `pos` and `rot` are zero where the t
 | Open a wing sideways                                             | `[0, 0, 76]`                                  |
 | Turn a tail plate round to point forward, its face outward       | `[180, 90, 0]`                                |
 
+A bone that hangs from a **turned** bone turns with it. To keep a wing level while `back` swings by -110, give the wing `rot: [110, 0, 0]` and turn its slide back too. `mechs/riposte.ts` does it with one line of maths (`turnX`).
+
 Turns happen about x, then y, then z of the part's own axes. A turn is counted from the parent, so when the arm is already turned, the forearm turns from there: `upperArm.L` `[0, 0, 90]` puts the arm out sideways as an outrigger, and the forearm then needs only its own bend.
 
 This gives the mech four clips: `to-ship`, `ship` (loop), `ship-roll`, `from-ship`. In the GLB each change carries `stowed`, the second at which weapons are locked away.
@@ -92,10 +94,10 @@ Beats 1, 2 and 4 and every weapon are done for you. You design beat 3.
 
 A held weapon docks by itself: along the keel, muzzle ahead, its middle under the chest joint, sunk a little into the lowest armour there. Two weapons go side by side. So any module fits under any ship.
 
-If the weapon is a real part of the ship (the prow, the keel, a runner), move it from there with `dock: [left, forward, down]` in the mode, in u, and shape the hull around it:
+If the weapon is a real part of the ship (the prow, the keel, a runner), say where its grip goes with `dock: [left, forward, down]`, in u from the chest joint, and shape the hull around it. `inspect` prints where it is now, and says when it hangs in the air:
 
 ```ts
-modes: { ship: { dock: [0, 14, 2], bones: { ... } } },     // 14u further ahead, 2u lower
+modes: { ship: { dock: [0, 27, 10], bones: { ... } } },     // 27u ahead of the chest joint, 10u below it
 ```
 
 In the module, mark the end that slides in:

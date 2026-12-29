@@ -4,7 +4,6 @@ export default defineMech({
   name: "fathom",
   title: "Fathom",
   concept: "A deep-sea salvage diver: one spherical helmet, portholes, ribbed hoses, and a lamp on a stalk to see the bottom.",
-  attack: "shoot",
   palette: {
     navy: "#24497a",
     coral: "#f0644a",

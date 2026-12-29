@@ -4,7 +4,6 @@ export default defineMech({
   name: "rampart",
   title: "Rampart",
   concept: "A walking castle keep that guards a gate: round towers, battlements, iron bands and a drawbridge for a shield.",
-  attack: "slash",
   palette: {
     stone: { color: "#dccaa4", finish: "matte" },
     shade: { color: "#a98f6c", finish: "matte" },

@@ -21,7 +21,6 @@ export default defineMech({
   title: "Cadenza",
   concept:
     "A concert soloist who is also the cello: scroll for a crest, strings down the face between two f-hole eyes, evening tailcoat behind; it holds the line alone while the rest of the band reloads. Every plate repeats the cello's bout: a full curve pinched into a corner.",
-  attack: "shoot",
   palette: {
     varnish: "#8f3f10",
     ebony: { color: "#211c22" },

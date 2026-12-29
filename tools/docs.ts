@@ -1,5 +1,5 @@
-// bun run docs             Writes docs/reference/gallery.md from the designs, and takes the pictures that are missing.
-// bun run docs <name ...>  Also takes these pictures again, after a design changed.
+// bun run docs             Writes docs/reference/gallery.md from the designs, and takes a picture of all that is new or changed.
+// bun run docs <name ...>  Also takes these pictures again.
 // bun run docs --check     Fails if the page is out of date. `bun run verify` runs this.
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -90,7 +90,19 @@ if (args.includes("--check")) {
   Bun.spawnSync(["bun", "fmt", PAGE]);
   console.log("docs/reference/gallery.md");
   await mkdir(ROOT + PICTURES, { recursive: true });
-  const todo = [...new Set([...missing, ...args.filter((n) => everything.includes(n))])];
+  // What changed since the last commit gets a new picture, also when only the helper it imports changed.
+  const git = Bun.spawnSync(["git", "status", "--porcelain", "-uall"], { cwd: ROOT }).stdout.toString(),
+    changed = [...git.matchAll(/(mechs|modules|loadouts|parts)\/([\w-]+)\.ts/g)].map(([file]) => file),
+    stale = await Promise.all(
+      (["mechs", "modules", "loadouts"] as const).flatMap((kind) =>
+        names(kind).map(async (n) => {
+          const file = `${kind}/${n}.ts`,
+            text = await Bun.file(ROOT + file).text();
+          return changed.includes(file) || changed.some((c) => c.startsWith("parts/") && text.includes(c)) ? [n] : [];
+        }),
+      ),
+    );
+  const todo = [...new Set([...missing, ...stale.flat(), ...args.filter((n) => everything.includes(n))])];
   const shoot = async (n: string) => {
     const shot = Bun.spawn(["bun", "tools/shot.ts", n, "hero"], { cwd: ROOT, stdout: "pipe", stderr: "inherit" }),
       file = (await new Response(shot.stdout).text()).trim();

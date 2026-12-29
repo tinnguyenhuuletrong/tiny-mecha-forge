@@ -5,7 +5,6 @@ export default defineMech({
   title: "Tamamushi",
   concept:
     "A jewel beetle standing guard: lacquered green wing cases over black, a gold seam down the middle of everything, and every plate ending in a beetle's pointed tail.",
-  attack: "shoot",
   palette: {
     emerald: "#0c8a55",
     lacquer: "#1b1d27",

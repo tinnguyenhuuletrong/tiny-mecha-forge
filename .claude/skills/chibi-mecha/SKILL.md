@@ -20,7 +20,7 @@ Before you write, read [the blueprint](../../../docs/reference/blueprint.md): bo
 
 **Original.** Take the _grammar_ of the genre: big head, stubby limbs, layered plates, oversized weapon. Never rebuild a franchise machine, even with other colours or another name. If there is a reference picture, decide what is good about it (proportions? layers? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name.
 
-**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Write in `concept` what it is, its job, and the one shape it repeats. Every part answers to that sentence, the weapon too.
+**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Your first idea is everybody's first idea: write down five from five different corners of the world (an animal, a building, a tool, a job, a dish), and take the one whose outline nobody expects. Write in `concept` what it is, its job, and the one shape it repeats. Every part answers to that sentence, the weapon too.
 
 ## The loop
 
@@ -31,7 +31,7 @@ Before you write, read [the blueprint](../../../docs/reference/blueprint.md): bo
     +----- write down the 3 worst things you see, fix those ----------+
 ```
 
-`bun run shot <name>` puts shape, face, back, a small view and your round before on one sheet. `inspect` tells what comes next. `bun run help` lists the rest: other sheets, `close:<bone>`, one clip as a strip.
+`bun run shot <name>` puts shape, face, back and your round before on one sheet. `inspect` tells what comes next. `bun run help` lists the rest: other sheets, `close:<bone>`, one clip as a strip.
 
 The tools measure; only you can see. **Clean means it can be judged, not that it is good.** A plain lump passes every check. When a check and the picture disagree, the picture wins: say why in the part's `note`. If your edit does not show on the sheet, it was too small.
 
@@ -51,6 +51,6 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 
 - `inspect` is clean, or you can say why what is left is harmless.
 - You looked at the sheet and at `motion` (and `mode` if it transforms) after your last change, and you cannot name one thing you would still fix.
-- `bun run docs` was run: it adds the design to the gallery, and `bun run verify` is red without it.
+- `bun run docs` was run: it adds the design to the gallery, and `bun run verify` (about 2 minutes) is red without it.
 - Name, silhouette and emblem are its own.
 - Tell the user what it is, what you kept and changed from their reference, and what you are still not happy with. Show the picture. If the docs or a message misled you, say where: the harness gets better that way.

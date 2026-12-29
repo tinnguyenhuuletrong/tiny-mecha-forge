@@ -109,7 +109,7 @@ export interface Mode {
   base?: "ship" | "none";
   /** What leads the way. Say "head" only if the face is meant to be a figurehead. */
   nose?: RegionName;
-  /** Moves the docked weapon from its own place under the keel: [left, forward, down], in u. */
+  /** Where the grip of the docked weapon sits, from the chest joint: [left, forward, down], in u. Under the keel if left out. */
   dock?: Vec3;
   bones?: Partial<Record<ArmourBone, Fold>>;
 }
@@ -119,7 +119,6 @@ export interface Mech<C extends string = string> {
   title: string;
   /** What it is, its job, and the shape it repeats. */
   concept: string;
-  attack?: "slash" | "shoot" | "launch";
   palette: Readonly<Record<C, Paint>>;
   /** Which colours modules borrow as "@main", "@second", "@accent". The first three if left out. */
   theme?: { main?: NoInfer<C>; second?: NoInfer<C>; accent?: NoInfer<C> };

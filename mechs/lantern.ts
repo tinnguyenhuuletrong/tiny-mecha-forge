@@ -5,7 +5,6 @@ export default defineMech({
   title: "Lantern",
   concept:
     "A lighthouse with its keeper inside, whose coat tails are the two halves of a lifeboat's bow: the lamp room never tips over, on the robot it is the head, on the boat it is the wheelhouse.",
-  attack: "slash",
   palette: {
     chalk: "#f1ebdd",
     signal: "#cf3a2c",

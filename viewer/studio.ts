@@ -17,8 +17,6 @@ export interface Shot {
   sockets?: boolean;
   /** For this shot only; the sheet's look if left out. */
   look?: Look;
-  /** From far away: does it still read when it is small? */
-  small?: boolean;
   /** The mech without its refit. */
   plain?: boolean;
   /** A finished picture to put here instead (a data URL). */
@@ -91,8 +89,11 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       mech: BuiltMech | null = null,
       clips: ReturnType<typeof clipsOf> = {},
       holds: Holds = {};
-    if (module) object = buildModule(module, bp);
-    else if (!bp) throw new Error("nothing to draw");
+    if (module) {
+      object = buildModule(module, bp);
+      const [x, y, z] = SLOT_TYPES[module.fits[0]!].rot; // as it is worn: a pack stands up, a shoulder pod leans out
+      object.rotation.set((x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180);
+    } else if (!bp) throw new Error("nothing to draw");
     else {
       const a = assemble(bp, loadout, library);
       mech = buildMech(a);
@@ -160,7 +161,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       const v = new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).sub(at);
       half = Math.max(half, Math.abs(v.dot(right)), Math.abs(v.dot(above)));
     }
-    const dist = ((s.focus ? 0.575 : half * 1.08) * (s.small ? 4 : 1)) / Math.tan((6 * Math.PI) / 180);
+    const dist = (s.focus ? 0.575 : half * 1.08) / Math.tan((6 * Math.PI) / 180);
     cam.position.copy(eye).multiplyScalar(dist).add(at);
     cam.near = dist * 0.3;
     cam.far = dist * 3;

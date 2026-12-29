@@ -115,7 +115,6 @@ export default defineMech({
   title: "Colophon",
   concept:
     "A royal scribe who guards the treaty it wrote: helmet a pen cap, quill behind the ear, ink bottle on its back, and every plate a nib dipped in gold.",
-  attack: "shoot",
   palette: {
     ink: { color: "#1c37b8", finish: "gloss" },
     paper: "#ece2cb",

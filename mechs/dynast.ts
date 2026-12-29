@@ -96,7 +96,6 @@ export default defineMech({
   title: "Dynast",
   concept:
     "A rhinoceros beetle made into a duelling guard: lacquered domed shells split down the middle, gold lips on every edge, and one forked horn repeated from brow to shield.",
-  attack: "shoot",
   palette: {
     shell: { color: "#0b6a4a", finish: "gloss" },
     night: { color: "#2b1c44", finish: "gloss" },

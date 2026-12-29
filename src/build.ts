@@ -171,14 +171,11 @@ function findDocks(mech: Mech, chunks: Chunk[], holds: Holds) {
       const x = armed.length > 1 ? (slot.endsWith("L") ? 1 : -1) * (wide / 2 + 2) : 0,
         y = 2 - (r.min.z + r.max.z) / 2;
       const under = boxes.filter((b) => b.max.x > x + r.min.x && b.min.x < x + r.max.x && b.max.y > y + r.min.z && b.min.y < y + r.max.z);
-      const [dx, dy, dz] = mode.dock ?? ZERO,
-        z =
-          dz +
-          Math.max(8, ...under.map((b) => b.max.z)) +
-          r.max.y -
-          (held.hold === "blade" ? Math.min(8, r.max.y * 1.3) : Math.min(5, r.max.y * 0.7)),
-        low = new THREE.Vector3(0, 0, z - r.min.y).applyMatrix4(m.chest).y;
-      (held.docks ??= {})[name] = { pos: [x + dx, y + dy, z], lift: Math.max(0, 4 - low) };
+      const z =
+          Math.max(8, ...under.map((b) => b.max.z)) + r.max.y - (held.hold === "blade" ? Math.min(8, r.max.y * 1.3) : Math.min(5, r.max.y * 0.7)),
+        [left, ahead, down] = mode.dock ?? [0, y, z],
+        low = new THREE.Vector3(0, 0, down - r.min.y).applyMatrix4(m.chest).y;
+      (held.docks ??= {})[name] = { pos: [x + left, ahead, down], lift: Math.max(0, 4 - low) };
     }
   }
 }

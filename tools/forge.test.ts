@@ -507,6 +507,31 @@ test("two colours in one plane are told, and a shield that is cut in two", () =>
   m.mounts = { "arm.L": { pos: at!.split(",").map(Number) as unknown as Vec3 } };
   expect(validate(m, { library: lib }).warnings.some((w) => w.startsWith("As it stands"))).toBe(false);
 });
+test("a module that meets many things gets one line: where to put its hardpoint", async () => {
+  const { mounts: _, ...bare } = structuredClone(await load("loadouts", "stormstoop-kestrel")) as Loadout,
+    lines = (l: Loadout) => validate(mech("kestrel"), { loadout: l, library: lib }).warnings.filter((w) => w.includes("cuts")),
+    [line, ...rest] = lines(bare as Loadout),
+    pos = /shoulder: \{ pos: \[(.*?)\].*more clashes/.exec(line!)![1]!.split(",").map(Number) as unknown as Vec3;
+  expect(rest).toEqual([]);
+  expect(lines({ ...(bare as Loadout), mounts: { shoulder: { pos } } })).toEqual([]);
+});
+test("a module that is a little too big is still tested in motion", () => {
+  const m = structuredClone(lib.modules["talon-scythe"]!);
+  (m.parts as unknown[]).push({ name: "far", shape: "box", color: Object.keys(m.palette)[0], size: [26, 8, 30], pos: [0, 0, -14] });
+  const r = validate(mech("kestrel"), {
+    loadout: { base: "kestrel", slots: { "hand.R": "talon-scythe" } },
+    library: { ...lib, modules: { ...lib.modules, "talon-scythe": m } },
+  });
+  expect(r.errors.some((e) => e.includes("Too big"))).toBe(true);
+  expect(r.warnings.some((w) => w.includes("cuts"))).toBe(true);
+});
+test("a docked weapon must touch the ship, and the advice puts it there", () => {
+  const m = structuredClone(mech("riposte")) as Mech;
+  m.modes!.ship!.dock = [0, 26.8, 40];
+  const hangs = () => validate(m, { library: lib }).warnings.find((w) => w.includes("from the hull"));
+  m.modes!.ship!.dock = /Set dock: \[(.*?)\]/.exec(hangs()!)![1]!.split(",").map(Number) as unknown as Vec3;
+  expect(hangs()).toBeUndefined();
+});
 test("the advice about a fold works when it is followed", () => {
   const m = structuredClone(mech("sastruga")),
     head = m.modes!.ship!.bones!.head!;

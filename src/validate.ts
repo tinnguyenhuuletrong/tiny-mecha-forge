@@ -34,7 +34,7 @@ import { READY } from "./clips.ts";
 import { REGIONS, REGION_OF, ROOMS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "tuck", "weld"]);
-const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts", "attack"]);
+const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts"]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "palette", "parts"]);
 export const LIMITS = { triangles: 30000, solids: 260, headShare: [0.28, 0.45], reach: 75, clip: 4.5, pass: 7, stuck: 0.05, loose: 1.5, mesh: 4000 };
 
@@ -452,16 +452,31 @@ function shared(a: V[], b: [V, V, V], n: V): V[] {
   return poly;
 }
 /** The least width of a solid, whichever way it leans: a feather is thin even when its box is not. */
-const thinnest = (pts: V[]): number =>
-  Math.min(
-    ...Array.from({ length: 60 }, (_, i) => {
-      const y = i / 60,
-        r = Math.sqrt(1 - y * y),
-        way = new THREE.Vector3(Math.cos(i * 2.4) * r, y, Math.sin(i * 2.4) * r),
-        far = pts.map((p) => p.dot(way));
-      return Math.max(...far) - Math.min(...far);
-    }),
-  );
+function thinnest(pts: V[]): number {
+  const across = (way: V) => {
+    const far = pts.map((p) => p.dot(way));
+    return Math.max(...far) - Math.min(...far);
+  };
+  let best = new THREE.Vector3(0, 1, 0),
+    least = across(best);
+  const tryWay = (way: V) => {
+    const w = across(way.normalize());
+    if (w < least) [best, least] = [way, w];
+  };
+  for (let i = 0; i < 60; i++) {
+    const y = i / 60,
+      r = Math.sqrt(1 - y * y);
+    tryWay(new THREE.Vector3(Math.cos(i * 2.4) * r, y, Math.sin(i * 2.4) * r));
+  }
+  // A long thin plate is wide again a few degrees off, so close in on the best way.
+  for (let step = 0.12; step > 0.002; step /= 2)
+    for (let again = true; again;) {
+      const old = least;
+      for (const d of [-step, step]) for (const k of ["x", "y", "z"] as const) tryWay(Object.assign(best.clone(), { [k]: best[k] + d }));
+      again = least < old - 1e-4;
+    }
+  return least;
+}
 function seams(solids: Shaped[], known: Set<Placed>, warn: Say) {
   const skins = new Map(solids.map((s) => [s, skinOf(solidGeometry(s).flatMap(({ geometry }) => floats(geometry)))]));
   for (const s of solids) {
@@ -662,8 +677,12 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   let triangles = 0;
   const area: Record<string, number> = {};
   const assembly = assemble(bp, loadout, library);
-  for (const [from, module] of new Map(assembly.chunks.flatMap((c) => (c.module ? [[c.from, c.module] as const] : []))))
-    for (const e of validateModule(module).errors) err(`modules/${from}.ts: ${e}`);
+  let blind = false; // something cannot be built, so nothing can be measured. A part that is only too big can.
+  for (const [from, module] of new Map(assembly.chunks.flatMap((c) => (c.module ? [[c.from, c.module] as const] : [])))) {
+    const r = validateModule(module);
+    blind ||= !r.report;
+    for (const e of r.errors) err(`modules/${from}.ts: ${e}`);
+  }
   for (const s of expand(assembly)) {
     try {
       const r = pointsOf(s);
@@ -671,10 +690,11 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       if (!s.frame && !s.gear) for (const [k, v] of Object.entries(r.area)) area[k] = (area[k] ?? 0) + v;
       solids.push({ ...s, pts: r.pts, rest: boxOf(r.pts).translate(new THREE.Vector3(...BONE[s.bone].world)) });
     } catch (e) {
+      blind = true;
       err(`"${s.id}": ${(e as Error).message}.`);
     }
   }
-  if (errors.length) return { errors, warnings, report: null };
+  if (blind) return { errors, warnings, report: null };
 
   const own = solids.filter((s) => !s.frame),
     body = own.filter((s) => !s.gear);
@@ -699,7 +719,9 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   else if (share < LIMITS.headShare[0])
     warn(`The head is ${(share * 100).toFixed(1)}% of the height; SD wants 28-45%. Make it bigger. Thin parts and narrow crests do not count.`);
   else if (share > LIMITS.headShare[1])
-    warn(`The head is ${(share * 100).toFixed(1)}% of the height (horns and narrow crests do not count); above 45% it swallows the body.`);
+    warn(
+      `The head is ${(share * 100).toFixed(1)}% of the height (parts thinner than 5u, or narrower than 40% of the widest one, do not count); above 45% it swallows the body.`,
+    );
 
   // Nothing may hang in the air: walk from the frame through touching boxes on the same bone.
   for (const bone of new Set(own.map((s) => s.bone))) {
@@ -745,14 +767,24 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       if (over.length)
         err(`"${s.id}" leaves the room of a free shape on ${s.bone}: ${over.join("; ")}. Make it smaller, or hang the far part on another bone.`);
     }
-  if (errors.length) return { errors, warnings, report: null };
   for (const s of own) {
     const far = Math.max(Math.abs(s.rest.min.x), Math.abs(s.rest.max.x), Math.abs(s.rest.min.z), Math.abs(s.rest.max.z));
     if (far > LIMITS.reach && !s.gear)
       warn(`"${s.id}" reaches ${far.toFixed(0)}u from the middle; past ${LIMITS.reach}u it will not fit the camera or a game's hitbox.`);
   }
   const budget = LIMITS.triangles + (loadout.base ? 12000 : 0); // a loadout may carry more
-  if (triangles > budget) warn(`${triangles} triangles; the budget is ${budget}. Lower "sides" or the number of copies.`);
+  if (triangles > budget) {
+    const count: Record<string, number> = {};
+    for (const s of solids)
+      count[plainId(s)] = (count[plainId(s)] ?? 0) + solidGeometry(s).reduce((n, { geometry }) => n + floats(geometry).length / 9, 0);
+    const top = Object.entries(count).sort((a, b) => b[1] - a[1]);
+    warn(
+      `${triangles} triangles, with frame and gear; the budget is ${budget}. The heaviest: ${top
+        .slice(0, 4)
+        .map(([k, n]) => `"${k}" ${n}`)
+        .join(", ")}. Use fewer "sides" or segments, first where the part is small.`,
+    );
+  }
   if (solids.length > LIMITS.solids) warn(`${solids.length} solids; the budget is ${LIMITS.solids}.`);
   const missing = (["head", "chest", "shoulder.L", "foreArm.L", "upperLeg.L", "lowerLeg.L", "foot.L", "skirtF.L", "back"] as Bone[]).filter(
     (b) => !body.some((s) => s.bone === b) && spread<RegionName, string>(loadout.regions, REGIONS)[REGION_OF[b]!] !== "none",
@@ -783,8 +815,8 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       warn(
         `${at} "${c.b.id}". ${
           c.fix
-            ? `${c.fix}: tried, and it clears this pair in every clip.`
-            : `No single move under 4u helps: make ${[c.a, c.b]
+            ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.`
+            : `No small move helps: make ${[c.a, c.b]
                 .filter((s) => s.gear || !loadout.base)
                 .map((s) => `"${plainId(s)}"`)
                 .join(" or ")} about ${big}u smaller where they meet.`
@@ -971,6 +1003,8 @@ interface Clash {
   b: Measured | null; // null is the floor
   depth: number;
   fix?: string;
+  /** How many other clashes the same change ends. */
+  more?: number;
 }
 /** A gun is never swung and a blade is never aimed, so do not judge them on it. */
 const UNUSED: Record<string, string> = { gun: "slash", blade: "shoot" };
@@ -1069,26 +1103,81 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
       },
     };
   };
-  const steps = [1, 1.5, 2, 3, 4].flatMap((n) =>
-    [0, 1, 2].flatMap((k) => [n, -n].map((d) => [0, 1, 2].map((i) => (i === k ? d : 0)) as unknown as Vec3)),
-  );
+  /** Or the whole module, by its hardpoint, both sides at once. It must keep hold of the armour under it. */
+  const rail = (s: Measured) => {
+    const type = SLOTS[s.slot as SlotName]?.type,
+      at = strap(s.slot)?.at,
+      mount = strap(s.slot)?.mount || undefined;
+    if (!s.gear || s.hold || !type || type === "arm" || type === "drone" || !at) return null;
+    const moves = (o: Measured) => o.gear === s.gear && SLOTS[o.slot as SlotName]?.type === type,
+      by = (v: Vec3) => (o: Measured) => (moves(o) ? new THREE.Vector3(o.slot.endsWith(".R") ? -v[0] : v[0], v[1], v[2]) : null),
+      mine = solids.filter((o) => o.slot === s.slot),
+      home = solids.filter((o) => !o.gear && o.bone === s.bone),
+      p = new THREE.Vector3().setFromMatrixPosition(at);
+    if (s.slot.endsWith(".R")) p.x *= -1;
+    return {
+      moves,
+      by,
+      holds: (v: Vec3) =>
+        mine.some((o) => {
+          const d = by(v)(o)!,
+            { box, axes, pts } = place(o, M0[o.bone]),
+            moved = { pts: pts.map((q) => q.clone().add(d)), box: box.clone().translate(d), axes };
+          return home.some((h) => overlap(moved, place(h, M0[h.bone])).depth > 0.3);
+        }),
+      say: (v: Vec3) => {
+        const pos = p.toArray().map((n, i) => +(n + v[i]!).toFixed(1));
+        return `Set mounts: { ${type}: { pos: [${pos.join(", ")}]${mount?.rot ? `, rot: [${mount.rot.join(", ")}]` : ""} } }, which moves the whole "${s.gear}"`;
+      },
+    };
+  };
+  const along = (sizes: number[]) =>
+      sizes.flatMap((n) => [0, 1, 2].flatMap((k) => [n, -n].map((d) => [0, 1, 2].map((i) => (i === k ? d : 0)) as unknown as Vec3))),
+    steps = along([1, 1.5, 2, 3, 4]),
+    slides = [
+      ...along([2, 4, 6]),
+      ...[-4, 4].flatMap((a) =>
+        [-4, 4].flatMap((b): Vec3[] => [
+          [a, b, 0],
+          [a, 0, b],
+          [0, a, b],
+        ]),
+      ),
+    ];
   const same = (p: [Measured, Measured], c: Clash) => plainId(p[0]) === plainId(c.a) && plainId(p[1]) === plainId(c.b!);
-  for (const c of found.slice(0, 8)) {
-    if (!c.b) continue;
-    const levers = [c.a, c.b].map(lever).filter((l) => l !== null),
-      mine = pairs.filter((p) => same(p, c));
-    search: for (const v of steps)
-      for (const l of levers) {
-        const by = l.by(v),
-          clear = (list: [Measured, Measured][]) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, by)));
-        if (!clear(mine)) continue;
-        const others = pairs.filter((p) => !same(p, c) && (l.moves(p[0]) || l.moves(p[1])) && !found.some((o) => o.b && same(p, o)));
-        if (!clear(others)) continue;
-        c.fix = l.say(v);
-        break search;
-      }
+  // A module that meets many things is in the wrong place: one move for all of it beats a line for each.
+  const settled = new Set<Clash>();
+  for (const gear of new Set(found.flatMap((c) => [c.a.gear, c.b?.gear]).filter((g) => g))) {
+    const its = found.filter((c) => c.b && !settled.has(c) && (c.a.gear === gear || c.b.gear === gear)),
+      first = its.flatMap((c) => [c.a, c.b!]).find((s) => s.gear === gear),
+      l = first && its.length > 1 && rail(first);
+    if (!l) continue;
+    const list = pairs.filter((p) => (l.moves(p[0]) || l.moves(p[1])) && !found.some((o) => !its.includes(o) && o.b && same(p, o))),
+      v = slides.find((v) => l.holds(v) && frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, l.by(v)))));
+    if (!v) continue;
+    its[0]!.fix = l.say(v);
+    its[0]!.more = its.length - 1;
+    for (const c of its) settled.add(c);
   }
-  return found;
+  for (const c of found.slice(0, 8)) {
+    if (!c.b || settled.has(c)) continue;
+    const both = [c.a, c.b] as const,
+      mine = pairs.filter((p) => same(p, c)),
+      tries = [
+        ...steps.flatMap((v) => both.map(lever).flatMap((l) => (l ? [{ v, l }] : []))),
+        ...slides.flatMap((v) => both.map(rail).flatMap((l) => (l?.holds(v) ? [{ v, l }] : []))),
+      ];
+    for (const { v, l } of tries) {
+      const by = l.by(v),
+        clear = (list: [Measured, Measured][]) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, by)));
+      if (!clear(mine)) continue;
+      const others = pairs.filter((p) => !same(p, c) && (l.moves(p[0]) || l.moves(p[1])) && !found.some((o) => o.b && same(p, o)));
+      if (!clear(others)) continue;
+      c.fix = l.say(v);
+      break;
+    }
+  }
+  return found.filter((c) => c.fix || !settled.has(c));
 }
 const axesOf = (M: THREE.Matrix4): V[] => {
   const e: [V, V, V] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -1302,8 +1391,36 @@ function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, hold
           }
   for (const w of [...worst.values()].sort((x, y) => y.depth - x.depth).slice(0, 4))
     say(`"${w.a.id}" ends ${w.depth.toFixed(1)}u inside "${w.b.id}". Slide ${w.a.bone} ${w.way}, or turn it away.`);
+  // A docked weapon is part of the ship, so it has to touch it.
+  const docked: Record<string, Vec3> = {};
+  for (const [slot, h] of Object.entries(holds)) {
+    const dock = h?.docks?.[name];
+    if (!dock) continue;
+    docked[slot] = dock.pos.map((n) => +n.toFixed(1)) as unknown as Vec3;
+    const arm = put.filter((p) => p.s.slot === slot),
+      hull = put.filter((p) => !p.s.gear),
+      gap = (up: number) => {
+        const d = new THREE.Vector3(0, up, 0);
+        let least = Infinity;
+        for (const a of arm)
+          for (const b of hull)
+            for (const x of piecesOf(a.s)) {
+              const pts = x.map((v) => v.clone().applyMatrix4(m[a.s.bone]).add(d)),
+                X = { pts, box: boxOf(pts), axes: a.axes };
+              if (gapOf(X.box, b.box) < least) least = Math.min(least, apart(X, b));
+            }
+        return least;
+      },
+      now = gap(0);
+    if (now < 1.5) continue;
+    const [left, ahead, down] = docked[slot]!,
+      up = Array.from({ length: 12 }, (_, i) => Math.ceil(now) + i).find((u) => gap(u) < 0.3);
+    say(
+      `"${arm[0]!.s.gear}" hangs ${now.toFixed(1)}u from the hull. ${up ? `Set dock: [${left}, ${ahead}, ${+(down - up).toFixed(1)}]: tried, and it touches.` : `Its grip is at dock: [${left}, ${ahead}, ${down}]; bring it nearer to the armour.`}`,
+    );
+  }
   checkChange(name, mode, solids, say, holds);
-  return { size: z.toArray().map(Math.round), nose: want ?? lead };
+  return { size: z.toArray().map(Math.round), nose: want ?? lead, ...(Object.keys(docked).length && { dock: Object.values(docked)[0] }) };
 }
 
 /** Would the change work as a machine? Films it from the crouch to the lock and looks for parts that pass through each other. */
@@ -1407,7 +1524,12 @@ function checkChange(name: string, mode: Mode, solids: Measured[], say: Say, hol
             edit: Partial<Fold> =
               what === "via"
                 ? { via: { ...own.via, pos: value as Vec3 } }
-                : { when: [from + (value as number), to + (value as number)].map((t) => +t.toFixed(2)) as unknown as Vec2 };
+                : {
+                    when:
+                      typeof value === "number"
+                        ? ([from + value, to + value].map((t) => +t.toFixed(2)) as unknown as Vec2)
+                        : (value as unknown as Vec2),
+                  };
           if (edit.when && (edit.when[0] < 0 || edit.when[1] > 1)) continue;
           const now = filmOf(name, { ...mode, bones: { ...mode.bones, [bone]: { ...mode.bones?.[bone as ArmourBone], ...edit } } }, solids, holds);
           if (now.through.length + now.thrown.length >= before || now.through.some((t) => t.key === w.key || !through.some((o) => o.key === t.key)))
@@ -1416,7 +1538,7 @@ function checkChange(name: string, mode: Mode, solids: Measured[], say: Say, hol
           break search;
         }
     say(
-      `on the way (${w.at.toFixed(2)} of the fold), "${w.a.id}" passes ${w.depth.toFixed(1)}u through "${w.b.id}". ${fix || (i < 2 ? `No single "via" or "when" on ${bones.join(" or ")} clears it: move both, or make one part smaller.` : "Settle the lines above first.")}`,
+      `on the way (${w.at.toFixed(2)} of the fold), "${w.a.id}" passes ${w.depth.toFixed(1)}u through "${w.b.id}". ${fix || (i < 2 ? `No other "via" or "when" on ${bones.join(" or ")} clears it, so the shapes are in each other's way: make one smaller where they meet, or end it in another place.` : "Settle the lines above first.")}`,
     );
   }
   // A part on a wrong route is often far out too. One fault, one line: first the route.
@@ -1425,7 +1547,7 @@ function checkChange(name: string, mode: Mode, solids: Measured[], say: Say, hol
       `on the way (${w.at.toFixed(2)} of the fold), the armour on ${w.bone} hangs ${w.gap.toFixed(1)}u from anything else, so it looks thrown, not hinged. Keep its "via" closer in.`,
     );
 }
-const TRIES: ["via" | "when", Vec3 | number][] = [
+const TRIES: ["via" | "when", Vec3 | Vec2 | number][] = [
   ...[-0.08, 0.08, -0.16, 0.16].map((d): ["when", number] => ["when", d]),
   ...[8, 18].flatMap((n) =>
     [
@@ -1440,4 +1562,7 @@ const TRIES: ["via" | "when", Vec3 | number][] = [
       [-n, 0, 0],
     ].map((v): ["via", Vec3] => ["via", v as unknown as Vec3]),
   ),
+  ["when", [0, 0.12]], // or out of the way before anything else moves, or after all of it
+  ["when", [0, 0.24]],
+  ["when", [0.8, 1]],
 ];

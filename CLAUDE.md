@@ -17,7 +17,7 @@ The rest of this file is for work on the harness itself.
 
 ## Commands
 
-`bun run help` lists all. Before a commit: `bun fmt && bun run verify`.
+`bun run help` lists all. Before a commit: `bun fmt && bun run verify` (about 2 minutes).
 After a change in `src/clips.ts`, `src/build.ts` or `src/stage.ts`, look at `bun run shot kestrel turn motion` too: the tests cannot see.
 
 ## Conventions

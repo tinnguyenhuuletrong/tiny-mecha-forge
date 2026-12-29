@@ -4,7 +4,6 @@ export default defineMech({
   name: "mantle",
   title: "Mantle",
   concept: "A manta ray that stands up: the hood behind its head is the ray's snout, the cape is its wings, and the soles are its engines.",
-  attack: "slash",
   palette: {
     plum: "#5b3a66",
     belly: "#f3e6d3",
