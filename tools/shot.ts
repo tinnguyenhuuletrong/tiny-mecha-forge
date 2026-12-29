@@ -230,8 +230,7 @@ try {
     ] as Parameters<typeof window.sheet>);
     await page.setViewportSize({ width: W, height: H });
     await Bun.write(file, await page.screenshot());
-    if (w === "review" && !errors.length)
-      await Bun.write(before, await page.screenshot({ type: "jpeg", clip: { x: 0, y: 512, width: 480, height: 448 } }));
+    if (w === "review") await Bun.write(before, await page.screenshot({ type: "jpeg", clip: { x: 0, y: 512, width: 480, height: 448 } }));
     console.log(file);
   }
 } catch (e) {

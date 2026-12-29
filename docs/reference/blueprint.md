@@ -24,7 +24,7 @@ export default defineMech({
 
 Light adds to a colour: lit faces come out paler than the hex, most of all on `gloss`, so pick a shade darker than you want to see. Finishes: `gloss` (wet lacquer, use it on the big plates of a show machine), `armor` (default, semi-gloss), `matte`, `frame`, `metal`, `glow`. The palette always has `frame`; redefine it to change the inner frame. The first three colours are what modules borrow as main, second and accent; `theme: { accent: "steel" }` names others.
 
-Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars (`inner` is a share of `r`, below 1), `aim(along, face)` for a `rot` you do not want to work out: the part's +Y then runs along the first direction and its +Z faces the second, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
+Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts; only inside `.flatMap` a colour still needs `as const`), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars (`inner` is a share of `r`, below 1), `aim(along, face)` for a `rot` you do not want to work out: the part's +Y then runs along the first direction and its +Z faces the second, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
 
 `omitFrame` drops parts of the inner frame: `pelvis waist core neck skull skulljaw skulleye backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`.
 
@@ -87,14 +87,14 @@ Outlines must not cross themselves. Either direction round is fine.
 
 ## Which way things face
 
-| You want                                | Do                                                                                                                   |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| A twin on the other side of the body    | Nothing: `.L` parts mirror to `.R` by themselves. `mirror: true` is a second copy across the middle of the SAME bone |
-| A plate that faces sideways             | Plates are drawn facing +Z. `rot: [0, 90, 0]` faces it to the mech's left, and outline +x then points BACK           |
-| A blade along the fist                  | `rot: [0, -90, 0]` makes outline +x run to the tip and -y the cutting edge                                           |
-| A plate standing on edge along a shield | `rot: [90, 90, 0]`: outline +x runs up the shield, +y points out of its face, and the depth lies sideways            |
-| A `loft` lying forward                  | Lofts climb +Y. `rot: [90, 0, 0]`: loft y becomes +Z, loft z becomes DOWN                                            |
-| Any other way                           | `rot: aim([1, 1, 0], [0, 0, 1])`: +Y runs up and out, +Z faces the front. Works in `put()` and in a mode too         |
+| You want                                | Do                                                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A twin on the other side of the body    | Nothing: `.L` parts mirror to `.R` by themselves. `mirror: true` is a second copy across the middle of the SAME bone                                                   |
+| A plate that faces sideways             | Plates are drawn facing +Z. `rot: [0, 90, 0]` faces it to the mech's left, and outline +x then points BACK                                                             |
+| A blade along the fist                  | `rot: [0, -90, 0]` makes outline +x run to the tip and -y the cutting edge                                                                                             |
+| A plate standing on edge along a shield | `rot: [90, 90, 0]`: outline +x runs up the shield, +y points out of its face, and the depth lies sideways                                                              |
+| A `loft` lying forward                  | Lofts climb +Y. `rot: [90, 0, 0]`: loft y becomes +Z, loft z becomes DOWN                                                                                              |
+| Any other way                           | `rot: aim([1, 1, 0], [0, 0, 1])`: +Y runs up and out, +Z faces the front. Only +Y is exact, so draw a trumpet or a nozzle along +Y. Works in `put()` and in a mode too |
 
 ## Free shapes: anything you can make
 
@@ -219,18 +219,20 @@ A module is drawn once in its own space with its plug at the origin. The mount t
 
 | Slot           | Directions in the module's space       | Size S       | Size M       | Size L       |
 | -------------- | -------------------------------------- | ------------ | ------------ | ------------ |
-| `hand.L/R`     | +Z muzzle or tip, +Y up, origin = grip | 12 × 23 × 32 | 18 × 35 × 56 | 30 × 36 × 86 |
+| `hand.L/R`     | +Z muzzle or tip, +Y up, origin = grip | 12 × 23 × 32 | 18 × 35 × 56 | 30 × 44 × 86 |
 | `arm.L/R`      | +Z shield face, +Y up, origin = strap  | 20 × 20 × 14 | 28 × 38 × 17 | 34 × 52 × 19 |
 | `shoulder.L/R` | +Y out of the socket, +Z forward       | 10 × 11 × 15 | 14 × 17 × 26 | 18 × 24 × 54 |
 | `back`         | +Y out (backward), +Z up               | 14 × 11 × 15 | 26 × 17 × 28 | 54 × 26 × 44 |
-| `hip.L/R`      | +Y out, +Z forward                     | 10 × 8 × 12  | 14 × 10 × 20 | 18 × 12 × 48 |
-| `shin.L/R`     | +Y out, +Z forward                     | 8 × 7 × 10   | 12 × 10 × 15 | 14 × 13 × 21 |
+| `hip.L/R`      | +Y out, +Z forward, +X down            | 10 × 8 × 12  | 14 × 10 × 20 | 18 × 12 × 48 |
+| `shin.L/R`     | +Y out, +Z forward, +X down            | 8 × 7 × 10   | 12 × 10 × 15 | 14 × 13 × 21 |
 | `crest`        | +Y up, +Z forward                      | 10 × 10 × 11 | 18 × 17 × 19 | 28 × 26 × 28 |
 | `drone.L/R`    | +Z forward, +Y up, origin = middle     | 12 × 12 × 18 | 18 × 18 × 29 | 24 × 24 × 40 |
 
 Width × height × depth, x × y × z. A **gun** ends at z = 38 in every size, because in one hand it hangs down beside the leg: a big gun is a thick one with a big muzzle. Only blades use the rest of L. The room is not centred on the plug; `bun run new module <name> <slot> <size>` writes the exact limits into the file with a block that fills them. `inspect` refuses a module that sticks out of its size and says when a smaller size would do. Sizes also set hp: 20, 40, 70.
 
-`bun run shot kestrel sockets` draws the room of size L around each slot, on a robot. Look at it before you plan a module: the room of `back` ends at the chin, so make a pack wide, not tall, or lift the plug: `mounts: { back: { pos: [0, 8, -8] } }`, on your robot or in a loadout.
+`bun run shot kestrel sockets` draws the room of size L around each slot, on a robot. Look at it before you plan a module: the room of `back` ends at the chin, so make a pack wide, not tall, or lift the plug: `mounts: { back: { pos: [0, 8, -8] } }`, on your robot or in a loadout. To show beside a normal head it goes up to about `[0, 19, -10]`; then give the pack a foot that reaches down to the armour.
+
+A thing on the shoulder stands on top of it and looks ahead, which is right for a cannon. For shoulder **armour**, turn it outward and sink it: `mounts: { shoulder: { pos: [14, -1.5, 4], rot: aim([0.25, 1, 0], [1, -0.2, 0.75]) } }`.
 
 ## Modules
 
@@ -271,6 +273,18 @@ second: { at: [0, 0, 16] }, // where the other fist closes, 7 to 20u from the gr
 | Pole (scythe, oar, hammer) | ahead of the grip, z 13 to 19                                                          | a wide sweep from right to left           |
 | Long hilt (greatsword)     | behind the grip, z -8 to -11                                                           | raised at the shoulder, cut down in front |
 | Long gun                   | ahead and a little below, z 14 to 18, y -1 to -4, `along: "y"` for an upright foregrip | body side on, barrel level                |
+
+A scythe from its side. The bar bends up before the blade, so the blade has room to hang:
+
+```text
+   y
+  +8                          .--------.
+   0   o-------------o-------'       \  \     the bar bends up to y = 6-8
+      grip         second             |  |
+      z = 0        z = 16   :         |  |    the blade: broad at the start,
+ -10                        :         | /     its edge faces back to the hands,
+ -20   the left arm swings  : z = 28  |/      thin at the tip
+```
 
 - There must be a bar to hold, about 3u thick and never over 6.5u. `along` is the way it runs, `"z"` if left out.
 - Stay close to the weapon's middle line: every unit off it is a unit of reach lost.

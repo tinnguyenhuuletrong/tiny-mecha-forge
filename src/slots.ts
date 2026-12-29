@@ -140,7 +140,7 @@ export const SLOT_TYPES: Record<SlotType, SlotDef> = {
         [9, 20, 38],
       ],
       L: [
-        [-15, -18, -24],
+        [-15, -26, -24], // deep below the bar: the blade of a scythe hangs there
         [15, 18, 62],
       ],
     },

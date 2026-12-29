@@ -17,6 +17,8 @@ export const GROUND: Record<string, string> = {
   "stoop-kestrel": "#ee9a6a",
   "stormstoop-kestrel": "#f0b27a",
   riposte: "#f2c14e",
+  fenwarden: "#e79ab0",
+  "giants-heir": "#eab56f",
   "harbour-guard": "#f08f73",
   "siege-kestrel": "#e9c46a",
 };

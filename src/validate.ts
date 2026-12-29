@@ -836,15 +836,17 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   }
   const budget = LIMITS.triangles + (loadout.base ? 12000 : 0); // a loadout may carry more
   if (triangles > budget) {
-    const count: Record<string, number> = {};
-    for (const s of solids)
-      count[plainId(s)] = (count[plainId(s)] ?? 0) + solidGeometry(s).reduce((n, { geometry }) => n + floats(geometry).length / 9, 0);
-    const top = Object.entries(count).sort((a, b) => b[1] - a[1]);
-    warn(
-      `${triangles} triangles, with frame and gear; the budget is ${budget}. The heaviest: ${top
+    const sum = (key: (s: Measured) => string) => {
+      const count: Record<string, number> = {};
+      for (const s of solids) count[key(s)] = (count[key(s)] ?? 0) + solidGeometry(s).reduce((n, { geometry }) => n + floats(geometry).length / 9, 0);
+      return Object.entries(count)
+        .sort((a, b) => b[1] - a[1])
         .slice(0, 4)
-        .map(([k, n]) => `"${k}" ${n}`)
-        .join(", ")}. Use fewer "sides" or segments, first where the part is small.`,
+        .map(([id, n]) => `"${id}" ${n}`)
+        .join(", ");
+    };
+    warn(
+      `${triangles} triangles, with frame and gear; the budget is ${budget}. Most are in ${sum((s) => (s.frame ? "frame" : (s.gear ?? s.slot.replace(/\.R$/, ".L"))))}. The heaviest parts: ${sum(plainId)}. Use fewer "sides" or segments, first where the part is small.`,
     );
   }
   if (solids.length > LIMITS.solids) warn(`${solids.length} solids; the budget is ${LIMITS.solids}.`);
@@ -893,16 +895,16 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   for (const c of clashes.slice(0, 8)) {
     const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,
       big = Math.ceil(c.depth - LIMITS.clip + 0.5);
+    const yours = [c.a, c.b].flatMap((s, i): [Measured, 0 | 1][] => (s && (s.gear || !loadout.base) ? [[s, i as 0 | 1]] : []));
     if (!c.b) warn(`${at} the floor. Make it ${big}u shorter.`);
     else
       warn(
         `${at} "${c.b.id}". ${
           c.fix
             ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.${c.left ? ` Do it first: ${c.left} more may need another change after it.` : ""}`
-            : `No small move helps: make ${[c.a, c.b]
-                .filter((s) => s.gear || !loadout.base)
-                .map((s) => `"${plainId(s)}"`)
-                .join(" or ")} about ${big}u smaller where they meet.`
+            : yours.length
+              ? `No small move helps: make ${yours.map(([s, i]) => `"${plainId(s)}" near [${c.spots![i].join(", ")}]`).join(" or ")} about ${big}u smaller.`
+              : `Neither is part of a module. ${bothOf(assembly.holds) ? 'The weapon leads both arms, so move its "second" a little along the bar' : "Take the armour of another mech for one of them"}.`
         }`,
       );
   }
@@ -1090,12 +1092,14 @@ interface Clash {
   /** How many other clashes of that module the same change ends, and how many it leaves. */
   more?: number;
   left?: number;
+  /** Where they meet, in the numbers the two parts are written in. */
+  spots?: [Vec3, Vec3];
 }
 /** A gun is never swung and a blade is never aimed, so do not judge them on it. */
 const UNUSED: Record<string, string> = { gun: "slash", blade: "shoot" };
 const plainId = (s: Placed) => s.id.replace(/[#'].*/, "");
 /** Samples every shared clip (8 moments each). A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
-function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" | "chunks">, refit: boolean): Clash[] {
+function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" | "chunks">, refit: boolean, probe = false): Clash[] {
   const worst = new Map<string, Clash>(),
     groups: Record<string, Measured[]> = {};
   for (const s of solids) {
@@ -1165,6 +1169,25 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
         }
   }
   const found = [...worst.values()].sort((a, b) => b.depth - a.depth);
+  if (probe) return found;
+  const meeting = ({ clip, time, a }: Clash, b: Measured): [Vec3, Vec3] => {
+    const { m } = frames.find((f) => f.clip === clip && f.time === time)!,
+      bits = (s: Measured) => piecesOf(s).map((q) => boxOf(q.map((v) => v.clone().applyMatrix4(m[s.bone])))),
+      other = bits(b),
+      room = new THREE.Box3();
+    for (const x of bits(a)) for (const y of other) if (x.intersectsBox(y)) room.union(x.clone().intersect(y));
+    return [a, b].map((s) => {
+      const at = room.getCenter(new THREE.Vector3()).applyMatrix4(m[s.bone].clone().invert());
+      if (s.gear)
+        at.applyMatrix4(
+          chunks
+            .find((c) => c.slot === s.slot)!
+            .at!.clone()
+            .invert(),
+        );
+      return [s.mirrored ? -at.x : at.x, at.y, at.z].map(Math.round);
+    }) as unknown as [Vec3, Vec3];
+  };
 
   // An agent does what a message says, so try it first: the smallest move that ends this clash and starts no other.
   const strap = (slot: string) => chunks.find((c) => c.slot === slot);
@@ -1238,6 +1261,22 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
       ),
     ];
   const same = (p: [Measured, Measured], c: Clash) => plainId(p[0]) === plainId(c.a) && plainId(p[1]) === plainId(c.b!);
+  // A weapon in both hands leads the arms. If it cuts an arm, the other fist may sit in the wrong place on the bar.
+  const led = Object.entries(holds).find(([, h]) => h.second),
+    cutsArm = (c: Clash) => !!c.b && [c.a, c.b].some((s) => s.hold) && [c.a, c.b].some((s) => /^(foreArm|hand|upperArm)/.test(s.bone));
+  if (led && found.some(cutsArm)) {
+    const [slot, h] = led,
+      [x, y, z] = h.second!.at;
+    for (const d of [-1.5, 1.5, -3, 3]) {
+      const at: Vec3 = [x, y, +(z + d).toFixed(1)];
+      if (Math.abs(at[2]) < 7 || Math.abs(at[2]) > 20) continue;
+      const left = clashIn(solids, { chunks, holds: { ...holds, [slot]: { ...h, second: { ...h.second!, at } } } }, refit, true);
+      if (left.some(cutsArm) || left.length >= found.length) continue;
+      const mine = found.filter(cutsArm);
+      Object.assign(mine[0]!, { fix: `Set second: { at: [${at.join(", ")}] } in modules/${strap(slot)!.from}.ts`, more: mine.length - 1 });
+      return found.filter((c) => !cutsArm(c) || c === mine[0]); // the arms move, so the other lines wait for the next look
+    }
+  }
   // A module that meets things is in the wrong place, so first try to move all of it: the smallest move that ends most.
   const settled = new Set<Clash>();
   for (const gear of new Set(found.flatMap((c) => [c.a.gear, c.b?.gear]).filter((g) => g))) {
@@ -1281,6 +1320,7 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
       break;
     }
   }
+  for (const c of found.slice(0, 8)) if (c.b && !c.fix) c.spots = meeting(c, c.b);
   return found.filter((c) => c.fix || !settled.has(c));
 }
 const axesOf = (M: THREE.Matrix4): V[] => {
