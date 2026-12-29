@@ -33,6 +33,7 @@ It builds the robot, plays **every move**, and measures.
 | **Clashes in motion** | which move, which second, how deep, and which way to move it  |
 | **Proportions**       | the head is too small or too big for the style                |
 | **Size**              | the module does not fit its slot, or a smaller size is enough |
+| **Free shapes**       | outside the room of the bone, not closed, or too heavy        |
 | **Hidden**            | most of the part is inside others                             |
 | **Floor**             | feet that hover or sink, or a gun that cuts the floor         |
 | **The fold**          | in a transformation, which part goes through which, and when  |

@@ -15,7 +15,9 @@ console.log(`
     bun run verify                            everything, for every design. Run it before a commit
 
   USE
-    bun run export <name>                     GLB for Unity, Godot, Unreal, Blender, three.js
+    bun run export <name> --one               game GLB: one mesh, low poly, 3 levels of detail
+    bun run export <name> --parts             game GLB: the same, but the parts still break off
+    bun run export <name>                     the full model, for Blender
     bun run build                             the hangar as one file, dist/index.html
 
   DOCS
@@ -24,5 +26,5 @@ console.log(`
     bun run film [name]                       the short films (needs ffmpeg)
 
   slots:  hand arm shoulder back hip shin crest drone
-  shapes: box loft plate cyl lathe ball ring tube
+  shapes: box loft plate cyl lathe ball ring tube, and free: any mesh you make
 `);

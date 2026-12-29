@@ -258,6 +258,13 @@
         </div>
         <ul class="say" id="fit" aria-live="polite"></ul>
       </section>
+      <section id="export" hidden>
+        <h2>Export for a game</h2>
+        <p class="hint">A GLB with every move, one material and three levels of detail (LOD0 to LOD2). You get what you see, refit included.</p>
+        <div class="row"><button id="one">One mesh, low poly</button><button id="parts">Separate parts</button></div>
+        <p class="hint" style="margin-top: 8px">One mesh is the cheapest to draw, but cannot break. Separate parts can fall off and be swapped.</p>
+        <ul class="say" id="exported" aria-live="polite"></ul>
+      </section>
       <section>
         <h2><label for="scrub">Step through the move</label></h2>
         <input type="range" id="scrub" min="0" max="1" step="0.002" value="0" />

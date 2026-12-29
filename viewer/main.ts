@@ -4,6 +4,8 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Assembly, type BuiltMech, assemble, buildMech } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
 import { type Clip, type Holds, bothOf, clipsOf, makeClips } from "../src/modes.ts";
+import { type Style, gameFile, summary } from "../src/game.ts";
+import { zip } from "../src/pack.ts";
 import { REGIONS, SIZES, SLOTS, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
@@ -13,7 +15,10 @@ import { GROUND } from "./colors.ts";
 declare global {
   interface Window {
     FORGE: Library & { loadouts: Record<string, Loadout> };
-    claude?: { hot?: { data?: Partial<State>; snapshot?: (fn: () => State) => void; ready?: (fn: (old: Partial<State>) => void) => void } };
+    claude?: {
+      use?: (name: "downloads") => Promise<{ save(o: { filename: string; data: Uint8Array }): Promise<unknown> } | null>;
+      hot?: { data?: Partial<State>; snapshot?: (fn: () => State) => void; ready?: (fn: (old: Partial<State>) => void) => void };
+    };
   }
 }
 type Kit = { regions: Partial<Record<RegionName, string>>; slots: Partial<Record<SlotName, string>> };
@@ -326,7 +331,8 @@ function words() {
     ? (l?.title ?? bp.title)
     : `One skeleton, ${["no", "one", "two", "three", "four", "five", "six", "seven", "eight"][mechNames.length] ?? mechNames.length} mechs`;
   $("concept").textContent = bp ? (l?.concept ?? bp.concept) : "Every move was written once. Pick one to refit it, or click a part to knock it off.";
-  $("kit").hidden = $("edit").hidden = !bp;
+  $("kit").hidden = $("export").hidden = $("edit").hidden = !bp;
+  list("exported", []);
   $("modes").hidden = !bp?.modes;
   $("facts").textContent =
     `${shown.reduce((a, x) => a + x.mech.stats.triangles, 0).toLocaleString("en")} triangles on screen. Every mech has the same ${s.mech.skeleton.bones.length} bones.`;
@@ -495,6 +501,43 @@ $("copykit").onclick = () => {
     `import { defineLoadout } from "../src/forge.ts";\n\nexport default defineLoadout(${JSON.stringify({ name: `my-${base}`, title: `My ${LIB.mechs[base]!.title}`, concept: "Built in the hangar.", base, regions, slots }, null, 2)});\n`,
   );
 };
+
+/** The finished file to the person's disk. On claude.ai only a zip may leave the page, and only if they agree. */
+async function save(name: string, data: ArrayBuffer): Promise<string> {
+  if (window.claude?.use) {
+    const downloads = await window.claude.use("downloads");
+    if (!downloads) return "This view cannot save files. Run the project on your computer: bun run dev";
+    try {
+      await downloads.save({ filename: `${name}.zip`, data: zip(`${name}.glb`, new Uint8Array(data)) });
+      return `Saved ${name}.zip`;
+    } catch (e) {
+      return (e as { code?: string }).code === "declined" ? "Not saved." : `Could not save: ${(e as Error).message}`;
+    }
+  }
+  const a = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(new Blob([data], { type: "model/gltf-binary" })),
+    download: `${name}.glb`,
+  });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  return `Saved ${name}.glb`;
+}
+for (const style of ["one", "parts"] as Style[])
+  $(style).onclick = async () => {
+    const both = [$("one"), $("parts")],
+      n = state.pick;
+    for (const b of both) b.disabled = true;
+    list("exported", [["", "Working..."]]);
+    await new Promise((r) => setTimeout(r, 30)); // let the word appear first
+    try {
+      const file = await gameFile(assemble(definition(n), loadoutOf(n), LIB), style),
+        lines = summary(file);
+      list("exported", [["ok", await save(`${n}-${style}`, file.data)], ...lines.map((l): [string, string] => ["", l])]);
+    } catch (e) {
+      list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);
+    }
+    for (const b of both) b.disabled = false;
+  };
 
 const fit = () => {
   const { clientWidth: w, clientHeight: h } = $("stage"),

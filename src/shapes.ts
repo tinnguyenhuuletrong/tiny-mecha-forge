@@ -1,7 +1,7 @@
 // The shape vocabulary. Each function turns a plain JSON part into a BufferGeometry in u,
 // centred where the docs say. Small set on purpose: an LLM can hold all of it in its head.
 import * as THREE from "three";
-import type { Axis, Inset, Shape, Vec2, Vec3 } from "./types.ts";
+import type { Axis, Inset, MeshPiece, Shape, Vec2, Vec3 } from "./types.ts";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -13,7 +13,7 @@ type Insettable = (Of<"box"> | Of<"plate">) & { inset: Inset };
 const DEG = Math.PI / 180;
 
 // key -> [kind, required?]. Kinds are checked by validate.js.
-export type Kind = "num" | "bool" | "vec2" | "vec3" | "axis" | "outline" | "path" | "rings" | "inset";
+export type Kind = "num" | "bool" | "vec2" | "vec3" | "axis" | "outline" | "path" | "rings" | "inset" | "mesh";
 export const SHAPES: Record<Shape["shape"], Record<string, [Kind, 1?]>> = {
   box: { size: ["vec3", 1], chamfer: ["num"], taper: ["vec2"], shear: ["vec2"], inset: ["inset"] },
   plate: { outline: ["outline", 1], depth: ["num", 1], bevel: ["num"], bend: ["num"], inset: ["inset"] },
@@ -23,17 +23,31 @@ export const SHAPES: Record<Shape["shape"], Record<string, [Kind, 1?]>> = {
   ball: { size: ["vec3", 1], cut: ["num"] },
   ring: { r: ["num", 1], thick: ["num", 1], axis: ["axis"], arc: ["num"] },
   tube: { path: ["path", 1], r: ["num", 1], ribs: ["num"], straight: ["bool"] },
+  free: { mesh: ["mesh", 1] },
 };
 
 /** Returns [{geometry, color}] because an inset adds a second colour. */
 export function buildShape(p: Shape & { color: string }): { geometry: Geo; color: string }[] {
+  if (p.shape === "free") return p.mesh.map((m) => ({ geometry: baked(m), color: m.color ?? p.color }));
   const main = (MAKERS[p.shape] as (q: Shape) => Geo)(p);
   const out = [{ geometry: finish(main), color: p.color }];
   if ("inset" in p && p.inset) out.push({ geometry: finish(insetOf(p as Insettable)), color: p.inset.color });
   return out;
 }
 
-const MAKERS: { [S in Shape["shape"]]: (p: Of<S>) => Geo } = {
+const kept = new WeakMap<MeshPiece, Geo>();
+function baked(m: MeshPiece): Geo {
+  let g = kept.get(m);
+  if (!g) {
+    g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(m.at, 3));
+    g.setIndex([...m.tri]);
+    kept.set(m, (g = finish(g)));
+  }
+  return g.clone();
+}
+
+const MAKERS: { [S in Exclude<Shape["shape"], "free">]: (p: Of<S>) => Geo } = {
   // size [w,h,d]. taper [x,z] scales the TOP face. shear [x,z] slides the top face.
   box({ size: [w, h, d], chamfer = Math.min(w, h, d) * 0.12, taper = [1, 1], shear = [0, 0] }) {
     const c = Math.min(chamfer, w / 2.01, h / 2.01, d / 2.01);

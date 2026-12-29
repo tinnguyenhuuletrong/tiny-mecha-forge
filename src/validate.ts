@@ -3,19 +3,21 @@
 //   validate(mech, {loadout, library, motion})   a mech as worn, with its modules and modes
 //   validateModule(module)                       an add-on by itself: does it fit the slots it claims?
 import * as THREE from "three";
+import { ConvexHull } from "three/examples/jsm/math/ConvexHull.js";
 import { type Kind, SHAPES, floats } from "./shapes.ts";
-import type { Bone, Library, Loadout, Mech, Mode, Module, Paint, Part, RegionName, SlotName, Solid, Vec3 } from "./types.ts";
+import type { Bone, Library, Loadout, Mech, MeshPiece, Mode, Module, Paint, Part, RegionName, SlotName, Solid, Vec3 } from "./types.ts";
 import { BONES, BONE } from "./skeleton.ts";
 import { type Assembly, type Chunk, FINISHES, type Placed, assemble, expand, paletteOf, solidGeometry, solidsOf } from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
 import { FORMS, type Holds, type Sample, bothOf, clipsOf, modeAt, sample, stowShare, worldMatrices } from "./modes.ts";
 export { worldMatrices } from "./modes.ts";
-import { REGIONS, REGION_OF, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
+import { LEAK, leaks } from "./leaks.ts";
+import { REGIONS, REGION_OF, ROOMS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "tuck"]);
 const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts", "attack"]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "palette", "parts"]);
-export const LIMITS = { triangles: 30000, solids: 260, headShare: [0.28, 0.45], reach: 75, clip: 4, pass: 7, loose: 1.5 };
+export const LIMITS = { triangles: 30000, solids: 260, headShare: [0.28, 0.45], reach: 75, clip: 4, pass: 7, loose: 1.5, mesh: 4000 };
 
 type Say = (text: string) => void;
 type Box = THREE.Box3;
@@ -52,6 +54,10 @@ const KIND: Record<Kind, [(v: Any) => boolean, string]> = {
   rings: [
     (v) => Array.isArray(v) && v.length >= 2 && v.every((r: Any) => isNum(r?.y) && r.w > 0 && r.d > 0),
     "2+ rings of {y, w, d, x?, z?, corner?} with w and d above 0",
+  ],
+  mesh: [
+    (v) => Array.isArray(v) && v.length > 0 && v.every((m: Any) => m?.at?.length && m?.tri?.length),
+    "what free() returns: mesh: free(geometry)",
   ],
   inset: [(v) => v && typeof v === "object" && typeof v.color === "string", "{color, margin?, lift?, face?}"],
 };
@@ -105,6 +111,7 @@ function partSchema(list: Any, colors: Set<string>, inModule: boolean, err: Say)
     } else if (!bones.has(p.bone)) err(`${id}: unknown bone "${p.bone}".${near(p.bone, bones)}`);
     if (!colors.has(p.color)) err(`${id}: colour "${p.color}" is not in the palette (${[...colors].join(", ")}).`);
     if (p.inset && !colors.has(p.inset.color)) err(`${id}: inset colour "${p.inset.color}" is not in the palette.`);
+    if (p.shape === "free" && KIND.mesh[0](p.mesh)) freeSchema(p.mesh, id, colors, err);
     for (const k of Object.keys(p))
       if (!COMMON.has(k) && !def[k]) err(`${id}: "${k}" means nothing on a ${p.shape}.${near(k, [...Object.keys(def), ...COMMON])}`);
     for (const [k, [kind, need]] of Object.entries(def)) {
@@ -117,6 +124,24 @@ function partSchema(list: Any, colors: Set<string>, inModule: boolean, err: Say)
     if (p.shape === "box" && KIND.vec3[0](p.size) && Math.min(...p.size) <= 0) err(`${id}: sizes must be above 0.`);
     if (p.copies && !(Number.isInteger(p.copies.n) && p.copies.n >= 1 && p.copies.n <= 24)) err(`${id}: copies.n must be 1 to 24.`);
   });
+}
+/** A free mesh may look like anything; it must be a closed solid of a sane weight in colours that exist. */
+function freeSchema(mesh: readonly MeshPiece[], id: string, colors: Set<string>, err: Say) {
+  const n = mesh.reduce((t, m) => t + m.tri.length / 3, 0);
+  if (n > LIMITS.mesh) err(`${id}: ${n} triangles in one free shape; ${LIMITS.mesh} is the limit. Use fewer segments, or fewer cuts.`);
+  for (const m of mesh) {
+    if (m.color?.[0] === "#") {
+      const [hex, finish] = m.color.split("/") as [string, string?];
+      if (!HEX.test(hex) || (finish !== undefined && !(finish in FINISHES)))
+        err(`${id}: colour "${m.color}" must be a palette colour, "#d4af37", or "#d4af37/finish" with one of ${Object.keys(FINISHES).join(", ")}.`);
+    } else if (m.color && !colors.has(m.color)) err(`${id}: colour "${m.color}" is not in the palette (${[...colors].join(", ")}).`);
+    if (n > LIMITS.mesh) continue;
+    const { share, where } = leaks(m.at, m.tri);
+    if (share > LEAK)
+      err(
+        `${id}: the mesh${m.color ? ` in "${m.color}"` : ""} is not closed (near [${where!.map((v) => v.toFixed(1)).join(", ")}] you can look into it from outside). Close its ends, or let solids overlap instead of sharing half a wall.`,
+      );
+  }
 }
 const slotWords: string[] = [...slotNames, ...Object.keys(SLOT_TYPES)],
   regionWords: string[] = [...regionNames, "pauldron", "sleeve", "leg"];
@@ -187,7 +212,21 @@ function pointsOf(solid: Placed) {
     area[color] = (area[color] ?? 0) + areaOf(a);
     for (let i = 0; i < a.length; i += 3) pts.push(new THREE.Vector3(a[i], a[i + 1], a[i + 2]));
   }
-  return { pts: dedupe(pts), area, triangles };
+  return { pts: solid.part.shape === "free" ? corners(pts) : dedupe(pts), area, triangles };
+}
+/** The points that stick out: all a hull test needs, and far fewer than a fine mesh has. */
+function corners(pts: V[]): V[] {
+  const few = dedupe(pts);
+  if (few.length < 40) return few;
+  const out = new Set<V>();
+  for (const f of new ConvexHull().setFromPoints(few).faces) {
+    let e = f.edge;
+    do {
+      out.add(e.head().point);
+      e = e.next;
+    } while (e !== f.edge);
+  }
+  return [...out];
 }
 /** Solids that no chain of touching boxes ties to `seeds`: [{solid, gap}]. */
 function floating<T extends Placed>(solids: T[], seeds: T[], box: (s: T) => Box): { solid: T; gap: number; from: string }[] {
@@ -234,6 +273,7 @@ function shown(s: Placed, others: { tris: Float32Array | number[]; box: Box }[])
         }
     }
   }
+  while (pts.length > 700) for (let i = pts.length - 1; i >= 0; i -= 2) pts.splice(i, 1); // enough for a share
   const way = new THREE.Vector3(0.31, 0.83, 0.46).normalize(), // any direction no face is likely to lie along
     [a, b, c, at] = [0, 0, 0, 0].map(() => new THREE.Vector3()) as [V, V, V, V];
   const inside = (p: V, o: { tris: Float32Array | number[]; box: Box }) => {
@@ -448,6 +488,23 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         warn(`"${solid.id}" on ${bone} floats ${gap.toFixed(1)}u from "${from}", the nearest solid that is held. Sink it 1u in, or add a mount.`);
   }
 
+  // A free shape may be anything inside its bone's room.
+  for (const s of body)
+    if (s.part.shape === "free" && !s.mirrored) {
+      const [lo, hi] = ROOMS[s.bone.split(".")[0]!]!,
+        at = BONE[s.bone].world,
+        right = s.bone.endsWith(".R"),
+        over = (["x", "y", "z"] as const).flatMap((k, i) => {
+          const [a, b] = right && k === "x" ? [-hi[0], -lo[0]] : [lo[i]!, hi[i]!],
+            [p, q] = [s.rest.min[k] - at[i]!, s.rest.max[k] - at[i]!];
+          return [p < a - 0.05 && `${k} reaches ${p.toFixed(1)}, limit ${a}`, q > b + 0.05 && `${k} reaches ${q.toFixed(1)}, limit ${b}`].filter(
+            Boolean,
+          );
+        });
+      if (over.length)
+        err(`"${s.id}" leaves the room of a free shape on ${s.bone}: ${over.join("; ")}. Make it smaller, or hang the far part on another bone.`);
+    }
+  if (errors.length) return { errors, warnings, report: null };
   for (const s of own) {
     const far = Math.max(Math.abs(s.rest.min.x), Math.abs(s.rest.max.x), Math.abs(s.rest.min.z), Math.abs(s.rest.max.z));
     if (far > LIMITS.reach && !s.gear)
@@ -503,15 +560,18 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       ["chest", 4, "collar, vents or an emblem over the core"],
       ["pack", 4, "nozzles, tanks, a spine: a game shows the back most"],
     ];
+    // One free shape can say as much as several plain ones.
+    const worth = (list: Measured[]) =>
+      list.reduce((n, { part: p }) => n + (p.shape === "free" ? 1 + Math.min(6, p.mesh.reduce((t, m) => t + m.tri.length / 3, 0) / 90) : 1), 0);
     for (const [region, least, what] of FULL) {
-      const n = own.filter((s) => !s.gear && REGION_OF[s.bone] === region).length;
+      const n = worth(own.filter((s) => !s.gear && REGION_OF[s.bone] === region));
       if (n < least)
         // No count in the text: given a number, an agent adds small parts until it is met.
         hints.push(
           `The ${region} is plain next to the finished mechs. Put your picture beside kestrel's: which of these is missing or unclear: ${what}?`,
         );
     }
-    const flat = own.filter((s) => !s.gear && !s.bone.endsWith(".R")).length;
+    const flat = worth(own.filter((s) => !s.gear && !s.bone.endsWith(".R")));
     if (flat < 45)
       hints.push(
         "The armour still reads as a sketch. Go back to pass 2: change the big shapes until the concept is clear, then the face, then detail. Rivets do not help.",
@@ -746,10 +806,52 @@ function piecesOf(s: Measured): V[][] {
       p.outline.map(([x, y]) => new THREE.Vector2(x, y)),
       [],
     ).map((t) => ({ ...p, bevel: 0, inset: undefined, outline: t.map((i) => p.outline[i]!) }));
+  if (p.shape === "free") {
+    out = lumps(s);
+    cut.set(s, out);
+    return out;
+  }
   out = bits.map((part) => pointsOf({ ...s, part }).pts);
   if (!out.length) out = [s.pts];
   cut.set(s, out);
   return out;
+}
+/** A free mesh as small lumps: its skin cut by a grid, so a hollow stays a hollow. */
+function lumps(s: Measured, cell = 7): V[][] {
+  const by = new Map<string, V[]>();
+  for (const { geometry } of solidGeometry(s)) {
+    let stack: V[][] = [];
+    const t = floats(geometry);
+    for (let i = 0; i < t.length; i += 9) stack.push([0, 3, 6].map((k) => new THREE.Vector3(t[i + k], t[i + k + 1], t[i + k + 2])));
+    for (const k of ["x", "y", "z"] as const)
+      stack = stack.flatMap((poly) => {
+        const out: V[][] = [];
+        let rest = poly;
+        const hi = Math.max(...poly.map((p) => p[k]));
+        for (let at = (Math.floor(Math.min(...poly.map((p) => p[k])) / cell + 1e-6) + 1) * cell; at < hi - 1e-6; at += cell) {
+          const low: V[] = [],
+            high: V[] = [];
+          rest.forEach((p, i) => {
+            const q = rest[(i + 1) % rest.length]!;
+            (p[k] <= at ? low : high).push(p);
+            if (p[k] <= at !== q[k] <= at) {
+              const m = p.clone().lerp(q, (at - p[k]) / (q[k] - p[k]));
+              low.push(m);
+              high.push(m);
+            }
+          });
+          if (low.length > 2) out.push(low);
+          rest = high;
+        }
+        return rest.length > 2 ? [...out, rest] : out;
+      });
+    for (const poly of stack) {
+      const c = poly.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(poly.length),
+        key = `${Math.floor(c.x / cell)},${Math.floor(c.y / cell)},${Math.floor(c.z / cell)}`;
+      by.set(key, [...(by.get(key) ?? []), ...poly]);
+    }
+  }
+  return [...by.values()].map(corners);
 }
 const dented = (o: readonly (readonly [number, number])[]) => {
   const turns = o.map(([x, y], i) => {

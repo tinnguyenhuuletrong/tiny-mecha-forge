@@ -26,7 +26,9 @@ description: From a TypeScript file to a robot on the screen, and which file doe
 | `src/types.ts`, `src/forge.ts` | The language: types and a few helpers                                           |
 | `src/skeleton.ts`              | The 34 bones. Everything depends on them, so we do not change them for one mech |
 | `src/slots.ts`                 | Regions, slots, and the room for each size                                      |
-| `src/shapes.ts`                | The eight shapes                                                                |
+| `src/shapes.ts`                | The eight ready shapes                                                          |
+| `src/free.ts`, `src/glb.ts`    | Free shapes: any mesh, repaired and turned into plain numbers                   |
+| `src/game.ts`, `src/pack.ts`   | The game export: hidden faces out, one material, three levels of detail         |
 | `src/build.ts`                 | Data in, robot out                                                              |
 | `src/clips.ts`                 | The 12 moves, written as poses                                                  |
 | `src/both.ts`                  | Two hands on one weapon                                                         |

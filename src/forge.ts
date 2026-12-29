@@ -1,5 +1,7 @@
 // The authoring API. A mech, module or loadout file imports from here and exports one definition.
 // The definition must come out as plain data (numbers, strings, lists), but how you compute it is up to you.
+export { cut, faces, free, group, hull, join, overlap, put, sheet, skin, warp } from "./free.ts";
+export { glb } from "./glb.ts";
 import type { Loadout, Mech, Module, Vec2, Vec3 } from "./types.ts";
 
 export type { Fold, Mode, Part, Ring, Shape, Solid, Vec2, Vec3 } from "./types.ts";

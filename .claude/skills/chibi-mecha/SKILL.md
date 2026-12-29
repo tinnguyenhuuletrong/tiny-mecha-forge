@@ -31,7 +31,7 @@ bun check                                   wrong key, bone, slot or colour: the
 bun run inspect <name>                      does it touch, balance, fit, and clear itself in motion?
 bun run shot <name> silhouette turn         then LOOK at out/<name>/*.png
 bun run shot <name> motion                  every clip at its key moment
-bun fmt && bun run export <name>            out/<name>/<name>.glb
+bun fmt && bun run export <name> --parts    out/<name>/<name>-parts.glb, ready for a game (--one: a single low-poly mesh)
 ```
 
 Two judges, two jobs: `bun check` reads the text, `inspect` measures the built thing. Neither can see whether it looks good. You can: open the pictures. **Clean is the start, not the end**: a plain lump passes every test. `inspect` adds `look` lines when a mech looks plain next to the finished ones. Do not answer them with small parts: rivets silence the line and change nothing. Answer with bigger, clearer shapes, and judge by the picture.
@@ -39,7 +39,7 @@ Two judges, two jobs: `bun check` reads the text, `inspect` measures the built t
 Work from large to small, one pass each, and look after every pass:
 
 1. **Silhouette.** Head, shoulders, feet, backpack, weapon as 1-2 solids each. Someone should name the concept from the black shape alone.
-2. **Volumes.** Chest over core, collar over chest, skirts over hips. `loft` and `taper`, so nothing is a plain cube.
+2. **Volumes.** Chest over core, collar over chest, skirts over hips. `loft` and `taper`, so nothing is a plain cube; `free` for the two or three forms that carry the idea.
 3. **Face.** More parts than anywhere else: brow, dark recess, eyes, cheeks, one odd feature. The recess is darker than the eyes.
 4. **Colour.** About 60% main, 25% second, 10% dark or metal, 5% accent and glow. `inspect <name>` prints `colorMix`. It counts whole surfaces, buried faces too, so trust the picture over the number.
 5. **Detail.** Insets, bolts, vents, straps, in clusters at the chest, shoulders and weapon. Leave the big plates calm.
@@ -47,9 +47,11 @@ Work from large to small, one pass each, and look after every pass:
 
 After pass 5 open your `head` picture next to `bun run shot kestrel head`. Is there a dark recess with the eyes inside it, a brow over it, a jaw under it? If the face is bumps on a ball, go back to pass 3.
 
+**Two ways to make a form.** The eight plain shapes are quick: use them for most parts. For the forms people should remember (the head, the shoulders, the weapon, the shield) make your own mesh with `shape: "free"`: `skin` over sections you draw, `cut` an eye slit, `warp` a plate, or any three.js code, in any colours. It may be anything inside the bone's room. If you catch yourself stacking five boxes to fake one curve, that is a free shape. See "Free shapes" in the blueprint.
+
 Three to six rounds is normal, and at least two of them should change the mech itself after seeing it, not only its modules. Do not stop at the first picture that builds.
 
-Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `strip:<clip>` (eight frames of one clip). Modules take `turn` and `clay`, `on:<mech>` paints them in its colours; `motion without:arm.L` shows a two-handed weapon in both hands on a mech that carries a shield, and their pictures go to `out/modules/<name>/`.
+Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `game` (the exported files at each level of detail) `strip:<clip>` (eight frames of one clip). Modules take `turn` and `clay`, `on:<mech>` paints them in its colours; `motion without:arm.L` shows a two-handed weapon in both hands on a mech that carries a shield, and their pictures go to `out/modules/<name>/`.
 
 ## What makes it look right
 

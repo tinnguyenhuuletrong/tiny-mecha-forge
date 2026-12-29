@@ -52,7 +52,16 @@ interface Common<C extends string> {
   note?: string;
 }
 
-/** Eight shapes. `size` is always [width, height, depth]. */
+/** A colour written out instead of taken from the palette: "#d4af37", or with a finish, "#d4af37/metal". */
+export type FreeColor = `#${string}`;
+/** Baked triangles: free() in forge.ts makes these. No colour means the part's own. */
+export interface MeshPiece<C extends string = string> {
+  color?: C | FreeColor;
+  at: readonly number[];
+  tri: readonly number[];
+}
+
+/** Eight ready shapes and one free one. `size` is always [width, height, depth]. */
 export type Shape<C extends string = string> =
   | { shape: "box"; size: Vec3; chamfer?: number; taper?: Vec2; shear?: Vec2; inset?: Inset<C> }
   | { shape: "plate"; outline: readonly Vec2[]; depth: number; bevel?: number; bend?: number; inset?: Inset<C> }
@@ -61,7 +70,8 @@ export type Shape<C extends string = string> =
   | { shape: "lathe"; profile: readonly Vec2[]; sides?: number; axis?: Axis }
   | { shape: "ball"; size: Vec3; cut?: number }
   | { shape: "ring"; r: number; thick: number; axis?: Axis; arc?: number }
-  | { shape: "tube"; path: readonly Vec3[]; r: number; ribs?: number; straight?: boolean };
+  | { shape: "tube"; path: readonly Vec3[]; r: number; ribs?: number; straight?: boolean }
+  | { shape: "free"; mesh: readonly MeshPiece<C>[] };
 
 /** A solid of a module: the slot decides the bone. */
 export type Solid<C extends string = string> = Common<C> &

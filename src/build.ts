@@ -82,6 +82,10 @@ export const FINISHES: Record<Finish, THREE.MeshPhysicalMaterialParameters & { g
 const DEFAULT_PALETTE: Palette = { frame: { color: "#4a4f59", finish: "frame" }, spark: { color: "#ffc861", finish: "glow" } };
 const full = (v: Paint): FullPaint => (typeof v === "string" ? { color: v, finish: "armor" } : { finish: "armor", ...v });
 
+/** A palette key, or a free shape's own "#d4af37" or "#d4af37/metal". */
+export const paintFor = (palette: Colors, color: string): FullPaint =>
+  color[0] === "#" ? { color: color.slice(0, 7), finish: (color.slice(8) || "armor") as Finish } : palette[color]!;
+
 export const paletteOf = (bp: { palette?: Palette }): Colors =>
   Object.fromEntries(Object.entries({ ...DEFAULT_PALETTE, ...bp.palette }).map(([k, v]) => [k, full(v)]));
 
@@ -366,7 +370,7 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
     if (onlyFrame && !solid.frame) continue;
     for (const { geometry, color } of solidGeometry(solid)) {
       const n = geometry.getAttribute("position").count,
-        paint = solid.chunk.palette[color]!,
+        paint = paintFor(solid.chunk.palette, color),
         key = `${paint.color}|${paint.finish}`;
       if (!paints.has(key)) paints.set(key, material(color, paint));
       triangles += n / 3;
@@ -398,13 +402,7 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
     mesh.name = `piece_${runtimeName(chunk.slot)}`;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
-    mesh.userData = {
-      slot: chunk.slot,
-      kind: chunk.kind,
-      from: chunk.from,
-      ...(hp && { hp }),
-      ...(chunk.kind === "region" && { carries: REGIONS[chunk.slot as RegionName].carries }),
-    };
+    mesh.userData = pieceTag(chunk);
     object.add(mesh);
     mesh.bind(skeleton, new THREE.Matrix4());
     pieces[chunk.slot] = { mesh, from: chunk.from, kind: chunk.kind, hp, maxHp: hp };
@@ -445,8 +443,16 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
   return { object, skeleton, bones: map, pieces, detach, attach, damage, stats: { triangles, materials: paints.size } };
 }
 
+/** What a game wants to know about a piece; it ends up in the GLB. */
+export const pieceTag = ({ slot, kind, from, hp }: Chunk) => ({
+  slot,
+  kind,
+  from,
+  ...(hp && { hp }),
+  ...(kind === "region" && { carries: REGIONS[slot as RegionName].carries }),
+});
 /** Empty nodes an engine can parent things to: socket_<slot> for every hardpoint, muzzle_<slot>_<n> for every barrel fitted. */
-function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) {
+export function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) {
   const armour = assembly.chunks.filter((c) => c.kind !== "module").flatMap(solidsOf);
   for (const slot of slotNames) {
     const { bone } = SLOTS[slot],
@@ -513,10 +519,8 @@ function debris(mesh: Piece["mesh"], slot: string): Loose[] {
 }
 
 /** A module on its own, in metres, plug at the origin: a pick-up on the floor, or a GLB of its own. */
-export function buildModule(
-  module: Module,
-  mech: Pick<Mech, "palette" | "theme"> = { palette: { main: "#b9bec6", second: "#5d6673", accent: "#e08a2e" } },
-): THREE.Group {
+export const STOCK: Pick<Mech, "palette" | "theme"> = { palette: { main: "#b9bec6", second: "#5d6673", accent: "#e08a2e" } };
+export function buildModule(module: Module, mech: Pick<Mech, "palette" | "theme"> = STOCK): THREE.Group {
   const palette = modulePalette(module, mech),
     by = new Map<string, THREE.BufferGeometry[]>();
   for (const s of solidsOf({ kind: "module", slot: "crest", from: module.name, palette, module, parts: module.parts, at: new THREE.Matrix4() }))
@@ -529,13 +533,18 @@ export function buildModule(
       [...by.values()].map((g) => mergeGeometries(g)),
       true,
     ),
-    [...by.keys()].map((c) => material(c, palette[c]!)),
+    [...by.keys()].map((c) => material(c, paintFor(palette, c))),
   );
   mesh.name = "module";
   mesh.castShadow = true;
   const object = new THREE.Group();
   object.name = module.name;
   object.add(mesh);
+  tagModule(object, module);
+  return object;
+}
+/** Its facts and its muzzles. */
+export function tagModule(object: THREE.Group, module: Module) {
   object.userData = { fits: module.fits, size: module.size, hp: module.hp ?? HP[module.size], ...(module.hold && { hold: module.hold }) };
   module.muzzles?.forEach((at, i) => {
     const o = new THREE.Object3D();
@@ -543,7 +552,6 @@ export function buildModule(
     o.position.set(...at).multiplyScalar(U);
     object.add(o);
   });
-  return object;
 }
 
 function material(name: string, { color, finish }: FullPaint) {

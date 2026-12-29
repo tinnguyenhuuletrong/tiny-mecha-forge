@@ -82,7 +82,81 @@ All are centred on `pos` unless said otherwise.
 | `ring`  | `r`, `thick`, `axis` it faces, `arc` degrees                                                                     | Rims, handles, bands                                                                            |
 | `tube`  | `path` [[x,y,z]...], `r`, `ribs`; a smooth curve through the points, `straight: true` for taut runs with corners | Hoses, cables, antennae                                                                         |
 
+| `free` | `mesh`: whatever `free(...)` gives back | Any shape at all. See the next chapter |
+
 Outlines must not cross themselves. Either direction round is fine.
+
+## Free shapes: anything you can make
+
+When the eight do not say what you mean, make the mesh yourself. A free part is like a small GLB file of your own: any shape, any colours. The harness looks only at the outside:
+
+```text
+   +---- room of the bone ----+     inside:   your shape, your colours, your code
+   |      ___                 |
+   |     /   \___   any mesh  |     checked:  it stays in the room
+   |    |  __     \           |               it is closed (no holes to look into)
+   |     \/  \____/           |               4000 triangles or fewer
+   +--------------------------+               it does not cut other parts when it moves
+```
+
+```ts
+import { BoxGeometry, SphereGeometry } from "three";
+import { cut, defineMech, free, put, skin } from "../src/forge.ts";
+
+{ name: "hood", bone: "head", shape: "free", color: "main", pos: [0, 15, 0],
+  mesh: free(cut(new SphereGeometry(16, 24, 16), put(new BoxGeometry(22, 5, 20), [0, -1, 12]))) }, // a ball with an eye slit
+```
+
+`free()` takes one of three things:
+
+| You give                                                                             | Colours                                                                               |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| any three.js geometry (`ExtrudeGeometry`, `LatheGeometry`, `TubeGeometry`...)        | the part's `color`                                                                    |
+| a list: `free([{ geometry: a }, { geometry: b, color: "gold" }])`                    | a palette key, or any colour: `"#d4af37"`, `"#d4af37/metal"` (a finish after the `/`) |
+| a three.js `Mesh` or `Group`, or a file: `free(await glb("wing.glb", { size: 30 }))` | from its materials. The file lives in `parts/`. Textures are dropped                  |
+
+It runs once and becomes plain numbers. It also repairs two things by itself: faces that look inward are turned, and an open sheet gets a thickness (`free(geometry, { thick: 2 })`, 1.2u if left out).
+
+Makers, all from `forge.ts`. Each returns a three.js geometry, so they mix with three.js's own:
+
+| Maker                                          | Gives                                                                                                                                    |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `skin([section, section...])`                  | a skin pulled over sections you draw, each a list of the same number of `[x, y, z]` points. The best one for armour, horns, hulls, beaks |
+| `sheet((u, v) => [x, y, z], nu?, nv?)`         | a curved plate from a formula; `u` and `v` run 0 to 1. Capes, cowls, petals                                                              |
+| `hull([[x, y, z]...])`                         | the tightest solid round some points: gems, wedges, faceted helmets                                                                      |
+| `faces([[x, y, z]...], [[0, 1, 2, 3]...])`     | corners, then faces that name their corners. Full control                                                                                |
+| `cut(a, b, c...)`, `join(...)`, `overlap(...)` | `a` without the others; all as one; only what they share. All must be closed solids                                                      |
+| `warp(geometry, ([x, y, z]) => [x, y, z])`     | every point moved: bend, twist, swell. Give the geometry enough segments first                                                           |
+| `put(geometry, pos, rot?, scale?)`             | a moved copy; degrees                                                                                                                    |
+| `group(a, b...)`                               | several in one colour, side by side                                                                                                      |
+
+`range(n, (i, t) => ...)` is handy for sections: `i` counts 0, 1, 2..., `t` runs 0 to 1. For a closed ring of 12 points use `i / 12`, not `t`, or the first and last point fall together.
+
+**The room on each bone**, from the joint, after `pos` and `rot` (on `.R` the mirror image). A module has the room of its slot and size instead.
+
+| Bone         | x         | y         | z         |
+| ------------ | --------- | --------- | --------- |
+| `head`       | -34 to 34 | -8 to 58  | -28 to 28 |
+| `chest`      | -20 to 20 | -5 to 20  | -16 to 19 |
+| `back`       | -28 to 28 | -24 to 62 | -34 to 4  |
+| `wing.L`     | -9 to 48  | -50 to 45 | -34 to 11 |
+| `shoulder.L` | -6 to 28  | -17 to 24 | -22 to 20 |
+| `upperArm.L` | -8 to 9   | -13 to 7  | -9 to 9   |
+| `foreArm.L`  | -10 to 14 | -14 to 5  | -12 to 13 |
+| `hand.L`     | -9 to 9   | -8 to 4   | -9 to 9   |
+| `shield.L`   | -18 to 18 | -28 to 28 | -18 to 18 |
+| `hips`       | -14 to 14 | -11 to 8  | -14 to 15 |
+| `skirtF.L`   | -11 to 11 | -19 to 5  | -4 to 10  |
+| `skirtS.L`   | -3 to 10  | -21 to 6  | -13 to 13 |
+| `skirtB`     | -18 to 18 | -34 to 5  | -18 to 4  |
+| `upperLeg.L` | -9 to 10  | -15 to 2  | -10 to 11 |
+| `lowerLeg.L` | -11 to 14 | -15 to 11 | -17 to 14 |
+| `foot.L`     | -11 to 12 | -8 to 7   | -15 to 21 |
+| `drone.L`    | -24 to 24 | -24 to 24 | -24 to 24 |
+
+Edges sharper than 32° stay hard, softer ones are shaded round. `pos`, `rot`, `mirror`, `copies` and the copy to `.R` work as on every part. One free shape may hold a whole helmet or only an emblem, but make each thing that has its own name its own part: then the checker can name it. `modules/conch-cannon.ts` is an example of `skin`, `warp`, `cut` and a list with colours.
+
+Free shapes are for the few big forms people remember, such as the head, the shoulders or the weapon. Plain shapes are quicker to write and to change for the rest.
 
 ## Armour regions: what breaks and swaps
 
@@ -191,5 +265,7 @@ The head share counts head solids over 5u in width, height and depth. 30,000 tri
 `idle` `walk` `run` `boost` `guard` loop. `jump` `slash` `shoot` `launch` `hit` `shutdown` `victory` play once. All stay in place. `slash` and `shoot` use the right hand, `guard` the left arm, `launch` the shoulders and back.
 
 ## In the GLB
+
+`bun run export <name>` writes the full model, good for Blender. For a game use `--one` or `--parts`: see [Use it in a game](../guides/use-in-a-game.md).
 
 Every piece is skinned to the same 34 joints. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), `hit`, the second an attack lands, and `stowed` for transformations. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.

@@ -1,15 +1,30 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { rmSync } from "node:fs";
-import { Euler, type Object3D, SkinnedMesh, Vector3 } from "three";
+import { tmpdir } from "node:os";
+import {
+  Box3,
+  BoxGeometry,
+  Euler,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  PlaneGeometry,
+  SkinnedMesh,
+  SphereGeometry,
+  Vector3,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
+import { cut, faces, free, glb, put } from "../src/forge.ts";
+import { gameFile, gameModel } from "../src/game.ts";
 import { bothOf, clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
 import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
-import type { Bone, Loadout, Mech, Module } from "../src/types.ts";
+import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.ts";
 import { validate, validateModule, worldMatrices } from "../src/validate.ts";
 import template from "../templates/mech.ts";
-import { glb } from "./export.ts";
+import { glb as exported } from "./export.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 setDefaultTimeout(60_000); // the checks build every design; slow machines need the time
@@ -252,7 +267,7 @@ test("pieces break off with what they carry, and go back on", () => {
 test("the GLB opens again with pieces, sockets, bones and clips", async () => {
   const bp = mech("mantle"),
     a = assemble(bp, {}, lib),
-    g = await new GLTFLoader().parseAsync(await glb(buildMech(a).object, bp, a.holds), ""),
+    g = await new GLTFLoader().parseAsync(await exported(buildMech(a).object, bp, a.holds), ""),
     all = nodes(g.scene),
     called = (n: string) => all.some((o) => o.name === n);
   expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(bp)).sort());
@@ -268,7 +283,7 @@ test("the GLB opens again with pieces, sockets, bones and clips", async () => {
 });
 test("a module exports with its muzzles", async () => {
   const m = lib.modules["rocket-pod"]!,
-    g = await new GLTFLoader().parseAsync(await glb(buildModule(m), false), "");
+    g = await new GLTFLoader().parseAsync(await exported(buildModule(m), false), "");
   expect(nodes(g.scene).filter((o) => o.name.startsWith("muzzle_")).length).toBe(m.muzzles!.length);
   expect(g.animations.length).toBe(0);
 });
@@ -300,3 +315,74 @@ test("`new` writes files that check clean, for every slot and size", async () =>
     for (const f of made) rmSync(ROOT + f, { force: true });
   }
 }, 60000);
+
+test("a free shape may be anything, but closed, in its room and in known colours", () => {
+  const head = (mesh: unknown, more = {}) => {
+    const bp = starter();
+    bp.parts.push({ name: "horn", bone: "head", shape: "free", color: "accent", mesh, ...more });
+    return validate(bp, { motion: false }).errors.join("\n");
+  };
+  const ball = new SphereGeometry(16, 20, 12),
+    hood = cut(ball, put(new BoxGeometry(22, 5, 20), [0, 0, 12]));
+  expect(head(free([{ geometry: hood }, { geometry: ball, color: "#d4af37/metal" }]), { pos: [0, 15, 0] })).toBe("");
+  expect(head(free(ball), { pos: [30, 15, 0] })).toContain("leaves the room of a free shape on head: x reaches 46.0, limit 34");
+  expect(head(free([{ geometry: ball, color: "#d4af37/shiny" }]))).toContain("with one of");
+  expect(head(free(new SphereGeometry(16, 80, 60)))).toContain("4000 is the limit");
+  const [m] = free(new BoxGeometry(8, 8, 8));
+  expect(head([{ ...m!, tri: m!.tri.slice(0, 18) }])).toContain("is not closed");
+});
+test("free() turns faces outward, thickens sheets and reads a GLB back at the right size", async () => {
+  const volume = ({ at, tri }: MeshPiece) => {
+    let v = 0;
+    const p = (i: number) => new Vector3(at[tri[i]! * 3], at[tri[i]! * 3 + 1], at[tri[i]! * 3 + 2]);
+    for (let i = 0; i < tri.length; i += 3) v += p(i).dot(p(i + 1).cross(p(i + 2))) / 6;
+    return v;
+  };
+  const box: Vec3[] = [
+    [0, 0, 0],
+    [4, 0, 0],
+    [4, 4, 0],
+    [0, 4, 0],
+    [0, 0, 4],
+    [4, 0, 4],
+    [4, 4, 4],
+    [0, 4, 4],
+  ];
+  // Every face listed carelessly, some one way round and some the other.
+  const careless = faces(box, [
+    [0, 1, 2, 3],
+    [4, 5, 6, 7],
+    [0, 1, 5, 4],
+    [3, 2, 6, 7],
+    [0, 3, 7, 4],
+    [1, 2, 6, 5],
+  ]);
+  expect(volume(free(careless)[0]!)).toBeCloseTo(64);
+  expect(volume(free(new PlaneGeometry(10, 10), { thick: 2 })[0]!)).toBeCloseTo(200);
+  const file = `${tmpdir()}/forge-${process.pid}.glb`;
+  await Bun.write(
+    file,
+    await exported(new Group().add(new Mesh(new BoxGeometry(1, 2, 1), new MeshStandardMaterial({ color: "#ff8800", metalness: 1 }))), false),
+  );
+  const [back] = free(await glb(file, { size: 30 }));
+  expect(back!.color).toBe("#ff8800/metal");
+  expect(Math.max(...back!.at) - Math.min(...back!.at)).toBeCloseTo(30);
+});
+test("game files: fewer triangles at each level, one material, whole when loaded back", async () => {
+  const design = assemble(mech("kestrel"), {}, lib);
+  for (const style of ["one", "parts"] as const) {
+    const { data, drawn, levels } = await gameFile(design, style),
+      json = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, new DataView(data).getUint32(12, true))));
+    expect(levels[0]!.triangles).toBeLessThan(drawn);
+    expect(levels[1]!.triangles).toBeLessThan(levels[0]!.triangles * 0.6);
+    expect(levels[2]!.triangles).toBeLessThan(levels[1]!.triangles * 0.6);
+    expect(levels[0]!.meshes === 1).toBe(style === "one");
+    expect([json.materials.length, json.skins.length, json.animations.length]).toEqual([1, 1, 12]);
+  }
+  // Skinned, it must fill the same space as the full model.
+  const { object } = await gameModel(design, "one"),
+    size = (o: Object3D) => new Box3().setFromObject(o, true),
+    [game, full] = [size(object.getObjectByName("kestrel_LOD0")!), size(buildMech(design).object)];
+  expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
+  expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
+});

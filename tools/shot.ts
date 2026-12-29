@@ -5,11 +5,14 @@
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
+//   game            the two files for a game, loaded back, at each level of detail
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { validate, validateModule } from "../src/validate.ts";
 import { stowShare } from "../src/modes.ts";
-import type { Shot, Sheet } from "../viewer/studio.ts";
+import { assemble } from "../src/build.ts";
+import { type Style, gameFile } from "../src/game.ts";
+import type { GameShot, Shot, Sheet } from "../viewer/studio.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, find, library } from "./lib.ts";
 
@@ -18,7 +21,9 @@ const [name, ...rest] = process.argv.slice(2),
   without = rest.filter((w) => w.startsWith("without:")).map((w) => w.slice(8)),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
-  console.error("Usage: bun run shot <name> [turn|clay|silhouette|head|motion|sockets|break|mode|strip:<clip> ...] [on:<mech>] [without:<slot>]");
+  console.error(
+    "Usage: bun run shot <name> [turn|clay|silhouette|head|motion|sockets|break|mode|game|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+  );
   process.exit(1);
 }
 const lib = await library(),
@@ -129,12 +134,33 @@ try {
           }),
         };
   for (const w of want.length ? want : ["turn"]) {
+    if (w === "game") {
+      const styles: Style[] = f.kind === "module" ? ["one"] : ["one", "parts"],
+        attack = f.mech?.attack ?? "slash",
+        shots: GameShot[] = [];
+      for (const style of styles) {
+        const g = await gameFile(f.kind === "module" ? f.module : assemble(f.mech, f.loadout, lib), style);
+        shots.push({
+          data: Buffer.from(g.data).toString("base64"),
+          ...(f.mech && { clip: attack }),
+          time: clips[attack]?.hit ?? 0,
+          levels: g.levels.length,
+          labels: g.levels.map((l, i) => `${f.kind === "module" ? "" : `${style}, `}LOD${i}: ${l.triangles} triangles, ${l.meshes} mesh`),
+        });
+      }
+      const { W, H } = await page.evaluate(([s]) => window.levels(s, 560), [shots] as [GameShot[]]);
+      await page.setViewportSize({ width: W, height: H });
+      const file = `${ROOT}out/${id}/game.png`;
+      await Bun.write(file, await page.screenshot());
+      console.log(file);
+      continue;
+    }
     const clip = w.startsWith("strip:") ? w.slice(6) : "",
       c = clips[clip];
     const sheet = c ? null : sheets[w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}. Use ${Object.keys(sheets).join(", ")}${f.mech ? `, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}. Use ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;

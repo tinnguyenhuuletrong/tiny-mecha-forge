@@ -5,7 +5,7 @@ description: Every mech, module and refit in this repository, with its idea and 
 
 <!-- Written by `bun run docs`. Do not edit: change the design instead. -->
 
-9 mechs, 24 modules, 6 refits. All of them are original designs. All of them share one skeleton.
+9 mechs, 25 modules, 6 refits. All of them are original designs. All of them share one skeleton.
 
 ## Mechs
 
@@ -29,6 +29,7 @@ A module fits any mech that has the slot free.
 | -------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---- |
 | ![Bassoon long gun](../assets/gallery/bassoon.jpg)       | **Bassoon long gun**<br/>`modules/bassoon.ts`       | An orchestra bassoon that plays one very low note a very long way: two tubes in a boot, brass keywork, an ivory ring on the bell.                                                                  | hand<br/>(two hands)  | M    |
 | ![Twin-kettle booster](../assets/gallery/booster.jpg)    | **Twin-kettle booster**<br/>`modules/booster.ts`    | Two round-bellied boilers that turn water into speed.                                                                                                                                              | back                  | M    |
+| ![Conch cannon](../assets/gallery/conch-cannon.jpg)      | **Conch cannon**<br/>`modules/conch-cannon.ts`      | A sea shell you blow into, grown to cannon size. It fires one low note that knocks things over.                                                                                                    | hand                  | M    |
 | ![Listening dish](../assets/gallery/dish.jpg)            | **Listening dish**<br/>`modules/dish.ts`            | A sunflower that turns toward radio noise instead of the sun.                                                                                                                                      | crest, shoulder, back | M    |
 | ![Drawbridge shield](../assets/gallery/drawbridge.jpg)   | **Drawbridge shield**<br/>`modules/drawbridge.ts`   | A castle's front door, worn on the arm.                                                                                                                                                            | arm                   | L    |
 | ![Elytron](../assets/gallery/elytron.jpg)                | **Elytron**<br/>`modules/elytron.ts`                | One whole wing case pulled off a giant jewel beetle and strapped on: domed, striped, split by a gold seam, pointed like a tail.                                                                    | arm                   | L    |

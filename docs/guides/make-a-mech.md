@@ -28,6 +28,18 @@ There are eight shapes:
             chest     blade
 ```
 
+And one free one, for everything they cannot say:
+
+```text
+  free      your own mesh, in any shape and any colours, from code or from a .glb file
+
+     ___/|        { name: "horn", bone: "head", shape: "free", color: "main",
+    /    |          mesh: free(skin(sections)) }
+   (_____|
+```
+
+Use the eight for most parts: they are quick. Use `free` for the two or three forms that people should remember. See [Free shapes](../reference/blueprint.md#free-shapes-anything-you-can-make).
+
 All keys are in the [Blueprint](../reference/blueprint.md).
 
 ## Work from big to small
