@@ -1,0 +1,237 @@
+import { expect, test } from "bun:test";
+import { rmSync } from "node:fs";
+import { type Object3D, SkinnedMesh, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { assemble, buildMech, buildModule } from "../src/build.ts";
+import { clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
+import { BONES, SOLE, runtimeName } from "../src/skeleton.ts";
+import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
+import type { Bone, Loadout, Mech, Module } from "../src/types.ts";
+import { validate, validateModule, worldMatrices } from "../src/validate.ts";
+import template from "../templates/mech.ts";
+import { glb } from "./export.ts";
+import { ROOT, library, load, names } from "./lib.ts";
+
+const lib = await library(),
+  loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
+const mech = (n: string): Mech => lib.mechs[n]!;
+/** A copy of the template that a test may spoil, wrong keys and all. */
+// biome-ignore lint: spoiling it is the point
+const starter = (): any => JSON.parse(JSON.stringify(template));
+const block = (over: Partial<Module> = {}): Module => ({
+  name: "block",
+  title: "Block",
+  concept: "A test block.",
+  fits: ["shoulder"],
+  size: "S",
+  palette: { main: "#888888" },
+  parts: [{ name: "body", shape: "box", color: "main", size: [6, 6, 6], pos: [0, 2.5, 0] }],
+  ...over,
+});
+const nodes = (o: Object3D) => {
+  const out: Object3D[] = [];
+  o.traverse((x) => out.push(x));
+  return out;
+};
+const pose = (m: ReturnType<typeof buildMech>) => m.skeleton.bones.map((b) => [b.name, ...b.position.toArray().map((v) => +v.toFixed(4))]);
+
+test("every mech and loadout builds without errors, on the same skeleton", () => {
+  const same = pose(buildMech(assemble(template, {}, lib)));
+  expect(same.length).toBe(BONES.length);
+  for (const [bp, loadout] of [...Object.values(lib.mechs).map((m) => [m, {}] as const), ...loadouts.map((l) => [mech(l.base), l] as const)]) {
+    expect(validate(bp, { motion: false, loadout, library: lib }).errors).toEqual([]);
+    expect(pose(buildMech(assemble(bp, loadout, lib)))).toEqual(same);
+  }
+});
+test("every module fits its size", () => {
+  for (const m of Object.values(lib.modules)) expect(validateModule(m).errors).toEqual([]);
+});
+
+test("no shared clip puts a foot through the floor, and standing clips keep one on it", () => {
+  for (const [name, c] of Object.entries(clipsOf()))
+    for (let i = 0; i <= 40; i++) {
+      const m = worldMatrices(sample(c, (c.time * i) / 40));
+      const low = Math.min(
+        ...(["foot.L", "foot.R"] as Bone[]).flatMap((f) => [SOLE.toe, SOLE.heel].map((z) => new Vector3(0, SOLE.y, z).applyMatrix4(m[f]).y)),
+      );
+      expect(low, `${name} at ${i}/40`).toBeGreaterThan(-0.3);
+      if (["idle", "walk", "slash", "shoot", "guard", "shutdown"].includes(name)) expect(low, `${name} at ${i}/40`).toBeLessThan(0.6);
+    }
+});
+test("loops close, and clips drive only shared bones", () => {
+  const known = new Set(BONES.map((b) => runtimeName(b.name)));
+  for (const clip of makeClips(mech("mantle")))
+    for (const t of clip.tracks) {
+      expect(known.has(t.name.split(".")[0]!), t.name).toBe(true);
+      if (!clip.userData.loop) continue;
+      const n = t.getValueSize(),
+        a = [...t.values.slice(0, n)],
+        b = [...t.values.slice(-n)];
+      expect(
+        n === 4 ? Math.abs(a.reduce((s, v, i) => s + v * b[i]!, 0)) > 0.9999 : a.every((v, i) => Math.abs(v - b[i]!) < 1e-3),
+        `${clip.name} ${t.name}`,
+      ).toBe(true);
+    }
+});
+test("a transform starts and ends exactly on the clips either side of it", () => {
+  const ship = mech("mantle").modes!.ship!,
+    clips = clipsOf(mech("mantle")),
+    near = (a: ReturnType<typeof modeAt>, b: ReturnType<typeof modeAt>) => {
+      for (const x of BONES) expect(a.q[x.name].angleTo(b.q[x.name]), x.name).toBeLessThan(0.01);
+    };
+  near(sample(clips["to-ship"]!, clips["to-ship"]!.time), modeAt(ship, 1));
+  near(sample(clips["from-ship"]!, 0), modeAt(ship, 1));
+  near(sample(clips["ship-roll"]!, 0), modeAt(ship, 1));
+  near(sample(clips["from-ship"]!, clips["from-ship"]!.time), sample(clips["to-ship"]!, 0));
+});
+
+test("weapons are put away before anything folds, and ride on the chest from then on", () => {
+  const bp = mech("mantle"),
+    hands = Object.values(lib.modules).filter((m) => m.fits.includes("hand"));
+  expect(hands.length).toBeGreaterThan(5);
+  for (const m of hands) {
+    const loadout = { slots: { "hand.R": m.name } },
+      a = assemble(bp, loadout, lib),
+      c = clipsOf(bp, a.holds)["to-ship"]!,
+      on = (t: number) => {
+        const w = worldMatrices(sample(c, t));
+        return new Vector3().applyMatrix4(w.chest.clone().invert().multiply(w["grip.R"]));
+      };
+    expect(c.stowed, m.name).toBeGreaterThan(0);
+    const still = sample(c, c.stowed!),
+      legs = sample(c, c.stowed! * 0.8);
+    expect(still.q["foot.L"].angleTo(legs.q["foot.L"])).toBeLessThan(0.35); // still standing
+    for (const t of [c.stowed!, (c.stowed! + c.time) / 2, c.time]) expect(on(t).distanceTo(on(c.time)), `${m.name} at ${t}`).toBeLessThan(0.05);
+    if (m.hold === "blade" && m.parts.some((p) => p.tuck)) expect(still.size!["tip.R"]!.z).toBeLessThan(0.05);
+    if (m.hold === "gun") {
+      const w = worldMatrices(sample(c, c.time));
+      expect(new Vector3(0, -1, 0).transformDirection(w["grip.R"]).z, `${m.name} points ahead`).toBeGreaterThan(0.99);
+    }
+    const said = validate(bp, { motion: false, library: lib, loadout });
+    expect(said.errors).toEqual([]);
+    expect(said.warnings.filter((w) => !/passes 7\.\du/.test(w))).toEqual([]);
+  }
+});
+test("a part that swings through another on the way is reported", () => {
+  const bp = JSON.parse(JSON.stringify(mech("mantle")));
+  bp.modes.ship.bones["wing.L"] = { pos: [5, 4, -6], rot: [0, 0, 76], when: [0.85, 1] };
+  expect(validate(bp, { motion: false, library: lib }).warnings.join()).toMatch(/on the way .*wing/);
+});
+
+test("mistakes are explained", () => {
+  const bp = starter();
+  bp.parts[0].bone = "haed";
+  bp.parts[1].colour = "eye";
+  bp.parts[2].size = [1, 2];
+  bp.parts[3].color = "gold";
+  const e = validate(bp).errors.join("\n");
+  expect(e).toMatch(/Did you mean "head"/);
+  expect(e).toMatch(/"colour" means nothing.*"color"/);
+  expect(e).toMatch(/must be \[x, y, z\]/);
+  expect(e).toMatch(/not in the palette/);
+  const hover = starter();
+  hover.parts.push({ name: "lost", bone: "head", shape: "box", size: [2, 2, 2], pos: [0, 60, 0], color: "main" });
+  expect(validate(hover, { motion: false }).warnings.join()).toMatch(/"lost".*floats/);
+});
+test("a hood that curves round the head is no clash, a wall through it is", () => {
+  const cowl = (z: number) => ({
+    name: "cowl",
+    bone: "back",
+    shape: "loft",
+    color: "main",
+    rings: [
+      { y: -9, w: 14, d: 9, z: -6 },
+      { y: 4, w: 20, d: 6, z: z },
+      { y: 42, w: 30, d: 6, z: z },
+      { y: 60, w: 30, d: 30, z: -4 },
+    ],
+  });
+  const said = (z: number) => {
+    const bp = starter();
+    bp.parts.push(cowl(z));
+    return validate(bp, { library: lib }).warnings.filter((w) => /cowl/.test(w) && /helmet/.test(w));
+  };
+  expect(said(-26)).toEqual([]);
+  expect(said(4).length).toBeGreaterThan(0);
+});
+test("a module too big for its size, or in the wrong slot, is refused", () => {
+  expect(validateModule(block()).errors).toEqual([]);
+  expect(validateModule(block({ parts: [{ name: "body", shape: "box", color: "main", size: [6, 40, 6], pos: [0, 19, 0] }] })).errors.join()).toMatch(
+    /size S|S /,
+  );
+  const l = { mechs: lib.mechs, modules: { ...lib.modules, block: block() } };
+  expect(validate(mech("kestrel"), { motion: false, library: l, loadout: { slots: { shoulder: "block" } } }).errors).toEqual([]);
+  expect(validate(mech("kestrel"), { motion: false, library: l, loadout: { slots: { hip: "block" } } }).errors.join()).toMatch(/block/);
+  expect(validate(mech("mantle"), { motion: false, library: l, loadout: { slots: { back: "booster" } } }).errors.join()).toMatch(/back/);
+});
+test("a ship must be long, and its head must not lead by accident", () => {
+  const bp = starter();
+  bp.modes = { ship: { bones: { head: { rot: [0, 0, 0] } } } };
+  const r = validate(bp, { motion: false, library: lib });
+  expect([...r.errors, ...r.warnings].join()).toMatch(/head/);
+});
+
+test("pieces break off with what they carry, and go back on", () => {
+  const m = buildMech(assemble(mech("kestrel"), { slots: { shoulder: "rocket-pod" } }, lib)),
+    p = m.pieces;
+  expect(m.damage("pauldron.L", 1)).toEqual([]);
+  const loose = m.damage("pauldron.L", 999);
+  expect(new Set(loose.map((l) => l.userData.slot))).toEqual(new Set(["pauldron.L", "shoulder.L"]));
+  expect([p["pauldron.L"]!.mesh.visible, p["shoulder.L"]!.mesh.visible, p["pauldron.R"]!.mesh.visible]).toEqual([false, false, true]);
+  expect(m.detach("frame")).toEqual([]);
+  m.attach("pauldron.L");
+  expect(p["pauldron.L"]!.mesh.visible).toBe(true);
+  expect(p["pauldron.L"]!.hp).toBe(p["pauldron.L"]!.maxHp);
+});
+
+test("the GLB opens again with pieces, sockets, bones and clips", async () => {
+  const bp = mech("mantle"),
+    a = assemble(bp, {}, lib),
+    g = await new GLTFLoader().parseAsync(await glb(buildMech(a).object, bp, a.holds), ""),
+    all = nodes(g.scene),
+    called = (n: string) => all.some((o) => o.name === n);
+  expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(bp)).sort());
+  const info = all.find((o) => o.userData.clips)!.userData.clips;
+  expect(info.walk.speed).toBeGreaterThan(0);
+  expect(info.slash.hit).toBeGreaterThan(0);
+  expect(info.idle.loop).toBe(true);
+  for (const b of BONES) expect(called(runtimeName(b.name)), b.name).toBe(true);
+  expect(called("socket_hand_R")).toBe(true);
+  expect(called("piece_head")).toBe(true);
+  expect(called("socket_back")).toBe(false);
+  expect(new Set(all.filter((o): o is SkinnedMesh => o instanceof SkinnedMesh).map((o) => o.skeleton.bones.length))).toEqual(new Set([BONES.length]));
+});
+test("a module exports with its muzzles", async () => {
+  const m = lib.modules["rocket-pod"]!,
+    g = await new GLTFLoader().parseAsync(await glb(buildModule(m), false), "");
+  expect(nodes(g.scene).filter((o) => o.name.startsWith("muzzle_")).length).toBe(m.muzzles!.length);
+  expect(g.animations.length).toBe(0);
+});
+
+test("`new` writes files that check clean, for every slot and size", async () => {
+  const run = (...a: string[]) => {
+    const r = Bun.spawnSync(["bun", ...a], { cwd: ROOT });
+    return { ok: r.success, text: r.stdout.toString() + r.stderr.toString() };
+  };
+  const made: string[] = [];
+  try {
+    const types = [...new Set(slotNames.map((s) => s.split(".")[0]!))];
+    expect(types.sort()).toEqual(Object.keys(SLOT_TYPES).sort());
+    for (const t of types)
+      for (const s of SIZES) {
+        const n = `zz-${t}-${s.toLowerCase()}`;
+        made.push(`modules/${n}.ts`);
+        expect(run("tools/new.ts", "module", n, t, s).ok).toBe(true);
+        expect(validateModule(await load<Module>("modules", n)), n).toMatchObject({ errors: [], warnings: [] });
+      }
+    made.push("mechs/zz-mech.ts", "loadouts/zz-set.ts");
+    expect(run("tools/new.ts", "mech", "zz-mech").ok).toBe(true);
+    expect(validate(await load<Mech>("mechs", "zz-mech"), { library: lib })).toMatchObject({ errors: [], warnings: [] });
+    expect(run("tools/new.ts", "loadout", "zz-set", "kestrel").ok).toBe(true);
+    expect((await load<Loadout>("loadouts", "zz-set")).base).toBe("kestrel");
+    expect(run("tools/new.ts", "mech", "kestrel").ok).toBe(false);
+    expect(run("check", "--no-pretty", ...made).ok).toBe(true);
+  } finally {
+    for (const f of made) rmSync(ROOT + f, { force: true });
+  }
+}, 60000);

@@ -1,0 +1,527 @@
+// The hangar page: pick a mech, fit it out, knock it apart, play the shared clips.
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { type Assembly, type BuiltMech, assemble, buildMech } from "../src/build.ts";
+import { CLIPS } from "../src/clips.ts";
+import { type Clip, clipsOf, makeClips } from "../src/modes.ts";
+import { REGIONS, SIZES, SLOTS, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
+import { inkLines, makeStage } from "../src/stage.ts";
+import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
+import { validate } from "../src/validate.ts";
+
+declare global {
+  interface Window {
+    FORGE: Library & { loadouts: Record<string, Loadout> };
+    claude?: { hot?: { data?: Partial<State>; snapshot?: (fn: () => State) => void; ready?: (fn: (old: Partial<State>) => void) => void } };
+  }
+}
+type Kit = { regions: Partial<Record<RegionName, string>>; slots: Partial<Record<SlotName, string>> };
+interface State {
+  pick: string;
+  clip: string;
+  ink: boolean;
+  clay: boolean;
+  bare: boolean;
+  play: boolean;
+  text: Record<string, string>;
+  kits: Record<string, Kit>;
+}
+interface Shown {
+  mech: BuiltMech;
+  mixer: THREE.AnimationMixer;
+  clips: Record<string, Clip>;
+  acts: Record<string, THREE.AnimationClip>;
+  action?: THREE.AnimationAction;
+}
+interface Bit {
+  mesh: THREE.Mesh;
+  v: THREE.Vector3;
+  spin: THREE.Vector3;
+  half: number;
+}
+
+const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T;
+const LIB = window.FORGE,
+  mechNames = Object.keys(LIB.mechs),
+  calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const GROUND: Record<string, string> = {
+  all: "#f3c64e",
+  kestrel: "#ef8f62",
+  rampart: "#4f9c94",
+  fathom: "#f3c64e",
+  caboose: "#8fb8d6",
+  mantle: "#8fd3b4",
+  "harbour-guard": "#f08f73",
+  "siege-kestrel": "#e9c46a",
+};
+const state: State = { pick: "all", clip: "idle", ink: true, clay: false, bare: false, play: !calm, text: {}, kits: {} };
+const stage = makeStage($<HTMLCanvasElement>("view")),
+  cam = new THREE.PerspectiveCamera(24, 1, 0.1, 100),
+  orbit = new OrbitControls(cam, $("view"));
+Object.assign(orbit, { enableDamping: true, enablePan: false, maxPolarAngle: 1.62, minDistance: 3 });
+let shown: Shown[] = [],
+  bits: Bit[] = [],
+  restAt = 0;
+
+// --- what is on show ------------------------------------------------------------------------------
+const one = () => state.pick !== "all",
+  baseName = (n = state.pick) => LIB.loadouts[n]?.base ?? n;
+const stockText = (n: string) =>
+  JSON.stringify(LIB.mechs[baseName(n)], null, 1).replace(/\[\s+([-\d.,\s]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, " ")}]`);
+function definition(n: string): Mech {
+  const stock = LIB.mechs[baseName(n)]!,
+    own = state.text[baseName(n)];
+  if (!own) return stock;
+  try {
+    const bp = JSON.parse(own) as Mech;
+    return validate(bp, { motion: false, library: LIB }).errors.length ? stock : bp;
+  } catch {
+    return stock;
+  }
+}
+const kitOf = (n: string): Kit => {
+  const l = LIB.loadouts[n],
+    bp = LIB.mechs[baseName(n)]!;
+  return state.kits[n] ?? { regions: spread(l?.regions, REGIONS), slots: { ...spread(bp.slots, SLOTS), ...spread(l?.slots, SLOTS) } };
+};
+const loadoutOf = (n: string): Partial<Loadout> => {
+  const l = LIB.loadouts[n],
+    k = kitOf(n),
+    bare = Object.fromEntries(slotNames.map((s) => [s, "none"]));
+  return { ...(l && { name: l.name, title: l.title, concept: l.concept, base: l.base }), regions: k.regions, slots: { ...bare, ...k.slots } };
+};
+
+function show(aim = true) {
+  for (const s of shown) {
+    stage.scene.remove(s.mech.object);
+    s.mixer.stopAllAction();
+    for (const p of Object.values(s.mech.pieces)) {
+      p.mesh.geometry.dispose();
+      p.lines?.forEach((l) => l.geometry.dispose());
+    }
+  }
+  sweep();
+  const list = one() ? [state.pick] : mechNames,
+    wide = cam.aspect > 1,
+    row = wide ? list.length : Math.ceil(list.length / 2);
+  shown = list.map((n, i) => {
+    const a: Assembly = assemble(definition(n), loadoutOf(n), LIB),
+      mech = buildMech(a, { onlyFrame: state.bare }),
+      lines = inkLines(mech);
+    for (const l of lines) l.visible = state.ink;
+    if (state.clay)
+      for (const p of Object.values(mech.pieces))
+        p.mesh.material = p.mesh.material.map(
+          () =>
+            new THREE.MeshStandardMaterial({ color: "#d6d2c9", roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+        );
+    const back = i >= row ? 1 : 0,
+      inRow = back ? list.length - row : row,
+      x = (i % row) - (inRow - 1) / 2;
+    mech.object.position.set(x * 2.05 + back * 0.7, 0, back * -3);
+    mech.object.rotation.y = 0.12 - x * 0.16;
+    stage.scene.add(mech.object);
+    return {
+      mech,
+      mixer: new THREE.AnimationMixer(mech.object),
+      clips: clipsOf(a.mech, a.holds),
+      acts: Object.fromEntries(makeClips(a.mech, a.holds).map((c) => [c.name, c])),
+    };
+  });
+  const g = GROUND[state.pick] ?? "#9db7c9";
+  stage.setGround(g);
+  $("stage").style.background = g;
+  if (aim) frame();
+  act(shown[0]!.clips[state.clip] ? state.clip : "idle", 0);
+  words();
+}
+function frame() {
+  const n = mechNames.length,
+    wide = cam.aspect > 1,
+    ship = one() && !CLIPS[state.clip],
+    w = one() ? (ship ? 3.6 : 2.7) : (wide ? n : Math.ceil(n / 2)) * 2.05 + 0.2,
+    h = one() ? 3.3 : wide ? 3.2 : 5,
+    t = Math.tan((cam.fov * Math.PI) / 360),
+    d = Math.max(h / 2 / t, w / 2 / t / cam.aspect);
+  const y = !one() && !wide ? 1.7 : 1.25,
+    up = !one() && !wide ? 0.42 : 0.16;
+  orbit.target.set(0, y, one() || wide ? 0 : -1);
+  cam.position.set(-d * 0.3, y + d * up, d * 0.94);
+  orbit.maxDistance = d * 2.2;
+  orbit.update();
+}
+function act(name: string, fade = 0.18) {
+  const wasMode = !CLIPS[state.clip];
+  state.clip = name;
+  restAt = 0;
+  for (const s of shown) {
+    const c = s.clips[name] ?? s.clips.idle!,
+      a = s.mixer.clipAction(s.acts[s.clips[name] ? name : "idle"]!);
+    a.reset();
+    a.setLoop(c.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+    a.clampWhenFinished = true;
+    if (s.action && s.action !== a) {
+      a.play();
+      s.action.crossFadeTo(a, fade || 0.001, false);
+    } else a.play();
+    s.action = a;
+    s.mixer.update(0);
+  }
+  const isMode = !CLIPS[name];
+  if (wasMode !== isMode && one()) frame();
+  press();
+}
+
+// --- breaking and mending -------------------------------------------------------------------------
+function sweep() {
+  for (const b of bits) {
+    stage.scene.remove(b.mesh);
+    b.mesh.geometry.dispose();
+  }
+  bits = [];
+}
+function knock(s: Shown, slot: string) {
+  s.mech.object.updateMatrixWorld(true);
+  const from = s.mech.object.position;
+  for (const mesh of s.mech.detach(slot as SlotName)) {
+    if (calm) {
+      mesh.geometry.dispose();
+      continue;
+    }
+    const size = mesh.geometry.boundingBox!.getSize(new THREE.Vector3()),
+      away = mesh.position.clone().sub(from).setY(0).normalize();
+    bits.push({
+      mesh,
+      v: away.multiplyScalar(1 + Math.random()).add(new THREE.Vector3(0, 2 + Math.random(), 0.6)),
+      spin: new THREE.Vector3().randomDirection().multiplyScalar(6),
+      half: Math.max(0.03, Math.min(size.x, size.y, size.z) / 2),
+    });
+    stage.scene.add(mesh);
+  }
+  while (bits.length > 90) stage.scene.remove(bits.shift()!.mesh);
+  press();
+}
+function fall(dt: number) {
+  for (const b of bits) {
+    b.v.y -= 9 * dt;
+    b.mesh.position.addScaledVector(b.v, dt);
+    const w = b.spin.length();
+    if (w > 0.01) b.mesh.rotateOnWorldAxis(b.spin.clone().normalize(), w * dt);
+    if (b.mesh.position.y < b.half) {
+      b.mesh.position.y = b.half;
+      b.v.set(b.v.x * 0.55, Math.abs(b.v.y) > 0.5 ? -b.v.y * 0.32 : 0, b.v.z * 0.55);
+      b.spin.multiplyScalar(0.5);
+    }
+  }
+}
+const ray = new THREE.Raycaster();
+let down: [number, number] | null = null;
+function under(e: PointerEvent): { s: Shown; slot: string } | null {
+  const r = $("view").getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
+  let best = Infinity,
+    out: { s: Shown; slot: string } | null = null;
+  for (const s of shown)
+    for (const [slot, p] of Object.entries(s.mech.pieces))
+      if (p.mesh.visible) {
+        p.mesh.computeBoundingSphere();
+        p.mesh.computeBoundingBox(); // the pose moved since the last look
+        const hit = ray.intersectObject(p.mesh, false)[0];
+        if (hit && hit.distance < best) {
+          best = hit.distance;
+          out = p.kind === "frame" ? null : { s, slot };
+        }
+      }
+  return out;
+}
+$("view").addEventListener("pointerdown", (e) => {
+  down = [e.clientX, e.clientY];
+});
+$("view").addEventListener("pointerup", (e) => {
+  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) {
+    const hit = under(e);
+    if (hit) knock(hit.s, hit.slot);
+  }
+  down = null;
+});
+
+// --- the panel ------------------------------------------------------------------------------------
+const nice = (s: string) => {
+  const [a = "", side] = s.replace(/-/g, " ").split(".");
+  return a[0]!.toUpperCase() + a.slice(1) + (side ? (side === "L" ? ", left" : ", right") : "");
+};
+const button = (label: string, key: string, id: string, on: () => void) => {
+  const b = document.createElement("button");
+  b.dataset[key] = id;
+  b.textContent = label;
+  b.onclick = on;
+  return b;
+};
+const list = (id: string, items: [string, string][]) =>
+  $(id).replaceChildren(...items.map(([c, t]) => Object.assign(document.createElement("li"), { className: c, textContent: t })));
+function fitting(slot: SlotName): string[] {
+  const bp = definition(state.pick),
+    region = regionUnder(slot),
+    lender = region && kitOf(state.pick).regions[region],
+    mount = mountOf((lender && LIB.mechs[lender]) || bp, slot);
+  if (mount === false || (region && lender === "none")) return [];
+  return Object.values(LIB.modules)
+    .filter((m) => m.fits.includes(SLOTS[slot].type) && (!mount?.max || SIZES.indexOf(m.size) <= SIZES.indexOf(mount.max)))
+    .map((m) => m.name);
+}
+function line(kind: "slots" | "regions", key: SlotName | RegionName, options: [string, string][], value: string) {
+  const div = document.createElement("div"),
+    sel = document.createElement("select"),
+    lab = document.createElement("label"),
+    id = `${kind}-${key}`;
+  div.className = "slot";
+  sel.id = id;
+  lab.htmlFor = id;
+  lab.textContent = nice(key);
+  sel.append(...options.map(([v, t]) => new Option(t, v, false, v === value)));
+  sel.onchange = () => {
+    const kit = structuredClone(kitOf(state.pick));
+    (kit[kind] as Record<string, string>)[key] = sel.value;
+    // Swapping armour can take a hardpoint away; whatever sat there goes too.
+    state.kits[state.pick] = kit;
+    for (const s of slotNames) if (kit.slots[s] && kit.slots[s] !== "none" && !fitting(s).includes(kit.slots[s]!)) kit.slots[s] = "none";
+    show(false);
+    $(id).focus();
+  };
+  const b = button("Break", "break", key, () => {
+    const s = shown[0]!,
+      p = s.mech.pieces[key];
+    if (p?.mesh.visible) knock(s, key);
+    else {
+      s.mech.attach(key);
+      if (!state.ink)
+        p?.lines?.forEach((l) => {
+          l.visible = false;
+        });
+      press();
+    }
+  });
+  div.append(lab, sel, b);
+  return div;
+}
+function words() {
+  const n = state.pick,
+    l = LIB.loadouts[n],
+    bp = one() ? definition(n) : null,
+    s = shown[0]!;
+  $("name").textContent = bp
+    ? (l?.title ?? bp.title)
+    : `One skeleton, ${["no", "one", "two", "three", "four", "five", "six", "seven", "eight"][mechNames.length] ?? mechNames.length} mechs`;
+  $("concept").textContent = bp ? (l?.concept ?? bp.concept) : "Every move was written once. Pick one to refit it, or click a part to knock it off.";
+  $("kit").hidden = $("edit").hidden = !bp;
+  $("modes").hidden = !bp?.modes;
+  $("facts").textContent =
+    `${shown.reduce((a, x) => a + x.mech.stats.triangles, 0).toLocaleString("en")} triangles on screen. Every mech has the same ${s.mech.skeleton.bones.length} bones.`;
+  if (bp) {
+    const kit = kitOf(n);
+    $("modeclips").replaceChildren(
+      ...Object.keys(s.clips)
+        .filter((c) => !CLIPS[c])
+        .map((c) =>
+          button(nice(c), "c", c, () => {
+            state.play = true;
+            act(c);
+          }),
+        ),
+    );
+    $("slots").replaceChildren(
+      ...slotNames.flatMap((k) => {
+        const f = fitting(k);
+        return f.length
+          ? [
+              line(
+                "slots",
+                k,
+                [["none", "Empty"], ...f.map((m): [string, string] => [m, `${LIB.modules[m]!.title} (${LIB.modules[m]!.size})`])],
+                kit.slots[k] ?? "none",
+              ),
+            ]
+          : [];
+      }),
+    );
+    $("regions").replaceChildren(
+      ...regionNames.map((k) =>
+        line("regions", k, [...mechNames.map((m): [string, string] => [m, LIB.mechs[m]!.title]), ["none", "Bare frame"]], kit.regions[k] ?? bp.name),
+      ),
+    );
+    const { errors, warnings } = validate(bp, { motion: false, loadout: loadoutOf(n), library: LIB });
+    list("fit", [...errors.map((e): [string, string] => ["bad", e]), ...warnings.map((w): [string, string] => ["", w])].slice(0, 4));
+    if (document.activeElement !== $("json")) $<HTMLTextAreaElement>("json").value = state.text[bp.name] ?? stockText(n);
+    check();
+  }
+  press();
+}
+function check(): boolean {
+  let bp: Mech;
+  try {
+    bp = JSON.parse($<HTMLTextAreaElement>("json").value) as Mech;
+  } catch (e) {
+    list("say", [["bad", `Not valid JSON: ${(e as Error).message}`]]);
+    return false;
+  }
+  const { errors, warnings } = validate(bp, { motion: false, library: LIB });
+  list(
+    "say",
+    errors.length
+      ? errors.slice(0, 5).map((e) => ["bad", e])
+      : warnings.length
+        ? warnings.slice(0, 5).map((w) => ["", w])
+        : [["ok", "Builds clean."]],
+  );
+  return !errors.length;
+}
+function press() {
+  for (const b of document.querySelectorAll<HTMLElement>("[data-m]")) b.setAttribute("aria-pressed", `${b.dataset.m === state.pick}`);
+  for (const b of document.querySelectorAll<HTMLElement>("[data-c]")) b.setAttribute("aria-pressed", `${b.dataset.c === state.clip}`);
+  for (const k of ["ink", "clay", "bare", "play"] as const) $(k).setAttribute("aria-pressed", `${state[k]}`);
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-break]")) {
+    const p = shown[0]?.mech.pieces[b.dataset.break as SlotName],
+      on = !!p?.mesh.visible;
+    b.disabled = !p;
+    b.textContent = !p || on ? "Break" : "Repair";
+    b.setAttribute("aria-label", `${b.textContent} ${nice(b.dataset.break!)}`);
+  }
+}
+$<HTMLInputElement>("scrub").oninput = () => {
+  state.play = false;
+  const v = Number($<HTMLInputElement>("scrub").value);
+  for (const s of shown)
+    if (s.action) {
+      s.mixer.stopAllAction();
+      s.action.reset().play();
+      s.action.time = v * s.action.getClip().duration * 0.9999;
+      s.mixer.update(0);
+    }
+  press();
+};
+const go = (n: string) => {
+  state.pick = n;
+  show();
+};
+$("mechs").append(
+  button("All", "m", "all", () => go("all")),
+  ...mechNames.map((n) => button(LIB.mechs[n]!.title, "m", n, () => go(n))),
+  ...Object.values(LIB.loadouts).map((l) => button(l.title, "m", l.name, () => go(l.name))),
+);
+$("clips").append(
+  ...Object.keys(CLIPS).map((c) =>
+    button(nice(c), "c", c, () => {
+      state.play = true;
+      act(c);
+    }),
+  ),
+);
+for (const k of ["ink", "clay", "bare"] as const)
+  $(k).onclick = () => {
+    state[k] = !state[k];
+    show(false);
+  };
+$("play").onclick = () => {
+  state.play = !state.play;
+  press();
+};
+$("repair").onclick = () => {
+  sweep();
+  for (const s of shown)
+    for (const k of Object.keys(s.mech.pieces))
+      if (k !== "frame") {
+        s.mech.attach(k as SlotName);
+        if (!state.ink)
+          s.mech.pieces[k as SlotName]?.lines?.forEach((l) => {
+            l.visible = false;
+          });
+      }
+  press();
+};
+$("stock").onclick = () => {
+  delete state.kits[state.pick];
+  show(false);
+};
+let wait = 0;
+$("json").oninput = () => {
+  clearTimeout(wait);
+  wait = window.setTimeout(() => {
+    state.text[baseName()] = $<HTMLTextAreaElement>("json").value;
+    if (check()) show(false);
+  }, 350);
+};
+$("reset").onclick = () => {
+  delete state.text[baseName()];
+  $<HTMLTextAreaElement>("json").value = stockText(state.pick);
+  show(false);
+};
+async function copy(id: string, text: string) {
+  const b = $(id),
+    was = b.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    b.textContent = "Copied";
+  } catch {
+    b.textContent = "Copying is blocked here";
+  }
+  setTimeout(() => {
+    b.textContent = was;
+  }, 1500);
+}
+$("copy").onclick = () => copy("copy", $<HTMLTextAreaElement>("json").value);
+$("copykit").onclick = () => {
+  const n = state.pick,
+    base = baseName(),
+    kit = kitOf(n),
+    stock = spread(LIB.mechs[base]!.slots, SLOTS),
+    regions = Object.fromEntries(Object.entries(kit.regions).filter(([, v]) => v !== base)),
+    slots = Object.fromEntries(slotNames.filter((s) => (kit.slots[s] ?? "none") !== (stock[s] ?? "none")).map((s) => [s, kit.slots[s] ?? "none"]));
+  void copy(
+    "copykit",
+    `import { defineLoadout } from "../src/forge.ts";\n\nexport default defineLoadout(${JSON.stringify({ name: `my-${base}`, title: `My ${LIB.mechs[base]!.title}`, concept: "Built in the hangar.", base, regions, slots }, null, 2)});\n`,
+  );
+};
+
+const fit = () => {
+  const { clientWidth: w, clientHeight: h } = $("stage"),
+    was = cam.aspect > 1;
+  stage.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.renderer.setSize(w, h, false);
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+  if (!one() && was !== cam.aspect > 1) show();
+  else frame();
+};
+const watcher = new ResizeObserver(fit),
+  clock = new THREE.Clock();
+function tick() {
+  const dt = Math.min(0.05, clock.getDelta()),
+    s = shown[0];
+  if (state.play) for (const x of shown) x.mixer.update(dt);
+  fall(dt);
+  if (state.play && s?.action) $<HTMLInputElement>("scrub").value = `${s.action.time / s.action.getClip().duration}`;
+  // A one-shot rests a moment and plays again so it can be studied; a transform carries on into what it leads to.
+  if (state.play && s?.action?.paused && !s.clips[state.clip]?.loop) {
+    restAt += dt;
+    const mode = state.clip.match(/^(?:to-)?([a-z]+?)(?:-roll)?$/)?.[1];
+    if (state.clip.startsWith("from-")) act("idle");
+    else if (!CLIPS[state.clip] && mode) act(mode);
+    else if (restAt > 0.7) act(state.clip);
+  }
+  orbit.update();
+  stage.renderer.render(stage.scene, cam);
+}
+const start = (old: Partial<State> = {}) => {
+  Object.assign(state, old);
+  if (state.pick !== "all" && !LIB.mechs[baseName()]) state.pick = "all";
+  const { clientWidth: w, clientHeight: h } = $("stage");
+  cam.aspect = w / h;
+  show();
+  watcher.observe($("stage"));
+  fit();
+  stage.renderer.setAnimationLoop(tick);
+};
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => state);
+if (hot?.ready) hot.ready(start);
+else start(hot?.data ?? {});

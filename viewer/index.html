@@ -1,34 +1,283 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Chibi mecha forge</title>
-<meta name="claude:search" content="An interactive 3D hangar of original super-deformed robots built from JSON blueprints. Pick a mech, play any of eleven shared animations, strip it to its inner frame, and edit the blueprint live with a checker that explains mistakes. A model viewer and chibi robot maker.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--paper:light-dark(#fffdf7,#1d1f24);--ink:light-dark(#1a1c22,#f4f0e6);--soft:light-dark(#ece7da,#2d3038);--on:light-dark(#1a1c22,#f4f0e6);--off:light-dark(#fffdf7,#1a1c22);--bad:light-dark(#b3261e,#ff9d92);--ok:light-dark(#1c6b50,#7fd8b4)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}html,body{height:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 380px}
-#stage{position:relative;overflow:hidden;background:#f3c64e;height:100%}canvas{display:block;width:100%;height:100%;touch-action:none;outline-offset:-4px}
-#title{position:absolute;left:24px;top:20px;right:24px;pointer-events:none;color:#1a1c22}
-h1{margin:0;font-size:clamp(32px,4.6vw,52px);line-height:1.05;font-weight:800;font-stretch:125%}
-#title p{margin:6px 0 0;max-width:46ch}
-aside{padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
-h2{font-size:16px;margin:0 0 8px;font-weight:700}
-.row{display:flex;flex-wrap:wrap;gap:6px}
-button{font:600 15px/1 Archivo,Arial,sans-serif;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--soft);color:var(--ink);cursor:pointer}
-button[aria-pressed=true]{background:var(--on);color:var(--off)}button:hover{filter:brightness(.94)}
-:focus-visible{outline:3px solid #2c7be5;outline-offset:2px}
-textarea{width:100%;height:300px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);color:var(--ink);border:0;border-radius:6px;padding:12px;resize:vertical;white-space:pre;tab-size:2}
-#say{font-size:14px;margin:8px 0;padding:0;list-style:none}#say li{padding:3px 0;overflow-wrap:anywhere}.bad{color:var(--bad)}.ok{color:var(--ok)}
-#facts{font-size:14px;margin:0}
-@media(max-width:820px){body{display:block;height:auto}html{height:auto}#stage{height:62vh;min-height:380px}aside{overflow:visible}#title{left:16px;top:14px}}
-</style></head><body>
-<main id="stage"><canvas id="view" tabindex="0" aria-label="3D view. Drag to turn, scroll to zoom."></canvas><div id="title"><h1 id="name"></h1><p id="concept"></p></div></main>
-<aside>
-<section><h2>Mech</h2><div class="row" id="mechs"></div></section>
-<section><h2>Animation, shared by every mech</h2><div class="row" id="clips"></div></section>
-<section><h2>Look</h2><div class="row"><button id="play" aria-pressed="true">Play</button><button id="ink" aria-pressed="true">Panel lines</button><button id="clay" aria-pressed="false">Clay</button><button id="bare" aria-pressed="false">Inner frame</button></div></section>
-<section id="edit"><h2><label for="json">Blueprint</label></h2><textarea id="json" spellcheck="false"></textarea><ul id="say" aria-live="polite"></ul><div class="row"><button id="copy">Copy</button><button id="reset">Undo my edits</button></div></section>
-<p id="facts"></p>
-</aside>
-<!--SCRIPT--></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Chibi mecha forge</title>
+    <meta
+      name="claude:search"
+      content="An interactive 3D hangar of original super-deformed robots that share one skeleton and one set of animations. Pick a mech, swap armour and plug in guns, blades, shields, rocket pods and drones, click parts to knock them off, and fold the manta ray robot into a ship, frame by frame if you like. A chibi robot customiser and model viewer."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#fffdf7,#1d1f24);
+        --ink: light-dark(#1a1c22,#f4f0e6);
+        --soft: light-dark(#ece7da,#2d3038);
+        --on: light-dark(#1a1c22,#f4f0e6);
+        --off: light-dark(#fffdf7,#1a1c22);
+        --bad: light-dark(#b3261e,#ff9d92);
+        --ok: light-dark(#1c6b50,#7fd8b4);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.5 Archivo,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 400px;
+      }
+      #stage {
+        position: relative;
+        overflow: hidden;
+        background: #f3c64e;
+        height: 100%;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        outline-offset: -4px;
+      }
+      #title {
+        position: absolute;
+        left: 24px;
+        top: 20px;
+        right: 24px;
+        pointer-events: none;
+        color: #1a1c22;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(32px, 4.6vw, 52px);
+        line-height: 1.05;
+        font-weight: 800;
+        font-stretch: 125%;
+      }
+      #title p {
+        margin: 6px 0 0;
+        max-width: 46ch;
+      }
+      aside {
+        padding: 20px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      h2,
+      summary {
+        font-size: 16px;
+        margin: 0 0 8px;
+        font-weight: 700;
+      }
+      summary {
+        cursor: pointer;
+        min-height: 44px;
+        display: list-item;
+        padding: 10px 0;
+        margin: 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      button,
+      select {
+        font:
+          600 15px/1 Archivo,
+          Arial,
+          sans-serif;
+        min-height: 44px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--soft);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        background: var(--on);
+        color: var(--off);
+      }
+      button:hover,
+      select:hover {
+        filter: brightness(0.94);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #2c7be5;
+        outline-offset: 2px;
+      }
+      .slot {
+        display: grid;
+        grid-template-columns: 104px minmax(0, 1fr) 76px;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 6px;
+        font-size: 15px;
+      }
+      .slot select {
+        width: 100%;
+        padding: 0 8px;
+        font-size: 16px;
+        font-weight: 500;
+      }
+      .slot button {
+        padding: 0 6px;
+      }
+      input[type="range"] {
+        width: 100%;
+        height: 44px;
+        margin: 0;
+        accent-color: var(--on);
+        cursor: pointer;
+      }
+      textarea {
+        width: 100%;
+        height: 280px;
+        font:
+          13px/1.45 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        background: var(--soft);
+        color: var(--ink);
+        border: 0;
+        border-radius: 6px;
+        padding: 12px;
+        resize: vertical;
+        white-space: pre;
+        tab-size: 2;
+      }
+      .say {
+        font-size: 14px;
+        margin: 8px 0;
+        padding: 0;
+        list-style: none;
+      }
+      .say li {
+        padding: 3px 0;
+        overflow-wrap: anywhere;
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .hint {
+        font-size: 14px;
+        margin: 0 0 10px;
+      }
+      #facts {
+        font-size: 14px;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 820px) {
+        body {
+          display: block;
+          height: auto;
+        }
+        html {
+          height: auto;
+        }
+        #stage {
+          height: 62vh;
+          min-height: 380px;
+        }
+        aside {
+          overflow: visible;
+        }
+        #title {
+          left: 16px;
+          top: 14px;
+        }
+        textarea {
+          font-size: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="view" tabindex="0" aria-label="3D view. Drag to turn, scroll to zoom, click a part to knock it off."></canvas>
+      <div id="title">
+        <h1 id="name"></h1>
+        <p id="concept"></p>
+      </div>
+    </main>
+    <aside>
+      <section>
+        <h2>Mech</h2>
+        <div class="row" id="mechs"></div>
+      </section>
+      <section id="modes" hidden>
+        <h2>Transform</h2>
+        <div class="row" id="modeclips"></div>
+      </section>
+      <section>
+        <h2>Moves, shared by every mech</h2>
+        <div class="row" id="clips"></div>
+      </section>
+      <section id="kit" hidden>
+        <h2>Hardpoints</h2>
+        <p class="hint">Only modules that fit the slot and its size are listed. Click a part in the view to knock it off.</p>
+        <div id="slots"></div>
+        <h2 style="margin-top: 18px">Armour</h2>
+        <div id="regions"></div>
+        <div class="row" style="margin-top: 12px">
+          <button id="repair">Repair all</button><button id="stock">Back to stock</button><button id="copykit">Copy as loadout file</button>
+        </div>
+        <ul class="say" id="fit" aria-live="polite"></ul>
+      </section>
+      <section>
+        <h2><label for="scrub">Step through the move</label></h2>
+        <input type="range" id="scrub" min="0" max="1" step="0.002" value="0" />
+      </section>
+      <section>
+        <h2>Look</h2>
+        <div class="row">
+          <button id="play" aria-pressed="true">Play</button><button id="ink" aria-pressed="true">Panel lines</button
+          ><button id="clay" aria-pressed="false">Clay</button><button id="bare" aria-pressed="false">Inner frame</button>
+        </div>
+      </section>
+      <details id="edit">
+        <summary>Edit the parts live</summary>
+        <p class="hint">The mech's definition as data. In the project it is a TypeScript file.</p>
+        <label for="json" class="hint">Definition</label><textarea id="json" spellcheck="false"></textarea>
+        <ul class="say" id="say" aria-live="polite"></ul>
+        <div class="row"><button id="copy">Copy</button><button id="reset">Undo my edits</button></div>
+      </details>
+      <p id="facts"></p>
+    </aside>
+    <!--SCRIPT-->
+  </body>
+</html>

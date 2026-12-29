@@ -2,89 +2,169 @@
 
 Units are **u**: soles at 0, top of the head near 100. **+Y up, +Z forward, +X the mech's own LEFT.** Angles in degrees. Every bone rests unrotated, so `pos` is simply the distance from the joint, in the same directions on every bone.
 
-```json
-{
-  "name": "kestrel", "title": "Kestrel", "concept": "One sentence.", "attack": "shoot",
-  "palette": { "teal": "#1c7c86", "steel": { "color": "#8b98a3", "finish": "metal" } },
-  "omitFrame": ["neck"],
-  "parts": [ { "name": "cap", "bone": "head", "shape": "box", "size": [32, 28, 30], "pos": [0, 15, 0], "color": "teal" } ],
-  "gear": [ { "name": "rifle", "hold": "gun", "bone": "hand.R", "parts": [ ] } ]
-}
+```ts
+import { defineMech, range, symmetric } from "../src/forge.ts";
+
+export default defineMech({
+  name: "kestrel", // same as the file name
+  title: "Kestrel",
+  concept: "One sentence.",
+  attack: "shoot", // or "slash", "launch": the clip that suits it
+  palette: { teal: "#1c7c86", cream: "#efe7d6", steel: { color: "#8b98a3", finish: "metal" } },
+  omitFrame: ["neck"],
+  slots: { "hand.R": "thermal", shoulder: "rocket-pod" }, // no side = both
+  mounts: { back: false, shoulder: { pos: [10, 8, 0], max: "M" } },
+  parts: [{ name: "cap", bone: "head", shape: "box", size: [32, 28, 30], pos: [0, 15, 0], color: "teal" }],
+});
 ```
 
-`attack` is a hint for the game: the clip that suits the weapon (`shoot` or `slash`). Finishes: `armor` (default, semi-gloss), `matte`, `frame`, `metal`, `glow`. The palette always has `frame`; redefine it to change the inner frame. Keep one part per line.
+`bun check` rejects a wrong bone, slot, key or a colour that is not in the palette. A file may compute its values, but what it exports must be plain data (numbers, strings, lists).
+
+Finishes: `armor` (default, semi-gloss), `matte`, `frame`, `metal`, `glow`. The palette always has `frame`; redefine it to change the inner frame. The first three colours are what modules borrow as main, second and accent; `theme: { accent: "steel" }` names others.
+
+Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `symmetric(halfOutline)`, `polygon(n, r, inner?)` for gears and stars, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
+
+`omitFrame` drops parts of the inner frame: `pelvis waist core neck skull skulljaw skulleye backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`.
 
 ## Bones
 
 World position of each joint, and the armour that usually sits there (size w × h × d, centred near the given bone-local `pos`).
 
-| Bone | Joint | Usual armour |
-|---|---|---|
-| `head` | 0, 63, 0 | helmet 32-38 × 30-36 × 30-38 at 0, 15, 0; face at z +14 to +18 |
-| `chest` | 0, 43, 0 | 26-32 × 16-19 × 17-23 at 0, 9, 0. Shoulders begin at x = 16 |
-| `back` | 0, 54, -10 | pack 15-24 × 14 × 8-11 at 0, -3, -4 |
-| `wing.L` | 7, 58, -14 | wings, binders, tanks. Spread by `boost`, `jump`, `slash` |
-| `shoulder.L` | 18, 57, 0 | pauldron 13-20 × 12-18 × 16-20 at 8, 0, 0. Follows a third of the arm's swing |
-| `upperArm.L` | 21, 56, 0 | usually hidden by the pauldron |
-| `foreArm.L` | 22, 45, 0 | gauntlet 10-13 × 11 × 11-14 at 0, -6, 0 |
-| `hand.L` | 22, 33, 0 | fist is in the frame; add a cuff or knuckle guard |
-| `shield.L` | 29, 38, 0 | mount for shields. Stays upright in `guard` |
-| `hips` | 0, 36, 0 | belt, crotch plate 8 × 8 × 13 |
-| `skirtF.L` | 6, 38, 7 | front skirt 10-12 × 11-14 × 2.5, hanging from the joint. Lifted by the thigh |
-| `skirtS.L` | 13, 38, 0 | side skirt 2.5-4.5 × 11-14 × 11-14 at 2, -4, 0 |
-| `skirtB` | 0, 38, -8 | rear skirt 18-22 × 11-14 × 2.5, one piece across |
-| `upperLeg.L` | 9, 35, 0 | thigh 10-14 × 10 × 11-15 at 0.5, -7, 0 |
-| `lowerLeg.L` | 10, 22, 0 | shin 12-16 × 13 × 13-16 at 0, -6.5, 0; knee cap at 0, 1, 6.5 |
-| `foot.L` | 10, 8, 0 | boot 14-18 × 7 × 22-27 at 0.5, -4.5, 2.5. Sole at y = **-8** |
+| Bone         | Joint      | Usual armour                                                                  |
+| ------------ | ---------- | ----------------------------------------------------------------------------- |
+| `head`       | 0, 63, 0   | helmet 32-38 × 30-36 × 30-38 at 0, 15, 0; face at z +14 to +18                |
+| `chest`      | 0, 43, 0   | 26-32 × 16-19 × 17-23 at 0, 9, 0. Shoulders begin at x = 16                   |
+| `back`       | 0, 54, -10 | pack 15-24 × 14 × 8-11 at 0, -3, -4                                           |
+| `wing.L`     | 7, 58, -14 | wings, binders, tanks. Spread by `boost`, `jump`, `slash`                     |
+| `shoulder.L` | 18, 57, 0  | pauldron 13-20 × 12-18 × 16-20 at 8, 0, 0. Follows a third of the arm's swing |
+| `upperArm.L` | 21, 56, 0  | usually hidden by the pauldron                                                |
+| `foreArm.L`  | 22, 45, 0  | gauntlet 10-13 × 11 × 11-14 at 0, -6, 0                                       |
+| `hand.L`     | 22, 33, 0  | fist is in the frame; add a cuff or knuckle guard                             |
+| `shield.L`   | 29, 38, 0  | mount for the `arm` slot. Stays upright in `guard`                            |
+| `hips`       | 0, 36, 0   | belt, crotch plate 8 × 8 × 13                                                 |
+| `skirtF.L`   | 6, 38, 7   | front skirt 10-12 × 11-14 × 2.5, hanging from the joint. Lifted by the thigh  |
+| `skirtS.L`   | 13, 38, 0  | side skirt 2.5-4.5 × 11-14 × 11-14 at 2, -4, 0                                |
+| `skirtB`     | 0, 38, -8  | rear skirt 18-22 × 11-14 × 2.5, one piece across                              |
+| `upperLeg.L` | 9, 35, 0   | thigh 10-14 × 10 × 11-15 at 0.5, -7, 0                                        |
+| `lowerLeg.L` | 10, 22, 0  | shin 12-16 × 13 × 13-16 at 0, -6.5, 0; knee cap at 0, 1, 6.5                  |
+| `foot.L`     | 10, 8, 0   | boot 14-18 × 7 × 22-27 at 0.5, -4.5, 2.5. Sole at y = **-8**                  |
 
-`.R` bones exist too. Use them only for a part that must be on the right alone.
+`drone.L` (40, 84, -8) hangs in the air, for things that fly along. `.R` bones exist too. Use them only for a part that must be on the right alone.
 
 ## Every part
 
-| Key | Meaning |
-|---|---|
-| `name` | Unique and plain: the checker talks about parts by name |
-| `bone`, `shape`, `color` | Required. `color` is a palette key |
-| `pos`, `rot` | From the joint; `rot` is turned about x, then y, then z of the part's own axes |
-| (on a `.L` bone) | Copied to `.R` by itself. `"side": "only"` stops that |
-| `mirror: true` | Also copies across x = 0 of the same bone: eyes, cheeks, twin nozzles |
-| `copies` | `{ "n": 4, "step": [x,y,z], "turn": [x,y,z], "scale": 0.94, "orbit": [0, 45, 0] }`. `turn` spins each copy in place, `orbit` carries it round the joint: battlements, bolts, vents, feathers |
-| `inset` | On `box` and `plate`: a raised panel in a second colour, `{ "color": "cream", "margin": 2, "lift": 0.35, "face": "front" }`. Faces: front, back, and for boxes left, right, top. The cheapest good detail there is |
-| `note` | Ignored. Write why, for the next reader |
+| Key                      | Meaning                                                                                                                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | Unique and plain: the checker talks about parts by name                                                                                                                                                                      |
+| `bone`, `shape`, `color` | Required. `color` is a palette key                                                                                                                                                                                           |
+| `pos`, `rot`             | From the joint; `rot` is turned about x, then y, then z of the part's own axes                                                                                                                                               |
+| (on a `.L` bone)         | Copied to `.R` by itself. `side: "only"` stops that                                                                                                                                                                          |
+| `mirror: true`           | Also copies across x = 0 of the same bone: eyes, cheeks, twin nozzles                                                                                                                                                        |
+| `copies`                 | `{ n: 4, step: [x,y,z], turn: [x,y,z], scale: 0.94, orbit: [0, 45, 0], orbitAt: [x,y,z] }`. `turn` spins each copy in place, `orbit` carries it round `orbitAt` (the joint if left out): battlements, bolts, vents, feathers |
+| `inset`                  | On `box` and `plate`: a raised panel in a second colour, `{ color: "cream", margin: 2, lift: 0.35, face: "front" }`. Faces: front, back, and for boxes left, right, top. The cheapest good detail there is                   |
+| `note`                   | Ignored. Write why, for the next reader                                                                                                                                                                                      |
 
 ## Shapes
 
 All are centred on `pos` unless said otherwise.
 
-| Shape | Keys | Use for |
-|---|---|---|
-| `box` | `size` [w,h,d], `chamfer`, `taper` [x,z] scale of the TOP face, `shear` [x,z] slide of the top face | Most armour. `taper` [0.8, 0.7] makes a boot, [1.1, 1] a chest |
-| `loft` | `rings` [{y, w, d, x?, z?, corner?}] bottom to top, `corner` 0-0.5 | Helmets, chests, shins, beaks: anything whose section changes. y is from the joint, not centred |
-| `plate` | `outline` [[x,y]...] seen from the front, `depth`, `bevel`, `bend` degrees wrapped round the body | Skirts, fins, feathers, shields, blades, emblems |
-| `cyl` | `r` bottom, `r2` top, `h`, `axis` x/y/z, `sides`, `bevel` | Barrels, joints, towers, cones. `sides` 6-8 gives nuts and roofs |
-| `lathe` | `profile` [[radius, along]...] from low to high, `axis`, `sides` | Nozzles, tanks, bells |
-| `ball` | `size` [w,h,d], `cut` 0-1 taken off the bottom | Domes, lamps, eyes. 0.5 is a dome |
-| `ring` | `r`, `thick`, `axis` it faces, `arc` degrees | Rims, handles, bands |
-| `tube` | `path` [[x,y,z]...], `r`, `ribs` | Hoses, cables, antennae |
+| Shape   | Keys                                                                                                | Use for                                                                                         |
+| ------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `box`   | `size` [w,h,d], `chamfer`, `taper` [x,z] scale of the TOP face, `shear` [x,z] slide of the top face | Most armour. `taper` [0.8, 0.7] makes a boot, [1.1, 1] a chest                                  |
+| `loft`  | `rings` [{y, w, d, x?, z?, corner?}] bottom to top, `corner` 0-0.5                                  | Helmets, chests, shins, beaks: anything whose section changes. y is from the joint, not centred |
+| `plate` | `outline` [[x,y]...] seen from the front, `depth`, `bevel`, `bend` degrees wrapped round the body   | Skirts, fins, feathers, shields, blades, emblems                                                |
+| `cyl`   | `r` bottom, `r2` top, `h`, `axis` x/y/z, `sides`, `bevel`                                           | Barrels, joints, towers, cones. `sides` 6-8 gives nuts and roofs                                |
+| `lathe` | `profile` [[radius, along]...] from low to high, `axis`, `sides`                                    | Nozzles, tanks, bells                                                                           |
+| `ball`  | `size` [w,h,d], `cut` 0-1 taken off the bottom                                                      | Domes, lamps, eyes. 0.5 is a dome                                                               |
+| `ring`  | `r`, `thick`, `axis` it faces, `arc` degrees                                                        | Rims, handles, bands                                                                            |
+| `tube`  | `path` [[x,y,z]...], `r`, `ribs`                                                                    | Hoses, cables, antennae                                                                         |
 
 Outlines must not cross themselves. Either direction round is fine.
 
-## Gear
+## Armour regions: what breaks and swaps
 
-Held things are drawn in their own space: **+Z is the muzzle, blade tip or shield face, +Y up, the origin is the grip.** The mount turns them.
+Armour is cut into regions by bone. Each comes off in one piece, takes its hardpoints with it, and can be lent to another mech.
 
-| `hold` | `bone` | How it sits |
-|---|---|---|
-| `gun` | `hand.R` or `hand.L` | Barrel along the forearm. Handle at the origin, body at y = +5. Reach up to z = 38 |
-| `blade` | `hand.R` or `hand.L` | Across the fist: forward when the arm hangs, upright when raised. The striking edge faces -Y. Swords, axes, hammers, lances |
-| `shield` | `shield.L` or `shield.R` | Outside of the forearm. Up to about 32 wide × 48 tall, plate near z = 3, plus a strap block at z = -0.5 |
+| Region         | Bones                           | Carries  | hp  |
+| -------------- | ------------------------------- | -------- | --- |
+| `head`         | head                            | crest    | 60  |
+| `chest`        | chest                           |          | 120 |
+| `waist`        | hips, skirts                    | hip      | 60  |
+| `pack`         | back, wings                     | back     | 50  |
+| `pauldron.L/R` | shoulder                        | shoulder | 50  |
+| `sleeve.L/R`   | upperArm, foreArm, hand, shield | arm      | 40  |
+| `leg.L/R`      | upperLeg, lowerLeg, foot        | shin     | 80  |
 
-The clips `slash` and `shoot` use the right hand and `guard` the left arm, so weapon right, shield left. Gear parts have no `bone` and never mirror to the other hand.
+`hp: { chest: 200 }` changes one. Because regions swap, keep each one whole: a strap that starts on the chest and ends on the pack looks cut when either leaves.
+
+## Slots: where modules plug in
+
+A module is drawn once in its own space with its plug at the origin. The mount turns it, the right side is mirrored, and on armour it feels for the surface and settles on it, so one module fits every mech.
+
+| Slot           | Directions in the module's space       | Size S       | Size M       | Size L       |
+| -------------- | -------------------------------------- | ------------ | ------------ | ------------ |
+| `hand.L/R`     | +Z muzzle or tip, +Y up, origin = grip | 12 × 23 × 32 | 18 × 35 × 56 | 30 × 36 × 86 |
+| `arm.L/R`      | +Z shield face, +Y up, origin = strap  | 20 × 20 × 14 | 28 × 38 × 17 | 34 × 52 × 19 |
+| `shoulder.L/R` | +Y out of the socket, +Z forward       | 10 × 11 × 15 | 14 × 17 × 26 | 18 × 24 × 54 |
+| `back`         | +Y out (backward), +Z up               | 14 × 11 × 15 | 26 × 17 × 28 | 54 × 26 × 44 |
+| `hip.L/R`      | +Y out, +Z forward                     | 10 × 8 × 12  | 14 × 10 × 20 | 18 × 12 × 48 |
+| `shin.L/R`     | +Y out, +Z forward                     | 8 × 7 × 10   | 12 × 10 × 15 | 14 × 13 × 21 |
+| `crest`        | +Y up, +Z forward                      | 10 × 10 × 11 | 18 × 17 × 19 | 28 × 26 × 28 |
+| `drone.L/R`    | +Z forward, +Y up, origin = middle     | 12 × 12 × 18 | 18 × 18 × 29 | 24 × 24 × 40 |
+
+Width × height × depth, x × y × z. The room is not centred on the plug; `bun run new module <name> <slot> <size>` writes the exact limits into the file with a block that fills them. `inspect` refuses a module that sticks out of its size and says when a smaller size would do. Sizes also set hp: 20, 40, 70.
+
+## Modules
+
+```ts
+import { defineModule } from "../src/forge.ts";
+
+export default defineModule({
+  name: "thermal",
+  title: "Thermal rifle",
+  concept: "What everyday thing is it made from, and what does it do?",
+  fits: ["hand"], // one or more slots; it must suit the directions of each
+  size: "M",
+  hold: "gun", // hand only: "gun" or "blade"
+  muzzles: [[0, 5.5, 38.2]], // where shots leave; becomes muzzle_<slot>_<n> in the GLB
+  palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
+  parts: [{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }],
+});
+```
+
+- `@main`, `@second`, `@accent` take the mech's own colours, so an add-on looks as if it belongs. Keep one or two colours of its own.
+- Parts take no `bone`. `mirror` works; there is no `.L`.
+- Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
+- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y.
+- `tuck: true` on the blade or barrel lets it slide in when a transforming mech stows the weapon. See [transform.md](transform.md).
+
+`mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly.
+
+## Loadouts
+
+```ts
+export default defineLoadout({
+  name: "siege-kestrel",
+  title: "Siege Kestrel",
+  concept: "...",
+  base: "kestrel",
+  regions: { pauldron: "rampart", leg: "rampart", pack: "none" }, // "none" = bare frame
+  slots: { "hand.R": "gatling", "arm.L": "leaf-buckler", back: "booster" }, // "none" empties a slot
+});
+```
+
+An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`. Borrowed armour keeps its own colours and its own mounts.
 
 ## Limits
 
-30,000 triangles, 260 solids, nothing but gear beyond 75u from the middle. `check` also samples every clip and reports solids that cut more than 3.5u into head, chest, legs, the other arm or the floor.
+30,000 triangles (42,000 with a loadout), 260 solids, armour within 75u of the middle.
+
+`inspect` samples every shared clip and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine. A gun is not judged in `slash` nor a blade in `shoot`.
 
 ## The clips
 
-`idle` `walk` `run` `boost` `guard` loop. `jump` `slash` `shoot` `hit` `shutdown` `victory` play once. All stay in place. In the GLB, the top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move the mech this fast in `walk` and `run` and the feet do not slide) and `hit`, the second at which `slash` or `shoot` lands. Models are 2m tall, facing +Z.
+`idle` `walk` `run` `boost` `guard` loop. `jump` `slash` `shoot` `launch` `hit` `shutdown` `victory` play once. All stay in place. `slash` and `shoot` use the right hand, `guard` the left arm, `launch` the shoulders and back.
+
+## In the GLB
+
+One skin of 34 bones. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), `hit`, the second an attack lands, and `stowed` for transformations. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.
