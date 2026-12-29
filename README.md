@@ -92,16 +92,15 @@ The full docs are at **[tinnguyenhuuletrong.github.io/chibi-mecha-forge](https:/
 
 ## Does the harness work?
 
-We gave the same job to three AI models that had never seen the project, and read their logs.
+We give jobs to AI agents that never saw the project, read their logs, and fix the harness. Then again, with new agents.
 
-| Model                             | Time    | Result                                       |
-| --------------------------------- | ------- | -------------------------------------------- |
-| Medium                            | 3.3 min | a jewel beetle, clean and rich               |
-| Large                             | 5.8 min | a cello player, clean and rich               |
-| Small                             | 3.5 min | clean, but plain                             |
-| Small, after we fixed the harness | 4.8 min | clean, and a clear shape. Still the plainest |
+```text
+   agents build --> read the logs --> fix the HARNESS --> new agents, same jobs --> ...
+```
 
-One run each, so take it as a hint, not as proof. Most problems we found were in our harness, not in the models: [What the tests showed](docs/how-it-works/trials.md).
+One agent needs 10 to 15 minutes for a robot with free shapes, a gun and a shield, or for a robot that becomes a ship.
+
+Most problems we found were in our harness, not in the models. The best lesson: **try an advice before you print it.** All rounds: [What the tests showed](docs/how-it-works/trials.md).
 
 ## The folders
 

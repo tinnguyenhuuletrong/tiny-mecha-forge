@@ -17,11 +17,10 @@ description: What does not work yet, said plainly.
 
 - A robot with a gun plays `slash` like it has a sword, and the gun goes into the floor.
 - Lantern: in the middle of the fold, one half of the coat looks loose for a moment.
-- `inspect` does not see two flat faces in the same place.
+- In the hangar you can mix any shoulder with any shield. Some mixes cut each other. The looks that designs come with are checked.
 
 ## Ideas
 
-- Test again with new agents, more than one run each.
-- Let the agent see "before" and "after" in one picture.
+- More than one run for each job, so the numbers mean more.
 - Extra skeletons: four legs, or a very big robot.
 - Damage steps: cracked armour before it falls off.

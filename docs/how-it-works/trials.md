@@ -1,11 +1,11 @@
 ---
 title: What the tests showed
-description: Three models, one job, the same harness. We read their logs and fixed the harness, not the models.
+description: Agents that never saw the harness get a job. We read their logs and fix the harness, not the models.
 ---
 
 How do you know that a harness is good? Give it to an agent that has never seen it. Then read **everything** it did.
 
-## The test
+## The first test
 
 Three AI models, from small to large, got the same job: a picture for inspiration, and "design an original mech, a long gun and a tall shield". Each worked alone, in its own copy. Nobody helped.
 
@@ -59,15 +59,45 @@ The small model did better: a clear bell shape, a brow, a visor, a back with som
 
 It worked for the **number**, not for the robot. Many of the new parts were tiny rivets. So we took the number out of the hint. That is [the trap](harness.md#and-one-trap).
 
+## The later rounds: strong agents only
+
+Then we did it as a loop. The agent may make [any shape](../reference/blueprint.md#free-shapes-anything-you-can-make), the skill is short (principles only), and the checker does the teaching. Each round has the same three jobs: a robot from a photo, a robot that becomes a ship, and an upgrade set for Kestrel.
+
+```text
+   agents build --> we read the logs --> we fix the harness --> new agents, same jobs
+        ^                                                              |
+        +--------------------------------------------------------------+
+```
+
+| Job         | Round 3  | Lines from the checker | Round 4        | Lines from the checker |
+| ----------- | -------- | ---------------------- | -------------- | ---------------------- |
+| Robot       | Colophon | 60                     | another scribe | 37                     |
+| Transformer | Sastruga | 32                     | Riposte        | 19                     |
+| Upgrade set | Stoop    | 42                     | Talon          | 53                     |
+
+What these rounds taught us:
+
+| We saw                                                                                         | So we                                                                                  |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| "Move it toward -z" did not work, four times                                                   | the checker **tries** a change first, and prints it only if it works                   |
+| Parts that touch with one corner, and nobody noticed                                           | a check for seams, `weld`, and `inlay()`                                               |
+| One small error, and no picture at all: 13 blind rounds                                        | there is always a picture                                                              |
+| A part 0.3u too big hid all the clashes                                                        | one error does not stop the other checks                                               |
+| A shoulder cut a shield in two. We tested 12 animations, and never the robot that stands still | the check "as it stands"                                                               |
+| Five lines for one shoulder, each with a small change. The answer was to move the whole thing  | one line: where to put the hardpoint. Five clashes gone                                |
+| An agent wrote its own search script                                                           | **the best hint of all**: what an agent must search for, the checker should search for |
+| Two agents, the same photo, the same idea: a knight made of pen nibs                           | the skill asks for five ideas first                                                    |
+
+The skill got shorter each time, and the checker got smarter. That is the right direction: a rule in a text is forgotten, a message at the right moment is not.
+
 ## Be careful with these results
 
-- One run for each model. Another run can be better or worse.
+- One run for each job. Another run can be better or worse. The upgrade set got more lines in round 4, because the claws are bigger.
 - We judged "good" with our own eyes.
-- The last fix (hints with no number) is not tested yet with a new agent.
 
 ## Do it yourself
 
 1. Copy the project to a new folder.
 2. Start an agent there with a short job. Tell it to use only the docs, and to say when the docs fail.
-3. Read its log. Look for: errors that come back, source files it opened, things it tried twice.
+3. Read its log: `bun run log <file.jsonl>` gives the time, the tokens and the messages that came back. Look for: errors that come back, source files it opened, things it tried twice.
 4. For each one ask: _what could the harness have said, so this did not happen?_
