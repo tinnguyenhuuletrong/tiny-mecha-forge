@@ -182,7 +182,8 @@ try {
       opt,
     ] as Parameters<typeof window.sheet>);
     await page.setViewportSize({ width: W, height: H });
-    const file = `${ROOT}out/${id}/${w.replace(":", "-")}.png`;
+    const variant = [on && `on-${on}`, ...without.map((k) => `without-${k}`)].filter(Boolean).map((v) => `.${v}`), // so it does not replace the plain sheet
+      file = `${ROOT}out/${id}/${w.replace(":", "-")}${variant.join("")}.png`;
     await Bun.write(file, await page.screenshot());
     console.log(file);
   }

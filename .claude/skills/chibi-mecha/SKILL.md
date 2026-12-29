@@ -18,7 +18,7 @@ Read [references/blueprint.md](references/blueprint.md) before writing anything:
 
 ## Make it original
 
-Take the _grammar_ of the SD genre: big head, stubby limbs, layered plates, oversized weapon. Do not rebuild an existing franchise machine, even with other colours or another name. If the user shows a picture of one, ask what they like about it (proportions? layering? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name. Tell the user you did so.
+Take the _grammar_ of the SD genre: big head, stubby limbs, layered plates, oversized weapon. Do not rebuild an existing franchise machine, even with other colours or another name. If the user shows a picture of one, ask what they like about it (proportions? layering? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name. If nobody can answer, choose yourself. Tell the user what you kept and what you changed.
 
 An original mech starts from something that is not a mech: Kestrel is a falcon, Rampart a castle, Fathom a diver, Caboose a locomotive, Mantle a manta ray, Lantern a lighthouse. Weapons too: a scythe that is a breaking wave, a bazooka that is a kettle. Write the idea in `concept`: what it is, its job, the shape it repeats. Every part answers to that sentence.
 
@@ -34,7 +34,7 @@ bun run shot <name> motion                  every clip at its key moment
 bun fmt && bun run export <name>            out/<name>/<name>.glb
 ```
 
-Two judges, two jobs: `bun check` reads the text, `inspect` measures the built thing. Neither can see whether it looks good. You can: open the pictures. **Clean is the start, not the end**: a plain lump passes every test. `inspect` adds `look` lines when a mech has far fewer parts than the finished ones; answer them with a picture, not with filler.
+Two judges, two jobs: `bun check` reads the text, `inspect` measures the built thing. Neither can see whether it looks good. You can: open the pictures. **Clean is the start, not the end**: a plain lump passes every test. `inspect` adds `look` lines when a mech looks plain next to the finished ones. Do not answer them with small parts: rivets silence the line and change nothing. Answer with bigger, clearer shapes, and judge by the picture.
 
 Work from large to small, one pass each, and look after every pass:
 

@@ -54,6 +54,9 @@ const GROUND: Record<string, string> = {
   caboose: "#8fb8d6",
   mantle: "#8fd3b4",
   lantern: "#8fb6dd",
+  tamamushi: "#e58aa0",
+  cadenza: "#7fb7ae",
+  carillon: "#e3b25a",
   "harbour-guard": "#f08f73",
   "siege-kestrel": "#e9c46a",
 };
@@ -94,6 +97,8 @@ const loadoutOf = (n: string): Partial<Loadout> => {
   return { ...(l && { name: l.name, title: l.title, concept: l.concept, base: l.base }), regions: k.regions, slots: { ...bare, ...k.slots } };
 };
 
+/** How many stand in the front row: a long line-up, or a narrow window, gets a second one. */
+const rowOf = (n: number) => (n <= 2 || (cam.aspect > 1 && n <= 6) ? n : Math.ceil(n / 2));
 function show(aim = true) {
   for (const s of shown) {
     stage.scene.remove(s.mech.object);
@@ -105,8 +110,7 @@ function show(aim = true) {
   }
   sweep();
   const list = one() ? [state.pick] : mechNames,
-    wide = cam.aspect > 1,
-    row = wide ? list.length : Math.ceil(list.length / 2);
+    row = rowOf(list.length);
   shown = list.map((n, i) => {
     const a: Assembly = assemble(definition(n), loadoutOf(n), LIB),
       mech = buildMech(a, { onlyFrame: state.bare }),
@@ -141,16 +145,18 @@ function show(aim = true) {
   words();
 }
 function frame() {
-  const n = mechNames.length,
-    wide = cam.aspect > 1,
+  const n = one() ? 1 : mechNames.length,
+    row = rowOf(n),
+    deep = row < n,
     ship = one() && !CLIPS[state.clip],
-    w = one() ? (ship ? 3.6 : 2.7) : (wide ? n : Math.ceil(n / 2)) * 2.05 + (wide ? 1.1 : 0.2),
-    h = one() ? 3.3 : wide ? 3.2 : 5,
+    w = one() ? (ship ? 3.6 : 2.7) : row * 2.05 + (cam.aspect > 1 ? 1.1 : 0.2),
+    h = one() ? 3.3 : deep ? 5 : 3.2,
     t = Math.tan((cam.fov * Math.PI) / 360),
     d = Math.max(h / 2 / t, w / 2 / t / cam.aspect);
-  const y = !one() && !wide ? 1.7 : 1.25,
-    up = !one() && !wide ? 0.42 : 0.16;
-  orbit.target.set(0, y, one() || wide ? 0 : -1);
+  const y = deep ? 1.5 : 1.25,
+    up = deep ? 0.36 : 0.16;
+  stage.shade(one() ? 2.6 : row * 1.1 + 1.6);
+  orbit.target.set(0, y, deep ? -1 : 0);
   cam.position.set(-d * 0.3, y + d * up, d * 0.94);
   orbit.maxDistance = d * 2.2;
   orbit.update();

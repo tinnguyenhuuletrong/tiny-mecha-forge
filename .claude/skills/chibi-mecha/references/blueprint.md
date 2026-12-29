@@ -22,7 +22,7 @@ export default defineMech({
 
 Light adds to a colour: lit faces come out paler than the hex, most of all on `gloss`, so pick a shade darker than you want to see. Finishes: `gloss` (wet lacquer, use it on the big plates of a show machine), `armor` (default, semi-gloss), `matte`, `frame`, `metal`, `glow`. The palette always has `frame`; redefine it to change the inner frame. The first three colours are what modules borrow as main, second and accent; `theme: { accent: "steel" }` names others.
 
-Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
+Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars, `arc(r, from, to, n, at?)` for curved blades, `lerp`, `add`.
 
 `omitFrame` drops parts of the inner frame: `pelvis waist core neck skull skulljaw skulleye backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`.
 
@@ -156,7 +156,7 @@ second: { at: [0, 0, 16] }, // where the other fist closes, 7 to 20u from the gr
 
 - There must be a bar to hold, about 3u thick and never over 6.5u. `along` is the way it runs, `"z"` if left out.
 - Stay close to the weapon's middle line: every unit off it is a unit of reach lost.
-- It needs the other hand empty and no module on the other arm (`"arm.L": "none"`). Otherwise the same weapon is held in one hand, so nothing breaks. The report says `"hands": "both"` when it works.
+- It needs the other hand empty and no module on the other arm (`"arm.L": "none"`). Otherwise the same weapon is held in one hand, so nothing breaks. `inspect <mech>` prints `"hands": "both"` when it works, or what is in the way.
 - `gatling`, `kettle-bazooka`, `tide-scythe` and `furrow` are examples of each.
 - In a game, play the plain clips (`out/clips.glb`) once the weapon is knocked away. `bun run export --clips <weapon>` writes the two-handed set, which fits every mech.
 

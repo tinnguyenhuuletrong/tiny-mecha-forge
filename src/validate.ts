@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { type Kind, SHAPES, floats } from "./shapes.ts";
 import type { Bone, Library, Loadout, Mech, Mode, Module, Paint, Part, RegionName, SlotName, Solid, Vec3 } from "./types.ts";
 import { BONES, BONE } from "./skeleton.ts";
-import { type Chunk, FINISHES, type Placed, assemble, expand, paletteOf, solidGeometry, solidsOf } from "./build.ts";
+import { type Assembly, type Chunk, FINISHES, type Placed, assemble, expand, paletteOf, solidGeometry, solidsOf } from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
 import { FORMS, type Holds, type Sample, bothOf, clipsOf, modeAt, sample, stowShare, worldMatrices } from "./modes.ts";
 export { worldMatrices } from "./modes.ts";
@@ -506,11 +506,16 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     for (const [region, least, what] of FULL) {
       const n = own.filter((s) => !s.gear && REGION_OF[s.bone] === region).length;
       if (n < least)
-        hints.push(`The ${region} has ${n} solids; the finished mechs here have ${least} or more. Look at the picture: does it need ${what}?`);
+        // No count in the text: given a number, an agent adds small parts until it is met.
+        hints.push(
+          `The ${region} is plain next to the finished mechs. Put your picture beside kestrel's: which of these is missing or unclear: ${what}?`,
+        );
     }
     const flat = own.filter((s) => !s.gear && !s.bone.endsWith(".R")).length;
     if (flat < 45)
-      hints.push(`${flat} solids of armour (one side counted) reads as a sketch; the finished mechs here have 50 to 90. Go back to passes 3 and 5.`);
+      hints.push(
+        "The armour still reads as a sketch. Go back to pass 2: change the big shapes until the concept is clear, then the face, then detail. Rivets do not help.",
+      );
   }
 
   const size = all.getSize(new THREE.Vector3()),
@@ -526,10 +531,20 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       bodySize: bs.toArray().map(Math.round),
       sizeWithGear: size.toArray().map(Math.round),
       colorMix: Object.fromEntries(mixOf),
-      ...(bothOf(assembly.holds) && { hands: "both" }),
+      ...handsOf(assembly),
       ...(bp.modes && { modes }),
     },
   };
+}
+
+/** For a weapon made for two hands: are both on it, and if not, what is in the way? */
+function handsOf({ chunks, holds }: Assembly): { hands?: string } {
+  if (bothOf(holds)) return { hands: "both" };
+  const weapon = chunks.find((c) => c.module?.second && c.slot.startsWith("hand"));
+  if (!weapon) return {};
+  const other = weapon.slot.endsWith("L") ? "R" : "L",
+    busy = chunks.find((c) => c.module && (c.slot === `hand.${other}` || c.slot === `arm.${other}`));
+  return { hands: `one: ${busy?.slot} carries ${busy?.from}` };
 }
 
 const gapOf = (a: Box, b: Box) => Math.hypot(...(["x", "y", "z"] as const).map((k) => Math.max(0, a.min[k] - b.max[k], b.min[k] - a.max[k])));

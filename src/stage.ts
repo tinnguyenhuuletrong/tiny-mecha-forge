@@ -30,7 +30,13 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
   const setGround = (c: string) => {
     scene.background = new THREE.Color(c);
   };
-  return { renderer, scene, floor, key, setGround };
+  /** Shadows reach this far from the middle, in metres. No wider than needed: the same dots are spread over all of it. */
+  const shade = (r: number) => {
+    Object.assign(key.shadow.camera, { left: -r, right: r, top: Math.max(3, r), bottom: -Math.max(2, r), near: 0.5, far: 8 + r * 2.4 });
+    key.position.set(2.6, 5, 4).multiplyScalar(Math.max(1, r / 3));
+    key.shadow.camera.updateProjectionMatrix();
+  };
+  return { renderer, scene, floor, key, setGround, shade };
 }
 
 /** Panel lines along every hard edge, riding on the bones. Each piece keeps its own, so they leave with it. */

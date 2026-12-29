@@ -167,7 +167,7 @@ test("a buried part and a bare head are pointed out, a noted one is not", () => 
   };
   expect(see(0)).toMatch(/"coin" is \d+% inside/);
   expect(see(0, "the pilot")).not.toMatch(/"coin" is/);
-  expect(validate(starter(), { motion: false }).hints?.join()).toMatch(/The head has/);
+  expect(validate(starter(), { motion: false }).hints?.join()).toMatch(/The head is plain/);
   expect(validate(mech("kestrel"), { motion: false, library: lib }).hints).toEqual([]);
 });
 test("a shield can be turned on its strap, a fist cannot", () => {
