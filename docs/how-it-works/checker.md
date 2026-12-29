@@ -31,7 +31,7 @@ It builds the robot, plays **every move**, and measures.
 | --------------------- | ------------------------------------------------------------- |
 | **Floats**            | which part, how far, and the nearest part it could touch      |
 | **Clashes in motion** | which move, which second, how deep, and a change that ends it |
-| **As it stands**      | a shield that is cut in two by a shoulder, and a better strap |
+| **As it stands**      | a shield cut in two or off the arm, a weapon over the eyes    |
 | **Seams**             | a part that touches its body with one corner only             |
 | **Flicker**           | two colours in exactly one plane                              |
 | **Proportions**       | the head is too small or too big for the style                |
@@ -43,7 +43,7 @@ It builds the robot, plays **every move**, and measures.
 
 ## Slack
 
-Real model robots have parts that rub a little. So a clash under **4u** is let pass. Joints next to each other may overlap. A gun is not judged in `slash`: nobody slashes with a gun.
+Real model robots have parts that rub a little. So a clash under **4u** is let pass, and a part may stick 1u out of its room. Joints next to each other may overlap. A gun is not judged in `slash`: nobody slashes with a gun.
 
 Why so kind? Because of [rule 5](harness.md#5-a-false-alarm-is-worse-than-a-missed-error).
 

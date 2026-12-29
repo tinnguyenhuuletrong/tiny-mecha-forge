@@ -316,8 +316,8 @@ const brush = (g: Geo) => {
 };
 const csg =
   (kind: typeof ADDITION) =>
-  (first: Geo, ...rest: Geo[]) =>
-    rest.reduce<Geo>((a, b) => {
+  (...list: Geo[]) =>
+    list.reduce((a, b) => {
       const g = evaluator.evaluate(brush(a), brush(b), kind).geometry,
         n = Math.min(g.drawRange.count, g.index!.count),
         out = new THREE.BufferGeometry();
@@ -325,7 +325,7 @@ const csg =
       out.setAttribute("position", new THREE.Float32BufferAttribute(Array.from(g.getAttribute("position").array), 3));
       out.setIndex(Array.from(g.index!.array).slice(0, n));
       return tidy(out);
-    }, first);
+    });
 /** Cutting shreds flat faces into slivers. This joins them again where nothing can be seen to change. */
 function tidy(g: Geo): Geo {
   const m = weld(g),

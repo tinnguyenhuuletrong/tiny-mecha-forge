@@ -20,7 +20,7 @@ Before you write, read [the blueprint](../../../docs/reference/blueprint.md): bo
 
 **Original.** Take the _grammar_ of the genre: big head, stubby limbs, layered plates, oversized weapon. Never rebuild a franchise machine, even with other colours or another name. If there is a reference picture, decide what is good about it (proportions? layers? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name.
 
-**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Your first idea is everybody's first idea: write down five from five different corners of the world (an animal, a building, a tool, a job, a dish), and take the one whose outline nobody expects. Write in `concept` what it is, its job, and the one shape it repeats. Every part answers to that sentence, the weapon too.
+**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Your first idea is everybody's first idea: write down five from different corners of the world, and take the strongest fighter among those nobody expects. A child must want it on their side. A household object is a joke first and a hero second. Write in `concept` what it is, its job, and the one shape it repeats. Every part answers to that sentence, the weapon too.
 
 ## The loop
 
@@ -39,13 +39,15 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 
 1. **Large to small.** Silhouette, then volumes, then face, then colour, then detail. Do not go on while the step before is weak. A stranger should name the concept from the black shape without gear.
 2. **Loud and quiet.** One or two dense places (usually the face, and the weapon or the chest), and large calm surfaces around them. Trim on every edge is the same as trim on none.
-3. **The face gets the most care.** A dark recess, eyes inside it that you can see from far, a brow over it, a jaw under it, one odd feature.
+3. **The face gets the most care.** A dark recess, eyes inside it that you can see from far, a brow over it, a jaw under it, one odd feature beside the eyes. Both eyes show from the front, also past the weapon.
 4. **One colour owns the machine**, one supports it, and the accent is small and sits where the eye should land. Dark on dark is lost.
 5. **Free shapes for the forms people remember**: the head, the shoulders, the weapon, the shield. If you stack five boxes to fake one curve, it is one free shape. Plain shapes for the rest.
 6. **Everything is held.** A part sits in its body with its whole back, not on one corner: sink it, `weld` it, or cut it from the body's own skin with `inlay`.
-7. **Let the frame show** at elbows, knees and waist. That dark gap says "machine", and it is what people see when armour breaks off.
-8. **Finish the back.** A game shows the back of the head, the pack and the rear skirt most.
+7. **Let the frame show** at elbows, knees and waist. That dark gap says "machine".
+8. **Finish the back.** A game shows it most.
 9. **It moves.** Look at `motion` before you are done: what is fine at rest can cut, hide or look stiff in a run.
+10. **An upgrade changes the outline.** As black shapes side by side, the new one is clearly wider or taller, and every new part shows in it. New parts repeat a shape the base already has.
+11. **A transformer is two machines.** The ship has an outline of its own: long and pointed if it is fast, no limbs as lumps. The robot's biggest shapes become its nose, wings and tail.
 
 ## Done
 
@@ -53,4 +55,5 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 - You looked at the sheet and at `motion` (and `mode` if it transforms) after your last change, and you cannot name one thing you would still fix.
 - `bun run docs` was run: it adds the design to the gallery, and `bun run verify` (about 2 minutes) is red without it.
 - Name, silhouette and emblem are its own.
+- Read the request again, word by word: each thing asked for is there, and shows in the main view.
 - Tell the user what it is, what you kept and changed from their reference, and what you are still not happy with. Show the picture. If the docs or a message misled you, say where: the harness gets better that way.

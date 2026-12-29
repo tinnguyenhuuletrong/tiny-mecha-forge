@@ -507,6 +507,20 @@ test("two colours in one plane are told, and a shield that is cut in two", () =>
   m.mounts = { "arm.L": { pos: at!.split(",").map(Number) as unknown as Vec3 } };
   expect(validate(m, { library: lib }).warnings.some((w) => w.startsWith("As it stands"))).toBe(false);
 });
+test("a shield that left the arm and a weapon that hides the eyes are told", () => {
+  const m = structuredClone(mech("dynast")) as Mech;
+  m.mounts = { "arm.L": { pos: [-3, -2, 16] } };
+  expect(validate(m, { library: lib }).warnings.some((w) => w.includes("does not touch the arm"))).toBe(true);
+  const wall = structuredClone(lib.modules.furrow!);
+  (wall.parts as unknown[]).push({ name: "wall", shape: "box", color: Object.keys(wall.palette)[0], size: [30, 4, 40], pos: [0, 0, 30] });
+  const said = (furrow: typeof wall) =>
+    validate(mech("kestrel"), {
+      loadout: { base: "kestrel", slots: { "hand.R": "furrow" } },
+      library: { ...lib, modules: { ...lib.modules, furrow } },
+    }).warnings;
+  expect(said(wall).some((w) => /"furrow" hides \d+% of the eyes/.test(w))).toBe(true);
+  expect(said(lib.modules["sweep-oar"]!).some((w) => w.includes("of the eyes"))).toBe(false);
+});
 test("a module that meets many things gets one line: where to put its hardpoint", async () => {
   const { mounts: _, ...bare } = structuredClone(await load("loadouts", "stormstoop-kestrel")) as Loadout,
     lines = (l: Loadout) => validate(mech("kestrel"), { loadout: l, library: lib }).warnings.filter((w) => w.includes("cuts")),
@@ -533,11 +547,10 @@ test("a docked weapon must touch the ship, and the advice puts it there", () => 
   expect(hangs()).toBeUndefined();
 });
 test("the advice about a fold works when it is followed", () => {
-  const m = structuredClone(mech("sastruga")),
+  const m = structuredClone(mech("lantern")),
     head = m.modes!.ship!.bones!.head!;
-  delete (head as { via?: unknown }).via;
-  const line = validate(m, { library: lib }).warnings.find((w) => w.includes("tried"))!,
-    [, at] = /Give "head" via: \{ pos: \[(.*?)\] \}/.exec(line)!;
-  Object.assign(head, { via: { pos: at!.split(",").map(Number) } });
+  head.when = [0.6, 1];
+  const line = validate(m, { library: lib }).warnings.find((w) => w.includes("tried"))!;
+  head.when = JSON.parse(/Give "head" when: (\[.*?\])/.exec(line)![1]!);
   expect(validate(m, { library: lib }).warnings).toEqual([]);
 });

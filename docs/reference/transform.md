@@ -111,7 +111,7 @@ Leave `tuck` off anything that could not slide in: a hammer head, a scythe.
 
 ## Checking it
 
-`bun run inspect <name>` films the fold and says, for example, `on the way (0.57 of the fold), "pauldron" passes 11.2u through "wing"`, and which `when` or `via` clears it, if one change can. It also says when a part hangs clear of the mech. Shares are of the fold, the same clock as `when` and as the labels on the `mode` sheet. Then:
+`bun run inspect <name>` films the fold and says, for example, `on the way (0.57 of the fold), "pauldron" passes 11.2u through "wing"`, and which `when` or `via` clears it, if one change can. It also says when a part hangs clear of the mech, and under `at` where the big parts end up in the finished ship. What nests at either end is your design, so there it says nothing: look at the ship for a head that shows through its cowl. Shares are of the fold, the same clock as `when` and as the labels on the `mode` sheet. Then:
 
 ```
 bun run shot <name> mode              robot, the change step by step from both sides, and the ship all round

@@ -28,6 +28,8 @@ export interface Sheet {
   cols: number;
   cell: number;
   look?: Look;
+  /** All at one scale, to compare them. */
+  same?: boolean;
 }
 export interface GameShot {
   /** One file for each level, near to far. The moves are in the first. */
@@ -75,7 +77,7 @@ function apply(mech: BuiltMech, s: Sample | null) {
 }
 const tag = (text: string) => Object.assign(document.createElement("div"), { textContent: text, style: "padding:8px" });
 
-window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, look = "paint" }) => {
+window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, look = "paint", same }) => {
   const W = cols * cell,
     H = Math.ceil(shots.length / cols) * cell,
     r = stage.renderer;
@@ -121,7 +123,8 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
   const full = make(loadout),
     plain = shots.some((s) => s.plain) ? make() : full;
   const sockets: [string, number, number][] = [];
-  shots.forEach((s, i) => {
+  /** Poses and dresses the scene for a shot; says where to look, and how much there is to see. */
+  const place = (s: Shot) => {
     const { object, mech, clips, holds, lines, paint } = s.plain ? plain : full;
     stage.scene.remove(full.object, plain.object).add(object);
     if (mech) {
@@ -157,10 +160,30 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
       above = new THREE.Vector3().crossVectors(eye, right);
     let half = s.sockets ? 1.6 : mech ? 1.1 : 0.05;
-    for (let c = 0; c < 8; c++) {
-      const v = new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).sub(at);
-      half = Math.max(half, Math.abs(v.dot(right)), Math.abs(v.dot(above)));
-    }
+    if (mech && typeof s.pose === "object") {
+      // A folded ship is much smaller than its box, so in a clip the real points count.
+      const v = new THREE.Vector3(),
+        fit = new THREE.Box2();
+      for (const { mesh } of Object.values(mech.pieces))
+        if (mesh.visible)
+          for (let i = 0; i < mesh.geometry.attributes.position!.count; i += 7) {
+            mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).sub(at);
+            fit.expandByPoint(new THREE.Vector2(v.dot(right), v.dot(above)));
+          }
+      const mid = fit.getCenter(new THREE.Vector2());
+      at.addScaledVector(right, mid.x).addScaledVector(above, mid.y);
+      half = Math.max(0.8, fit.getSize(new THREE.Vector2()).length() * 0.36, (fit.max.x - fit.min.x) / 2, (fit.max.y - fit.min.y) / 2);
+    } else
+      for (let c = 0; c < 8; c++) {
+        const v = new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).sub(at);
+        half = Math.max(half, Math.abs(v.dot(right)), Math.abs(v.dot(above)));
+      }
+    return { object, at, eye, half };
+  };
+  const reach = same ? Math.max(...shots.filter((s) => !s.focus && !s.picture).map((s) => place(s).half)) : 0;
+  shots.forEach((s, i) => {
+    const { object, at, eye, half: own } = place(s),
+      half = Math.max(own, reach);
     const dist = (s.focus ? 0.575 : half * 1.08) / Math.tan((6 * Math.PI) / 180);
     cam.position.copy(eye).multiplyScalar(dist).add(at);
     cam.near = dist * 0.3;

@@ -38,7 +38,6 @@ const lib = await library(),
 if (errors.length) {
   // Too big or too far out is easier to mend when you can see it, so the picture is made anyway where that is possible.
   console.error(`${errors.join("\n")}\nTrying the picture anyway:`);
-  process.exitCode = 1;
 }
 if (f.kind !== "module" && without.length)
   f.loadout = { ...f.loadout, slots: { ...f.loadout.slots, ...Object.fromEntries(without.map((k) => [k, "none"])) } };
@@ -92,7 +91,9 @@ try {
               f.kind === "loadout"
                 ? { view: "hero", pose: "ready", look: "silhouette", plain: true, label: `shape of ${f.mech.name}` }
                 : { view: "front", pose: "ready", look: "silhouette", broken: gear, label: "shape, without gear" },
-              { view: "hero", pose: "ready", look: "silhouette", label: "shape, with gear" },
+              f.kind === "loadout"
+                ? { view: "hero", pose: "ready", look: "silhouette", label: "shape, with gear" }
+                : { view: "left", pose: "ready", look: "silhouette", broken: gear, label: "shape from the left" },
               f.kind === "loadout"
                 ? { view: "front", pose: "ready", label: "front" }
                 : { view: "front", pose: "ready", broken: gear, label: "without gear" }, // a two-handed weapon hides the chest everywhere else
@@ -104,7 +105,7 @@ try {
               { view: "left", pose: "ready", label: "left" },
               ...(last ? [{ view: "hero", pose: "ready", picture: last, label: "your round before" } as const] : []),
             ],
-            { cols: 4, cell: 480 },
+            { cols: 4, cell: 480, same: f.kind === "loadout" },
           ],
           turn: [four("ready"), { cols: 4, cell: 520 }],
           clay: [four("ready"), { cols: 4, cell: 520, look: "clay" }],
@@ -201,7 +202,7 @@ try {
     const sheet: [Shot[], Sheet] | null | undefined = c
       ? null
       : near
-        ? [four("rest", near.name).map((s) => ({ ...s, broken: away, label: `${s.label}, arms down` })), { cols: 4, cell: 520 }]
+        ? [four("rest", near.name).map((s) => ({ ...s, broken: away, label: `${s.label}, arms down, other gear off` })), { cols: 4, cell: 520 }]
         : sheets[w];
     if (!c && !sheet) {
       console.error(
@@ -235,6 +236,7 @@ try {
   }
 } catch (e) {
   if (!errors.length) throw e;
+  process.exitCode = 1;
   console.error("It cannot be drawn yet. Mend the lines above first.");
 } finally {
   await close();

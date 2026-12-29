@@ -81,8 +81,7 @@ All are centred on `pos` unless said otherwise.
 | `ball`  | `size` [w,h,d], `cut` 0-1 taken off the bottom                                                                                                                   | Domes, lamps, eyes. 0.5 is a dome                                                                                   |
 | `ring`  | `r`, `thick`, `axis` it faces, `arc` degrees: 180 with axis z is an arch over the top                                                                            | Rims, handles, bands                                                                                                |
 | `tube`  | `path` [[x,y,z]...], `r` (a list such as `[4, 2.5, 0.5]` tapers: a horn), `ribs`; a smooth curve through the points, `straight: true` for taut runs with corners | Hoses, cables, antennae                                                                                             |
-
-| `free` | `mesh`: whatever `free(...)` gives back | Any shape at all. See the next chapter |
+| `free`  | `mesh`: whatever `free(...)` gives back                                                                                                                          | Any shape at all. See the next chapter                                                                              |
 
 Outlines must not cross themselves. Either direction round is fine.
 
@@ -281,7 +280,7 @@ second: { at: [0, 0, 16] }, // where the other fist closes, 7 to 20u from the gr
 
 `mounts` on a mech or a loadout: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it, and a loadout changes it for that refit only. This is a strong tool: a pack that is lifted and pushed back shows beside the head and leaves the wings free.
 
-- On `back`, `shoulder`, `hip`, `shin` and `crest`, the plug finds the armour by itself. `pos` **replaces** that place, `rot` replaces its usual turn. Both are in the axes of the bone (+x the mech's left, +y up, +z ahead); the right side is mirrored. The advice of `inspect` prints a full `pos`.
+- On `back`, `shoulder`, `hip`, `shin` and `crest`, the plug finds the armour by itself. `pos` **replaces** that place, `rot` replaces its usual turn, which is `[-90, 0, 0]` on `back`, `[0, 0, -90]` on `hip` and `shin`, and none on `shoulder` and `crest`. Both are in the axes of the bone (+x the mech's left, +y up, +z ahead); the right side is mirrored. The advice of `inspect` prints a full `pos`.
 - On `arm`, `pos` is **added** to the usual strap, in the shield's own directions: `[0, 0, 3]` is 3u further from the arm, `[0, 4, 0]` is 4u towards its top. At rest a shield leans with the bent arm, about 45 degrees, faces outward and a little forward, and shows its back from the other side, so finish both and put the emblem high. `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front; `rot: [20, 0, 0]` stands it more upright. In `guard` it faces front.
 - A `hand` cannot be moved.
 

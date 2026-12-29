@@ -50,7 +50,7 @@ export default defineModule({
     eye: { color: "#ffb21f", finish: "glow" },
   },
   parts: [
-    { name: "strap", shape: "box", color: "ink", size: [6, 8, 6], pos: [0, 0, 0] },
+    { name: "strap", shape: "box", color: "ink", size: [6, 8, 9], pos: [0, 0, -1.5] },
     { name: "liner", shape: "box", color: "ink", size: [14, 30, 3], chamfer: 1, pos: [0, 0, 4] },
     { name: "elytron", shape: "free", color: "night", mesh: free(half) },
     { name: "elytron-right", shape: "free", color: "night", mesh: free(put(half, [0, 0, 0], [0, 0, 0], [-1, 1, 1])) },
