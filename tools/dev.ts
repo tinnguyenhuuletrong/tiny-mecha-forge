@@ -1,18 +1,38 @@
 // bun run dev     Viewer at http://localhost:5173, rebuilt and reloaded when any source file changes.
 // bun run build   The same page as one file, dist/index.html, or the path given after it.
+import type { BunPlugin } from "bun";
 import { watch } from "node:fs";
 import { ROOT, library, load, names } from "./lib.ts";
 import type { Loadout } from "../src/types.ts";
 
+/** The welding engine as text inside the page, so the page stays one file. */
+const inside: BunPlugin = {
+  name: "wasm inside",
+  setup: (b) =>
+    void b.onLoad({ filter: /\.wasm$/ }, async ({ path }) => ({
+      contents: `export default "data:application/wasm;base64,${Buffer.from(await Bun.file(path).arrayBuffer()).toString("base64")}"`,
+      loader: "js",
+    })),
+};
+
 async function page(extra = ""): Promise<string> {
   const lib = await library(),
     loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
-  const out = await Bun.build({ entrypoints: [`${ROOT}viewer/main.ts`], minify: true, format: "iife", target: "browser" });
+  // The welding engine (manifold-3d) needs a module script, and asks for "module" only when it runs in Node.
+  const out = await Bun.build({
+    entrypoints: [`${ROOT}viewer/main.ts`],
+    minify: true,
+    format: "esm",
+    target: "browser",
+    loader: { ".wasm": "dataurl" },
+    external: ["module"],
+    plugins: [inside],
+  });
   const js = (await out.outputs[0]!.text()).replace(/<\/(script)/gi, "<\\/$1"),
     data = JSON.stringify({ ...lib, loadouts }).replace(/</g, "\\u003c");
   return (await Bun.file(`${ROOT}viewer/index.html`).text()).replace(
     "<!--SCRIPT-->",
-    () => `<script>window.FORGE=${data}</script>\n<script>${js}</script>${extra}`,
+    () => `<script>window.FORGE=${data}</script>\n<script type="module">${js}</script>${extra}`,
   );
 }
 

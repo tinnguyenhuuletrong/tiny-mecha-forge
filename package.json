@@ -19,6 +19,7 @@
     "verify": "bun check && bun fmt --check && bun test && bun run inspect && bun run docs --check"
   },
   "dependencies": {
+    "manifold-3d": "3.3.2",
     "meshoptimizer": "1.3.0",
     "three": "0.180.0",
     "three-bvh-csg": "0.0.19",

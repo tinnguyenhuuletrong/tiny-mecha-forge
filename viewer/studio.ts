@@ -30,10 +30,10 @@ export interface Sheet {
   look?: Look;
 }
 export interface GameShot {
-  data: string;
+  /** One file for each level, near to far. The moves are in the first. */
+  levels: string[];
   clip?: string;
   time: number;
-  levels: number;
   labels: string[];
 }
 interface Subject {
@@ -194,7 +194,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
 };
 /** Photographs finished game files: loaded back from the bytes, one level at a time, in the middle of a move. */
 window.levels = async (files, cell) => {
-  const cols = files[0]!.levels,
+  const cols = files[0]!.levels.length,
     W = cols * cell,
     H = files.length * cell,
     r = stage.renderer;
@@ -203,36 +203,35 @@ window.levels = async (files, cell) => {
   r.setScissorTest(true);
   stage.setGround("#7d8b99");
   for (const [row, f] of files.entries()) {
-    const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0)).buffer, ""),
-      mixer = new THREE.AnimationMixer(scene),
-      clip = animations.find((a) => a.name === f.clip);
-    if (clip) mixer.clipAction(clip).play();
-    mixer.setTime(f.time);
-    stage.scene.add(scene);
-    scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
-      o.frustumCulled = false;
-    });
-    scene.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(scene, true),
-      at = box.getCenter(new THREE.Vector3()),
-      half = box.getSize(new THREE.Vector3()).length() / 2,
-      dist = (half * 0.74) / Math.tan((6 * Math.PI) / 180);
-    cam.position.set(-0.52, 0.16, 0.84).normalize().multiplyScalar(dist).add(at);
-    cam.near = dist * 0.3;
-    cam.far = dist * 3;
-    cam.updateProjectionMatrix();
-    cam.lookAt(at);
-    for (let i = 0; i < cols; i++) {
+    let clip: THREE.AnimationClip | undefined;
+    for (const [i, file] of f.levels.entries()) {
+      const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(atob(file), (c) => c.charCodeAt(0)).buffer, ""),
+        mixer = new THREE.AnimationMixer(scene);
+      clip ??= animations.find((a) => a.name === f.clip);
+      if (clip) mixer.clipAction(clip).play();
+      mixer.setTime(f.time);
+      stage.scene.add(scene);
       scene.traverse((o) => {
-        const level = /_LOD(\d)$/.exec(o.name);
-        if (level) o.visible = +level[1]! === i;
+        if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
+        o.frustumCulled = false;
       });
+      scene.updateMatrixWorld(true);
+      if (!i) {
+        const box = new THREE.Box3().setFromObject(scene, true),
+          at = box.getCenter(new THREE.Vector3()),
+          half = box.getSize(new THREE.Vector3()).length() / 2,
+          dist = (half * 0.74) / Math.tan((6 * Math.PI) / 180);
+        cam.position.set(-0.52, 0.16, 0.84).normalize().multiplyScalar(dist).add(at);
+        cam.near = dist * 0.3;
+        cam.far = dist * 3;
+        cam.updateProjectionMatrix();
+        cam.lookAt(at);
+      }
       r.setViewport(i * cell, H - cell * (row + 1), cell, cell);
       r.setScissor(i * cell, H - cell * (row + 1), cell, cell);
       r.render(stage.scene, cam);
+      stage.scene.remove(scene);
     }
-    stage.scene.remove(scene);
   }
   const names = document.querySelector<HTMLElement>("#names")!;
   names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:#fff`;

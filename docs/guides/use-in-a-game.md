@@ -16,7 +16,7 @@ bun run export kestrel --parts
 ```text
                       the design: 11,304 triangles, many colours
                                       |
-              hidden faces out, one material, three levels of detail
+        shapes welded to closed skins, one material, three levels of detail
                                       |
                  +--------------------+--------------------+
                  |                                         |
@@ -32,21 +32,26 @@ Kestrel, as an example:
 |                     | `--one` | `--parts` |
 | ------------------- | ------- | --------- |
 | Meshes (draw calls) | 1       | 12        |
-| LOD0, close         | 7,911   | 8,736     |
-| LOD1, middle        | 3,497   | 4,708     |
-| LOD2, far           | 1,176   | 1,948     |
+| near                | 8,994   | 10,768    |
+| middle, `-lod1`     | 3,484   | 6,476     |
+| far, `-lod2`        | 1,140   | 2,544     |
 
-The file holds all three levels. The names end in `_LOD0`, `_LOD1` and `_LOD2`: **show one and hide the other two**, by distance. Look at them first with `bun run shot kestrel game`.
+You get three files. The first has the moves; the bones have the same names in all three.
+
+```text
+   kestrel-one.glb        near      + the 12 moves
+   kestrel-one-lod1.glb   middle
+   kestrel-one-lod2.glb   far
+```
+
+Look at them first with `bun run shot kestrel game`.
 
 In three.js:
 
 ```ts
-const show = (level: number) =>
-  model.traverse((o) => {
-    const lod = /_LOD(\d)$/.exec(o.name);
-    if (lod) o.visible = Number(lod[1]) === level;
-  });
-show(distance < 8 ? 0 : distance < 25 ? 1 : 2);
+const lod = new THREE.LOD();
+lod.addLevel(near.scene, 0).addLevel(middle.scene, 8).addLevel(far.scene, 25);
+const moves = near.animations; // play them on each level with its own mixer
 ```
 
 All colours sit in one tiny picture, so a mech needs one material. To paint a team in other colours, change the dots in that picture.
@@ -60,16 +65,32 @@ Without `--one` or `--parts`, `bun run export kestrel` writes the full model wit
 ```text
    kestrel-parts.glb
    |-- 34 bones                      the same names in every mech
-   |-- piece_head, piece_chest ...   one mesh for each breakable part, and each level
+   |-- piece_head, piece_chest ...   one mesh for each breakable part
    |-- piece_hand_R                  the gun is a piece too
    |-- socket_hand_R, socket_back    empty points: hang a module here
    |-- muzzle_hand_R_0               empty point: shots start here
    '-- idle, walk, run, slash ...    12 moves (more if it transforms)
 ```
 
+## Closed surfaces
+
+A design is many simple shapes pushed into each other. A game does not want that: hidden faces cost time, and holes break shadows, physics and 3D printing.
+
+```text
+   the design               the game file
+
+   +------+                 +------+
+   |   +--|---+             |      +---+
+   |   |  |   |    weld     |          |      hidden faces: gone
+   +---|--+   |   ----->    +---+      |      each edge: one face on both sides
+       +------+                 +------+
+```
+
+Shapes on the same bone become one closed skin (with `--parts`: on the same bone and the same piece). Shapes on two bones stay apart, because they move apart. The export prints `Every surface is closed.`, and a test checks every robot at every level.
+
 ## Break a part
 
-1. Hide `piece_head_LOD0` (and its other levels).
+1. Hide `piece_head` in each level.
 2. Put a copy of the same mesh in the world as a loose object, and give it a push.
 
 The frame under it is already there.

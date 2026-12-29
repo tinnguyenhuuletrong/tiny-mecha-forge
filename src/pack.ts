@@ -132,20 +132,30 @@ const crc32 = (data: Iterable<number>) => {
   }
   return ~crc >>> 0;
 };
-/** One file in a zip, not squeezed. */
-export function zip(name: string, data: Uint8Array): Uint8Array {
+/** Files in a zip, not squeezed. */
+export function zip(files: { name: string; data: ArrayBuffer }[]): Uint8Array<ArrayBuffer> {
   const le = (n: number, bytes: number) => Array.from({ length: bytes }, (_, i) => (n >>> (8 * i)) & 255),
-    called = [...new TextEncoder().encode(name)],
-    // version, flags, method, time, date (1 January 1980), crc, sizes, name length, extra length
-    facts = [20, 0, 0, 0, 0, 0, 0, 0, 33, 0, ...le(crc32(data), 4), ...le(data.length, 4), ...le(data.length, 4), ...le(called.length, 2), 0, 0],
-    first = [0x50, 0x4b, 3, 4, ...facts, ...called],
-    index = [0x50, 0x4b, 1, 2, 20, 0, ...facts, ...new Array(14).fill(0), ...called],
-    end = [0x50, 0x4b, 5, 6, 0, 0, 0, 0, 1, 0, 1, 0, ...le(index.length, 4), ...le(first.length + data.length, 4), 0, 0];
-  const out = new Uint8Array(first.length + data.length + index.length + end.length);
-  out.set(first);
-  out.set(data, first.length);
-  out.set(index, first.length + data.length);
-  out.set(end, first.length + data.length + index.length);
+    parts: Uint8Array[] = [],
+    index: number[] = [];
+  let at = 0;
+  for (const { name, data } of files) {
+    const body = new Uint8Array(data),
+      called = [...new TextEncoder().encode(name)],
+      // version, flags, method, time, date (1 January 1980), crc, sizes, name length, extra length
+      facts = [20, 0, 0, 0, 0, 0, 0, 0, 33, 0, ...le(crc32(body), 4), ...le(body.length, 4), ...le(body.length, 4), ...le(called.length, 2), 0, 0],
+      head = [0x50, 0x4b, 3, 4, ...facts, ...called];
+    index.push(0x50, 0x4b, 1, 2, 20, 0, ...facts, ...new Array(10).fill(0), ...le(at, 4), ...called);
+    parts.push(new Uint8Array(head), body);
+    at += head.length + body.length;
+  }
+  const n = le(files.length, 2);
+  parts.push(new Uint8Array([...index, 0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...n, ...n, ...le(index.length, 4), ...le(at, 4), 0, 0]));
+  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+  at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
   return out;
 }
 

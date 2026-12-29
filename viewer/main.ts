@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
 import { type Clip, type Holds, bothOf, clipsOf, makeClips } from "../src/modes.ts";
-import { type Style, gameFile, summary } from "../src/game.ts";
+import { type Style, gameFiles, summary } from "../src/game.ts";
 import { zip } from "../src/pack.ts";
 import { REGIONS, SIZES, SLOTS, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
@@ -511,7 +511,9 @@ function dock() {
   $("one").disabled = $("parts").disabled = !bp;
   if (!bp) list("exported", [["", "Pick a robot first, in the Robots tab."]]);
   else if (exported !== state.pick)
-    list("exported", [["", "You get a GLB with every move, one material and three levels of detail. Your refit is included."]]);
+    list("exported", [
+      ["", "You get a zip with three GLB files: near, middle and far. Closed surfaces, one material, every move. Your refit is included."],
+    ]);
   $("open").disabled = !bp;
   light(state.tab === "gear" ? state.at : null);
   press();
@@ -842,25 +844,22 @@ function copyKit() {
   );
 }
 
-/** The finished file to the person's disk. On claude.ai only a zip may leave the page, and only if they agree. */
-async function save(name: string, data: ArrayBuffer): Promise<string> {
+/** A zip to the person's disk. On claude.ai only if they agree. */
+async function save(filename: string, data: Uint8Array<ArrayBuffer>): Promise<string> {
   if (window.claude?.use) {
     const downloads = await window.claude.use("downloads");
     if (!downloads) return "This view cannot save files. Run the project on your computer: bun run dev";
     try {
-      await downloads.save({ filename: `${name}.zip`, data: zip(`${name}.glb`, new Uint8Array(data)) });
-      return `Saved ${name}.zip`;
+      await downloads.save({ filename, data });
     } catch (e) {
       return (e as { code?: string }).code === "declined" ? "Not saved." : `Could not save: ${(e as Error).message}`;
     }
+  } else {
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([data])), download: filename });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
-  const a = Object.assign(document.createElement("a"), {
-    href: URL.createObjectURL(new Blob([data], { type: "model/gltf-binary" })),
-    download: `${name}.glb`,
-  });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  return `Saved ${name}.glb`;
+  return `Saved ${filename}`;
 }
 for (const style of ["one", "parts"] as Style[])
   $(style).onclick = async () => {
@@ -871,9 +870,9 @@ for (const style of ["one", "parts"] as Style[])
     list("exported", [["", "Working..."]]);
     await new Promise((r) => setTimeout(r, 30)); // let the word appear first
     try {
-      const file = await gameFile(assemble(definition(n), loadoutOf(n), LIB), style),
-        lines = summary(file);
-      list("exported", [["ok", await save(`${n}-${style}`, file.data)], ...lines.map((l): [string, string] => ["", l])]);
+      const made = await gameFiles(assemble(definition(n), loadoutOf(n), LIB), style, `${n}-${style}`),
+        lines = summary(made);
+      list("exported", [["ok", await save(`${n}-${style}.zip`, zip(made.files))], ...lines.map((l): [string, string] => ["", l])]);
     } catch (e) {
       list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);
     }

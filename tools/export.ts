@@ -1,13 +1,13 @@
 // bun run export [name ...]   Mechs and loadouts: out/<name>/<name>.glb, one mesh per breakable piece, sockets, every clip.
 //                             Modules: out/modules/<name>.glb, plug at the origin.
-// bun run export <name> --one     for a game: one mesh, one material, low poly, three levels of detail. It cannot break.
+// bun run export <name> --one     for a game: one mesh, one material, low poly. It cannot break. Three files, near to far.
 // bun run export <name> --parts   for a game: the same, but one mesh for each piece, so armour still falls off.
 // bun run export --clips      out/clips.glb: only the skeleton and the shared clips.
 // bun run export --clips <weapon>   the same clips with both hands on that weapon: out/clips-<weapon>.glb.
 import { Group, type Object3D } from "three";
 import { assemble, buildMech, buildModule } from "../src/build.ts";
 import { type Holds, makeClips } from "../src/modes.ts";
-import { type Style, gameFile, summary } from "../src/game.ts";
+import { type Style, gameFiles, summary } from "../src/game.ts";
 import { writeGlb } from "../src/pack.ts";
 import { makeBones } from "../src/skeleton.ts";
 import type { Mech } from "../src/types.ts";
@@ -49,9 +49,11 @@ if (import.meta.main) {
         continue;
       }
       for (const style of f.kind === "module" ? styles.slice(0, 1) : styles) {
-        const file = await gameFile(f.kind === "module" ? f.module : assemble(f.mech, f.loadout, lib), style);
-        await write(f.kind === "module" ? `out/modules/${n}-game.glb` : `out/${n}/${n}-${style}.glb`, file.data);
-        for (const l of summary(file)) console.log(`  ${l}`);
+        const module = f.kind === "module",
+          dir = module ? "out/modules/" : `out/${n}/`,
+          made = await gameFiles(module ? f.module : assemble(f.mech, f.loadout, lib), style, `${n}-${module ? "game" : style}`);
+        for (const { name, data } of made.files) await Bun.write(ROOT + dir + name, data);
+        for (const l of summary(made)) console.log(l.startsWith(n) ? dir + l : l);
       }
       if (styles.length) continue;
       if (f.kind === "module") {

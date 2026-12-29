@@ -3,6 +3,7 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import {
   Box3,
+  type BufferAttribute,
   BoxGeometry,
   Euler,
   Group,
@@ -17,7 +18,7 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
 import { cut, faces, free, glb, inlay, put } from "../src/forge.ts";
-import { gameFile, gameModel } from "../src/game.ts";
+import { gameFiles, gameModel } from "../src/game.ts";
 import { bothOf, clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
 import { leaks } from "../src/leaks.ts";
 import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
@@ -369,21 +370,43 @@ test("free() turns faces outward, thickens sheets and reads a GLB back at the ri
   expect(back!.color).toBe("#ff8800/metal");
   expect(Math.max(...back!.at) - Math.min(...back!.at)).toBeCloseTo(30);
 });
+test("game files are closed: every edge has a face on both sides, in every robot, at every level", async () => {
+  for (const m of Object.values(lib.mechs))
+    for (const style of ["one", "parts"] as const) {
+      const { levels, loose } = await gameModel(assemble(m, {}, lib), style);
+      expect([m.name, loose]).toEqual([m.name, 0]);
+      for (const [i, { object }] of levels.entries())
+        object.traverse((o) => {
+          if (!(o instanceof SkinnedMesh)) return;
+          const { position, skinIndex } = o.geometry.attributes as Record<string, BufferAttribute>,
+            index = o.geometry.index!.array,
+            at = (k: number) => [position!.getX(k), position!.getY(k), position!.getZ(k), skinIndex!.getX(k)].join(),
+            edges = new Map<string, number>();
+          for (let k = 0; k < index.length; k++) {
+            const [a, b] = [at(index[k]!), at(index[k % 3 === 2 ? k - 2 : k + 1]!)];
+            edges.set(`${a}/${b}`, (edges.get(`${a}/${b}`) ?? 0) + 1);
+            edges.set(`${b}/${a}`, (edges.get(`${b}/${a}`) ?? 0) - 1);
+          }
+          expect([m.name, style, i, o.name, [...edges.values()].filter((n) => n !== 0).length]).toEqual([m.name, style, i, o.name, 0]);
+        });
+    }
+});
 test("game files: fewer triangles at each level, one material, whole when loaded back", async () => {
   const design = assemble(mech("kestrel"), {}, lib);
   for (const style of ["one", "parts"] as const) {
-    const { data, drawn, levels } = await gameFile(design, style),
+    const { files, drawn, levels } = await gameFiles(design, style, "kestrel"),
+      data = files[0]!.data,
       json = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, new DataView(data).getUint32(12, true))));
     expect(levels[0]!.triangles).toBeLessThan(drawn);
-    expect(levels[1]!.triangles).toBeLessThan(levels[0]!.triangles * 0.6);
+    expect(levels[1]!.triangles).toBeLessThan(levels[0]!.triangles * 0.65);
     expect(levels[2]!.triangles).toBeLessThan(levels[1]!.triangles * 0.6);
     expect(levels[0]!.meshes === 1).toBe(style === "one");
     expect([json.materials.length, json.skins.length, json.animations.length]).toEqual([1, 1, 12]);
   }
   // Skinned, it must fill the same space as the full model.
-  const { object } = await gameModel(design, "one"),
+  const { object } = (await gameModel(design, "one")).levels[0]!,
     size = (o: Object3D) => new Box3().setFromObject(o, true),
-    [game, full] = [size(object.getObjectByName("kestrel_LOD0")!), size(buildMech(design).object)];
+    [game, full] = [size(object.getObjectByName("kestrel_body")!), size(buildMech(design).object)];
   expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
   expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
 });

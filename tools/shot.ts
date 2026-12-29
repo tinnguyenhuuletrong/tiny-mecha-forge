@@ -7,7 +7,7 @@
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
 //   close:<bone>    one place from near, such as close:back
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
-//   game            the two files for a game, loaded back, at each level of detail
+//   game            the files for a game, loaded back, at each level of detail
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { validate, validateModule } from "../src/validate.ts";
@@ -16,7 +16,7 @@ import { SLOTS } from "../src/slots.ts";
 import type { Bone } from "../src/types.ts";
 import { stowShare } from "../src/modes.ts";
 import { assemble } from "../src/build.ts";
-import { type Style, gameFile } from "../src/game.ts";
+import { type Style, gameFiles } from "../src/game.ts";
 import type { GameShot, Shot, Sheet } from "../viewer/studio.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, find, library } from "./lib.ts";
@@ -162,12 +162,11 @@ try {
         attack = f.mech?.attack ?? "slash",
         shots: GameShot[] = [];
       for (const style of styles) {
-        const g = await gameFile(f.kind === "module" ? f.module : assemble(f.mech, f.loadout, lib), style);
+        const g = await gameFiles(f.kind === "module" ? f.module : assemble(f.mech, f.loadout, lib), style, id);
         shots.push({
-          data: Buffer.from(g.data).toString("base64"),
+          levels: g.files.map((x) => Buffer.from(x.data).toString("base64")),
           ...(f.mech && { clip: attack }),
           time: clips[attack]?.hit ?? 0,
-          levels: g.levels.length,
           labels: g.levels.map((l, i) => `${f.kind === "module" ? "" : `${style}, `}LOD${i}: ${l.triangles} triangles, ${l.meshes} mesh`),
         });
       }
