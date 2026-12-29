@@ -14,7 +14,7 @@ import { REGIONS, REGION_OF, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, reg
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "tuck"]);
 const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts", "attack"]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "hp", "muzzles", "palette", "parts"]);
-export const LIMITS = { triangles: 30000, solids: 260, headShare: [0.28, 0.45], reach: 75, clip: 4, pass: 7 };
+export const LIMITS = { triangles: 30000, solids: 260, headShare: [0.28, 0.45], reach: 75, clip: 4, pass: 7, loose: 1.5 };
 
 type Say = (text: string) => void;
 type Box = THREE.Box3;
@@ -194,8 +194,7 @@ function floating<T extends Placed>(solids: T[], seeds: T[], box: (s: T) => Box)
         grew = true;
       }
   }
-  const gap = (a: Box, b: Box) => Math.hypot(...(["x", "y", "z"] as const).map((k) => Math.max(0, a.min[k] - b.max[k], b.min[k] - a.max[k])));
-  return solids.filter((s) => !seen.has(s)).map((s) => ({ solid: s, gap: Math.min(...[...seen].map((o) => gap(box(o), box(s)))) }));
+  return solids.filter((s) => !seen.has(s)).map((s) => ({ solid: s, gap: Math.min(...[...seen].map((o) => gapOf(box(o), box(s)))) }));
 }
 
 export function validateModule(m: Module): Result {
@@ -312,19 +311,17 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   const heads = body.filter((s) => s.bone === "head"),
     mass = heads.filter((s) => {
       const z = s.rest.getSize(new THREE.Vector3());
-      return Math.min(z.x, z.y, z.z) > 7;
+      return Math.min(z.x, z.y, z.z) > 5;
     });
   const headBox = mass.reduce((b, s) => b.union(s.rest), new THREE.Box3());
   const share = mass.length ? (headBox.max.y - headBox.min.y) / headBox.max.y : 0;
-  if (!mass.length) warn("The head has no solid armour (nothing thicker than 7u).");
+  if (!mass.length) warn("The head has no solid armour (nothing thicker than 5u).");
   else if (share < LIMITS.headShare[0])
     warn(
-      `The head is ${(share * 100).toFixed(1)}% of the height; SD wants ${LIMITS.headShare[0] * 100}-${LIMITS.headShare[1] * 100}%. Make it bigger.`,
+      `The head is ${(share * 100).toFixed(1)}% of the height; SD wants 28-45%. Make it bigger. Only solids over 5u in width, height and depth count, from the lowest to the highest of them.`,
     );
   else if (share > LIMITS.headShare[1])
-    warn(
-      `The head is ${(share * 100).toFixed(1)}% of the height (chimneys and crests over 7u thick count); above ${LIMITS.headShare[1] * 100}% it swallows the body.`,
-    );
+    warn(`The head is ${(share * 100).toFixed(1)}% of the height (chimneys and crests over 5u thick count); above 45% it swallows the body.`);
 
   // Nothing may hang in the air: walk from the frame through touching boxes on the same bone.
   for (const bone of new Set(own.map((s) => s.bone))) {
@@ -395,6 +392,40 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   };
 }
 
+const gapOf = (a: Box, b: Box) => Math.hypot(...(["x", "y", "z"] as const).map((k) => Math.max(0, a.min[k] - b.max[k], b.min[k] - a.max[k])));
+/** The gap between two solids along their own axes: tighter than boxes that stand upright in the world. */
+function apart(A: Posed, B: Posed): number {
+  // The line between their closest corners is nearly always the one that tells.
+  let most = 0,
+    near = Infinity;
+  const line = new THREE.Vector3(1, 0, 0);
+  for (const p of A.pts)
+    for (const q of B.pts) {
+      const d = p.distanceToSquared(q);
+      if (d < near) {
+        near = d;
+        if (d > 1e-6) line.subVectors(q, p).normalize();
+      }
+    }
+  for (const x of [...A.axes, ...B.axes, line]) {
+    let a0 = Infinity,
+      a1 = -Infinity,
+      b0 = Infinity,
+      b1 = -Infinity;
+    for (const p of A.pts) {
+      const v = p.dot(x);
+      a0 = Math.min(a0, v);
+      a1 = Math.max(a1, v);
+    }
+    for (const p of B.pts) {
+      const v = p.dot(x);
+      b0 = Math.min(b0, v);
+      b1 = Math.max(b1, v);
+    }
+    most = Math.max(most, a0 - b1, b0 - a1);
+  }
+  return most;
+}
 const areaOf = (s: number[]) => {
   let t = 0;
   for (let i = 0; i < s.length; i += 9) {
@@ -731,7 +762,7 @@ function checkChange(name: string, mode: Mode, solids: Measured[], say: Say, hol
       },
     };
   });
-  const worst = new Map<string, { a: Measured; b: Measured; depth: number; at: number }>();
+  const worst = new Map<string, { a: Measured; b: Measured; depth: number; at: number; way: string }>();
   for (const [ga, gb] of pairs)
     for (const a of by[ga] ?? [])
       for (const b of by[gb] ?? []) {
@@ -747,10 +778,56 @@ function checkChange(name: string, mode: Mode, solids: Measured[], say: Say, hol
           over = top - Math.max(deep[0]!, deep[N]!);
         if (top <= LIMITS.pass || over < 2) continue;
         const key = `${a.bone.slice(0, -2)}|${b.bone.slice(0, -2)}`;
-        if (!worst.has(key) || worst.get(key)!.depth < top) worst.set(key, { a, b, depth: top, at: deep.indexOf(top) / N });
+        if (!worst.has(key) || worst.get(key)!.depth < top) {
+          const i = deep.indexOf(top),
+            { m, get } = film[i]!,
+            free = a.gear ? b : a,
+            axis = overlap(get(a), get(b)).axis!.multiplyScalar(a.gear ? -1 : 1);
+          worst.set(key, { a, b, depth: top, at: i / N, way: `${free.bone} ${wayOf(axis, m[BONE[free.bone].parent!])}` });
+        }
       }
   for (const w of [...worst.values()].sort((x, y) => y.depth - x.depth).slice(0, 4))
     say(
-      `on the way (${w.at.toFixed(2)} of the fold), "${w.a.id}" passes ${w.depth.toFixed(1)}u through "${w.b.id}". Let ${w.a.gear ? w.b.bone : `${w.a.bone} or ${w.b.bone}`} move earlier or later with "when", or swing it round with "via".`,
+      `on the way (${w.at.toFixed(2)} of the fold), "${w.a.id}" passes ${w.depth.toFixed(1)}u through "${w.b.id}". Start one of them earlier or later with "when", or bend the route with a "via" that takes ${w.way}.`,
     );
+
+  // Nothing may leave the machine: each moving bone's armour has to stay close to the rest of it all the way.
+  const far = new Map<string, { s: Measured; gap: number; at: number }>();
+  for (const bone of ["head", "back", "wing.L", "wing.R", "skirtB", "shoulder.L", "foreArm.L", "lowerLeg.L", "foot.L"] as Bone[]) {
+    const own = solids.filter((s) => s.bone === bone && !s.gear),
+      rest = solids.filter((s) => s.bone !== bone && !/^(drone|grip|tip)/.test(s.bone));
+    if (own.length)
+      film.forEach(({ get, m }, i) => {
+        const bits = new Map<Measured, Posed[]>(),
+          split = (s: Measured): Posed[] => {
+            if (!bits.has(s))
+              bits.set(
+                s,
+                piecesOf(s).map((q) => {
+                  const pts = q.map((v) => v.clone().applyMatrix4(m[s.bone]));
+                  return { pts, box: boxOf(pts), axes: get(s).axes };
+                }),
+              );
+            return bits.get(s)!;
+          };
+        let gap = Infinity,
+          who = own[0]!;
+        search: for (const s of own)
+          for (const o of rest) {
+            if (gapOf(get(s).box, get(o).box) >= gap) continue;
+            const d = Math.min(...split(s).flatMap((x) => split(o).map((y) => (gapOf(x.box, y.box) >= gap ? Infinity : apart(x, y)))));
+            if (d < gap) {
+              gap = d;
+              who = s;
+            }
+            if (gap <= LIMITS.loose) break search;
+          }
+        if (gap > LIMITS.loose && gap > (far.get(bone)?.gap ?? 0)) far.set(bone, { s: who, gap, at: i / N });
+      });
+  }
+  for (const [bone, w] of far)
+    if (!(bone === "wing.R" && far.has("wing.L")))
+      say(
+        `on the way (${w.at.toFixed(2)} of the fold), the armour on ${bone} hangs ${w.gap.toFixed(1)}u from anything else, so it looks thrown, not hinged. Keep its "via" closer in.`,
+      );
 }

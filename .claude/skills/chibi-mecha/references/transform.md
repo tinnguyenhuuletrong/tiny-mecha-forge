@@ -23,6 +23,42 @@ modes: {
 
 `.L` entries mirror to `.R`. What you leave out comes from the base form `ship`: face down, back up, head top forward, soles as engines, arms along the body, fists drawn into the sleeves. **In the ship, bone +Y is forward, bone -Z is up, bone +X is still left.**
 
+### What the base form does
+
+Your entry replaces only the keys you give. `pos` and `rot` are zero where the table says nothing. A joint carries everything that hangs from it: slide `back` and the wings go along, so a wing that must stay put has to undo the slide.
+
+| Bone                   | Hangs from | Base `pos` | Base `rot`   | `when`    |
+| ---------------------- | ---------- | ---------- | ------------ | --------- |
+| `hips`                 | root       | 0, 2, -4   | 90, 0, 0     | 0.08-0.56 |
+| `chest`                | hips       |            |              | 0.08-0.4  |
+| `head`                 | chest      |            | -90, 0, 0    | 0.14-0.44 |
+| `back`                 | chest      |            |              | 0.38-0.72 |
+| `wing.L`               | back       |            | 0, 0, 48     | 0.62-0.92 |
+| `shoulder.L`           | chest      |            |              | 0-0.3     |
+| `upperArm.L`           | chest      |            | via 0, 0, 26 | 0-0.3     |
+| `foreArm.L`            | upperArm   |            |              | 0.04-0.34 |
+| `hand.L`               | foreArm    | 0, 7.5, 0  |              | 0.16-0.42 |
+| `shield.L`             | foreArm    |            |              | 0.06-0.4  |
+| `skirtF.L`, `skirtS.L` | hips       |            |              | 0.24-0.56 |
+| `skirtB`               | hips       |            |              | 0.3-0.6   |
+| `upperLeg.L`           | hips       |            |              | 0.2-0.54  |
+| `lowerLeg.L`           | upperLeg   |            |              | 0.24-0.6  |
+| `foot.L`               | lowerLeg   |            | 62, 0, 0     | 0.7-0.96  |
+| `drone.L`              | root       | 8, -46, 4  |              | 0.3-0.9   |
+
+`base: "none"` starts from the robot at rest instead. `nose` changes no geometry: it names what you mean to lead, is printed in the report, and `nose: "head"` switches off the warning about a visible face.
+
+### Useful turns
+
+| To                                                               | `rot`                                         |
+| ---------------------------------------------------------------- | --------------------------------------------- |
+| Keep a part upright while the body tips over (a cabin, a funnel) | `[-90, 0, 0]`, with the same `when` as `hips` |
+| Lay it along the ship (the default for anything on the body)     | `[0, 0, 0]`                                   |
+| Open a wing sideways                                             | `[0, 0, 76]`                                  |
+| Turn a tail plate round to point forward, its face outward       | `[180, 90, 0]`                                |
+
+Turns happen about x, then y, then z of the part's own axes.
+
 This gives the mech four clips: `to-ship`, `ship` (loop), `ship-roll`, `from-ship`. In the GLB each change carries `stowed`, the second at which weapons are locked away.
 
 ## How the change is staged
@@ -44,8 +80,8 @@ Beats 1, 2 and 4 and every weapon are done for you. You design beat 3.
 2. **One idea links the two.** Mantle's hood is the ray's snout, its cape the wings. Give each big ship part a job on the robot, and write that in `concept`.
 3. **Three to five landmarks.** Big, bright parts that stay visible all the way through (Mantle: white snout lobes, mint wing edges, the tail). Everything small hides behind them.
 4. **A chain.** Something starts while the last thing is still moving. Order: arms, body, head, legs, cowl, wings, tail and soles. No more than three groups moving at once.
-5. **Hinge or slide, not both at once over a long way.** A part that must do both needs a `via`.
-6. **Hide the head.** Slide a cowl over it (`back` is best), or say `nose: "head"` if the face is a figurehead.
+5. **Hinge or slide, not both at once over a long way.** A part that must do both needs a `via`. If the route has to go wide, give the part a visible arm or hinge block that still points at the body, or it looks thrown.
+6. **Hide the head.** Slide a cowl over it (`back` is best), keep it upright as a cabin (Lantern's lamp room), or say `nose: "head"` if the face is a figurehead.
 7. **Flat.** At least 1.6 times as long as it is tall.
 8. **Never by scale.** Bones do not change size. The one exception is the end of a weapon marked `tuck`.
 
@@ -62,10 +98,10 @@ Leave `tuck` off anything that could not slide in: a hammer head, a scythe.
 
 ## Checking it
 
-`bun run inspect <name>` films the fold and says, for example, `on the way (0.57 of the fold), "pauldron" passes 11.2u through "wing"`. Try in this order: move the start of the later part's `when`, give one of them a `via`, make the part smaller. Then:
+`bun run inspect <name>` films the fold and says, for example, `on the way (0.57 of the fold), "pauldron" passes 11.2u through "wing"`, and which way to bend the route. It also says when a part hangs clear of the mech. Shares are of the fold, the same clock as `when` and as the labels on the `mode` sheet. Try in this order: move the start of the later part's `when`, give one of them a `via` in the direction named, make the part smaller. After two tries by hand, script it: loop over a few `when` and `via` values with `validate` from `src/validate.ts` and keep the cleanest. Then:
 
 ```
-bun run shot <name> mode              robot, seven steps, four views of the ship
+bun run shot <name> mode              robot, the change step by step, four views of the ship
 bun run shot <name> strip:from-ship   the way back
 ```
 

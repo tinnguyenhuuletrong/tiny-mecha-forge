@@ -7,6 +7,7 @@
 // A module name works too and gives its own turn sheet.
 import { createRequire } from "node:module";
 import { validate, validateModule } from "../src/validate.ts";
+import { stowShare } from "../src/modes.ts";
 import type { Shot, Sheet } from "../viewer/studio.ts";
 import { ROOT, find, library } from "./lib.ts";
 
@@ -51,6 +52,17 @@ try {
 }
 const built = await Bun.build({ entrypoints: [`${ROOT}viewer/studio.ts`], minify: true, format: "iife", target: "browser" }),
   js = await built.outputs[0]!.text();
+/** The change step by step, labelled on the clock that `when` and the checker use. */
+function changeSteps({ time, stowed }: { time: number; stowed?: number }): [number, string][] {
+  const start = stowed ?? time * stowShare(false);
+  return [
+    ...(stowed ? [0.4, 0.95] : [0.95]).map((k): [number, string] => [start * k, stowed ? "stow" : "crouch"]),
+    ...(stowed ? [0.15, 0.3, 0.45, 0.6, 0.8] : [0.1, 0.2, 0.35, 0.5, 0.65, 0.8]).map((f): [number, string] => [
+      start + (time - start) * f,
+      `fold ${f.toFixed(2)}`,
+    ]),
+  ];
+}
 const browser = await playwright.chromium.launch({
   args: ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
@@ -107,11 +119,7 @@ try {
                 (
                   [
                     ["hero", "ready", "robot"],
-                    ...[0.12, 0.24, 0.4, 0.5, 0.6, 0.72, 0.86].map((k) => [
-                      "hero",
-                      { clip: `to-${m}`, time: clips[`to-${m}`]!.time * k },
-                      `${Math.round(k * 100)}%`,
-                    ]),
+                    ...changeSteps(clips[`to-${m}`]!).map(([time, label]) => ["hero", { clip: `to-${m}`, time }, label]),
                     ["front", { clip: m, time: 0 }, `${m} from ahead`],
                     ["left", { clip: m, time: 0 }, `${m} from its left`],
                     ["top", { clip: m, time: 0 }, `${m} from above`],

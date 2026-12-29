@@ -118,6 +118,12 @@ test("a part that swings through another on the way is reported", () => {
   expect(validate(bp, { motion: false, library: lib }).warnings.join()).toMatch(/on the way .*wing/);
 });
 
+test("a part thrown clear of the mech on the way is reported, a hinged one is not", () => {
+  const thrown = JSON.parse(JSON.stringify(mech("mantle")));
+  thrown.modes.ship.bones["wing.L"].via = { pos: [70, 10, -60] };
+  expect(validate(thrown, { motion: false, library: lib }).warnings.join()).toMatch(/wing.*hangs .*u from anything/);
+  for (const n of ["mantle", "lantern"]) expect(validate(mech(n), { motion: false, library: lib }).warnings).toEqual([]);
+});
 test("mistakes are explained", () => {
   const bp = starter();
   bp.parts[0].bone = "haed";

@@ -51,6 +51,7 @@ const GROUND: Record<string, string> = {
   fathom: "#f3c64e",
   caboose: "#8fb8d6",
   mantle: "#8fd3b4",
+  lantern: "#8fb6dd",
   "harbour-guard": "#f08f73",
   "siege-kestrel": "#e9c46a",
 };
@@ -139,7 +140,7 @@ function frame() {
   const n = mechNames.length,
     wide = cam.aspect > 1,
     ship = one() && !CLIPS[state.clip],
-    w = one() ? (ship ? 3.6 : 2.7) : (wide ? n : Math.ceil(n / 2)) * 2.05 + 0.2,
+    w = one() ? (ship ? 3.6 : 2.7) : (wide ? n : Math.ceil(n / 2)) * 2.05 + (wide ? 1.1 : 0.2),
     h = one() ? 3.3 : wide ? 3.2 : 5,
     t = Math.tan((cam.fov * Math.PI) / 360),
     d = Math.max(h / 2 / t, w / 2 / t / cam.aspect);

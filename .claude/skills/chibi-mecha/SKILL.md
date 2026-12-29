@@ -14,13 +14,13 @@ You write TypeScript data; the harness builds, checks, photographs and exports i
 | a refit of what exists                    | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                |
 | robot to ship                             | a `modes` entry in the mech                                                        | [references/transform.md](references/transform.md) |
 
-Read [references/blueprint.md](references/blueprint.md) before writing anything: bones, shapes, slots, sizes. Read [references/genre.md](references/genre.md) when choosing what to make. `mechs/kestrel.ts` is the best first example, `modules/thermal.ts` for a gun, `mechs/mantle.ts` for a transformation.
+Read [references/blueprint.md](references/blueprint.md) before writing anything: bones, shapes, slots, sizes. Read [references/genre.md](references/genre.md) when choosing what to make. `mechs/kestrel.ts` is the best first example, `modules/thermal.ts` for a gun, `mechs/mantle.ts` for a transformation (`lantern.ts` for one that keeps its head).
 
 ## Make it original
 
 Take the _grammar_ of the SD genre: big head, stubby limbs, layered plates, oversized weapon. Do not rebuild an existing franchise machine, even with other colours or another name. If the user shows a picture of one, ask what they like about it (proportions? layering? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name. Tell the user you did so.
 
-An original mech starts from something that is not a mech: Kestrel is a falcon, Rampart a castle, Fathom a diver, Caboose a locomotive, Mantle a manta ray. Weapons too: a scythe that is a breaking wave, a bazooka that is a kettle. Write the idea in `concept`: what it is, its job, the shape it repeats. Every part answers to that sentence.
+An original mech starts from something that is not a mech: Kestrel is a falcon, Rampart a castle, Fathom a diver, Caboose a locomotive, Mantle a manta ray, Lantern a lighthouse. Weapons too: a scythe that is a breaking wave, a bazooka that is a kettle. Write the idea in `concept`: what it is, its job, the shape it repeats. Every part answers to that sentence.
 
 ## The loop
 
@@ -47,7 +47,7 @@ Work from large to small, one pass each, and look after every pass:
 
 Three to six rounds is normal. Do not stop at the first picture that builds.
 
-Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `strip:<clip>` (eight frames of one clip). Modules take `turn` and `clay`.
+Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `strip:<clip>` (eight frames of one clip). Modules take `turn` and `clay`, and their pictures go to `out/modules/<name>/`.
 
 ## What makes it look right
 
@@ -61,16 +61,16 @@ Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints
 
 ## Common faults
 
-| You see                            | Do                                                                                                          |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Part on the wrong side, or no twin | `.L` parts mirror to `.R` by themselves. `mirror: true` is a second copy across the middle of the SAME bone |
-| Inset hidden or flickering         | Another solid is in front of it. Move one by 1u                                                             |
-| Plate faces sideways               | Plates are drawn facing +Z. `rot: [0, 90, 0]` faces it to the mech's left, and outline +x then points BACK  |
-| Blade lies flat across the fist    | `rot: [0, -90, 0]` makes outline +x run to the tip and -y the cutting edge                                  |
-| Pointed `loft` stands upright      | Lofts climb +Y. `rot: [90, 0, 0]` lays it forward: loft y becomes +Z, loft z becomes DOWN                   |
-| Weapon cuts the floor              | It reaches more than about 38u ahead of the grip. Shorten it                                                |
-| Head hits the backpack             | Keep pack solids below back-local y = 10, or curve them round behind z = -10                                |
-| Module sits oddly on one mech      | Fix that mech's `mounts`, not the module                                                                    |
+| You see                                   | Do                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Part on the wrong side, or no twin        | `.L` parts mirror to `.R` by themselves. `mirror: true` is a second copy across the middle of the SAME bone |
+| Something flickers, or an inset is hidden | Two faces share a plane, or a solid is in front. Move one by 0.3u or more                                   |
+| Plate faces sideways                      | Plates are drawn facing +Z. `rot: [0, 90, 0]` faces it to the mech's left, and outline +x then points BACK  |
+| Blade lies flat across the fist           | `rot: [0, -90, 0]` makes outline +x run to the tip and -y the cutting edge                                  |
+| Pointed `loft` stands upright             | Lofts climb +Y. `rot: [90, 0, 0]` lays it forward: loft y becomes +Z, loft z becomes DOWN                   |
+| Gun cuts the floor                        | It reaches more than about 38u ahead of the grip. Shorten it. Blades may go to 62u                          |
+| Head hits the backpack                    | Keep pack solids below back-local y = 10, or curve them round behind z = -10                                |
+| Module sits oddly on one mech             | Fix that mech's `mounts`, not the module                                                                    |
 
 ## Changing the animations
 

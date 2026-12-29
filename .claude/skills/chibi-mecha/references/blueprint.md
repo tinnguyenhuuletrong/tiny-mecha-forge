@@ -135,7 +135,7 @@ export default defineModule({
 - `@main`, `@second`, `@accent` take the mech's own colours, so an add-on looks as if it belongs. Keep one or two colours of its own.
 - Parts take no `bone`. `mirror` works; there is no `.L`.
 - Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
-- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y.
+- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38, because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
 - `tuck: true` on the blade or barrel lets it slide in when a transforming mech stows the weapon. See [transform.md](transform.md).
 
 `mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly.
@@ -157,9 +157,9 @@ An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`.
 
 ## Limits
 
-30,000 triangles (42,000 with a loadout), 260 solids, armour within 75u of the middle.
+The head share counts head solids over 5u in width, height and depth. 30,000 triangles (42,000 with a loadout), 260 solids, armour within 75u of the middle.
 
-`inspect` samples every shared clip and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine. A gun is not judged in `slash` nor a blade in `shoot`.
+`inspect` samples every shared clip and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. It cannot see two faces lying in exactly the same plane, which flicker: keep a panel or a sole light 0.3u proud of its neighbour, or behind it. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine. A gun is not judged in `slash` nor a blade in `shoot`.
 
 ## The clips
 
@@ -167,4 +167,4 @@ An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`.
 
 ## In the GLB
 
-One skin of 34 bones. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), `hit`, the second an attack lands, and `stowed` for transformations. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.
+Every piece is skinned to the same 34 joints. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), `hit`, the second an attack lands, and `stowed` for transformations. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.

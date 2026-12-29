@@ -9,7 +9,8 @@ export const defineModule = <const C extends string>(module: Module<C>): Module<
 export const defineLoadout = (loadout: Loadout): Loadout => loadout;
 
 /** n results of fn(i, t), t running 0 to 1. Spread it into `parts` for rows that change as they go. */
-export const range = <T>(n: number, fn: (i: number, t: number) => T): T[] => Array.from({ length: n }, (_, i) => fn(i, n > 1 ? i / (n - 1) : 0));
+export const range = <const T>(n: number, fn: (i: number, t: number) => T): T[] =>
+  Array.from({ length: n }, (_, i) => fn(i, n > 1 ? i / (n - 1) : 0));
 /** Draw the right half of an outline from the top middle to the bottom middle; get the whole, even on both sides. */
 export const symmetric = (half: readonly Vec2[]): Vec2[] => [
   ...half,

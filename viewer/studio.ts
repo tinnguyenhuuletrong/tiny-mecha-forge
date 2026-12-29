@@ -30,7 +30,7 @@ interface Subject {
 declare global {
   interface Window {
     sheet: (subject: Subject, shots: Shot[], how: Sheet) => { W: number; H: number };
-    clipsFor: (subject: Subject) => Record<string, { time: number; hit?: number; loop?: boolean; mode: boolean }>;
+    clipsFor: (subject: Subject) => Record<string, { time: number; hit?: number; loop?: boolean; stowed?: number; mode: boolean }>;
   }
 }
 
@@ -125,19 +125,23 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
         }
       }
     else box.setFromObject(object);
-    const size = Math.max(...box.getSize(new THREE.Vector3()).toArray(), mech ? 2.2 : 0.1) * 1.12,
-      at =
-        s.focus && mech
-          ? mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0))
-          : box.getCenter(new THREE.Vector3()),
-      span = s.focus ? 1.15 : size;
+    const at =
+      s.focus && mech
+        ? mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0))
+        : box.getCenter(new THREE.Vector3());
     const yaw = (VIEWS[s.view][0] * Math.PI) / 180,
       up = (VIEWS[s.view][1] * Math.PI) / 180,
-      dist = span / 2 / Math.tan((6 * Math.PI) / 180);
-    cam.position
-      .set(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up))
-      .multiplyScalar(dist)
-      .add(at);
+      eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+    // Fit what this camera sees, not the box's longest side: a long blade held at a slant needs more room.
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
+      above = new THREE.Vector3().crossVectors(eye, right);
+    let half = mech ? 1.1 : 0.05;
+    for (let c = 0; c < 8; c++) {
+      const v = new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).sub(at);
+      half = Math.max(half, Math.abs(v.dot(right)), Math.abs(v.dot(above)));
+    }
+    const dist = (s.focus ? 0.575 : half * 1.08) / Math.tan((6 * Math.PI) / 180);
+    cam.position.copy(eye).multiplyScalar(dist).add(at);
     cam.near = dist * 0.3;
     cam.far = dist * 3;
     cam.updateProjectionMatrix();
@@ -173,6 +177,6 @@ window.clipsFor = ({ mech, loadout, library }) =>
   Object.fromEntries(
     Object.entries(clipsOf(mech, assemble(mech!, loadout, library).holds)).map(([k, c]) => [
       k,
-      { time: c.time, hit: c.hit, loop: c.loop, mode: !!c.sample },
+      { time: c.time, hit: c.hit, loop: c.loop, stowed: c.stowed, mode: !!c.sample },
     ]),
   );

@@ -2,7 +2,7 @@
 
 A harness that lets an LLM agent design super-deformed mecha in TypeScript. The skeleton, inner frame and animations are shared, so a new mech walks, fights and falls apart the moment it builds. Every piece breaks off, swaps between mechs, or plugs into a hardpoint, and a mech can fold into a ship.
 
-![Five mechs on one skeleton](docs/lineup.png)
+![Six mechs on one skeleton](docs/lineup.png)
 
 A fan's learning project about building agent harnesses, not for sale. The mechs are original designs, not models of existing franchise machines.
 
