@@ -254,6 +254,7 @@ export default defineMech({
     { name: "screwhub", bone: "back", shape: "cyl", color: "brass", r: 2, h: 9, axis: "z", pos: [0, -10, -15] },
     {
       name: "screwblade",
+      note: "a propeller: only its hub is held",
       bone: "back",
       shape: "box",
       color: "canvas",

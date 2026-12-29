@@ -9,6 +9,8 @@
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { validate, validateModule } from "../src/validate.ts";
+import { BONE } from "../src/skeleton.ts";
+import type { Bone } from "../src/types.ts";
 import { stowShare } from "../src/modes.ts";
 import { assemble } from "../src/build.ts";
 import { type Style, gameFile } from "../src/game.ts";
@@ -22,7 +24,7 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [turn|clay|silhouette|head|motion|sockets|break|mode|game|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [turn|clay|silhouette|head|motion|sockets|break|mode|game|close:<bone>|strip:<clip> ...] [on:<mech>] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -156,11 +158,12 @@ try {
       continue;
     }
     const clip = w.startsWith("strip:") ? w.slice(6) : "",
-      c = clips[clip];
-    const sheet = c ? null : sheets[w];
+      c = clips[clip],
+      near = w.startsWith("close:") ? BONE[w.slice(6) as Bone] : undefined;
+    const sheet: [Shot[], Sheet] | null | undefined = c ? null : near ? [four("rest", near.name), { cols: 4, cell: 520 }] : sheets[w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}. Use ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}. Use ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone>, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;

@@ -78,22 +78,34 @@ interface Welded {
   at: number[][];
   tri: [number, number, number][];
 }
+/** 0.05u, or less on a small thing. */
+function seamOf(p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): number {
+  const box = new THREE.Box3();
+  for (let i = 0; i < p.count; i++) box.expandByPoint(new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)));
+  return Math.min(0.05, box.getSize(new THREE.Vector3()).length() / 400);
+}
 function weld(g: Geo): Welded {
   const p = g.getAttribute("position");
   if (!p?.count) throw new Error("free(): the geometry is empty.");
-  const ids = new Map<string, number>(),
+  const ids = new Map<string, number[]>(),
     at: number[][] = [],
     tri: Welded["tri"] = [],
+    // Points closer than this are one point: the last ring of a tube seldom lands exactly on the first.
+    near = seamOf(p),
+    cell = near * 2,
     id = (i: number) => {
       const q = [p.getX(i), p.getY(i), p.getZ(i)];
       if (!q.every(Number.isFinite))
         throw new Error(`free(): point ${i} is not a number (${q.join(", ")}). Look for a division by 0 or a missing value.`);
-      const k = q.map((n) => Math.round(n * 1000)).join();
-      if (!ids.has(k)) {
-        ids.set(k, at.length);
-        at.push(q);
-      }
-      return ids.get(k)!;
+      const [x, y, z] = q.map((n) => Math.floor(n / cell)) as [number, number, number];
+      for (let a = -1; a < 2; a++)
+        for (let b = -1; b < 2; b++)
+          for (let c = -1; c < 2; c++)
+            for (const k of ids.get(`${x + a},${y + b},${z + c}`) ?? [])
+              if (Math.hypot(at[k]![0]! - q[0]!, at[k]![1]! - q[1]!, at[k]![2]! - q[2]!) <= near) return k;
+      const key = `${x},${y},${z}`;
+      ids.set(key, [...(ids.get(key) ?? []), at.length]);
+      return at.push(q) - 1;
     },
     n = g.index?.count ?? p.count;
   for (let i = 0; i + 2 < n; i += 3) {
@@ -286,6 +298,27 @@ export const cut = csg(SUBTRACTION);
 export const join = csg(ADDITION);
 /** Only what two solids share. */
 export const overlap = csg(INTERSECTION);
+/**
+ * A panel, stripe or rim that follows `body` exactly: the skin of `body` lifted by `lift`, kept only inside `stamp`.
+ * It cannot dip under the surface or leave air behind it. Give both parts the same `pos` and `rot`.
+ */
+export function inlay(body: Geo, stamp: Geo, lift = 0.6): Geo {
+  const m = turnOut(weld(body)),
+    looks = m.at.map((): V[] => []);
+  for (const t of m.tri) {
+    const [a, b, c] = t.map((i) => v3(m.at[i] as unknown as Vec3)) as [V, V, V],
+      n = b.sub(a).cross(c.sub(a)).normalize();
+    for (const i of t) if (!looks[i]!.some((o) => o.dot(n) > 0.999)) looks[i]!.push(n);
+  }
+  const at = m.at.map((p, i): Vec3 => {
+    const n = looks[i]!.reduce((s, o) => s.add(o), new THREE.Vector3()).normalize(),
+      far = lift / Math.max(0.5, Math.min(...looks[i]!.map((o) => o.dot(n)))); // at a corner it goes further, so each face rises by `lift`
+    return v3(p as unknown as Vec3)
+      .addScaledVector(n, far)
+      .toArray();
+  });
+  return overlap(make(at, m.tri.flat()), stamp);
+}
 /** Several geometries in one colour, side by side, without joining them. */
 export const group = (...list: Geo[]): Geo =>
   mergeGeometries(

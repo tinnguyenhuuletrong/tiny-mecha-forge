@@ -5,7 +5,7 @@ console.log(`
 
   MAKE
     bun run new mech <name>                   a plain block on every bone, ready to reshape
-    bun run new module <name> <slot> <S|M|L>  a gun, blade, shield, pod... of the right size
+    bun run new module <name> <slot> <S|M|L>  gun, blade, arm (shield), shoulder, back... of the right size
     bun run new loadout <name> <mech>         a refit of a mech
 
   CHECK                                       (in this order)
@@ -25,6 +25,6 @@ console.log(`
     bun run docs                              the gallery page and its pictures
     bun run film [name]                       the short films (needs ffmpeg)
 
-  slots:  hand arm shoulder back hip shin crest drone
+  slots:  gun blade arm shoulder back hip shin crest drone
   shapes: box loft plate cyl lathe ball ring tube, and free: any mesh you make
 `);

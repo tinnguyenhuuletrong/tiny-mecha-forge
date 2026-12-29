@@ -4,6 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildShape, floats } from "./shapes.ts";
 import { BONES, BONE, HOLDS, U, makeBones, runtimeName } from "./skeleton.ts";
 import { type Held, type Holds, modeAt, worldMatrices } from "./modes.ts";
+import { pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
 import type {
@@ -234,7 +235,7 @@ export function solidsOf(chunk: Chunk): Placed[] {
         .scale(new THREE.Vector3(s, s, s));
       const id = `${isModule ? `${chunk.from}/` : ""}${part.name}${n > 1 ? `#${i}` : ""}`;
       const add = (on: Bone, m: THREE.Matrix4, tail: string) => {
-        if (mine(on)) out.push({ id: id + tail, bone: on, part, matrix: base.clone().multiply(m), mirrored: !!tail, ...tag });
+        if (mine(on)) out.push({ id: id + tail, bone: on, part, matrix: m, mirrored: !!tail, ...tag });
       };
       add(bone, own, "");
       if (part.mirror) add(bone, flipX().multiply(own), "''");
@@ -245,7 +246,29 @@ export function solidsOf(chunk: Chunk): Placed[] {
       }
     }
   });
-  return out;
+  const drawn = out.map((s) => (s.part.weld ? welded(s, out) : s));
+  return base.equals(new THREE.Matrix4()) ? drawn : drawn.map((s) => ({ ...s, matrix: base.clone().multiply(s.matrix) }));
+}
+const seams = new WeakMap<Solid, Map<string, Placed>>();
+/** A part with "weld", its near side pulled onto the part it names. It becomes a free shape with that edge in it. */
+function welded(s: Placed, all: Placed[]): Placed {
+  const known = seams.get(s.part) ?? new Map<string, Placed>(),
+    key = `${s.id}@${s.bone}`;
+  seams.set(s.part, known);
+  const have = known.get(key);
+  if (have) return { ...s, part: have.part, matrix: have.matrix };
+  const body = all.filter((o) => o.bone === s.bone && o.part.name === s.part.weld && o.part !== s.part);
+  if (!body.length) return s; // the checker says so
+  const onto = skinOf(body.flatMap((o) => solidGeometry(o).flatMap(({ geometry }) => floats(geometry)))),
+    mesh = solidGeometry(s).map(({ geometry, color }) => {
+      const at = pullOnto(floats(geometry), onto);
+      return { color, at, tri: Array.from({ length: at.length / 3 }, (_, i) => i) };
+    });
+  const { name, note, tuck, color } = s.part,
+    part = { name, color, weld: s.part.weld, ...(note && { note }), ...(tuck && { tuck }), shape: "free", mesh } as Solid,
+    done = { ...s, part, matrix: new THREE.Matrix4() };
+  known.set(key, done);
+  return done;
 }
 
 /** Where a module's space sits on its bone. A hand holds, an arm carries at a fixed strap; the rest come to rest on the armour. */

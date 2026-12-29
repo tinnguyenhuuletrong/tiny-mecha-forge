@@ -35,7 +35,7 @@ Open [http://localhost:5173](http://localhost:5173). This is the **hangar**. Lea
 In a second terminal:
 
 ```bash
-bun run new module pea-shooter hand M
+bun run new module pea-shooter gun M
 ```
 
 You get `modules/pea-shooter.ts`: a grey block, the right size, with a handle in the right place. Open it and change the block. For example, replace the `body` line with these two:

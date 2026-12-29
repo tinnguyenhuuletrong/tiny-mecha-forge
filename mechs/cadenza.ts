@@ -197,6 +197,7 @@ export default defineMech({
     },
     {
       name: "tailpiece",
+      weld: "jaw",
       bone: "head",
       shape: "plate",
       color: "ebony",

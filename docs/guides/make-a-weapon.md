@@ -4,7 +4,7 @@ description: Pick a slot, pick a size, fill the box. Also for two hands.
 ---
 
 ```bash
-bun run new module frost-lance hand L
+bun run new module frost-lance blade L
 ```
 
 The words are: name, slot, size. The new file says how much room you have.

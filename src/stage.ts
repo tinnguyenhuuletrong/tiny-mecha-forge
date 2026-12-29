@@ -3,14 +3,14 @@ import * as THREE from "three";
 import type { BuiltMech } from "./build.ts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", preserve = false } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: preserve });
+export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", preserve = false, clear = false } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: preserve, alpha: clear });
   renderer.toneMapping = THREE.NeutralToneMapping; // keeps a palette colour close to its hex; filmic curves turn red to orange
   renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(ground);
+  if (!clear) scene.background = new THREE.Color(ground);
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.5;

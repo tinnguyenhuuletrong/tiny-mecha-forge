@@ -7,13 +7,20 @@ import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/Buff
 
 const V2 = THREE.Vector2,
   V3 = THREE.Vector3;
+/** How thick a tube is at `t`, 0 at its start and 1 at its end. */
+export function radiusAt(r: number | readonly number[], t: number): number {
+  if (typeof r === "number") return r;
+  const k = t * (r.length - 1),
+    i = Math.min(Math.floor(k), r.length - 1);
+  return THREE.MathUtils.lerp(r[i]!, r[Math.min(i + 1, r.length - 1)]!, k - i);
+}
 type Geo = THREE.BufferGeometry;
 type Of<S extends Shape["shape"]> = Extract<Shape, { shape: S }>;
 type Insettable = (Of<"box"> | Of<"plate">) & { inset: Inset };
 const DEG = Math.PI / 180;
 
 // key -> [kind, required?]. Kinds are checked by validate.js.
-export type Kind = "num" | "bool" | "vec2" | "vec3" | "axis" | "outline" | "path" | "rings" | "inset" | "mesh";
+export type Kind = "num" | "bool" | "vec2" | "vec3" | "axis" | "outline" | "path" | "rings" | "inset" | "mesh" | "radii";
 export const SHAPES: Record<Shape["shape"], Record<string, [Kind, 1?]>> = {
   box: { size: ["vec3", 1], chamfer: ["num"], taper: ["vec2"], shear: ["vec2"], inset: ["inset"] },
   plate: { outline: ["outline", 1], depth: ["num", 1], bevel: ["num"], bend: ["num"], inset: ["inset"] },
@@ -22,7 +29,7 @@ export const SHAPES: Record<Shape["shape"], Record<string, [Kind, 1?]>> = {
   lathe: { profile: ["outline", 1], sides: ["num"], axis: ["axis"] },
   ball: { size: ["vec3", 1], cut: ["num"] },
   ring: { r: ["num", 1], thick: ["num", 1], axis: ["axis"], arc: ["num"] },
-  tube: { path: ["path", 1], r: ["num", 1], ribs: ["num"], straight: ["bool"] },
+  tube: { path: ["path", 1], r: ["radii", 1], ribs: ["num"], straight: ["bool"] },
   free: { mesh: ["mesh", 1] },
 };
 
@@ -165,7 +172,10 @@ const MAKERS: { [S in Exclude<Shape["shape"], "free">]: (p: Of<S>) => Geo } = {
   },
 
   // path [[x,y,z]...] smoothed. ribs > 0 gives a segmented hose with that many ribs.
-  tube({ path, r, ribs = 0, straight = false }) {
+  // A list of radii is spread along the path: [4, 2.5, 0.5] is a horn.
+  tube({ path, r: radii, ribs = 0, straight = false }) {
+    const r = Math.max(...[radii].flat()),
+      size = (t: number) => radiusAt(radii, t) / r;
     const pts = path.map((q) => new V3(...q));
     // Straight runs: every corner is pinned from both sides, so the curve has no room to swing out.
     const pin = straight
@@ -176,13 +186,13 @@ const MAKERS: { [S in Exclude<Shape["shape"], "free">]: (p: Of<S>) => Geo } = {
       curve = new THREE.CatmullRomCurve3(pin, false, "centripetal");
     const segs = ribs ? ribs * 4 : pin.length * 4;
     const g = new THREE.TubeGeometry(curve, segs, r, 8, false);
-    if (ribs) {
+    if (ribs || typeof radii !== "number") {
       const at = g.getAttribute("position"),
         c = new V3(),
         v = new V3();
       for (let i = 0; i <= segs; i++) {
         curve.getPointAt(i / segs, c);
-        const k = i % 4 < 2 ? 1 : 0.72;
+        const k = size(i / segs) * (!ribs || i % 4 < 2 ? 1 : 0.72);
         for (let j = 0; j <= 8; j++) {
           const q = i * 9 + j;
           v.fromBufferAttribute(at, q).sub(c).multiplyScalar(k).add(c);
@@ -191,7 +201,7 @@ const MAKERS: { [S in Exclude<Shape["shape"], "free">]: (p: Of<S>) => Geo } = {
       }
     }
     const caps = [0, 1].map((t) =>
-      new THREE.SphereGeometry(r * 0.98, 8, 5).translate(...(curve.getPointAt(t).toArray() as [number, number, number])),
+      new THREE.SphereGeometry(r * size(t) * 0.98, 8, 5).translate(...(curve.getPointAt(t).toArray() as [number, number, number])),
     );
     return mergeGeometries([g, ...caps].map(plain));
   },

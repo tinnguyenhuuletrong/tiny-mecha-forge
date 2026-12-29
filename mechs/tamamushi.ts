@@ -221,6 +221,7 @@ export default defineMech({
     },
     {
       name: "breast-stripe",
+      weld: "breast",
       bone: "chest",
       shape: "box",
       color: "wine",
@@ -232,6 +233,7 @@ export default defineMech({
     },
     {
       name: "scutellum",
+      weld: "breast",
       bone: "chest",
       shape: "plate",
       color: "gold",
@@ -245,6 +247,7 @@ export default defineMech({
     },
     {
       name: "vent",
+      weld: "thorax",
       bone: "chest",
       shape: "box",
       color: "gold",

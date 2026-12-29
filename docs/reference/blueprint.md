@@ -63,6 +63,7 @@ World position of each joint, and the armour that usually sits there (size w × 
 | `pos`, `rot`             | From the joint; `rot` is turned about x, then y, then z of the part's own axes                                                                                                                                               |
 | (on a `.L` bone)         | Copied to `.R` by itself. `side: "only"` stops that                                                                                                                                                                          |
 | `mirror: true`           | Also copies across x = 0 of the same bone: eyes, cheeks, twin nozzles                                                                                                                                                        |
+| `weld: "bell"`           | Pulls this part's back onto the part it names, on the same bone, so there is no air along the seam. See [Seams](#seams-how-a-part-sits-on-its-body)                                                                          |
 | `copies`                 | `{ n: 4, step: [x,y,z], turn: [x,y,z], scale: 0.94, orbit: [0, 45, 0], orbitAt: [x,y,z] }`. `turn` spins each copy in place, `orbit` carries it round `orbitAt` (the joint if left out): battlements, bolts, vents, feathers |
 | `inset`                  | On `box` and `plate`: a raised panel in a second colour, `{ color: "cream", margin: 2, lift: 0.35, face: "front" }`. Faces: front, back, and for boxes left, right, top. The cheapest good detail there is                   |
 | `note`                   | Ignored. Write why, for the next reader                                                                                                                                                                                      |
@@ -71,16 +72,16 @@ World position of each joint, and the armour that usually sits there (size w × 
 
 All are centred on `pos` unless said otherwise.
 
-| Shape   | Keys                                                                                                             | Use for                                                                                         |
-| ------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `box`   | `size` [w,h,d], `chamfer`, `taper` [x,z] scale of the TOP face, `shear` [x,z] slide of the top face              | Most armour. `taper` [0.8, 0.7] makes a boot, [1.1, 1] a chest                                  |
-| `loft`  | `rings` [{y, w, d, x?, z?, corner?}] bottom to top, `corner` 0-0.5                                               | Helmets, chests, shins, beaks: anything whose section changes. y is from the joint, not centred |
-| `plate` | `outline` [[x,y]...] seen from the front, `depth`, `bevel`, `bend` degrees wrapped round the body                | Skirts, fins, feathers, shields, blades, emblems                                                |
-| `cyl`   | `r` bottom, `r2` top, `h`, `axis` x/y/z, `sides`, `bevel`                                                        | Barrels, joints, towers, cones. `sides` 6-8 gives nuts and roofs                                |
-| `lathe` | `profile` [[radius, along]...] from low to high, `axis`, `sides`                                                 | Nozzles, tanks, bells                                                                           |
-| `ball`  | `size` [w,h,d], `cut` 0-1 taken off the bottom                                                                   | Domes, lamps, eyes. 0.5 is a dome                                                               |
-| `ring`  | `r`, `thick`, `axis` it faces, `arc` degrees                                                                     | Rims, handles, bands                                                                            |
-| `tube`  | `path` [[x,y,z]...], `r`, `ribs`; a smooth curve through the points, `straight: true` for taut runs with corners | Hoses, cables, antennae                                                                         |
+| Shape   | Keys                                                                                                                                                             | Use for                                                                                                             |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `box`   | `size` [w,h,d], `chamfer`, `taper` [x,z] scale of the TOP face, `shear` [x,z] slide of the top face                                                              | Most armour. `taper` [0.8, 0.7] makes a boot, [1.1, 1] a chest                                                      |
+| `loft`  | `rings` [{y, w, d, x?, z?, corner?}] bottom to top, `corner` 0 (square), 0.3 (eight-sided), 0.5 (a diamond: a point in front)                                    | Helmets, chests, shins, beaks: anything whose section changes. y is from `pos` (the joint if left out), not centred |
+| `plate` | `outline` [[x,y]...] seen from the front, `depth`, `bevel`, `bend` degrees wrapped round the body                                                                | Skirts, fins, feathers, shields, blades, emblems                                                                    |
+| `cyl`   | `r` bottom, `r2` top, `h`, `axis` x/y/z, `sides`, `bevel`                                                                                                        | Barrels, joints, towers, cones. `sides` 6-8 gives nuts and roofs                                                    |
+| `lathe` | `profile` [[radius, along]...] from low to high, `axis`, `sides`                                                                                                 | Nozzles, tanks, bells                                                                                               |
+| `ball`  | `size` [w,h,d], `cut` 0-1 taken off the bottom                                                                                                                   | Domes, lamps, eyes. 0.5 is a dome                                                                                   |
+| `ring`  | `r`, `thick`, `axis` it faces, `arc` degrees: 180 with axis z is an arch over the top                                                                            | Rims, handles, bands                                                                                                |
+| `tube`  | `path` [[x,y,z]...], `r` (a list such as `[4, 2.5, 0.5]` tapers: a horn), `ribs`; a smooth curve through the points, `straight: true` for taut runs with corners | Hoses, cables, antennae                                                                                             |
 
 | `free` | `mesh`: whatever `free(...)` gives back | Any shape at all. See the next chapter |
 
@@ -126,11 +127,40 @@ Makers, all from `forge.ts`. Each returns a three.js geometry, so they mix with 
 | `hull([[x, y, z]...])`                         | the tightest solid round some points: gems, wedges, faceted helmets                                                                      |
 | `faces([[x, y, z]...], [[0, 1, 2, 3]...])`     | corners, then faces that name their corners. Full control                                                                                |
 | `cut(a, b, c...)`, `join(...)`, `overlap(...)` | `a` without the others; all as one; only what they share. All must be closed solids                                                      |
+| `inlay(body, stamp, lift?)`                    | a panel, stripe or rim that follows a curved `body` exactly: its skin, lifted 0.6u, kept only inside `stamp` (a closed solid)            |
 | `warp(geometry, ([x, y, z]) => [x, y, z])`     | every point moved: bend, twist, swell. Give the geometry enough segments first                                                           |
 | `put(geometry, pos, rot?, scale?)`             | a moved copy; degrees                                                                                                                    |
 | `group(a, b...)`                               | several in one colour, side by side                                                                                                      |
 
 `range(n, (i, t) => ...)` is handy for sections: `i` counts 0, 1, 2..., `t` runs 0 to 1. For a closed ring of 12 points use `i / 12`, not `t`, or the first and last point fall together.
+
+A skin closes its own ends. A helper that a mech and a module share goes into a file in `parts/`.
+
+### Seams: how a part sits on its body
+
+A part can touch in one point and still look like a loose sticker from the side. `inspect` measures the air behind every part. There are three ways to close it:
+
+```text
+   loose                 weld: "bell"            inlay(bell, stamp)
+    __                     __                      
+   |  |  /               |  \_/                    |/   the panel IS the skin
+   |  | /                |   /                     /    of the bell, lifted
+   |__|/   <- air        |__/   its back is       |/    0.6u inside the stamp
+      /                    /    pulled onto       /
+     /  bell              /     the bell         /
+```
+
+- **`weld: "<part>"`** on any part, plain or free: the side that looks at that part is stretched onto it and 0.7u in. The front stays as you drew it. It reaches 5u.
+- **`inlay()`** for thin panels, stripes and rims on a curved free shape. Do not lay a second `sheet` over a curve by hand: the two surfaces weave through each other and look torn. Give both parts the same `pos` and `rot`.
+
+```ts
+const hood = new SphereGeometry(16, 24, 16);
+{ name: "hood", bone: "head", shape: "free", color: "main", pos: [0, 15, 0], mesh: free(hood) },
+{ name: "stripe", bone: "head", shape: "free", color: "trim", pos: [0, 15, 0], mesh: free(inlay(hood, put(new BoxGeometry(4, 40, 40), [0, 14, 0]))) },
+{ name: "badge", bone: "head", shape: "box", color: "gold", size: [8, 6, 3], pos: [0, 20, 15], weld: "hood" },
+```
+
+Inside one mesh, points closer than 0.05u become one point, so a tube you close by hand has no slit. Parts on two different bones are never welded: there the robot bends.
 
 **The room on each bone**, from the joint, after `pos` and `rot` (on `.R` the mirror image). A module has the room of its slot and size instead.
 
@@ -213,7 +243,7 @@ export default defineModule({
 - Parts take no `bone`. `mirror` works; there is no `.L`.
 - "Held" means a chain of touching solids back to the plug (on a mech: back to the bone's frame). A cap on a loose pipe floats as long as the pipe does.
 - Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
-- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38, because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
+- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 35 (38 if the end is thin), because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
 - `tuck: true` on the blade or barrel lets it slide in when a transforming mech stows the weapon. See [transform.md](transform.md).
 
 ### Weapons for two hands
@@ -237,7 +267,7 @@ second: { at: [0, 0, 16] }, // where the other fist closes, 7 to 20u from the gr
 - `gatling`, `kettle-bazooka`, `tide-scythe` and `furrow` are examples of each.
 - In a game, play the plain clips (`out/clips.glb`) once the weapon is knocked away. `bun run export --clips <weapon>` writes the two-handed set, which fits every mech.
 
-`mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly. On `arm` they work in the shield's own directions: at rest a shield faces outward and a little forward, and its back shows from the other side, so finish both; `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front. In `guard` it faces front. A `hand` cannot be moved.
+`mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly. On `arm`, `pos` is an offset from the usual strap, in the shield's own directions (`[0, 0, 3]` is 3u further from the arm, `[0, 4, 0]` is 4u towards its top): at rest a shield faces outward and a little forward, and its back shows from the other side, so finish both; `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front. In `guard` it faces front. A `hand` cannot be moved.
 
 ## Loadouts
 

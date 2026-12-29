@@ -47,6 +47,8 @@ interface Common<C extends string> {
   mirror?: boolean;
   /** On a ".L" bone: do not copy to ".R". */
   side?: "only";
+  /** The name of a part on the same bone: this one's near side is pulled onto it, so no air is left along the seam. */
+  weld?: string;
   /** step, turn and scale go from copy to copy; orbit turns each copy round orbitAt (the joint if left out). */
   copies?: { n: number; step?: Vec3; turn?: Vec3; scale?: number; orbit?: Vec3; orbitAt?: Vec3 };
   note?: string;
@@ -70,7 +72,7 @@ export type Shape<C extends string = string> =
   | { shape: "lathe"; profile: readonly Vec2[]; sides?: number; axis?: Axis }
   | { shape: "ball"; size: Vec3; cut?: number }
   | { shape: "ring"; r: number; thick: number; axis?: Axis; arc?: number }
-  | { shape: "tube"; path: readonly Vec3[]; r: number; ribs?: number; straight?: boolean }
+  | { shape: "tube"; path: readonly Vec3[]; r: number | readonly number[]; ribs?: number; straight?: boolean }
   | { shape: "free"; mesh: readonly MeshPiece<C>[] };
 
 /** A solid of a module: the slot decides the bone. */

@@ -9,6 +9,8 @@ export const GROUND: Record<string, string> = {
   lantern: "#8fb6dd",
   tamamushi: "#e58aa0",
   cadenza: "#7fb7ae",
+  dynast: "#e9a25f",
+  barcarole: "#e7d3b1",
   carillon: "#e3b25a",
   "harbour-guard": "#f08f73",
   "siege-kestrel": "#e9c46a",

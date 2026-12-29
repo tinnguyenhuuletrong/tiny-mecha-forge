@@ -16,9 +16,10 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
-import { cut, faces, free, glb, put } from "../src/forge.ts";
+import { cut, faces, free, glb, inlay, put } from "../src/forge.ts";
 import { gameFile, gameModel } from "../src/game.ts";
 import { bothOf, clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
+import { leaks } from "../src/leaks.ts";
 import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.ts";
@@ -297,7 +298,7 @@ test("`new` writes files that check clean, for every slot and size", async () =>
   try {
     const types = [...new Set(slotNames.map((s) => s.split(".")[0]!))];
     expect(types.sort()).toEqual(Object.keys(SLOT_TYPES).sort());
-    for (const t of types)
+    for (const t of types.flatMap((k) => (k === "hand" ? ["gun", "blade"] : [k])))
       for (const s of SIZES) {
         const n = `zz-${t}-${s.toLowerCase()}`;
         made.push(`modules/${n}.ts`);
@@ -385,4 +386,62 @@ test("game files: fewer triangles at each level, one material, whole when loaded
     [game, full] = [size(object.getObjectByName("kestrel_LOD0")!), size(buildMech(design).object)];
   expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
   expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
+});
+
+// --- seams ---
+const solo = (parts: Mech["parts"]): Mech => ({ ...lib.mechs.kestrel!, modes: undefined, slots: {}, parts: [...lib.mechs.kestrel!.parts, ...parts] });
+const badge = { name: "badge", bone: "shoulder.L", shape: "box", color: "cream", size: [10, 10, 2], pos: [21, 5, 0] } as const;
+
+test("a part that hardly touches its body is named, and weld closes the seam", () => {
+  const ball = { name: "ball", bone: "head", shape: "ball", color: "cream", size: [44, 44, 44], pos: [0, 16, 0] } as const,
+    plate = { name: "plate", bone: "head", shape: "box", color: "ink", size: [26, 14, 2], pos: [0, 16, 22.7] } as const,
+    about = (p: Mech["parts"][number]) => validate(solo([ball, p]), { motion: false, library: lib }).warnings.filter((w) => w.startsWith('"plate"'));
+  expect(about(plate).join()).toContain('weld: "ball"');
+  expect(about({ ...plate, weld: "ball" })).toEqual([]);
+});
+
+test("weld names a part on the same bone", () => {
+  expect(validate(solo([{ ...badge, weld: "beak" }]), { motion: false }).errors.join()).toContain('"weld" must name');
+});
+
+test("an inlay lies on its body, closed and with no air behind it", () => {
+  const ball = new SphereGeometry(10, 24, 16),
+    [strip] = free(inlay(ball, put(new BoxGeometry(4, 30, 30), [0, 12, 0])));
+  expect(leaks(strip!.at, strip!.tri).share).toBeLessThan(0.01);
+  for (let i = 0; i < strip!.at.length; i += 3) expect(Math.hypot(strip!.at[i]!, strip!.at[i + 1]!, strip!.at[i + 2]!)).toBeLessThan(10.8);
+});
+
+test("a tube closed by hand has no slit", () => {
+  const ring = (z: number) => Array.from({ length: 13 }, (_, i): Vec3 => [5 * Math.cos((i / 12) * 6.283), 5 * Math.sin((i / 12) * 6.283), z]),
+    at = [...ring(0), ...ring(10)],
+    [m] = free(
+      faces(
+        at,
+        [...Array(12).keys()]
+          .flatMap((i) => [[i, i + 1, i + 14, i + 13]])
+          .concat([[...Array(12).keys()].reverse(), [...Array(12).keys()].map((i) => i + 13)]),
+      ),
+    );
+  expect(m!.at.length / 3).toBe(24);
+});
+
+test("clash advice works when it is followed", () => {
+  const big = (pos: Vec3): Mech => solo([{ name: "cuff", bone: "foreArm.L", shape: "box", color: "cream", size: [18, 8, 18], pos }]),
+    say = (m: Mech) => validate(m, { library: lib }).warnings.filter((w) => w.includes('"cuff"') && w.includes("cuts"));
+  let tried = 0;
+  for (const x of [-3, 0]) {
+    const lines = say(big([x, -7, 0]));
+    for (const line of lines) {
+      const add = line
+        .match(/Add \[(.+?)\] to the "pos" of "cuff"/)?.[1]
+        ?.split(",")
+        .map(Number);
+      if (!add) continue;
+      tried++;
+      const other = line.match(/into "(.+?)[#'"]/)![1]!,
+        left = say(big([x + add[0]!, -7 + add[1]!, add[2]!])).filter((w) => w.includes(`"${other}`));
+      expect(left).toEqual([]);
+    }
+  }
+  expect(tried).toBeGreaterThan(0);
 });

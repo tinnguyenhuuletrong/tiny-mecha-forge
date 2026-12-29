@@ -101,6 +101,7 @@ export default defineMech({
     },
     {
       name: "pauldron-rivet",
+      weld: "pauldron",
       bone: "shoulder.L",
       shape: "ball",
       color: "ivory",

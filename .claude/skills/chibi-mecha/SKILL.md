@@ -10,7 +10,7 @@ You write TypeScript data; the harness builds, checks, photographs and exports i
 | The user wants                            | You write                                                                          | Start with                                                          |
 | ----------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | a mech                                    | `mechs/<name>.ts`: a palette and armour solids pinned to bones                     | `bun run new mech <name>`                                           |
-| a gun, blade, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot> <S\|M\|L>`                        |
+| a gun, blade, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot, or gun / blade> <S\|M\|L>`        |
 | a refit of what exists                    | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                 |
 | robot to ship                             | a `modes` entry in the mech                                                        | [docs/reference/transform.md](../../../docs/reference/transform.md) |
 
@@ -51,14 +51,17 @@ After pass 5 open your `head` picture next to `bun run shot kestrel head`. Is th
 
 Three to six rounds is normal, and at least two of them should change the mech itself after seeing it, not only its modules. Do not stop at the first picture that builds.
 
-Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `game` (the exported files at each level of detail) `strip:<clip>` (eight frames of one clip). Modules take `turn` and `clay`, `on:<mech>` paints them in its colours; `motion without:arm.L` shows a two-handed weapon in both hands on a mech that carries a shield, and their pictures go to `out/modules/<name>/`.
+Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints sit) `break` (what is under the armour) `mode` (the transformation, step by step) `game` (the exported files at each level of detail) `strip:<clip>` (eight frames of one clip). `close:<bone>` looks at one place from near, such as `close:back`.
+
+- A module alone: `bun run shot <module> turn on:<mech>`. Without `on:` it is painted in stand-in greys. The pictures go to `out/modules/<name>/`.
+- A two-handed weapon on a mech that also carries a shield: `bun run shot <mech> motion without:arm.L`.
 
 ## What makes it look right
 
-- Head 28-45% of the height, chimneys and thick crests included. Sunk, so the chin nearly touches the chest.
+- Head 28-45% of the height, horns and narrow crests not counted. Sunk, so the chin nearly touches the chest.
 - Feet 22-28u long and 14-18u wide. The sole is at foot-local y = -8 exactly.
 - Shins flare towards the foot, forearms towards the wrist; shoulders are wider than the hips.
-- Every solid overlaps another by 1u or more. Hovering plates look broken.
+- Every solid is sunk 1u or more into another along its **whole** back, not at one corner. If the body curves away behind it, add `weld: "<that part>"`; for a panel on a curved free shape use `inlay()`.
 - Plates are 2u thick or more. Leave the default chamfer: the bright edge it catches is what looks like a model kit.
 - Let the dark inner frame show at elbows, knees and waist. That gap says "machine", and it is what people see when armour breaks off.
 - Look from behind. A game shows the backpack and rear skirt most.
