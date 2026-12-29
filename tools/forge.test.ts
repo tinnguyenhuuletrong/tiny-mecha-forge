@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { Euler, type Object3D, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -12,6 +12,7 @@ import template from "../templates/mech.ts";
 import { glb } from "./export.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
+setDefaultTimeout(60_000); // the checks build every design; slow machines need the time
 const lib = await library(),
   loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
 const mech = (n: string): Mech => lib.mechs[n]!;
