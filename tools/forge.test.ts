@@ -20,20 +20,22 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
-import { aim, cut, faces, free, glb, inlay, put } from "../src/forge.ts";
+import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge.ts";
 import { gameFiles, gameModel } from "../src/game.ts";
 import { bothOf, clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
 import { leaks } from "../src/leaks.ts";
 import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.ts";
+import { floats } from "../src/shapes.ts";
+import { union } from "../src/union.ts";
 import { validate, validateModule, worldMatrices } from "../src/validate.ts";
 import template from "../templates/mech.ts";
 import { glb as exported } from "./export.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 setDefaultTimeout(60_000); // the checks build every design; slow machines need the time
-const lib = library(),
+const lib = await library(),
   loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
 const mech = (n: string): Mech => lib.mechs[n]!;
 /** A copy of the template that a test may spoil, wrong keys and all. */
@@ -430,6 +432,14 @@ test("weld names a part on the same bone", () => {
   expect(validate(solo([{ ...badge, weld: "beak" }]), { motion: false }).errors.join()).toContain('"weld" must name');
 });
 
+test("an inlay on a sharp hull rises by its lift on every face", () => {
+  const roof = hull([[-20, 0, 10], [20, 0, 10], [0, 0, -14], [0, 30, 0]]), // prettier-ignore
+    [panel] = free(inlay(roof, put(new BoxGeometry(16, 14, 40), [0, 11, 20]), 1)),
+    n = new Vector3(0, 10, 30).normalize(); // the front face goes from y 0, z 10 to the top at y 30, z 0
+  const up = panel!.at.flatMap((x, i, at) => (i % 3 ? [] : [new Vector3(x, at[i + 1], at[i + 2]! - 10).dot(n)]));
+  expect(Math.max(...up)).toBeCloseTo(1, 1);
+  expect(panel!.at.length).toBeGreaterThan(0);
+});
 test("an inlay lies on its body, closed and with no air behind it", () => {
   const ball = new SphereGeometry(10, 24, 16),
     [strip] = free(inlay(ball, put(new BoxGeometry(4, 30, 30), [0, 12, 0])));
@@ -437,6 +447,36 @@ test("an inlay lies on its body, closed and with no air behind it", () => {
   for (let i = 0; i < strip!.at.length; i += 3) expect(Math.hypot(strip!.at[i]!, strip!.at[i + 1]!, strip!.at[i + 2]!)).toBeLessThan(10.8);
 });
 
+test("a first draft with many clashes gets a list, not a crash", () => {
+  const draft = structuredClone(mech("kestrel")),
+    color = Object.keys(draft.palette)[0]!,
+    lumps = (["foreArm.L", "upperLeg.L", "shoulder.L"] as const).map(
+      (bone) => ({ name: `lump-${bone}`, bone, shape: "box", size: [18, 9, 18], pos: [6, 4, 0], color }) as const,
+    );
+  draft.parts = [...draft.parts, ...lumps];
+  draft.slots = { ...draft.slots, back: "tailwind", "hand.R": "stoop" };
+  draft.mounts = { ...draft.mounts, back: { pos: [0, 14, 0] } };
+  expect(validate(draft, { library: lib }).warnings.length).toBeGreaterThan(4);
+});
+test("skin() closes the end of a bent plate along its outline", () => {
+  const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),
+    [m] = free(skin([0, 10].map((y) => [...row(20, y), ...row(18, y).reverse()])));
+  let least = 99; // the middle of a face is never in the hollow of the bend
+  for (let i = 0; i < m!.tri.length; i += 3) {
+    const [x, z] = [0, 2].map((k) => (m!.at[m!.tri[i]! * 3 + k]! + m!.at[m!.tri[i + 1]! * 3 + k]! + m!.at[m!.tri[i + 2]! * 3 + k]!) / 3) as [
+      number,
+      number,
+    ];
+    least = Math.min(least, Math.hypot(x, z));
+  }
+  expect(least).toBeGreaterThan(17);
+});
+test("two solids in one shape that share an end face are one skin in the game file", async () => {
+  const box = (y: number, w: number) => [...floats(put(new BoxGeometry(w, 10, 2), [0, y, 0]).toNonIndexed())],
+    skin = await union([[{ paint: 0, tri: [...box(0, 6), ...box(10, 6)] }]]);
+  const flat = skin.tri.filter((_, i) => i % 3 === 0 && [0, 1, 2].every((k) => Math.abs(skin.at[skin.tri[i + k]! * 3 + 1]! - 5) < 0.01)); // on the seam
+  expect([skin.loose, Math.max(...skin.at.filter((_, i) => i % 3 === 1)), flat.length]).toEqual([0, 15, 0]);
+});
 test("a tube closed by hand has no slit", () => {
   const ring = (z: number) => Array.from({ length: 13 }, (_, i): Vec3 => [5 * Math.cos((i / 12) * 6.283), 5 * Math.sin((i / 12) * 6.283), z]),
     at = [...ring(0), ...ring(10)],

@@ -26,7 +26,7 @@ Light adds to a colour: lit faces come out paler than the hex, most of all on `g
 
 Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts; only inside `.flatMap` a colour still needs `as const`), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars (`inner` is a share of `r`, below 1), `aim(along, face)` for a `rot` you do not want to work out: the part's +Y then runs along the first direction and its +Z faces the second, `arc(r, from, to, n, at?)` for curved blades (degrees, 0 is up, clockwise), `lerp`, `add`.
 
-`omitFrame` drops parts of the inner frame: `pelvis waist core neck skull skulljaw skulleye backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`.
+`omitFrame` drops parts of the inner frame: `pelvis waist core neck skull skulljaw skulleye backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`. The ones that come out through thin armour as a grey corner: `skull` (19 wide, 21 deep, y 5 to 25), `core` (22 wide, 12 deep, y 2 to 16), `footcore` (8 wide, z -6 to 10) and `knee` (a bar 9.5 wide). Nothing warns you, so look for grey in `turn`, and go round them or drop them.
 
 ## Bones
 
@@ -228,9 +228,9 @@ A module is drawn once in its own space with its plug at the origin. The mount t
 | `crest`        | +Y up, +Z forward                      | 10 × 10 × 11 | 18 × 17 × 19 | 28 × 26 × 28 |
 | `drone.L/R`    | +Z forward, +Y up, origin = middle     | 12 × 12 × 18 | 18 × 18 × 29 | 24 × 24 × 40 |
 
-Width × height × depth, x × y × z. A **gun** ends at z = 38 in every size, because in one hand it hangs down beside the leg: a big gun is a thick one with a big muzzle. Only blades use the rest of L. The room is not centred on the plug; `bun run new module <name> <slot> <size>` writes the exact limits into the file with a block that fills them. `inspect` refuses a module that sticks out of its size and says when a smaller size would do. Sizes also set hp: 20, 40, 70.
+Width × height × depth, x × y × z. A **gun** ends at z = 38 in every size, a little earlier with a wide mouth, because in one hand it hangs down beside the leg: a big gun is a thick one with a big muzzle. Only blades use the rest of L. The room is not centred on the plug; `bun run new module <name> <slot> <size>` writes the exact limits into the file with a block that fills them. `inspect` refuses a module that sticks out of its size and says when a smaller size would do. Sizes also set hp: 20, 40, 70.
 
-`bun run shot kestrel sockets` draws the room of size L around each slot, on a robot. Look at it before you plan a module: the room of `back` ends at the chin, so make a pack wide, not tall, or lift the plug: `mounts: { back: { pos: [0, 8, -8] } }`, on your robot or in a loadout. To show beside a normal head it goes up to about `[0, 19, -10]`; then give the pack a foot that reaches down to the armour.
+`bun run shot kestrel sockets` draws the room of size L around each slot, on a robot. Look at it before you plan a module: the room of `back` ends at the chin, so make a pack wide, not tall, or lift the plug: `mounts: { back: { pos: [0, 8, -8] } }`, on your robot or in a loadout. To show beside a normal head it goes up to about `[0, 19, -10]`; then give the pack a foot that reaches down to the armour. From the front a normal head hides the middle 34u of it, and the shoulders hide what is low: the boosters show if they stand out past 17u, beside the head.
 
 A thing on the shoulder stands on top of it and looks ahead, which is right for a cannon. For shoulder **armour**, turn it outward and sink it: `mounts: { shoulder: { pos: [14, -1.5, 4], rot: aim([0.25, 1, 0], [1, -0.2, 0.75]) } }`.
 
@@ -256,7 +256,7 @@ export default defineModule({
 - Parts take no `bone`. `mirror` works; there is no `.L`.
 - "Held" means a chain of touching solids back to the plug (on a mech: back to the bone's frame). A cap on a loose pipe floats as long as the pipe does.
 - Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
-- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 35 (38 if the end is thin), because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
+- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38 minus 0.6 of the muzzle's radius (a mouth 9u in radius ends at z = 32), because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
 - `tuck: true` on the blade or barrel lets it slide in when a transforming mech stows the weapon. See [transform.md](transform.md).
 
 ### Weapons for two hands
@@ -295,7 +295,7 @@ A scythe from its side. The bar bends up before the blade, so the blade has room
 `mounts` on a mech or a loadout: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it, and a loadout changes it for that refit only. This is a strong tool: a pack that is lifted and pushed back shows beside the head and leaves the wings free.
 
 - On `back`, `shoulder`, `hip`, `shin` and `crest`, the plug finds the armour by itself. `pos` **replaces** that place, `rot` replaces its usual turn, which is `[-90, 0, 0]` on `back`, `[0, 0, -90]` on `hip` and `shin`, and none on `shoulder` and `crest`. Both are in the axes of the bone (+x the mech's left, +y up, +z ahead); the right side is mirrored. The advice of `inspect` prints a full `pos`.
-- On `arm`, `pos` is **added** to the usual strap, in the shield's own directions: `[0, 0, 3]` is 3u further from the arm, `[0, 4, 0]` is 4u towards its top. At rest a shield leans with the bent arm, about 45 degrees, faces outward and a little forward, and shows its back from the other side, so finish both and put the emblem high. `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front; `rot: [20, 0, 0]` stands it more upright. In `guard` it faces front.
+- On `arm`, `pos` is **added** to the usual strap, in the shield's own directions: `[0, 0, 3]` is 3u further from the arm, `[0, 4, 0]` is 4u towards its top. For a tall shield start with `rot: [25, -35, 0]`: it then shows its face in the main view, not its edge. At rest a shield leans with the bent arm, about 45 degrees, faces outward and a little forward, and shows its back from the other side, so finish both and put the emblem high. `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front; `rot: [20, 0, 0]` stands it more upright. In `guard` it faces front.
 - A `hand` cannot be moved.
 
 ## Loadouts

@@ -415,7 +415,7 @@ export default defineMech({
 
     // ---- shoulders ----
     { name: "pauldron", bone: "shoulder.L", shape: "free", color: "shell", mesh: free(carapace(PAULDRON)) },
-    { name: "pauldron-core", bone: "shoulder.L", shape: "ball", color: "night", size: [15, 13, 17], pos: [7, 0, 0] },
+    { name: "pauldron-core", bone: "shoulder.L", shape: "ball", color: "night", size: [18, 15, 20], pos: [7, 0, 0] },
     { name: "pauldron-lip", bone: "shoulder.L", shape: "tube", color: "gold", r: 1.2, path: lip(PAULDRON, 1) },
     {
       name: "pauldron-ridge",

@@ -20,7 +20,7 @@ Before you write, read [the blueprint](../../../docs/reference/blueprint.md): bo
 
 **Original.** Take the _grammar_ of the genre: big head, stubby limbs, layered plates, oversized weapon. Never rebuild a franchise machine, even with other colours or another name. If there is a reference picture, decide what is good about it (proportions? layers? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name.
 
-**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Write down five, drop what the gallery has, and take the best **hero**: a fighter a child wants on their side, not a monster and not a joke. Write in `concept` what it is, its job, and the one shape it repeats, from the head to the weapon.
+**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Write down five, drop what the gallery has, and take the best **hero**: a fighter a child wants on their side, not a monster and not a joke. A child names it in one second: a fire captain, a moon hare. Write in `concept` what it is, its job, and the one shape it repeats, from the head to the weapon.
 
 ## The loop
 

@@ -256,9 +256,16 @@ export function skin(sections: readonly (readonly Vec3[])[]): Geo {
     }
   const points = sections.flat();
   for (const s of [0, sections.length - 1]) {
-    const c = points.length;
-    points.push(sections[s]!.reduce<Vec3>((t, p) => [t[0] + p[0] / n, t[1] + p[1] / n, t[2] + p[2] / n], [0, 0, 0]));
-    for (let i = 0; i < n; i++) tri.push(c, s * n + ((i + 1) % n), s * n + i);
+    // The lid follows the outline, seen square on: a fan from the middle would stick out of a bent plate.
+    const rim = sections[s]!.map(v3),
+      n = new THREE.Vector3(),
+      cross = new THREE.Vector3();
+    rim.forEach((p, i) => n.add(cross.crossVectors(p, rim[(i + 1) % rim.length]!)));
+    if (n.lengthSq() < 1e-9) continue; // drawn to a point or a line: nothing to close
+    const flat = new THREE.Quaternion().setFromUnitVectors(n.normalize(), new THREE.Vector3(0, 0, 1)),
+      seen = rim.map((p) => new THREE.Vector2(...(p.applyQuaternion(flat).toArray() as unknown as [number, number])));
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(seen, []) as [number, number, number][])
+      tri.push(s * rim.length + a, s * rim.length + c, s * rim.length + b);
   }
   return make(points, tri);
 }
@@ -302,7 +309,7 @@ const make = (points: readonly Vec3[], tri: number[]): Geo => {
 const evaluator = new Evaluator();
 evaluator.attributes = ["position", "normal"];
 evaluator.useGroups = false;
-Object.assign(evaluator, { useCDTClipping: true }); // cuts along whole faces, so far fewer slivers
+// `useCDTClipping` gives fewer slivers but left a hole in 9 of 100 cuts of random hulls; tidy() takes the slivers out.
 const brush = (g: Geo) => {
   const m = weld(g),
     q = make(m.at as unknown as Vec3[], m.tri.flat());
@@ -351,10 +358,16 @@ export function inlay(body: Geo, stamp: Geo, lift = 0.6): Geo {
     for (const i of t) if (!looks[i]!.some((o) => o.dot(n) > 0.999)) looks[i]!.push(n);
   }
   const at = m.at.map((p, i): Vec3 => {
-    const n = looks[i]!.reduce((s, o) => s.add(o), new THREE.Vector3()).normalize(),
-      far = lift / Math.max(0.5, Math.min(...looks[i]!.map((o) => o.dot(n)))); // at a corner it goes further, so each face rises by `lift`
+    const move = new THREE.Vector3();
+    // Go plane by plane until every face at this corner has gone up by `lift`: a sharp corner moves further than a flat one.
+    // Where many faces meet that cannot be exact, so the last rounds only push out.
+    for (let k = 0; k < 200; k++)
+      for (const o of looks[i]!) {
+        const short = lift - o.dot(move);
+        if (k < 150 || short > 0) move.addScaledVector(o, short);
+      }
     return v3(p as unknown as Vec3)
-      .addScaledVector(n, far)
+      .add(move.clampLength(0, lift * 4))
       .toArray();
   });
   return overlap(make(at, m.tri.flat()), stamp);

@@ -1,10 +1,11 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Library, Loadout, Mech, Module } from "../src/types.ts";
 
 export const ROOT = `${resolve(import.meta.dir, "..")}/`;
 type Kind = "mechs" | "modules" | "loadouts";
-export const names = (kind: Kind = "mechs"): string[] =>
+type Folder = Kind | "parts";
+export const names = (kind: Folder = "mechs"): string[] =>
   existsSync(ROOT + kind)
     ? readdirSync(ROOT + kind)
         .filter((f) => f.endsWith(".ts"))
@@ -55,7 +56,14 @@ const all = <T extends Mech | Module>(kind: Kind): Record<string, T> => {
 /** The ones that run. */
 export const values = <T>(list: Record<string, T>): T[] => Object.values(list).filter(Boolean);
 /** Every mech and module on disk, by name. */
-export const library = (): Library => ({ mechs: all<Mech>("mechs"), modules: all<Module>("modules") });
+export const library = async (): Promise<Library> => {
+  // `require` cannot wait. So what waits runs now: our own free shapes, and a design that reads a file.
+  await import("../src/free.ts");
+  for (const kind of ["parts", "mechs", "modules"] as const)
+    for (const name of names(kind))
+      if (/\bawait\b/.test(readFileSync(`${ROOT}${kind}/${name}.ts`, "utf8"))) await import(`${ROOT}${kind}/${name}.ts`).catch(() => {}); // said when it is asked for
+  return { mechs: all<Mech>("mechs"), modules: all<Module>("modules") };
+};
 
 export type Found =
   { kind: "mech" | "loadout"; mech: Mech; loadout: Partial<Loadout>; module?: undefined } | { kind: "module"; module: Module; mech?: undefined };

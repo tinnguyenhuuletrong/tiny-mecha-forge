@@ -32,7 +32,7 @@ if (!name) {
   );
   process.exit(1);
 }
-const lib = library(),
+const lib = await library(),
   f = await find(name),
   { errors } = f.kind === "module" ? validateModule(f.module) : validate(f.mech, { motion: false, loadout: f.loadout, library: lib });
 if (errors.length) {
@@ -220,7 +220,7 @@ try {
         : sheets[w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}. Use ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone or slot>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}. One name at a time; then a sheet: ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone or slot>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;

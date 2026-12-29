@@ -101,6 +101,8 @@ If the weapon is a real part of the ship (the prow, the keel, a runner), say whe
 modes: { ship: { dock: [0, 27, 10], bones: { ... } } },     // 27u ahead of the chest joint, 10u below it
 ```
 
+It lies as straight as it stands in the fist: a blade that leans back in the hand is a keel that points down.
+
 In the module, mark the end that slides in:
 
 ```ts

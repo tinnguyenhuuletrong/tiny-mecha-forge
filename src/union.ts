@@ -114,7 +114,16 @@ export async function union(solids: Painted[][]): Promise<Skinned & { loose: num
       last = closed(bits, grid);
       if (!last.tri.length) return true;
       try {
-        made.push(solid(last));
+        const whole = solid(last),
+          all = whole.decompose(), // two solids that share a face tear when corners go, so they become one here
+          lumps = all.filter((l) => Math.abs(l.volume()) > 1e-3); // the shared face alone is a lump of nothing
+        if (all.length > 1 && lumps.every((l) => l.volume() > 0)) {
+          made.push(...lumps);
+          whole.delete();
+        } else {
+          made.push(whole);
+          for (const l of all) l.delete();
+        }
         return true;
       } catch {
         return false; // a little coarser, then

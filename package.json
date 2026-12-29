@@ -16,7 +16,7 @@
     "film": "bun tools/film.ts",
     "log": "bun tools/log.ts",
     "site": "cd website && bun install && bun run start",
-    "verify": "bun check && bun fmt --check && bun test && bun run inspect && bun run docs --check"
+    "verify": "bun check && bun fmt --check && bun test && bun run inspect && bun run docs --check && echo \"All good.\""
   },
   "dependencies": {
     "manifold-3d": "3.3.2",

@@ -8,7 +8,7 @@ import { ROOT, library, load, names, values } from "./lib.ts";
 
 const PAGE = `${ROOT}docs/reference/gallery.md`,
   PICTURES = "docs/assets/gallery",
-  { mechs, modules } = library(),
+  { mechs, modules } = await library(),
   loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
 
 const cell = (s: string) => s.replace(/\|/g, "\\|"),

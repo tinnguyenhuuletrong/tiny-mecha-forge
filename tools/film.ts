@@ -8,7 +8,7 @@ import { ROOT, library, load, names } from "./lib.ts";
 const ALL = ["one-skeleton", "transform", "break-and-refit", "two-hands"],
   FPS = 30,
   [W, H] = [1280, 720],
-  lib = library(),
+  lib = await library(),
   loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
 const run = (...args: string[]) => {
   const r = Bun.spawnSync(["ffmpeg", "-y", "-loglevel", "error", ...args]);

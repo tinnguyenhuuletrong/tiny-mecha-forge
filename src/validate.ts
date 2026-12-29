@@ -878,7 +878,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   const mask = motion ? masked(assembly) : null;
   if (mask && mask.share > LIMITS.mask)
     warn(
-      `"${mask.by}" hides ${Math.round(mask.share * 100)}% of the eyes when the mech just stands there. Turn its narrow side to the front, or make it slimmer where it passes the face. If it is held in both hands, "second" ahead of the grip ([0, 0, 16]) carries it low and across the body.`,
+      `"${mask.by}" hides ${Math.round(mask.share * 100)}% of the eyes when the mech just stands there. Turn its narrow side to the front, make it slimmer where it passes the face, or let a blade lean away from it (its parts further to -y). If it is a pole for two hands, "second" ahead of the grip ([0, 0, 16]) carries it low and across the body.`,
     );
   if (motion)
     for (const c of assembly.chunks) {
@@ -1245,7 +1245,7 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
     return {
       moves,
       by,
-      holds: (v: Vec3) => loose || held(v),
+      holds: (v: Vec3) => (loose || held(v)) && (!v[0] || !!SLOTS[s.slot as SlotName].side), // a pack stays in the middle
       say: (v: Vec3) => {
         const pos = p.toArray().map((n, i) => +(n + v[i]!).toFixed(1));
         return `Set mounts: { ${type}: { pos: [${pos.join(", ")}]${mount?.rot ? `, rot: [${mount.rot.join(", ")}]` : ""} } }, which moves the whole "${s.gear}"`;
@@ -1307,8 +1307,9 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
     best.ends[0]!.left = its.length - best.ends.length;
     for (const c of its) settled.add(c);
   }
-  for (const c of found.slice(0, 8)) {
-    if (!c.b || settled.has(c)) continue;
+  const told = found.filter((c) => c.fix || !settled.has(c));
+  for (const c of told.slice(0, 8)) {
+    if (!c.b || c.fix) continue;
     const both = [c.a, c.b] as const,
       mine = pairs.filter((p) => same(p, c)),
       tries = [
@@ -1325,8 +1326,8 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
       break;
     }
   }
-  for (const c of found.slice(0, 8)) if (c.b && !c.fix) c.spots = meeting(c, c.b);
-  return found.filter((c) => c.fix || !settled.has(c));
+  for (const c of told.slice(0, 8)) if (c.b && !c.fix) c.spots = meeting(c, c.b);
+  return told;
 }
 const axesOf = (M: THREE.Matrix4): V[] => {
   const e: [V, V, V] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];

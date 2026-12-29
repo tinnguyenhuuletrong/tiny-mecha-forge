@@ -53,7 +53,7 @@ const plumeRow = (t: number): Vec3[] => {
 const plume = skin(range(26, (_, t) => plumeRow(0.22 + 0.78 * t)));
 const plumeTip = inlay(plume, put(new BoxGeometry(60, 40, 20), [0, 63, 0]), 0.4);
 const spine = stroke(
-  range(9, (_, k): Vec3 => {
+  range(7, (_, k): Vec3 => {
     const t = 0.06 + 0.88 * k;
     return [-11 * t * t, t * PLUME, 0];
   }),

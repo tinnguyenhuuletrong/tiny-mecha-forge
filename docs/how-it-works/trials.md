@@ -69,14 +69,14 @@ Then we did it as a loop. The agent may make [any shape](../reference/blueprint.
         +--------------------------------------------------------------+
 ```
 
-| Lines from the checker | Round 3       | Round 4      | Round 5          | Round 6           |
-| ---------------------- | ------------- | ------------ | ---------------- | ----------------- |
-| Robot                  | 60 (Colophon) | 37 (Rubric)  | 45 (a shoe)      | 39 (Fenwarden)    |
-| Transformer            | 32 (Sastruga) | 19 (Riposte) | 42 (a flat iron) | 25 (Perigee)      |
-| Upgrade set            | 42 (Stoop)    | 53 (Talon)   | 30 (a smithy)    | 24 (Giant's Heir) |
-| **Marks of a judge**   | 57 of 90      | **69**       | 41               | 56                |
+| Lines from the checker | Round 3       | Round 4      | Round 5          | Round 6           | Round 7        |
+| ---------------------- | ------------- | ------------ | ---------------- | ----------------- | -------------- |
+| Robot                  | 60 (Colophon) | 37 (Rubric)  | 45 (a shoe)      | 39 (Fenwarden)    | 38 (Tocsin)    |
+| Transformer            | 32 (Sastruga) | 19 (Riposte) | 42 (a flat iron) | 25 (Perigee)      | 60 (Aerogram)  |
+| Upgrade set            | 42 (Stoop)    | 53 (Talon)   | 30 (a smithy)    | 24 (Giant's Heir) | 25 (Windhover) |
+| **Marks of a judge**   | 60 of 90      | **68**       | 43               | 61                | **67**         |
 
-The judge is a strong model that sees only pictures and does not know which round is which. It gives marks for hero, idea and craft. **Fewer lines is not a better robot:** lines count the trouble on the way, marks count what came out.
+The judge is a strong model that sees only pictures and does not know which round is which. It gives marks for hero, idea and craft. A second judge gave rounds 3 to 6 nearly the same: 57, 69, 41, 56. **Fewer lines is not a better robot:** lines count the trouble on the way, marks count what came out.
 
 What these rounds taught us:
 
@@ -93,13 +93,17 @@ What these rounds taught us:
 | A judge who did not know the rounds put **round 5 last in all three jobs**. "The idea nobody expects" gave us a shoe and a flat iron | first we asked for "the strongest **fighter** nobody expects": better, not enough. Now "nobody expects" is gone: take the best hero |
 | One warning cost an agent five rounds. The parts only rubbed: the checker measured the filled hull of a hollow shell                 | it measures the real skins now                                                                                                      |
 | "Move the shield out", we said. Out it went, off the arm                                                                             | a shield must touch its arm                                                                                                         |
+| The skill said "what they ask for is big first" and "take the best hero". The judge put the new robot first of all five              | keep it. And one more: a child names it in one second                                                                               |
+| A white panel on a pointed hat came out torn. Our `inlay()` and our cutting tool made holes: 9 of 100 cuts                           | an exact lift, another way of cutting, and a test. **An agent calls it "torn" and goes around it. Read the log, or you never know** |
+| `inspect` crashed on a first draft with many clashes, the moment it was needed most                                                  | fixed. Test the tools with bad designs, not only with finished ones                                                                 |
+| Every new robot made each check slower: 3.8 s for one                                                                                | only the files it needs are run: 0.9 s                                                                                              |
 
 The skill got shorter each time, and the checker got smarter. That is the right direction: a rule in a text is forgotten, a message at the right moment is not.
 
 ## Be careful with these results
 
 - One run for each job. Another run can be better or worse. The upgrade set got more lines in round 4, because the claws are bigger.
-- We judged "good" with our own eyes.
+- The marks come from one judge at a time. Two judges differ by a few points, so 67 and 68 are the same.
 
 ## Do it yourself
 

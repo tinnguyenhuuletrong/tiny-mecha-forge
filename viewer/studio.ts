@@ -166,7 +166,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
         fit = new THREE.Box2();
       for (const { mesh } of Object.values(mech.pieces))
         if (mesh.visible)
-          for (let i = 0; i < mesh.geometry.attributes.position!.count; i += 7) {
+          for (let i = 0; i < mesh.geometry.attributes.position!.count; i++) {
             mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).sub(at);
             fit.expandByPoint(new THREE.Vector2(v.dot(right), v.dot(above)));
           }
