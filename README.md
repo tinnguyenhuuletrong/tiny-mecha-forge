@@ -40,7 +40,7 @@ The skill in `.claude/skills/chibi-mecha/` teaches it the format, the rules and 
 | `bun check`                                  | Types: wrong bone, slot, shape key or colour                                                   |
 | `bun run inspect [name]`                     | The built thing: floating parts, proportions, sizes, clashes in motion, broken transformations |
 | `bun run shot <name> turn motion mode`       | Pictures without a window, in `out/<name>/`                                                    |
-| `bun run export [name]`                      | GLB for Unity, Godot, Unreal, Blender or three.js. `--clips` for the skeleton and clips alone  |
+| `bun run export [name]`                      | GLB for Unity, Godot, Unreal, Blender or three.js. `--clips [weapon]` for the clips alone      |
 | `bun run build`                              | The viewer as one file, `dist/index.html`                                                      |
 | `bun fmt`                                    | Format                                                                                         |
 | `bun run verify`                             | Types, format, tests and every inspection                                                      |
@@ -56,6 +56,7 @@ Bun has no linter of its own, so the strict compiler flags in `tsconfig.json` (u
 | `src/slots.ts`                    | Breakable regions, hardpoints, and the room each size allows                                                  |
 | `src/shapes.ts`                   | Eight shapes                                                                                                  |
 | `src/build.ts`                    | Data to skinned pieces on one skeleton. Each solid follows exactly one bone, so there are no weights to paint |
+| `src/both.ts`                     | Two hands on one weapon: arms solved onto it, shoulders that pull out                                         |
 | `src/clips.ts`                    | The shared animations as poses in plain terms; feet are solved onto the floor                                 |
 | `src/modes.ts`                    | Transformations: stow, leap, fold, lock                                                                       |
 | `src/validate.ts`                 | The checker                                                                                                   |

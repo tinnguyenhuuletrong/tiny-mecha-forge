@@ -124,6 +124,11 @@ export interface Module<C extends string = string> {
   size: Size;
   /** For the hand: "gun" runs along the forearm, "blade" stands across the fist. */
   hold?: "gun" | "blade";
+  /**
+   * For a two-handed weapon: where the other fist closes, 7 to 20u from the grip, and which way the bar it closes on runs
+   * ("z" if left out). Used when the other hand is empty and its arm carries nothing; otherwise the weapon is held in one.
+   */
+  second?: { at: Vec3; along?: "x" | "y" | "z" };
   hp?: number;
   /** Where shots leave, in the module's own space. */
   muzzles?: readonly Vec3[];

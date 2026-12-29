@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { rmSync } from "node:fs";
-import { type Object3D, SkinnedMesh, Vector3 } from "three";
+import { Euler, type Object3D, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assemble, buildMech, buildModule } from "../src/build.ts";
-import { clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
-import { BONES, SOLE, runtimeName } from "../src/skeleton.ts";
+import { bothOf, clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
+import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Loadout, Mech, Module } from "../src/types.ts";
 import { validate, validateModule, worldMatrices } from "../src/validate.ts";
@@ -118,6 +118,46 @@ test("a part that swings through another on the way is reported", () => {
   expect(validate(bp, { motion: false, library: lib }).warnings.join()).toMatch(/on the way .*wing/);
 });
 
+test("two hands stay on a two-handed weapon in every clip, on any mech", () => {
+  for (const w of Object.values(lib.modules).filter((m) => m.second))
+    for (const S of ["R", "L"] as const) {
+      const T = S === "R" ? "L" : "R",
+        a = assemble(mech("kestrel"), { base: "kestrel", slots: { "hand.R": "none", [`hand.${S}`]: w.name } } as unknown as Loadout, lib);
+      expect(bothOf(a.holds)?.main).toBe(S);
+      for (const [name, c] of Object.entries(clipsOf(null, a.holds))) {
+        if (["shutdown", "victory", w.hold === "gun" ? "slash" : "shoot"].includes(name)) continue;
+        for (let i = 0; i <= 10; i++) {
+          const m = worldMatrices(sample(c, (c.time * i) / 10)),
+            hold = new Euler(...(HOLDS[w.hold!][S].map((v) => (v * Math.PI) / 180) as [number, number, number])),
+            bar = new Vector3(...w.second!.at).applyEuler(hold).applyMatrix4(m[`grip.${S}`]),
+            fist = new Vector3().setFromMatrixPosition(m[`grip.${T}`]);
+          expect(fist.distanceTo(bar), `${w.name} in ${S}, ${name} at ${i}/10`).toBeLessThan(1.2);
+        }
+      }
+    }
+});
+test("a two-handed weapon is held in one hand when the other is busy", () => {
+  const holds = (slots: object) => assemble(mech("rampart"), { base: "rampart", slots } as unknown as Loadout, lib).holds;
+  expect(bothOf(holds({ "arm.L": "drawbridge", "hand.R": "keystone" }))).toBeNull();
+  expect(bothOf(holds({ "arm.L": "none", "hand.R": "keystone", "hand.L": "spanner" }))).toBeNull();
+  expect(bothOf(holds({ "arm.L": "none", "hand.R": "keystone" }))?.main).toBe("R");
+});
+test("a bad second grip is explained", () => {
+  const pole = (at: [number, number, number], r = 1.5) =>
+    validateModule(
+      block({
+        fits: ["hand"],
+        size: "L",
+        hold: "blade",
+        second: { at },
+        parts: [{ name: "pole", shape: "cyl", color: "main", r, h: 80, axis: "z", pos: [0, 0, 18] }],
+      }),
+    );
+  expect(pole([0, 0, 16]).errors).toEqual([]);
+  expect(pole([0, 0, 40]).errors.join()).toMatch(/40.0u from the grip/);
+  expect(pole([8, 0, 12]).warnings.join()).toMatch(/Nothing to hold/);
+  expect(pole([0, 0, 16], 5).warnings.join()).toMatch(/thick/);
+});
 test("a part thrown clear of the mech on the way is reported, a hinged one is not", () => {
   const thrown = JSON.parse(JSON.stringify(mech("mantle")));
   thrown.modes.ship.bones["wing.L"].via = { pos: [70, 10, -60] };

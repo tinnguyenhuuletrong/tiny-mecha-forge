@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Assembly, type BuiltMech, assemble, buildMech } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
-import { type Clip, clipsOf, makeClips } from "../src/modes.ts";
+import { type Clip, type Holds, bothOf, clipsOf, makeClips } from "../src/modes.ts";
 import { REGIONS, SIZES, SLOTS, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
@@ -28,6 +28,8 @@ interface State {
 }
 interface Shown {
   mech: BuiltMech;
+  assembly: Assembly;
+  holds: Holds;
   mixer: THREE.AnimationMixer;
   clips: Record<string, Clip>;
   acts: Record<string, THREE.AnimationClip>;
@@ -124,6 +126,8 @@ function show(aim = true) {
     stage.scene.add(mech.object);
     return {
       mech,
+      holds: a.holds,
+      assembly: a,
       mixer: new THREE.AnimationMixer(mech.object),
       clips: clipsOf(a.mech, a.holds),
       acts: Object.fromEntries(makeClips(a.mech, a.holds).map((c) => [c.name, c])),
@@ -181,6 +185,19 @@ function sweep() {
   }
   bits = [];
 }
+/** Without the weapon there is nothing for two hands to hold: back to the plain clips, and to the others once it is repaired. */
+function rearm(s: Shown) {
+  const both = bothOf(s.assembly.holds);
+  if (!both) return;
+  const holds: Holds = s.mech.pieces[`hand.${both.main}`]?.mesh.visible ? s.assembly.holds : {};
+  if (holds === s.holds) return;
+  s.holds = holds;
+  s.clips = clipsOf(s.assembly.mech, holds);
+  s.mixer.stopAllAction();
+  s.acts = Object.fromEntries(makeClips(s.assembly.mech, holds).map((c) => [c.name, c]));
+  s.action = undefined;
+  act(state.clip);
+}
 function knock(s: Shown, slot: string) {
   s.mech.object.updateMatrixWorld(true);
   const from = s.mech.object.position;
@@ -199,6 +216,7 @@ function knock(s: Shown, slot: string) {
     });
     stage.scene.add(mesh);
   }
+  rearm(s);
   while (bits.length > 90) stage.scene.remove(bits.shift()!.mesh);
   press();
 }
@@ -295,6 +313,7 @@ function line(kind: "slots" | "regions", key: SlotName | RegionName, options: [s
     if (p?.mesh.visible) knock(s, key);
     else {
       s.mech.attach(key);
+      rearm(s);
       if (!state.ink)
         p?.lines?.forEach((l) => {
           l.visible = false;
@@ -437,6 +456,7 @@ $("repair").onclick = () => {
             l.visible = false;
           });
       }
+  for (const s of shown) rearm(s);
   press();
 };
 $("stock").onclick = () => {

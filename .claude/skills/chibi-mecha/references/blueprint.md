@@ -138,6 +138,27 @@ export default defineModule({
 - `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38, because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
 - `tuck: true` on the blade or barrel lets it slide in when a transforming mech stows the weapon. See [transform.md](transform.md).
 
+### Weapons for two hands
+
+Add `second` and the weapon is held in both hands in every shared clip. You draw no pose: the clips say where the weapon goes, and both arms are solved onto it.
+
+```ts
+hold: "blade",
+second: { at: [0, 0, 16] }, // where the other fist closes, 7 to 20u from the grip
+```
+
+| Kind                       | `second.at`                                                                            | Moves like                                |
+| -------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Pole (scythe, oar, hammer) | ahead of the grip, z 13 to 19                                                          | a wide sweep from right to left           |
+| Long hilt (greatsword)     | behind the grip, z -8 to -11                                                           | raised at the shoulder, cut down in front |
+| Long gun                   | ahead and a little below, z 14 to 18, y -1 to -4, `along: "y"` for an upright foregrip | body side on, barrel level                |
+
+- There must be a bar to hold, about 3u thick and never over 6.5u. `along` is the way it runs, `"z"` if left out.
+- Stay close to the weapon's middle line: every unit off it is a unit of reach lost.
+- It needs the other hand empty and no module on the other arm (`"arm.L": "none"`). Otherwise the same weapon is held in one hand, so nothing breaks. The report says `"hands": "both"` when it works.
+- `gatling`, `kettle-bazooka`, `tide-scythe` and `furrow` are examples of each.
+- In a game, play the plain clips (`out/clips.glb`) once the weapon is knocked away. `bun run export --clips <weapon>` writes the two-handed set, which fits every mech.
+
 `mounts` on a mech: `false` removes a hardpoint, `max` caps its size, `pos` and `rot` move it when the default lands somewhere silly.
 
 ## Loadouts

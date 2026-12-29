@@ -7,6 +7,7 @@ export default defineModule({
   fits: ["hand"],
   size: "L",
   hold: "blade",
+  second: { at: [0, 0, 16] },
   palette: { pole: "@second", wave: "@main", foam: "#eef3f2", steel: { color: "#5a616c", finish: "metal" } },
   parts: [
     { name: "pole", shape: "cyl", color: "pole", r: 1.5, h: 66, axis: "z", sides: 12, pos: [0, 0, 16] },

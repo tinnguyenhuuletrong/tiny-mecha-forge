@@ -7,6 +7,7 @@ export default defineModule({
   fits: ["hand"],
   size: "M",
   hold: "gun",
+  second: { at: [0, -3.5, 17], along: "y" },
   muzzles: [[0, 5.5, 33]],
   palette: { body: "@main", trim: "@accent", steel: { color: "#6b727d", finish: "metal" }, dark: { color: "#24272e", finish: "matte" } },
   parts: [
@@ -53,6 +54,7 @@ export default defineModule({
       pos: [0, 5.5, 18],
       copies: { n: 2, step: [0, 0, 11] },
     },
+    { name: "foregrip", shape: "box", color: "dark", size: [2.8, 8, 3.4], pos: [0, -2.5, 17] },
     { name: "drum", shape: "cyl", color: "dark", r: 4.4, h: 6, axis: "x", sides: 18, pos: [0, -2.8, 9] },
   ],
 });

@@ -6,7 +6,8 @@
 // What the blueprint leaves out comes from the base form below.
 import { AnimationClip, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
 import { BONES, HOLDS, U, runtimeName } from "./skeleton.ts";
-import { CLIPS, type PoseChange, READY, type SharedClip, blend, change, solve } from "./clips.ts";
+import { CLIPS, type Pose, type PoseChange, READY, type SharedClip, blend, change, solve } from "./clips.ts";
+import { type Both, type Second, kindOf, mirrored, solveBoth } from "./both.ts";
 import type { Bone, Fold, Mech, Mode, SlotName, Vec3 } from "./types.ts";
 
 const DEG = Math.PI / 180,
@@ -48,10 +49,26 @@ export interface Held {
   hold: "gun" | "blade";
   /** Module z at which the sliding end starts, if it has one. */
   tuck?: number;
+  /** Where the other hand closes, if it is free to. */
+  second?: Second;
   /** Mode -> its grip on the chest's front, and how much higher the ship must fly to clear it. */
   docks?: Record<string, { pos: Vec3; lift: number }>;
 }
 export type Holds = Partial<Record<SlotName, Held>>;
+/** The weapon that takes both hands, if there is one. */
+export function bothOf(holds?: Holds): Both | null {
+  for (const [slot, h] of Object.entries(holds ?? {})) if (h.second) return { hold: h.hold, second: h.second, main: slot.slice(-1) as "L" | "R" };
+  return null;
+}
+/** Any pose, with one hand or both on the weapon. */
+export function posed(pose: Pose, both: Both | null = null): Sample & { miss: number } {
+  if (!both) {
+    const { q, hipsAt, drones } = solve(pose);
+    return { q, at: { hips: hipsAt, ...drones }, miss: 0 };
+  }
+  const { q, hipsAt, drones, slides, miss } = solveBoth(pose, both);
+  return { q, at: { hips: hipsAt, ...drones, ...slides }, miss };
+}
 
 type Route = Required<Omit<Fold, "note" | "via">> & Pick<Fold, "via">;
 /** bone -> {pos, rot, when, via} for both sides, base form and blueprint combined. */
@@ -89,6 +106,8 @@ export interface Sample {
   q: Record<Bone, Quaternion>;
   at: Partial<Record<Bone, Vector3>>;
   size?: Partial<Record<Bone, Vector3>>;
+  /** With both hands on a weapon: how far the worse one falls short, in u. */
+  miss?: number;
 }
 /** World matrix of each bone, in u. */
 export function worldMatrices({ q, at, size }: Sample): Record<Bone, Matrix4> {
@@ -134,7 +153,12 @@ export function modeAt(
     u = k >= 1 ? 1 : clamp((k - first) / (1 - first)),
     crouch = change(READY, CROUCH);
   for (const a of armed) Object.assign(crouch[`arm${a.side}`], TO_CHEST);
-  const from = solve(blend(READY, crouch, smooth(g))),
+  // Two hands: the second lets go first, then the other brings the weapon in.
+  const both = bothOf(holds),
+    start = blend(READY, crouch, smooth(g));
+  if (both) start.carry.free = smooth(g / 0.45);
+  // A weapon in the left hand is posed in a mirror; the crouch above is already drawn for the hand it is in.
+  const from = posed(both?.main === "L" ? mirrored(start) : start, both),
     to = modeBones(mode),
     q = {} as Record<Bone, Quaternion>,
     at = {} as Record<Bone, Vector3>,
@@ -145,7 +169,7 @@ export function modeAt(
     const start = from.q[b.name],
       goal = quat(d.rot),
       rest = new Vector3(...b.local),
-      a = b.name === "hips" ? from.hipsAt : (from.drones[b.name as "drone.L"] ?? rest),
+      a = from.at[b.name] ?? rest,
       z = rest.clone().add(new Vector3(...d.pos)),
       r = clamp(e);
     q[b.name] = d.via?.rot ? start.clone().slerp(quat(d.via.rot), r).slerp(quat(d.via.rot).slerp(goal, r), r) : start.clone().slerp(goal, r);
@@ -230,12 +254,19 @@ export function modeClips(mech?: Pick<Mech, "modes"> | null, holds?: Holds): Rec
 }
 
 /** Everything this mech can play: the shared set plus its own modes. */
-export const clipsOf = (mech?: Pick<Mech, "modes"> | null, holds?: Holds): Record<string, Clip> => ({ ...CLIPS, ...modeClips(mech, holds) });
+export const clipsOf = (mech?: Pick<Mech, "modes"> | null, holds?: Holds): Record<string, Clip> => {
+  const both = bothOf(holds);
+  if (!both) return { ...CLIPS, ...modeClips(mech, holds) };
+  const shared = Object.entries(CLIPS).map(([name, { pose, both: own, ...c }]): [string, Clip] => {
+    const play = own?.[kindOf(both)] ?? pose;
+    return [name, { ...c, sample: (t) => posed(play(t), both) }];
+  });
+  return { ...Object.fromEntries(shared), ...modeClips(mech, holds) };
+};
 /** Any clip at any time -> {q, at}. at holds joint positions in the parent's space, in u. */
 export function sample(clip: Clip, t: number): Sample {
   if (clip.sample) return clip.sample(t);
-  const { q, hipsAt, drones } = solve(clip.pose(t));
-  return { q, at: { hips: hipsAt, ...drones } };
+  return posed(clip.pose(t));
 }
 
 /** Clips as three.js AnimationClips. */

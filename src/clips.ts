@@ -6,6 +6,9 @@
 //   armL / armR {fwd,out,in,twist,bend, wrist,cock}   all + = natural direction, same signs on both sides
 //   footL / footR {x,y,z,pitch,yaw}   where the SOLE is: x outward from the middle, y above the floor,
 //                                     pitch + = heel up, yaw + = toes out. Knees are solved from this.
+//   carry {x,y,z, turn,pitch,roll, aim,kick, free}   only for a weapon held in both hands: how far it moves (u) and turns
+//                                     (degrees) from its ready carry in front of the chest. aim 1 = level and straight ahead
+//                                     whatever the body does, kick = muzzle up, free 1 = the second hand lets go
 //   wings, shield  0..1  wings spread / shield turned square to the front
 // Shoulders and skirt armour follow the limbs by themselves (see solve).
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
@@ -41,6 +44,19 @@ interface Foot {
   pitch: number;
   yaw: number;
 }
+interface Carry {
+  x: number;
+  y: number;
+  z: number;
+  turn: number;
+  pitch: number;
+  roll: number;
+  aim: number;
+  kick: number;
+  free: number;
+}
+/** How a weapon is held in both hands: the second fist ahead on a shaft, behind on a long hilt, or under a gun. */
+export type Kind = "pole" | "hilt" | "gun";
 export interface Pose {
   hips: Trunk & { x: number; y: number; z: number };
   chest: Trunk;
@@ -49,6 +65,7 @@ export interface Pose {
   armR: Arm;
   footL: Foot;
   footR: Foot;
+  carry: Carry;
   wings: number;
   shield: number;
 }
@@ -65,6 +82,8 @@ export interface SharedClip {
   /** The second at which held weapons are locked away (to a mode) or let go again (from it). */
   stowed?: number;
   pose: (t: number) => Pose;
+  /** Its own version for a weapon in both hands, where swapping the arms is not enough. */
+  both?: Partial<Record<Kind, (t: number) => Pose>>;
 }
 type Ease = "smooth" | "linear" | "in" | "out" | "back";
 type Key = [time: number, change: PoseChange, ease?: Ease];
@@ -77,6 +96,7 @@ export const READY: Pose = {
   armR: { fwd: 6, out: 24, in: 0, twist: 0, bend: 38, wrist: 0, cock: 0 },
   footL: { x: 13, y: 0, z: 4, pitch: 0, yaw: 14 },
   footR: { x: 13, y: 0, z: -4, pitch: 0, yaw: 18 },
+  carry: { x: 0, y: 0, z: 0, turn: 0, pitch: 0, roll: 0, aim: 0, kick: 0, free: 0 },
   wings: 0.2,
   shield: 0,
 };
@@ -116,6 +136,68 @@ const keyed =
       [t1, b, ease = "smooth"] = keys[i + 1]!;
     return mix(over(READY, a), over(READY, b), EASE[ease](Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))));
   };
+/** A two-handed cut: wound up to the right, through the front at 0.36, out to the left. */
+/** The carry at the three key moments, and how far the body has turned (to its left) at the hit so that the edge is in front. */
+type Cut = Record<"back" | "front" | "through", Partial<Carry>> & { body: number };
+// Found by search: every two-handed weapon on every mech, scored by the checker (reach, clashes, floor), starting from drawn poses.
+const CUTS: Record<"pole" | "hilt", Cut> = {
+  pole: {
+    back: { x: -1, y: 1, z: 1, turn: -33, pitch: 26, roll: 30 },
+    front: { x: 2.5, y: 5.3, z: 1.5, turn: 2, pitch: -27, roll: 74 },
+    through: { x: -1.7, y: 4.5, z: 4, turn: 25, pitch: -23, roll: 80 },
+    body: -34,
+  },
+  hilt: {
+    back: { x: 0, y: 8.4, z: -0.6, turn: -48, pitch: 18 },
+    front: { x: -0.5, y: 4.8, z: 1.3, turn: -1, pitch: -48, roll: 40 },
+    through: { x: -0.9, y: 5, z: 0, turn: 6, pitch: -44, roll: 60 },
+    body: 20,
+  },
+};
+const swing = ({ back, front, through, body }: Cut) =>
+  keyed([
+    [0, {}],
+    [
+      0.26,
+      {
+        hips: { y: -4, turn: -22, lean: -3 },
+        chest: { turn: -34, lean: -5 },
+        head: { turn: 48 },
+        carry: back,
+        footL: { z: 6 },
+        footR: { z: -9 },
+        wings: 0.7,
+      },
+    ],
+    [
+      0.36,
+      {
+        hips: { y: -8, z: 5, turn: body * 0.45, lean: 10 },
+        chest: { turn: body * 0.55, lean: 10 },
+        head: { turn: -body * 0.8, lean: -10 },
+        carry: front,
+        footL: { z: 13 },
+        footR: { z: -11, pitch: 14 },
+        wings: 1,
+      },
+      "in",
+    ],
+    [
+      0.5,
+      {
+        hips: { y: -9, z: 5, turn: 22, lean: 13 },
+        chest: { turn: 34, lean: 14 },
+        head: { turn: -44, lean: -12 },
+        carry: through,
+        footL: { z: 13 },
+        footR: { z: -11, pitch: 18 },
+        wings: 0.8,
+      },
+      "out",
+    ],
+    [0.68, { hips: { y: -6, turn: 6 }, chest: { turn: 10 }, head: { turn: -10 }, footL: { z: 8 } }],
+    [0.9, {}],
+  ]);
 const sin = (p: number) => Math.sin(p * Math.PI * 2),
   cos = (p: number) => Math.cos(p * Math.PI * 2);
 
@@ -145,6 +227,7 @@ export const CLIPS: Record<string, SharedClip> = {
         head: { lean: -4 + late * 1.6, turn: sin(t / 2.4 - 0.2) * 3 },
         armL: { out: 24 + late * 2.5, bend: 38 + late * 3 },
         armR: { out: 24 + late * 2.5, bend: 38 + late * 3 },
+        carry: { y: late * 0.5, pitch: late * 1.5 },
         wings: 0.2 + late * 0.08,
       });
     },
@@ -165,6 +248,7 @@ export const CLIPS: Record<string, SharedClip> = {
         footR: step(p + 0.5, g),
         armL: { fwd: -cos(p) * 26 + 4, out: 20, bend: 32 - cos(p) * 10 },
         armR: { fwd: cos(p) * 15 + 8, out: 26, bend: 48 + cos(p) * 6 },
+        carry: { x: cos(p) * 0.6, y: cos(p * 2) * 0.6, turn: -cos(p) * 3 },
       });
     },
   }, // steadier than the left: it carries the weapon
@@ -185,6 +269,7 @@ export const CLIPS: Record<string, SharedClip> = {
         wings: 0.45,
         armL: { fwd: -cos(p) * 48 + 2, out: 20, bend: 72 },
         armR: { fwd: cos(p) * 28 - 4, out: 36, bend: 62 },
+        carry: { x: cos(p) * 1.6, y: 6.5 + cos(p * 2) * 1, z: 2.5, turn: -cos(p) * 10, pitch: 10 },
       });
     },
   },
@@ -215,7 +300,14 @@ export const CLIPS: Record<string, SharedClip> = {
       [0, {}],
       [
         0.18,
-        { hips: { y: -11, lean: 16 }, chest: { lean: 10 }, head: { lean: -20 }, armL: { fwd: -38, bend: 20 }, armR: { fwd: -6, out: 44, bend: 66 } },
+        {
+          hips: { y: -11, lean: 16 },
+          chest: { lean: 10 },
+          head: { lean: -20 },
+          armL: { fwd: -38, bend: 20 },
+          armR: { fwd: -6, out: 44, bend: 66 },
+          carry: { y: 2, z: 1 },
+        },
       ],
       [
         0.34,
@@ -308,6 +400,11 @@ export const CLIPS: Record<string, SharedClip> = {
       [0.68, { hips: { y: -6 }, chest: { turn: 8 }, armR: { fwd: 34, out: 34, bend: 40 }, footL: { z: 8 } }],
       [0.9, {}],
     ]),
+    // With both hands the arms hardly move on the body: the hips and chest wind up and throw the weapon round.
+    both: {
+      pole: swing(CUTS.pole),
+      hilt: swing(CUTS.hilt),
+    },
   },
 
   // Level the right arm, fire once, ride the recoil.
@@ -340,6 +437,33 @@ export const CLIPS: Record<string, SharedClip> = {
         [0.8, {}],
       ]);
     })(),
+    // Side on, so that both hands reach: the far shoulder leads and the head looks along the barrel.
+    both: {
+      gun: (() => {
+        const aim: PoseChange = {
+          hips: { turn: -26, y: -6 },
+          chest: { turn: -32, lean: 2 },
+          head: { turn: 50, lean: -3 },
+          carry: { y: 3, aim: 1 },
+          footL: { x: 12, z: 9 },
+          footR: { x: 14, z: -9, yaw: 40 },
+        };
+        const kick: PoseChange = {
+          ...aim,
+          hips: { turn: -30, y: -6.5, z: -3, lean: -5 },
+          chest: { turn: -36, lean: -6 },
+          carry: { y: 4, z: -2, aim: 1, kick: 14 },
+        };
+        return keyed([
+          [0, {}],
+          [0.2, aim, "back"],
+          [0.26, aim],
+          [0.31, kick, "out"],
+          [0.5, aim],
+          [0.8, {}],
+        ]);
+      })(),
+    },
   },
 
   // Brace and let the shoulder, back or crest weapons go. `hit` is when the first round leaves.
@@ -384,6 +508,7 @@ export const CLIPS: Record<string, SharedClip> = {
         shield: 1,
         armL: { fwd: 58 + b, out: 14, twist: 60, bend: 72 },
         armR: { fwd: 0, out: 34, bend: 66 },
+        carry: { y: 6 + b * 0.4, turn: 12, pitch: -14 },
         footL: { z: 9 },
         footR: { z: -9 },
       });
@@ -423,6 +548,7 @@ export const CLIPS: Record<string, SharedClip> = {
         footR: { x: 11, z: -12, pitch: 62, yaw: 2 },
         armL: { fwd: 14, out: 26, bend: 18 },
         armR: { fwd: 14, out: 62, bend: 40 },
+        carry: { free: 1 },
         wings: 0,
       };
       return keyed([
@@ -445,6 +571,7 @@ export const CLIPS: Record<string, SharedClip> = {
         head: { lean: -8, turn: -16 },
         armR: { fwd: 158, out: 34, bend: 14 },
         armL: { fwd: -8, out: 42, bend: 86, twist: 40 },
+        carry: { free: 1 },
         footL: { x: 15 },
         footR: { x: 15 },
         wings: 1,

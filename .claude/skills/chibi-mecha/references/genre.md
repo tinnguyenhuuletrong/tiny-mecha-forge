@@ -22,6 +22,7 @@ The checker's 28-45% head share is roughly 2.2 to 3.5 heads.
 | Harpoon, wire weapon        | visible reel and barb                      | hand M              | `gaff`           |
 | Energy blade                | small hilt, glowing edge, `tuck`           | hand L              | `ember-saber`    |
 | Heated or solid blade, tool | thick back, bright edge                    | hand L              | `spanner`        |
+| Greatsword                  | a blade as broad as the mech, long hilt    | hand L, `second`    | `furrow`         |
 | Hammer, mace, axe           | mass far from the grip                     | hand L              | `keystone`       |
 | Scythe, polearm             | long pole, crooked head                    | hand L              | `tide-scythe`    |
 | Shield                      | taller than the torso, emblem              | arm M-L             | `drawbridge`     |

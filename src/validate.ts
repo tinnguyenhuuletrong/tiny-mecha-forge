@@ -7,13 +7,14 @@ import { type Kind, SHAPES, floats } from "./shapes.ts";
 import type { Bone, Library, Loadout, Mech, Mode, Module, Paint, Part, RegionName, SlotName, Solid, Vec3 } from "./types.ts";
 import { BONES, BONE } from "./skeleton.ts";
 import { type Chunk, FINISHES, type Placed, assemble, expand, paletteOf, solidGeometry, solidsOf } from "./build.ts";
-import { FORMS, type Holds, type Sample, clipsOf, modeAt, sample, stowShare, worldMatrices } from "./modes.ts";
+import { SPAN, type Second } from "./both.ts";
+import { FORMS, type Holds, type Sample, bothOf, clipsOf, modeAt, sample, stowShare, worldMatrices } from "./modes.ts";
 export { worldMatrices } from "./modes.ts";
 import { REGIONS, REGION_OF, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "tuck"]);
 const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts", "attack"]);
-const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "hp", "muzzles", "palette", "parts"]);
+const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "palette", "parts"]);
 export const LIMITS = { triangles: 30000, solids: 260, headShare: [0.28, 0.45], reach: 75, clip: 4, pass: 7, loose: 1.5 };
 
 type Say = (text: string) => void;
@@ -197,6 +198,31 @@ function floating<T extends Placed>(solids: T[], seeds: T[], box: (s: T) => Box)
   return solids.filter((s) => !seen.has(s)).map((s) => ({ solid: s, gap: Math.min(...[...seen].map((o) => gapOf(box(o), box(s)))) }));
 }
 
+/** Is there a bar to hold where the second fist closes, is it thin enough, and do both arms reach in every clip? */
+function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: string; box: Box }[], warn: Say) {
+  const p = new THREE.Vector3(...at),
+    near = [...solids].sort((a, b) => a.box.distanceToPoint(p) - b.box.distanceToPoint(p)),
+    d = near[0]!.box.distanceToPoint(p);
+  if (d > 0.5) warn(`Nothing to hold at "second": the nearest solid, "${near[0]!.id}", is ${d.toFixed(1)}u away. Put a bar about 3u thick there.`);
+  const [u, v] = (["x", "y", "z"] as const).filter((k) => k !== along) as ["x" | "y", "y" | "z"];
+  for (const s of near.filter((x) => x.box.containsPoint(p))) {
+    const w = s.box.getSize(new THREE.Vector3());
+    if (Math.min(w[u], w[v]) > 6.5)
+      warn(`"${s.id}" is ${Math.min(w[u], w[v]).toFixed(1)}u thick where the second fist closes; a fist is 6.5u. Slim it there, or move "second".`);
+  }
+  const holds: Holds = { "hand.R": { hold: m.hold!, second: { at, along } } };
+  let worst = { miss: 1, clip: "" };
+  for (const [clip, c] of Object.entries(clipsOf(null, holds)))
+    if (clip !== UNUSED[m.hold!])
+      for (let i = 0; i <= 12; i++) {
+        const miss = sample(c, (c.time * i) / 12).miss ?? 0;
+        if (miss > worst.miss) worst = { miss, clip };
+      }
+  if (worst.clip)
+    warn(
+      `In "${worst.clip}" a hand falls ${worst.miss.toFixed(1)}u short of the weapon. Bring "second" nearer to the grip and to the weapon's middle line.`,
+    );
+}
 export function validateModule(m: Module): Result {
   const errors: string[] = [],
     warnings: string[] = [],
@@ -216,6 +242,17 @@ export function validateModule(m: Module): Result {
     }
     if (m.fits?.includes("arm") && m.fits.length > 1) err('An arm module fits only "arm": its space is turned differently from the others.');
     if (m.fits?.includes("drone") && m.fits.length > 1) err('A drone module fits only "drone": it has no plug.');
+    if (m.second !== undefined) {
+      const { at, along } = m.second;
+      if (!m.fits?.includes("hand")) err('"second" is for hand modules: it is where the other fist closes.');
+      if (!at || !KIND.vec3[0](at)) err('"second" needs "at": [x, y, z], the middle of the other fist.');
+      else {
+        const d = Math.hypot(...at);
+        if (d < SPAN[0] || d > SPAN[1])
+          err(`The second hand is ${d.toFixed(1)}u from the grip; these arms can hold ${SPAN[0]} to ${SPAN[1]}u apart. Move "second.at".`);
+      }
+      if (along !== undefined && !["x", "y", "z"].includes(along)) err('"second.along" is the way the bar runs: "x", "y" or "z".');
+    }
     for (const p of m.muzzles ?? []) if (!KIND.vec3[0](p)) err('"muzzles" must be a list of [x, y, z] points.');
   }
   if (errors.length) return { errors, warnings, report: null };
@@ -258,6 +295,7 @@ export function validateModule(m: Module): Result {
     );
   for (const { solid, gap } of floating(solids, [first], (s) => s.box))
     if (!solid.mirrored) warn(`"${solid.id}" floats, ${gap.toFixed(1)}u from the nearest solid that is held.`);
+  if (m.second) checkSecond(m, m.second, solids, warn);
   for (const p of m.muzzles ?? [])
     if (all.distanceToPoint(new THREE.Vector3(...p)) > 4)
       warn(`Muzzle [${p}] is ${all.distanceToPoint(new THREE.Vector3(...p)).toFixed(1)}u away from the module.`);
@@ -365,7 +403,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   if (mixOf[0] && mixOf[0][1] > 80)
     warn(`"${mixOf[0][0]}" covers ${mixOf[0][1]}% of the armour: it will read as one lump. Aim near 60 / 25 / 10 / 5.`);
 
-  const clashes = motion ? clashIn(solids) : [];
+  const clashes = motion ? clashIn(solids, assembly.holds) : [];
   for (const c of clashes.slice(0, 8))
     warn(
       `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a}" cuts ${c.depth.toFixed(1)}u into "${c.b}".${c.way ? ` Moving it ${c.way} on its bone, or trimming that side, clears it.` : ""}`,
@@ -387,6 +425,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       bodySize: bs.toArray().map(Math.round),
       sizeWithGear: size.toArray().map(Math.round),
       colorMix: Object.fromEntries(mixOf),
+      ...(bothOf(assembly.holds) && { hands: "both" }),
       ...(bp.modes && { modes }),
     },
   };
@@ -493,7 +532,9 @@ interface Clash {
   depth: number;
   way?: string;
 }
-function clashIn(solids: Measured[]): Clash[] {
+/** A gun is never swung and a blade is never aimed, so do not judge them on it. */
+const UNUSED: Record<string, string> = { gun: "slash", blade: "shoot" };
+function clashIn(solids: Measured[], holds?: Holds): Clash[] {
   const worst = new Map<string, Clash>(),
     groups: Record<string, Measured[]> = {};
   for (const s of solids) {
@@ -505,8 +546,7 @@ function clashIn(solids: Measured[]): Clash[] {
       w = worst.get(k);
     if (!w || depth > w.depth) worst.set(k, { clip, time, a, b, depth, way });
   };
-  // A gun is never swung and a blade is never aimed, so do not judge them on it.
-  const unused: Record<string, string> = { gun: "slash", blade: "shoot" };
+  const unused = UNUSED;
   // What already overlaps at rest is built that way (a strap in a gauntlet, a collar under a chin).
   const atRest = new Map<string, number>(),
     M0 = worldMatrices({ q: Object.fromEntries(BONES.map((b) => [b.name, new THREE.Quaternion()])) as Sample["q"], at: {} });
@@ -519,7 +559,7 @@ function clashIn(solids: Measured[]): Clash[] {
     if (!atRest.has(k)) atRest.set(k, overlap(place(a, M0[a.bone]), place(b, M0[b.bone])).depth);
     return atRest.get(k)!;
   };
-  for (const [clip, c] of Object.entries(clipsOf()))
+  for (const [clip, c] of Object.entries(clipsOf(null, holds)))
     for (let i = 0; i < 8; i++) {
       const time = (c.time * i) / (c.loop ? 8 : 7),
         m = worldMatrices(sample(c, time));

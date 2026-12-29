@@ -7,11 +7,13 @@ export default defineModule({
   fits: ["hand"],
   size: "M",
   hold: "gun",
+  second: { at: [0, -1.5, 16], along: "y" },
   muzzles: [[0, 8, 37]],
   palette: { pipe: "@second", trim: "@main", steel: { color: "#4d535d", finish: "metal" }, coal: { color: "#ff7a33", finish: "glow" } },
   parts: [
     { name: "grip", shape: "box", color: "steel", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] },
     { name: "bracket", shape: "box", color: "steel", size: [3, 4, 9], pos: [0, 3.4, 1] },
+    { name: "foregrip", shape: "box", color: "steel", size: [2.8, 8, 3.4], pos: [0, -0.5, 16] },
     { name: "pipe", shape: "cyl", color: "pipe", r: 5, h: 48, axis: "z", sides: 20, pos: [0, 8, 9] },
     { name: "seam", shape: "ring", color: "steel", r: 5, thick: 1.4, pos: [0, 8, -8], copies: { n: 4, step: [0, 0, 11] } },
     {

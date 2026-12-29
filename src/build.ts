@@ -130,7 +130,7 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     });
   }
   const holds: Holds = Object.fromEntries(
-    chunks.flatMap((c): [string, Held][] => (SLOTS[c.slot as SlotName]?.type === "hand" ? [[c.slot, heldOf(c.module!)]] : [])),
+    chunks.flatMap((c): [string, Held][] => (SLOTS[c.slot as SlotName]?.type === "hand" ? [[c.slot, heldOf(c.module!, free(c.slot, chunks))]] : [])),
   );
   if (mech.modes && Object.keys(holds).length) findDocks(mech, chunks, holds);
   return { name: loadout.name ?? mech.name, title: loadout.title ?? mech.title, concept: loadout.concept ?? mech.concept, mech, chunks, holds };
@@ -138,9 +138,14 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
 
 const reach = (parts: readonly Solid[]) =>
   new THREE.Box3().setFromPoints(solidsOf({ kind: "module", slot: "crest", from: "", palette: {}, parts, at: new THREE.Matrix4() }).flatMap(reachOf));
-function heldOf(module: Module): Held {
+/** Is the hand across from this one free to help? Not if it holds something, or a shield is strapped to its arm. */
+const free = (slot: string, chunks: Chunk[]) => {
+  const S = slot.endsWith("L") ? "R" : "L";
+  return !chunks.some((c) => c.slot === `hand.${S}` || c.slot === `arm.${S}`);
+};
+function heldOf(module: Module, second: boolean): Held {
   const ends = module.parts.filter((p) => p.tuck);
-  return { hold: module.hold ?? "gun", ...(ends.length && { tuck: reach(ends).min.z }) };
+  return { hold: module.hold ?? "gun", ...(second && module.second && { second: module.second }), ...(ends.length && { tuck: reach(ends).min.z }) };
 }
 /**
  * Where each held weapon rides while the mech is something else: along the keel, muzzle forward, its back against

@@ -7,6 +7,7 @@ export default defineModule({
   fits: ["hand"],
   size: "L",
   hold: "blade",
+  second: { at: [0, 0, 15] },
   palette: {
     stone: { color: "#dccaa4", finish: "matte" },
     roof: "#7b3350",

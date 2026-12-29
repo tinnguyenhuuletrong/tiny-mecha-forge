@@ -9,6 +9,7 @@ export default defineModule({
   fits: ["hand"],
   size: "L",
   hold: "blade",
+  second: { at: [0, 0, 19] },
   palette: {
     blade: "@main",
     band: "@second",

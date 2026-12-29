@@ -1,6 +1,7 @@
 // bun run export [name ...]   Mechs and loadouts: out/<name>/<name>.glb, one mesh per breakable piece, sockets, every clip.
 //                             Modules: out/modules/<name>.glb, plug at the origin.
 // bun run export --clips      out/clips.glb: only the skeleton and the shared clips.
+// bun run export --clips <weapon>   the same clips with both hands on that weapon: out/clips-<weapon>.glb.
 import { Group, type Object3D } from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { assemble, buildMech, buildModule } from "../src/build.ts";
@@ -41,7 +42,14 @@ if (import.meta.main) {
     const g = new Group();
     g.name = "clips";
     g.add(makeBones().root);
-    await write("out/clips.glb", await glb(g));
+    const n = args.find((a) => !a.startsWith("--")),
+      f = n ? await find(n) : null,
+      m = f?.kind === "module" ? f.module : null;
+    if (n && !m?.second) {
+      console.error(`"${n}" is not a two-handed weapon: it has no "second".`);
+      process.exit(1);
+    }
+    await write(`out/clips${n ? `-${n}` : ""}.glb`, await glb(g, null, m ? { "hand.R": { hold: m.hold!, second: m.second } } : undefined));
   } else {
     const lib = await library();
     for (const n of args.length ? args : [...names("mechs"), ...names("modules"), ...names("loadouts")]) {

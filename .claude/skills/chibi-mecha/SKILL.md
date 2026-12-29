@@ -74,7 +74,7 @@ Pictures: `turn` `clay` `silhouette` `head` `motion` `sockets` (where hardpoints
 
 ## Changing the animations
 
-Shared clips live in `src/clips.ts` as poses that say what the mech does (`armR: { fwd: 84, bend: 3 }`); feet are solved onto the floor. A new clip is one more entry in `CLIPS` and then exists for every mech. Run `bun run verify` afterwards. **Never change `src/skeleton.ts` for one mech**: every clip and exported model depends on it.
+Shared clips live in `src/clips.ts` as poses that say what the mech does (`armR: { fwd: 84, bend: 3 }`); feet are solved onto the floor. A weapon in both hands is moved with `carry`, and the arms follow. A new clip is one more entry in `CLIPS` and then exists for every mech. Run `bun run verify` afterwards. **Never change `src/skeleton.ts` for one mech**: every clip and exported model depends on it.
 
 ## Before saying it is done
 

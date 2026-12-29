@@ -1,8 +1,8 @@
 // Runs inside headless Chromium for tools/shot.mjs. Same picture every time: fixed poses, no clock.
 import * as THREE from "three";
 import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
-import { READY, solve } from "../src/clips.ts";
-import { type Sample, clipsOf, sample } from "../src/modes.ts";
+import { CLIPS, READY } from "../src/clips.ts";
+import { type Holds, type Sample, bothOf, clipsOf, posed, sample } from "../src/modes.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { BONES, U } from "../src/skeleton.ts";
 import { slotNames } from "../src/slots.ts";
@@ -77,7 +77,8 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
   r.toneMapping = look === "silhouette" ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
   let object: THREE.Object3D,
     mech: BuiltMech | null = null,
-    clips: ReturnType<typeof clipsOf> = {};
+    clips: ReturnType<typeof clipsOf> = {},
+    holds: Holds = {};
   if (module) object = buildModule(module);
   else if (!bp) throw new Error("nothing to draw");
   else {
@@ -86,6 +87,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     if (look === "silhouette") for (const p of Object.values(mech.pieces)) p.lines = [];
     else inkLines(mech);
     clips = clipsOf(bp, a.holds);
+    holds = a.holds;
     object = mech.object;
   }
   const meshes: THREE.Mesh[] = [];
@@ -105,14 +107,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
   const sockets: [string, number, number][] = [];
   shots.forEach((s, i) => {
     if (mech) {
-      apply(
-        mech,
-        s.pose === "rest"
-          ? null
-          : s.pose === "ready"
-            ? (({ q, hipsAt, drones }) => ({ q, at: { hips: hipsAt, ...drones } }))(solve(READY))
-            : sample(clips[s.pose.clip]!, s.pose.time),
-      );
+      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? posed(READY, bothOf(holds)) : sample(clips[s.pose.clip]!, s.pose.time));
       for (const k of Object.keys(mech.pieces) as (keyof BuiltMech["pieces"])[])
         if (k !== "frame") (s.broken?.includes(k) ? mech.detach : mech.attach)(k);
     }
@@ -177,6 +172,6 @@ window.clipsFor = ({ mech, loadout, library }) =>
   Object.fromEntries(
     Object.entries(clipsOf(mech, assemble(mech!, loadout, library).holds)).map(([k, c]) => [
       k,
-      { time: c.time, hit: c.hit, loop: c.loop, stowed: c.stowed, mode: !!c.sample },
+      { time: c.time, hit: c.hit, loop: c.loop, stowed: c.stowed, mode: !(k in CLIPS) },
     ]),
   );
