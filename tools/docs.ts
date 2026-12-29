@@ -80,12 +80,14 @@ const args = process.argv.slice(2),
   missing = everything.filter((n) => !existsSync(`${ROOT}${PICTURES}/${n}.jpg`));
 if (args.includes("--check")) {
   const old = existsSync(PAGE) ? await Bun.file(PAGE).text() : "";
-  if (old !== page || missing.length) {
+  const plain = (t: string) => t.replace(/-{3,}/g, "---").replace(/\s+/g, " "); // `bun fmt` lines the tables up
+  if (plain(old) !== plain(page) || missing.length) {
     console.error(`docs/reference/gallery.md is out of date${missing.length ? ` (no picture of ${missing.join(", ")})` : ""}. Run: bun run docs`);
     process.exit(1);
   }
 } else {
   await Bun.write(PAGE, page);
+  Bun.spawnSync(["bun", "fmt", PAGE]);
   console.log("docs/reference/gallery.md");
   await mkdir(ROOT + PICTURES, { recursive: true });
   const todo = [...new Set([...missing, ...args.filter((n) => everything.includes(n))])];
