@@ -346,7 +346,8 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
         a.push(v.x, v.y, v.z, v.w);
         // Shared clips slide only the hips. On a mech with a form they also state every joint a form moves, and what hides, so blending back is clean.
         const at = s.at[b.name] ?? (modes ? new Vector3(...b.local) : null);
-        if (modes && /^(grip|shield|ship-|tank-)/.test(b.name)) (size[b.name] ??= []).push(...(s.size?.[b.name] ?? sizeOf(b.name)).toArray());
+        if (modes && (/^(grip|shield)/.test(b.name) || isFormBone(b.name)))
+          (size[b.name] ??= []).push(...(s.size?.[b.name] ?? sizeOf(b.name)).toArray());
         if (at) (pos[b.name] ??= []).push(...at.clone().multiplyScalar(U).toArray());
       }
     }

@@ -77,7 +77,7 @@ export type Shape<C extends string = string> =
   | { shape: "free"; mesh: readonly MeshPiece<C>[] };
 
 /** A solid of a module: the slot decides the bone. */
-export type Solid<C extends string = string> = Common<C> & Shape<C> & {};
+export type Solid<C extends string = string> = Common<C> & Shape<C>;
 /** Bones armour may sit on. The others belong to what the hand holds, and to the parts of a form. */
 export type ArmourBone = Exclude<Bone, `grip.${Side}` | FormSlot>;
 /** A solid of a mech, pinned to a bone. */

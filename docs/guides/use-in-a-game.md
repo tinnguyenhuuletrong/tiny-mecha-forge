@@ -107,6 +107,8 @@ Shapes on the same bone become one closed skin (with `--parts`: on the same bone
 
 The frame under it is already there.
 
+The parts of a ship or a tank sit on the armour too: `ship-...` on the chest, `tank-gun` and `tank-top-gun` on the head, `tank-wheel` and `tank-plate` on the waist. When that armour is gone, hide them as well, and do not let him change into a tank without a gun or wheels.
+
 ## Swap a weapon
 
 ```bash

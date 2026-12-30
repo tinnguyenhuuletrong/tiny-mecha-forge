@@ -1100,8 +1100,10 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       types = [...new Set(off.map((slot) => SLOTS[slot].type))];
     for (const type of types) {
       const fit = Object.values(library.modules).filter((m) => m.fits.includes(type)).map((m) => m.name); // prettier-ignore
+      const empty = off.filter((slot) => SLOTS[slot].type === type),
+        where = empty.length > 1 ? type : empty[0]; // one wheel may be missing
       warn(
-        `Mode "${form}" is off: slot "${type}" is empty (${SLOT_TYPES[type].what}). ${fit.length ? `Fill it with ${fit.slice(0, 6).join(", ")}, or draw one: ` : "Draw one: "}bun run new module <name> ${type} M.`,
+        `Mode "${form}" is off: slot "${where}" is empty (${SLOT_TYPES[type].what}). ${fit.length ? `Fill it with ${fit.slice(0, 6).join(", ")}, or draw one: ` : "Draw one: "}bun run new module <name> ${type} M.`,
       );
     }
     modes[form] = checkMode(form, mode, [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))], warn);
@@ -1686,7 +1688,7 @@ function overlap(A: Posed, B: Posed): { depth: number; axis: V | null } {
   return { depth, axis };
 }
 // --- transforming ---------------------------------------------------------------------------------
-/** What he carries goes away in a fold, and a part of a form is no part of the body. */
+/** What he carries goes away in a fold. */
 const hides = (s: Placed) => /^(grip|shield)/.test(s.bone) && !!s.gear;
 /** Does the folded mech read as the other thing? */
 function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
@@ -1758,12 +1760,12 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
 
   const told = new Set<Chunk>();
   for (const p of put)
-    if (p.s.chunk.module?.muzzles && p.s.chunk.at && !told.has(p.s.chunk)) {
+    if (isFormBone(p.s.bone) && p.s.chunk.module?.muzzles && p.s.chunk.at && !told.has(p.s.chunk)) {
       told.add(p.s.chunk);
       const d = new THREE.Vector3(0, 0, 1).transformDirection(m[p.s.bone].clone().multiply(p.s.chunk.at));
       if (d.z < 0.7)
         say(
-          `"${p.s.gear}" on ${p.s.slot} points ${Math.abs(d.y) > 0.7 ? (d.y > 0 ? "up" : "down") : d.z < -0.7 ? "backward" : "sideways"}; guns should face forward. Turn that bone in the mode.`,
+          `"${p.s.gear}" on ${p.s.slot} points ${Math.abs(d.y) > 0.7 ? (d.y > 0 ? "up" : "down") : d.z < -0.7 ? "backward" : "sideways"}; guns should face forward. Turn it: mounts: { "${p.s.slot}": { rot: [...] } }, degrees.`,
         );
     }
 
@@ -1794,6 +1796,12 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
     ),
     skin = body.map(({ s }) => solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry.applyMatrix4(m[s.bone]))]));
   for (const [slot, parts] of added) {
+    if (slot.startsWith("tank-wheel") && Math.abs(parts[0]!.s.chunk.at!.elements[12]!) < 1) {
+      say(
+        `"${parts[0]!.s.gear}" on ${slot} found no hull at its side, so it stands under the middle. Lower the body (hips pos y), or hang armour beside the hips.`,
+      );
+      continue;
+    }
     const gap = Math.min(...parts.flatMap((p) => body.map((b) => apart(p, b)))),
       name = `"${parts[0]!.s.gear}" on ${slot}`;
     if (gap > LIMITS.loose) say(`${name} hangs in the air, ${gap.toFixed(1)}u from the body. Give it a longer foot, or put armour under it.`);
@@ -1805,7 +1813,7 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
       open = parts.reduce((sum, p) => sum + shown(p.s, hull), 0) / parts.length;
     if (open < LIMITS.sunk)
       say(
-        `${name} is ${Math.round((1 - open) * 100)}% inside the body, so it hardly shows. Make it bigger, or move it out: mounts: { "${slot}": { pos: [...] } }.`,
+        `${name} is ${Math.round((1 - open) * 100)}% inside the body, so it hardly shows. Make it bigger or taller, or slide it along the hull to a place with less armour: mounts: { "${slot}": { pos: [...] } }.`,
       );
   }
   checkChange(form, mode, solids, say);

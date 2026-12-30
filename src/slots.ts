@@ -444,7 +444,7 @@ export const SLOT_TYPES: Record<SlotType, SlotDef> = {
         [16, 30, 40],
       ],
     },
-    what: "tracks or wheels. They carry it: y = 0 is the ground, +x is outward",
+    what: "tracks or wheels, on both sides",
   },
   "tank-top-gun": {
     form: "tank",

@@ -13,7 +13,7 @@ Two things do hide, and both at a moment when the eye is elsewhere: what the han
    sword, shield    he crouches,      the body folds,      gun, wheels,      the gun of the
    in his hands     they shrink away  part after part      wings grow out    form shoots
 
-   0                0.14                                   0.66 .. 1
+   0                0.14                                   0.7 .. 1      of the whole move
 ```
 
 So you never design how a sword fits a ship. Any robot with any weapon can fold.
@@ -34,23 +34,24 @@ slots: {
 
 <!-- slots: written by `bun run docs` from src/slots.ts. Do not edit. -->
 
-| Slot                | What goes there                                                     |          | In the repository                                                                                                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ship-gun`          | gun 1, under the nose                                               | **must** | `bassoon`, `conch-cannon`, `drainpipe`, `firebranch`, `gatling`, `kettle-bazooka`, `lead-runner`, `moon-pestle`, `mooring-gun`, `organ-pipe`, `papercut`, `pitcher-cannon`, `rostrum`, `snout-rifle`, `thermal`, `undertow` |
-| `ship-side-gun.L/R` | guns 2 and 3, under each side                                       | extra    | `sidecar`                                                                                                                                                                                                                   |
-| `ship-wing.L/R`     | wings, sails, fins                                                  | extra    | `fan-wing`                                                                                                                                                                                                                  |
-| `ship-engine`       | a booster above the legs, at the back of the deck                   | extra    | `samovar`                                                                                                                                                                                                                   |
-| `tank-gun`          | the cannon, on the deck in front of the turret                      | **must** | `bassoon`, `conch-cannon`, `drainpipe`, `firebranch`, `gatling`, `kettle-bazooka`, `mooring-gun`, `organ-pipe`, `pitcher-cannon`, `snout-rifle`, `thermal`                                                                  |
-| `tank-wheel.L/R`    | tracks or wheels. They carry it: y = 0 is the ground, +x is outward | **must** | `doughnuts`, `zip-track`                                                                                                                                                                                                    |
-| `tank-top-gun`      | a small gun, a lamp or a hatch on the turret                        | extra    | `pepper-mill`                                                                                                                                                                                                               |
-| `tank-plate`        | a front plate, a plow, a bumper                                     | extra    | `snow-shovel`                                                                                                                                                                                                               |
+| Slot                | What goes there                                   |          | Feels for the hull at | In the repository                                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------- | -------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ship-gun`          | gun 1, under the nose                             | **must** | 0, 0, 26              | `bassoon`, `conch-cannon`, `drainpipe`, `firebranch`, `gatling`, `kettle-bazooka`, `lead-runner`, `moon-pestle`, `mooring-gun`, `organ-pipe`, `papercut`, `pitcher-cannon`, `rostrum`, `snout-rifle`, `thermal`, `undertow` |
+| `ship-side-gun.L/R` | guns 2 and 3, under each side                     | extra    | 24, 0, -4             | `sidecar`                                                                                                                                                                                                                   |
+| `ship-wing.L/R`     | wings, sails, fins                                | extra    | 0, 2, -12             | `fan-wing`                                                                                                                                                                                                                  |
+| `ship-engine`       | a booster above the legs, at the back of the deck | extra    | 0, 16, 0              | `samovar`                                                                                                                                                                                                                   |
+| `tank-gun`          | the cannon, on the deck in front of the turret    | **must** | 0, 0, 22              | `bassoon`, `conch-cannon`, `drainpipe`, `firebranch`, `gatling`, `kettle-bazooka`, `mooring-gun`, `organ-pipe`, `pitcher-cannon`, `snout-rifle`, `thermal`                                                                  |
+| `tank-wheel.L/R`    | tracks or wheels, on both sides                   | **must** | 0, 0, -5              | `doughnuts`, `zip-track`                                                                                                                                                                                                    |
+| `tank-top-gun`      | a small gun, a lamp or a hatch on the turret      | extra    | 0, 0, 0               | `pepper-mill`                                                                                                                                                                                                               |
+| `tank-plate`        | a front plate, a plow, a bumper                   | extra    | 0, 4, 0               | `snow-shovel`                                                                                                                                                                                                               |
 
 <!-- /slots -->
 
 - Empty "must" slot: he stays a robot, all else works, and `inspect` says which slot to fill and with what.
 - Draw your own: `bun run new module <name> tank-gun M` writes a block with the room and the directions.
 - Many hand weapons also fit `ship-gun` or `tank-gun`: add the slot to their `fits`. The handle sinks into the hull.
-- The part finds the hull by itself, as the hull lies in the finished form. `mounts: { "ship-gun": { pos: [0, 0, -10] } }` moves the place where it feels: here 10u back. How far out it sits always comes from the armour.
+- The part finds the hull by itself, as the hull lies in the finished form. `mounts: { "ship-gun": { pos: [0, 0, -10] } }` moves the place where it feels: x to his left, y up, z ahead, from the chest (ship), the head (tank guns) or the hips (wheels, plate). It replaces the usual place in the table. How far out it sits always comes from the armour.
+- A part of a form breaks off with the armour that carries it (head, chest or waist), also while it is hidden.
 - The right side is mirrored. The directions of each slot are in the [blueprint](blueprint.md#slots-where-modules-plug-in).
 
 ## Write the pose

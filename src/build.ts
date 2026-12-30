@@ -297,6 +297,22 @@ function welded(s: Placed, all: Placed[]): Placed {
   return done;
 }
 
+/** The armour as it lies in a finished form. Each part of the form feels for it, so it is worked out once. */
+interface Lying {
+  world: ReturnType<typeof worldMatrices>;
+  hull: THREE.BufferGeometry[];
+}
+const LYING = new WeakMap<Placed[], Partial<Record<FormName, Lying>>>();
+function lying(form: FormName, mode: Mode, solids: Placed[]): Lying {
+  if (!LYING.has(solids)) LYING.set(solids, {});
+  return (LYING.get(solids)![form] ??= (() => {
+    const world = worldMatrices(modeAt(form, mode, 1)),
+      hull = solids
+        .filter((s) => !/^(hand|shield|drone)/.test(s.bone))
+        .flatMap((s) => solidGeometry(s).map(({ geometry }) => geometry.applyMatrix4(world[s.bone])));
+    return { world, hull };
+  })());
+}
 /**
  * Where a module's space sits on its bone. A hand holds, an arm carries at a fixed strap; the rest come to rest on the armour.
  * The part of a form comes to rest on the armour as it lies in that form.
@@ -327,15 +343,14 @@ export function seat(
     way = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).transformDirection(on);
   if (!own?.pos || t.form) {
     const [out, ax, az] = t.ground ? [way(1, 0, 0), way(0, 1, 0), way(0, 0, 1)] : [way(0, 1, 0), way(1, 0, 0), way(0, 0, 1)],
-      world = t.form && mode ? worldMatrices(modeAt(t.form, mode, 1)) : null,
-      home = world?.[bone].clone().invert(),
       tris: number[][] = [];
     if (t.form) line.addScaledVector(out, -line.dot(out)); // only the armour says how far out
     if (t.ground) line.y = t.ground;
-    for (const s of solids)
-      if (home && world ? !/^(hand|shield|drone)/.test(s.bone) : s.bone === bone)
-        for (const { geometry } of solidGeometry(s))
-          tris.push(floats(home && world ? geometry.applyMatrix4(home.clone().multiply(world[s.bone])) : geometry));
+    if (t.form && mode) {
+      const { hull, world } = lying(t.form, mode, solids),
+        home = world[bone].clone().invert();
+      for (const g of hull) tris.push(floats(g.clone().applyMatrix4(home)));
+    } else for (const s of solids) if (s.bone === bone) for (const { geometry } of solidGeometry(s)) tris.push(floats(geometry));
     // Feel for the surface at the socket and round it; the lowest touch wins, so the plug is never in the air.
     const a = new THREE.Vector3(),
       b = new THREE.Vector3(),
@@ -359,17 +374,21 @@ export function seat(
           }
       return best;
     };
-    const hits = (
-      [
-        [0, 0],
-        [2.2, 0],
-        [-2.2, 0],
-        [0, 2.2],
-        [0, -2.2],
-      ] as const
-    )
-      .map(([x, z]) => touch(x, z))
-      .filter((v) => v !== null && (t.form || v > -12)) as number[];
+    const feel = () =>
+      (
+        [
+          [0, 0],
+          [2.2, 0],
+          [-2.2, 0],
+          [0, 2.2],
+          [0, -2.2],
+        ] as const
+      )
+        .map(([x, z]) => touch(x, z))
+        .filter((v) => v !== null && (t.form || v > -12)) as number[];
+    let hits = feel();
+    // The hull may hang high between the wheels: feel further up, as high as the wheel goes.
+    if (t.ground) for (const top = t.box[module?.size ?? "M"][1][1]; !hits.length && line.y + 2 < top; hits = feel()) line.y += 2;
     if (hits.length) line.addScaledVector(out, Math.min(...hits) - 0.8);
     if (t.ground) line.y = 0;
   }

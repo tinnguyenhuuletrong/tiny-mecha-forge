@@ -1,7 +1,7 @@
 // The folds, robot to ship and back. The slowest tests, so they have a file of their own: `bun test --parallel` runs it next to the others.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { Vector3 } from "three";
-import { assemble } from "../src/build.ts";
+import { assemble, expand } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
 import { START, clipsOf, modeAt, sample } from "../src/modes.ts";
 import { BONES, isFormBone } from "../src/skeleton.ts";
@@ -89,6 +89,16 @@ test("a tank stands on its wheels, and its parts sit on the body and show", () =
   expect(says({})).toBe("");
   expect(says({ modes: { tank: { bones: { hips: { pos: [0, -30, 2] } } } } })).toMatch(/drags on the ground .* hips: \{ pos: \[0, -1\d, 2\] \}/);
   expect(says({ mounts: { ...m.mounts, "tank-top-gun": { pos: [60, 4, 0] } } })).toContain('"pepper-mill" on tank-top-gun hangs in the air');
+  // A hull that hangs high still has its wheels at its sides, and with none in reach the checker says so.
+  const wheel = (y: number) => {
+    const a = assemble({ ...m, modes: { tank: { bones: { hips: { pos: [0, y, 2] } } } } }, {}, lib);
+    expand(a);
+    return a.chunks.find((c) => c.slot === "tank-wheel.L")!.at!.elements[12]!;
+  };
+  expect(wheel(-9)).toBeGreaterThan(10);
+  expect(says({ modes: { tank: { bones: { hips: { pos: [0, 40, 2] } } } } })).toContain("found no hull at its side");
+  expect(says({ slots: { ...m.slots, "tank-wheel.R": "none" } })).toContain('slot "tank-wheel.R" is empty');
+  expect(says({ slots: { ...m.slots, shoulder: "long-cannon" } })).not.toContain("points up");
   const lantern = mech("lantern");
   expect(validate({ ...lantern, mounts: { crest: false, back: false } }, { motion: false, library: lib }).warnings.join()).toMatch(
     /on ship-gun is \d+% inside the body/,

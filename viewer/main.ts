@@ -481,7 +481,10 @@ function dock() {
   $("name").textContent = titleOf(state.pick);
   $("concept").textContent = LIB.loadouts[state.pick]?.concept ?? bp.concept;
   const form = state.tab === "gear" && state.at && !isRegion(state.at) && SLOT_TYPES[SLOTS[state.at as SlotName].type].form;
-  if (form && s.clips[form] && !state.clip.includes(form)) act(`to-${form}`); // its parts are hidden on the robot
+  // Show him as what the open place belongs to: the parts of a form are hidden on the robot, and what he carries in a form.
+  const now = Object.keys(FORMS).find((f) => state.clip.includes(f) && !state.clip.startsWith("from-"));
+  if (form && s.clips[form] && now !== form) act(`to-${form}`);
+  else if (now && state.tab === "gear" && /^(hand|arm)\./.test(state.at ?? "")) act(`from-${now}`);
   if (state.tab === "gear") gear(bp);
   if (state.tab === "moves") moves(s);
   if (state.tab === "look")

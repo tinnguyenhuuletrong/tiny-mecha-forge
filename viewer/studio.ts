@@ -5,7 +5,7 @@ import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.t
 import { CLIPS, READY } from "../src/clips.ts";
 import { type Holds, type Sample, clipsOf, posed, sample, sizeOf } from "../src/modes.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
-import { BONES, U } from "../src/skeleton.ts";
+import { BONES, U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Library, Loadout, Mech, Module } from "../src/types.ts";
 
@@ -162,7 +162,9 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     else box.setFromObject(object);
     const at =
       s.focus && mech
-        ? mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0))
+        ? isFormBone(s.focus)
+          ? mech.object.getObjectByName(`socket_${runtimeName(s.focus)}`)!.getWorldPosition(new THREE.Vector3()) // where the part sits on the hull
+          : mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0))
         : box.getCenter(new THREE.Vector3());
     const yaw = (VIEWS[s.view][0] * Math.PI) / 180,
       up = (VIEWS[s.view][1] * Math.PI) / 180,
