@@ -4,10 +4,10 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
-import { type Clip, type Holds, clipsOf, makeClips } from "../src/modes.ts";
+import { type Clip, FORMS, type Holds, clipsOf, makeClips } from "../src/modes.ts";
 import { type Style, gameFiles, summary } from "../src/game.ts";
 import { zip } from "../src/pack.ts";
-import { REGIONS, SIZES, SLOTS, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
+import { REGIONS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
 import { validate } from "../src/validate.ts";
@@ -158,10 +158,10 @@ function show(aim = true) {
   dock();
 }
 function frame() {
-  const ship = !CLIPS[state.clip],
+  const form = Object.keys(FORMS).find((f) => state.clip.includes(f)),
     t = Math.tan((cam.fov * Math.PI) / 360),
-    d = Math.max(1.5 / t, (ship ? 1.7 : 1.2) / t / cam.aspect),
-    y = cam.aspect < 1 ? 1.42 : 1.25; // on a phone the words stand over its head
+    d = Math.max(1.5 / t, (form ? 1.7 : 1.2) / t / cam.aspect),
+    y = form === "tank" ? 0.8 : cam.aspect < 1 ? 1.42 : 1.25; // on a phone the words stand over its head
   stage.shade(2.6);
   orbit.target.set(0, y, 0);
   cam.position.set(-d * 0.3, y + d * 0.16, d * 0.94);
@@ -427,10 +427,11 @@ function wearing(k: string): string {
 }
 function fitting(slot: SlotName): string[] {
   const bp = definition(state.pick),
+    { form } = SLOT_TYPES[SLOTS[slot].type],
     region = regionUnder(slot),
     lender = region && kitOf(state.pick).regions[region],
     mount = mountOf((lender && LIB.mechs[lender]) || bp, slot);
-  if (mount === false || (region && lender === "none")) return [];
+  if (mount === false || (region && lender === "none") || (form && !bp.modes?.[form])) return [];
   return Object.values(LIB.modules)
     .filter((m) => m.fits.includes(SLOTS[slot].type) && (!mount?.max || SIZES.indexOf(m.size) <= SIZES.indexOf(mount.max)))
     .map((m) => m.name);
@@ -479,6 +480,8 @@ function dock() {
   }
   $("name").textContent = titleOf(state.pick);
   $("concept").textContent = LIB.loadouts[state.pick]?.concept ?? bp.concept;
+  const form = state.tab === "gear" && state.at && !isRegion(state.at) && SLOT_TYPES[SLOTS[state.at as SlotName].type].form;
+  if (form && s.clips[form] && !state.clip.includes(form)) act(`to-${form}`); // its parts are hidden on the robot
   if (state.tab === "gear") gear(bp);
   if (state.tab === "moves") moves(s);
   if (state.tab === "look")
@@ -684,7 +687,8 @@ const everyone = [...mechNames, ...Object.keys(LIB.loadouts)],
   KINDS: Record<string, (n: string) => boolean> = {
     All: () => true,
     Robots: (n) => n in LIB.mechs,
-    "Become a ship": (n) => !!LIB.mechs[baseName(n)]!.modes && n in LIB.mechs,
+    "Become a ship": (n) => !!LIB.mechs[n]?.modes?.ship,
+    "Become a tank": (n) => !!LIB.mechs[n]?.modes?.tank,
     Refits: (n) => n in LIB.loadouts,
   };
 const tile = (n: string) => {
@@ -692,7 +696,7 @@ const tile = (n: string) => {
     img = el("img", { alt: "", width: 400, height: 400 }),
     b = el("button", { className: "tile", onclick: () => go(n) }, img, el("strong", { textContent: titleOf(n) }));
   if (l) b.append(el("small", { textContent: `${LIB.mechs[l.base]!.title}, refitted` }));
-  else if (KINDS["Become a ship"]!(n)) b.append(el("small", { textContent: `becomes a ${Object.keys(LIB.mechs[n]!.modes!)[0]}` }));
+  else if (LIB.mechs[n]!.modes) b.append(el("small", { textContent: `becomes a ${Object.keys(LIB.mechs[n]!.modes!).join(" or a ")}` }));
   b.dataset.m = n;
   b.style.background = wall(n);
   if (LIB.pictures[n]) img.src = LIB.pictures[n]!;
@@ -903,7 +907,7 @@ function tick() {
   // A one-shot rests a moment and plays again so it can be studied; a transform carries on into what it leads to.
   if (state.play && s.action?.paused && !s.clips[state.clip]?.loop) {
     restAt += dt;
-    const mode = state.clip.match(/^(?:to-)?([a-z]+?)(?:-roll)?$/)?.[1];
+    const mode = Object.keys(FORMS).find((f) => state.clip.includes(f));
     if (state.clip.startsWith("from-")) act("idle");
     else if (!CLIPS[state.clip] && mode) act(mode);
     else if (restAt > 0.7) act(state.clip);
