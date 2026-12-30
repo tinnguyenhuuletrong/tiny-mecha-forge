@@ -1173,7 +1173,7 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
     }
     if (!f.hovers)
       for (const s of solids)
-        if (s.gear && UNUSED[s.hold ?? ""] !== f.clip) {
+        if (!s.frame && !/Leg|foot|skirt|hips/.test(s.bone) && UNUSED[s.hold ?? ""] !== f.clip) {
           const y = get(f, s).box.min.y;
           if (y < -4) note({ clip: f.clip, time: f.time, a: s, b: null, depth: -y });
         }

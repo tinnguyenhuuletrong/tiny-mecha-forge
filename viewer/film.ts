@@ -6,7 +6,8 @@ import { BONES, U } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout } from "../src/types.ts";
 import { wallOf } from "./colors.ts";
-import { CARDS, TITLE, drawCards } from "./journey.ts";
+import { type Story, TITLE, cardTime, drawCards } from "./cards.ts";
+import { TET, TOCSIN } from "./stories.ts";
 
 export const FPS = 30;
 type Slot = Parameters<BuiltMech["detach"]>[0];
@@ -32,7 +33,7 @@ interface Film {
   yaw?: number;
   swing?: number;
   /** Words and pictures on top. The robot moves to the right, and the last beat is the table of costs. */
-  cards?: true;
+  cards?: Story;
 }
 const CHANGE = 0.6;
 const both = (who: string, mode: string): Beat[] => [
@@ -71,13 +72,27 @@ export const FILMS: Record<string, Film> = {
       { who: "pepper-stoker", clip: "shoot", time: 1.3 },
     ],
   },
+  tet: {
+    tall: 3.5,
+    yaw: -0.3,
+    cards: TET,
+    beats: [
+      { who: "giao-thua", clip: "idle", time: TITLE },
+      { who: "giao-thua", clip: "idle", time: cardTime(TET), covered: true },
+      { who: "giao-thua", clip: "walk", time: 2 },
+      { who: "giao-thua", clip: "jump", time: 0 },
+      { who: "giao-thua", clip: "guard", time: 0 },
+      { who: "giao-thua", clip: "victory", time: 0 },
+      { who: "giao-thua", clip: "idle", time: 6 },
+    ],
+  },
   journey: {
     tall: 2.7,
     yaw: -0.35,
-    cards: true,
+    cards: TOCSIN,
     beats: [
       { who: "tocsin", clip: "idle", time: TITLE },
-      { who: "tocsin", clip: "idle", time: CARDS, covered: true },
+      { who: "tocsin", clip: "idle", time: cardTime(TOCSIN), covered: true },
       { who: "tocsin", clip: "run", time: 1.6 },
       { who: "tocsin", clip: "shoot", time: 0 },
       { who: "tocsin", clip: "slash", time: 0 },
@@ -137,8 +152,11 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
   // Fonts and pictures for the cards, each as a data address under its file name.
   pictures = {};
   for (const [file, url] of Object.entries(files)) {
-    const font = { "archivo-latin-wdth-normal.woff2": "Archivo", "geist-mono-latin-wght-normal.woff2": "Geist Mono" }[file];
-    if (font) document.fonts.add(await new FontFace(font, `url(${url})`, { weight: "100 900", stretch: "62% 125%" }).load());
+    const font = file.endsWith(".woff2") && (file.startsWith("archivo") ? "Archivo" : "Geist Mono"),
+      unicodeRange = file.includes("vietnamese")
+        ? "U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-309,U+323,U+1EA0-1EF9"
+        : "U+0-FF";
+    if (font) document.fonts.add(await new FontFace(font, `url(${url})`, { weight: "100 900", stretch: "62% 125%", unicodeRange }).load());
     else pictures[file.replace(".jpg", "")] = await createImageBitmap(await (await fetch(url)).blob());
   }
   actors = {};
@@ -229,6 +247,7 @@ window.drawFrame = (i) => {
 function withCards(t: number) {
   drawCards(
     pen,
+    film.cards!,
     t,
     film.beats.slice(0, -1).reduce((n, b) => n + b.time, 0),
     pictures,
