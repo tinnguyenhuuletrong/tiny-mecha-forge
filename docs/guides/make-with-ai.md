@@ -30,9 +30,7 @@ Now get a coffee. In 15 to 25 minutes you have a picture. No agent yet? See [whi
 
 **It looked, and changed its mind.** Its first lion was angry. Nobody wants that at Tết, and no checker can say so:
 
-|                              Before                               |                             After                             |
-| :---------------------------------------------------------------: | :-----------------------------------------------------------: |
-| ![Angry eyebrows and closed teeth](../assets/tet/face-before.jpg) | ![Round eyes and an open smile](../assets/tet/face-after.jpg) |
+![Before: angry eyebrows and closed teeth. After: round eyes and an open smile](../assets/tet/face.jpg)
 
 **The tools found what a picture hides.** When he strikes, the firecrackers cut through the flowers. The checker said when and how deep, and the agent moved the branches.
 
@@ -40,9 +38,7 @@ Now get a coffee. In 15 to 25 minutes you have a picture. No agent yet? See [whi
 
 > Wow, I love him! One thing: a real cây nêu is a tall pole, and his looks like a short spear. It also covers his smile when he walks. Can you make it much taller, with a red lantern hanging near the top?
 
-|                              Before                               |                                             After                                             |
-| :---------------------------------------------------------------: | :-------------------------------------------------------------------------------------------: |
-| ![The short spear covers his face](../assets/tet/walk-before.jpg) | ![A tall bamboo pole with a red lantern, and you see his smile](../assets/tet/walk-after.jpg) |
+![Before: the short spear covers his face. After: a tall bamboo pole with a red lantern, and you see his smile](../assets/tet/walk.jpg)
 
 | What it took          |            |
 | --------------------- | ---------: |
