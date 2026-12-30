@@ -141,6 +141,8 @@ interface Whole {
   bone: number[];
   paint: number[];
 }
+/** Two corners closer than a hair are one. Kept apart, the thin face between them falls away and leaves a hole. */
+const snapped = (x: number) => Math.round(x * 1000) / 1000;
 /** All of it in one list, corners shared where place, bone and colour agree. */
 function joined(bits: Bit[], onBones: boolean): Whole {
   const ids = new Map<string, number>(),
@@ -153,7 +155,7 @@ function joined(bits: Bit[], onBones: boolean): Whole {
     for (let i = 0; i < b.tri.length; i += 3) {
       const color = b.paint[i / 3]!,
         t = [0, 1, 2].map((k) => {
-          const p = [0, 1, 2].map((j) => b.at[b.tri[i + k]! * 3 + j]! + o[j]!),
+          const p = [0, 1, 2].map((j) => snapped(b.at[b.tri[i + k]! * 3 + j]! + o[j]!)),
             key = `${p.map(Math.fround).join()},${b.bone},${color}`;
           if (!ids.has(key)) {
             ids.set(key, bone.length);

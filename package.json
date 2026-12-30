@@ -17,7 +17,7 @@
     "film": "bun tools/film.ts",
     "log": "bun tools/log.ts",
     "site": "cd website && bun install && bun run start",
-    "verify": "bun check && bun fmt --check && bun test --parallel && bun run inspect && bun run docs --check && echo \"Nothing is broken.\""
+    "verify": "bun check && bun fmt --check && bun test --parallel && bun run inspect && bun run docs --check && echo \"Nothing is broken. Is it good? Read the look lines of inspect, and look at the sheet.\""
   },
   "dependencies": {
     "manifold-3d": "3.3.2",

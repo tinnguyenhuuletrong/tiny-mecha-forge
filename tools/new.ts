@@ -17,12 +17,15 @@ const file = `${ROOT}${dir}/${name}.ts`;
 if (existsSync(file)) fail(`${file} is already there.`);
 
 let text = "";
+const DOWN = "+y points out of the socket, which is DOWN under the ship, +z is the muzzle, to the front, the origin is the plug.";
 /** The slots whose space is not the usual one. */
 const WAYS: Partial<Record<SlotType, string>> = {
   hand: "+z is the muzzle or blade tip, +y up, the origin is the grip.",
   arm: "+z is the face, +y up, the origin is the strap on the forearm.",
   drone: "+z is forward, +y up, the origin is its middle.",
   back: "+y points out of the socket, +z is up, the origin is the plug.",
+  "ship-gun": DOWN,
+  "ship-side-gun": DOWN,
   "ship-engine": "+y points out of the socket, to the back, +z is up, the origin is the plug.",
   "tank-plate": "+y points out of the socket, to the front, +z is up, +x is his right, the origin is the plug.",
   "tank-wheel": "+x points away from the tank, +z is forward, y = 0 is the ground. The inner side is at x = 0.",
@@ -52,7 +55,9 @@ if (kind === "mech") {
   const gun = hold === "gun" || type.endsWith("-gun");
   const plug =
     type === "hand"
-      ? '{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }'
+      ? hold === "gun"
+        ? '{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }'
+        : '{ name: "grip", shape: "cyl", color: "dark", axis: "z", r: 1.5, h: 12, pos: [0, 0, 0] }'
       : type === "drone"
         ? '{ name: "core", shape: "ball", color: "dark", size: [6, 6, 6] }'
         : type === "arm"

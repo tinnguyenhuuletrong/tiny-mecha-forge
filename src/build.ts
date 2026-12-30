@@ -76,6 +76,8 @@ export interface Placed {
   frame: boolean;
   gear?: string;
   hold?: Hold;
+  /** A welded part, made again as if it was drawn this much further along. */
+  remade?: (by: THREE.Vector3) => Placed;
 }
 export interface Piece {
   mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material[]>;
@@ -305,8 +307,16 @@ export function solidsOf(chunk: Chunk): Placed[] {
     }
   });
   const drawn = out.map((s) => (s.part.weld ? welded(s, out) : s));
-  return base.equals(new THREE.Matrix4()) ? drawn : drawn.map((s) => ({ ...s, matrix: base.clone().multiply(s.matrix) }));
+  if (base.equals(new THREE.Matrix4())) return drawn;
+  const turnBack = new THREE.Matrix4().extractRotation(base).invert(),
+    seated = (s: Placed): Placed => ({
+      ...s,
+      matrix: base.clone().multiply(s.matrix),
+      ...(s.remade && { remade: (by) => seated(s.remade!(by.clone().applyMatrix4(turnBack))) }),
+    });
+  return drawn.map(seated);
 }
+const ORIGIN = new THREE.Vector3();
 const seams = new WeakMap<Solid, Map<string, Placed>>();
 /** A part with "weld", its near side pulled onto the part it names. It becomes a free shape with that edge in it. */
 function welded(s: Placed, all: Placed[]): Placed {
@@ -314,17 +324,19 @@ function welded(s: Placed, all: Placed[]): Placed {
     key = `${s.id}@${s.bone}`;
   seams.set(s.part, known);
   const have = known.get(key);
-  if (have) return { ...s, part: have.part, matrix: have.matrix };
+  if (have) return { ...s, part: have.part, matrix: have.matrix, remade: have.remade };
   const body = all.filter((o) => o.bone === s.bone && o.part.name === s.part.weld && o.part !== s.part);
   if (!body.length) return s; // the checker says so
   const onto = skinOf(body.flatMap((o) => solidGeometry(o).flatMap(({ geometry }) => floats(geometry)))),
-    mesh = solidGeometry(s).map(({ geometry, color }) => {
-      const at = pullOnto(floats(geometry), onto);
-      return { color, at, tri: Array.from({ length: at.length / 3 }, (_, i) => i) };
-    });
-  const { name, note, color } = s.part,
-    part = { name, color, weld: s.part.weld, ...(note && { note }), shape: "free", mesh } as Solid,
-    done = { ...s, part, matrix: new THREE.Matrix4() };
+    { name, note, color, weld } = s.part,
+    pulled = (by: THREE.Vector3): Placed => {
+      const mesh = solidGeometry(s).map(({ geometry, color }) => {
+        const at = pullOnto(floats(geometry.translate(by.x, by.y, by.z)), onto);
+        return { color, at, tri: Array.from({ length: at.length / 3 }, (_, i) => i) };
+      });
+      return { ...s, part: { name, color, weld, ...(note && { note }), shape: "free", mesh } as Solid, matrix: new THREE.Matrix4() };
+    },
+    done = { ...pulled(ORIGIN), remade: pulled };
   known.set(key, done);
   return done;
 }

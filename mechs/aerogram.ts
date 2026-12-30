@@ -128,7 +128,16 @@ export default defineMech({
       mesh: free(inlay(breast, hull(both([[10.6, 15.5, 0], [10.6, 15.5, 20], [0, 6, 0], [0, 6, 20]])), 1.2)), // prettier-ignore
     },
     { name: "collar", bone: "chest", shape: "loft", color: "ink", corner: 0.3, rings: [{ y: 12, w: 19, d: 17 }, { y: 19.8, w: 17, d: 16, z: -1 }] }, // prettier-ignore
-    { name: "seal", bone: "chest", shape: "free", color: "sun", pos: [0, 8, 12.9], rot: [4, 0, 0], weld: "letter", mesh: pinwheel(5.4) },
+    {
+      name: "seal",
+      bone: "chest",
+      shape: "free",
+      color: "sun",
+      pos: [0, 8, 12.9],
+      rot: [4, 0, 0],
+      weld: "letter",
+      mesh: pinwheel(5.4),
+    },
 
     // ---- shoulders
     { name: "roof", bone: "shoulder.L", shape: "free", pos: [1.4, 0, 0], color: "rose", mesh: free(cut(roof, hollow)) },

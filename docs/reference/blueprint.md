@@ -159,7 +159,7 @@ A part can touch in one point and still look like a loose sticker from the side.
      /  bell              /     the bell         /
 ```
 
-- **`weld: "<part>"`** on any part, plain or free: the side that looks at that part is stretched onto it and 0.7u in. The front stays as you drew it. It reaches 5u.
+- **`weld: "<part>"`** names another part of yours on the same bone. Any part can have it, plain or free: the side that looks at that part is stretched onto it and 0.7u in. The front stays as you drew it. It reaches 5u.
 - **`inlay()`** for thin panels, stripes and rims on a curved free shape. It is solid inside: on a body that you hollowed with `cut`, make the inlay from the whole body and cut it too, with a cutter 0.3u bigger. Do not lay a second `sheet` over a curve by hand: the two surfaces weave through each other and look torn. Give both parts the same `pos` and `rot`.
 
 ```ts
