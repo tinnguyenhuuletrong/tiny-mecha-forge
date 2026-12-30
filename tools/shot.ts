@@ -1,7 +1,7 @@
 // bun run shot <name> [sheet ...]     Pictures without a window, into out/<name>/.
 //   hero            one good picture               card   the same, small, for the gallery
 //   review          the default for a mech: shape, face, back, and your round before, on one sheet
-//   turn            front, left, back, hero       clay   the same without paint: judge the shapes
+//   turn            front, left, back, hero (a module: top too)       clay   the same without paint: judge the shapes
 //   silhouette      black on white                head   the head from four sides
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
@@ -66,6 +66,7 @@ try {
     modes = (Object.keys(f.mech?.modes ?? {}) as string[]).filter((m) => m in clips); // a form with an empty slot is off
   const four = (pose: Shot["pose"], focus?: Shot["focus"]): Shot[] =>
     (["front", "left", "back", "hero"] as const).map((view) => ({ view, pose, focus, label: view }));
+  const five = (pose: Shot["pose"], focus?: Shot["focus"]): Shot[] => [...four(pose, focus), { view: "top", pose, focus, label: "top" }]; // a wing shows its face only from here
   const gear = Object.entries(SLOTS).map(([slot]) => slot),
     before = `${ROOT}out/${id}/.before.jpg`,
     last = (await Bun.file(before).exists())
@@ -76,8 +77,8 @@ try {
     f.kind === "module"
       ? {
           hero: [[{ view: "hero", pose: "rest", label: "" }], { cols: 1, cell: 480 }],
-          turn: [four("rest"), { cols: 4, cell: 420 }],
-          clay: [four("rest"), { cols: 4, cell: 420, look: "clay" }],
+          turn: [five("rest"), { cols: 5, cell: 420 }],
+          clay: [five("rest"), { cols: 5, cell: 420, look: "clay" }],
         }
       : {
           hero: [[{ view: "hero", pose: "ready", ground: wallOf(id, lib, f.loadout), label: "" }], { cols: 1, cell: 640 }],
@@ -205,12 +206,12 @@ try {
       ? null
       : near
         ? [
-            four("rest", near.name).map((s) =>
+            (inMode ? five : four)("rest", near.name).map((s) =>
               inMode && clips[inMode]
                 ? { ...s, pose: { clip: inMode, time: 0 }, label: `${s.label}, ${inMode}` }
                 : { ...s, broken: away, label: `${s.label}, arms down, other gear off` },
             ),
-            { cols: 4, cell: 520 },
+            { cols: inMode ? 5 : 4, cell: inMode ? 416 : 520 },
           ]
         : sheets[w === "card" ? "hero" : w];
     if (!c && !sheet) {

@@ -7,11 +7,13 @@ import type { Loadout } from "../src/types.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
-const ALL = ["one-skeleton", "transform", "tako", "ship", "tank", "break-and-refit", "two-hands", "journey", "tet"],
+const ALL = ["one-skeleton", "transform", "tako", "giao-thua", "ship", "tank", "break-and-refit", "two-hands", "journey", "tet"],
   FPS = 30,
   [W, H] = [1280, 720],
   lib = await library(),
   loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
+/** These also play where a video does not, such as on GitHub. */
+const GIFS = ["one-skeleton", "transform", "tako", "break-and-refit", "two-hands"];
 /** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name> if there are any. */
 const WORDS = ["ship", "tank", "journey", "tet"];
 const FONTS = `${ROOT}website/node_modules/@fontsource-variable/`,
@@ -53,7 +55,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
   const from = ["-framerate", String(FPS), "-i", `${frames}/%04d.jpg`];
   run(...from, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart", `${to}.mp4`);
   // A film with words is long: a GIF of it would be 5 MB, and the small words hard to read.
-  if (!WORDS.includes(name))
+  if (GIFS.includes(name))
     run(...from, "-vf", "fps=15,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none", `${to}.gif`);
   run("-i", `${frames}/0000.jpg`, "-q:v", "4", `${to}.jpg`);
   console.log(`docs/assets/${name}.mp4  ${n} frames`);

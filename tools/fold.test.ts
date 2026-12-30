@@ -61,6 +61,14 @@ test("a form needs its body and its gun", () => {
   expect(said("rampart", { "ship-gun": "long-cannon" }).errors.join()).toMatch(/cannot become a ship/);
 });
 
+test("a ship that flies too low is told how high to fly", () => {
+  const { ship } = mech("lantern").modes!,
+    low = { ...mech("lantern"), modes: { ship: { ...ship, bones: { ...ship!.bones, hips: { pos: [0, -22, 0] as const } } } } };
+  expect(validate(low, { library: lib, motion: false }).warnings.join()).toMatch(
+    /through the ground\. Let him fly higher: hips: \{ pos: \[0, -?\d+, 0\] \}/,
+  );
+});
+
 test("only a part that shoots must face forward", () => {
   const said = (muzzles: [number, number, number][]) =>
     validate(mech("lantern"), {

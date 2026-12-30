@@ -71,21 +71,21 @@ A form has its own slots, like the hand is a slot for a sword. A robot can chang
 
 **Ship**
 
-| Slot                               |          | What goes there                                   | Try one of these                                           |                                                                        |                                                                     |
-| ---------------------------------- | -------- | ------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `ship-gun`                         | **must** | gun 1, under the nose                             | ![Undertow](../assets/gallery/undertow.jpg)<br/>`undertow` | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`          | ![Lead runner](../assets/gallery/lead-runner.jpg)<br/>`lead-runner` |
-| `ship-side-gun`<br/>left and right | extra    | guns 2 and 3, under each side                     | ![Sidecar](../assets/gallery/sidecar.jpg)<br/>`sidecar`    |                                                                        |                                                                     |
-| `ship-wing`<br/>left and right     | extra    | wings, sails, fins                                | ![Fan wing](../assets/gallery/fan-wing.jpg)<br/>`fan-wing` | ![Tentacle fin](../assets/gallery/tentacle-fin.jpg)<br/>`tentacle-fin` |                                                                     |
-| `ship-engine`                      | extra    | a booster above the legs, at the back of the deck | ![Ink jet](../assets/gallery/ink-jet.jpg)<br/>`ink-jet`    | ![Samovar](../assets/gallery/samovar.jpg)<br/>`samovar`                |                                                                     |
+| Slot                               |          | What goes there                                   | Try one of these                                                  |                                                                  |                                                                        |
+| ---------------------------------- | -------- | ------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `ship-gun`                         | **must** | gun 1, under the nose                             | ![Bánh tét cannon](../assets/gallery/banh-tet.jpg)<br/>`banh-tet` | ![Undertow](../assets/gallery/undertow.jpg)<br/>`undertow`       | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`          |
+| `ship-side-gun`<br/>left and right | extra    | guns 2 and 3, under each side                     | ![Băng pháo](../assets/gallery/bang-phao.jpg)<br/>`bang-phao`     | ![Sidecar](../assets/gallery/sidecar.jpg)<br/>`sidecar`          |                                                                        |
+| `ship-wing`<br/>left and right     | extra    | wings, sails, fins                                | ![Fan wing](../assets/gallery/fan-wing.jpg)<br/>`fan-wing`        | ![Quạt lì xì](../assets/gallery/quat-li-xi.jpg)<br/>`quat-li-xi` | ![Tentacle fin](../assets/gallery/tentacle-fin.jpg)<br/>`tentacle-fin` |
+| `ship-engine`                      | extra    | a booster above the legs, at the back of the deck | ![Ink jet](../assets/gallery/ink-jet.jpg)<br/>`ink-jet`           | ![Pháo hoa](../assets/gallery/phao-hoa.jpg)<br/>`phao-hoa`       | ![Samovar](../assets/gallery/samovar.jpg)<br/>`samovar`                |
 
 **Tank**
 
-| Slot                            |          | What goes there                                | Try one of these                                                    |                                                                           |                                                                        |
-| ------------------------------- | -------- | ---------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `tank-gun`                      | **must** | the cannon, on the deck in front of the turret | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`       | ![Bassoon long gun](../assets/gallery/bassoon.jpg)<br/>`bassoon`          | ![Conch cannon](../assets/gallery/conch-cannon.jpg)<br/>`conch-cannon` |
-| `tank-wheel`<br/>left and right | **must** | tracks or wheels, on both sides                | ![Doughnuts](../assets/gallery/doughnuts.jpg)<br/>`doughnuts`       | ![Sucker track](../assets/gallery/sucker-track.jpg)<br/>`sucker-track`    | ![Zip track](../assets/gallery/zip-track.jpg)<br/>`zip-track`          |
-| `tank-top-gun`                  | extra    | a small gun, a lamp or a hatch on the turret   | ![Pepper mill](../assets/gallery/pepper-mill.jpg)<br/>`pepper-mill` | ![Siphon gun](../assets/gallery/siphon-gun.jpg)<br/>`siphon-gun`          |                                                                        |
-| `tank-plate`                    | extra    | a front plate, a plow, a bumper                | ![Snow shovel](../assets/gallery/snow-shovel.jpg)<br/>`snow-shovel` | ![Tentacle plow](../assets/gallery/tentacle-plow.jpg)<br/>`tentacle-plow` |                                                                        |
+| Slot                            |          | What goes there                                | Try one of these                                                    |                                                                        |                                                                           |
+| ------------------------------- | -------- | ---------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `tank-gun`                      | **must** | the cannon, on the deck in front of the turret | ![Ống lói](../assets/gallery/ong-loi.jpg)<br/>`ong-loi`             | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`          | ![Bassoon long gun](../assets/gallery/bassoon.jpg)<br/>`bassoon`          |
+| `tank-wheel`<br/>left and right | **must** | tracks or wheels, on both sides                | ![Doughnuts](../assets/gallery/doughnuts.jpg)<br/>`doughnuts`       | ![Sucker track](../assets/gallery/sucker-track.jpg)<br/>`sucker-track` | ![Trống hội](../assets/gallery/trong-hoi.jpg)<br/>`trong-hoi`             |
+| `tank-top-gun`                  | extra    | a small gun, a lamp or a hatch on the turret   | ![Cây quất](../assets/gallery/cay-quat.jpg)<br/>`cay-quat`          | ![Pepper mill](../assets/gallery/pepper-mill.jpg)<br/>`pepper-mill`    | ![Siphon gun](../assets/gallery/siphon-gun.jpg)<br/>`siphon-gun`          |
+| `tank-plate`                    | extra    | a front plate, a plow, a bumper                | ![Mâm ngũ quả](../assets/gallery/mam-ngu-qua.jpg)<br/>`mam-ngu-qua` | ![Snow shovel](../assets/gallery/snow-shovel.jpg)<br/>`snow-shovel`    | ![Tentacle plow](../assets/gallery/tentacle-plow.jpg)<br/>`tentacle-plow` |
 
 <!-- /slots -->
 
@@ -141,6 +141,12 @@ slots: {
   "tank-plate": "tentacle-plow",
 },
 ```
+
+**Giao Thừa**, the robot of Vietnamese New Year, fills all eight. As a ship he is the flower boat that comes up the river before Tết. As a tank he is the first guest of the year, on festival drums:
+
+<video src="../../giao-thua.mp4" poster="../../giao-thua.jpg" width="100%" controls autoplay loop muted playsinline></video>
+
+It does not play here? Open [the film](../assets/giao-thua.mp4).
 
 One part can fit many slots. The gun says so in its own file: `fits: ["hand", "ship-gun", "tank-gun"]`.
 

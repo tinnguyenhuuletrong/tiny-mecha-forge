@@ -41,7 +41,21 @@ import {
   solidsOf,
 } from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
-import { FORMS, type Holds, type Mover, START, type Sample, bothOf, clipsOf, modeAt, modeBones, posed, sample, worldMatrices } from "./modes.ts";
+import {
+  FORMS,
+  type Holds,
+  type Mover,
+  START,
+  type Sample,
+  bothOf,
+  clipsOf,
+  modeAt,
+  modeBones,
+  modeClips,
+  posed,
+  sample,
+  worldMatrices,
+} from "./modes.ts";
 export { worldMatrices } from "./modes.ts";
 import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
@@ -1816,6 +1830,27 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
   if (form === "ship" && !want && (seen.head ?? 0) / hits > 0.35)
     say(
       `the robot's head is ${Math.round((seen.head / hits) * 100)}% of the view from ahead. Slide a cowl over it (often "back" or "chest"), tuck it in, or say "nose": "head" if it is meant to be the figurehead.`,
+    );
+
+  // Its own moves must not go through the ground.
+  let sunk = { by: 0, id: "", clip: "" };
+  for (const [clip, c] of Object.entries(modeClips({ modes: { [form]: mode } })).filter(([k]) => !/^(to|from)-/.test(k)))
+    for (let i = 0; i <= 12; i++) {
+      const M = worldMatrices(sample(c, (c.time * i) / 12));
+      for (const { s } of put) {
+        const low = Math.min(...s.pts.map((p) => p.clone().applyMatrix4(M[s.bone]).y));
+        if (-low > sunk.by) sunk = { by: -low, id: s.id, clip };
+      }
+    }
+  if (sunk.by > 1)
+    say(
+      `in "${sunk.clip}", "${sunk.id}" goes ${sunk.by.toFixed(1)}u through the ground. ${
+        form === "ship"
+          ? `Let him fly higher: hips: { pos: [${modeBones(form, mode)
+              .hips!.pos.map((v, i) => (i === 1 ? Math.ceil(v + sunk.by) : v))
+              .join(", ")}] }.`
+          : "Fold that part higher."
+      }`,
     );
 
   const told = new Set<Chunk>();

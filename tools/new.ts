@@ -49,6 +49,7 @@ if (kind === "mech") {
     hi = hold === "gun" ? [top[0], top[1], Math.min(top[2], 35)] : top, // further, and it cuts the floor when the arm hangs
     mid = [0, 1, 2].map((i) => (i === 0 ? 0 : +((lo[i]! + hi[i]!) / 2).toFixed(1))),
     room = [Math.min(-lo[0], hi[0]) * 1.7, (hi[1] - lo[1]) * 0.86, (hi[2]! - lo[2]) * 0.86].map((v) => +v.toFixed(1));
+  const gun = hold === "gun" || type.endsWith("-gun");
   const plug =
     type === "hand"
       ? '{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }'
@@ -68,7 +69,7 @@ export default defineModule({
   title: "${title}",
   concept: "One sentence: what everyday thing is it made from, and what does it do?",
   fits: ["${type}"],${hold === "gun" ? ' // add "ship-gun" or "tank-gun", and it is also the gun of his ship or tank' : ""}
-  size: "${size}",${type === "hand" ? `\n  hold: "${hold}",${hold === "gun" ? " // it ends by z = 35, or it cuts the floor" : ""}${hold === "staff" ? "" : "\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick"}` : ""}${hold === "staff" ? "" : "\n  muzzles: [], // where shots leave, if it shoots"}
+  size: "${size}",${type === "hand" ? `\n  hold: "${hold}",${hold === "gun" ? " // it ends by z = 35, or it cuts the floor" : ""}${hold === "staff" ? "" : "\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick"}` : ""}${hold === "staff" ? "" : `\n  muzzles: [${gun ? `[0, ${mid[1]}, ${(mid[2]! + room[2]! / 2).toFixed(1)}]` : ""}], // where shots leave, along +z${gun ? ". Keep it at the front end" : ", if it shoots"}`}
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
   parts: [
     ${plug},

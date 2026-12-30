@@ -1,5 +1,5 @@
 import { BoxGeometry, ExtrudeGeometry, Shape, SphereGeometry, Vector2 } from "three";
-import { cut, defineMech, each, free, group, inlay, polygon, put, range, sheet, skin, warp } from "../src/forge.ts";
+import { aim, cut, defineMech, each, free, group, inlay, polygon, put, range, sheet, skin, warp } from "../src/forge.ts";
 import type { Vec3 } from "../src/forge.ts";
 import { bloom, heart, hem, oval, petals, shell, tuft } from "../parts/tet.ts";
 
@@ -112,7 +112,7 @@ export default defineMech({
   name: "giao-thua",
   title: "Giao Thừa",
   concept:
-    "The lion of the lion dance on New Year's Eve: at midnight he wakes, plants the tall cây nêu at the gate, and lets no bad luck in until the seventh day. His heart is a drum. He carries yellow mai from the South and pink peach from the North, so it is Tết in every home. Every plate is a scallop of lion cloth.",
+    "The lion of the lion dance on New Year's Eve: at midnight he wakes, plants the tall cây nêu at the gate, and lets no bad luck in until the seventh day. His heart is a drum. He carries yellow mai from the South and pink peach from the North, so it is Tết in every home. Every plate is a scallop of lion cloth. As a ship he is the flower boat that comes up the river before Tết; as a tank he is the first guest of the year, who rolls to your door on festival drums.",
   palette: {
     son: { color: "#b80f0a", finish: "gloss" },
     fur: { color: "#f3ead6", finish: "matte" },
@@ -129,9 +129,66 @@ export default defineMech({
     eye: { color: "#fff0a8", finish: "glow" },
   },
   theme: { main: "son", second: "fur", accent: "gold" },
-  omitFrame: ["neck", "shoulderball", "hipball"],
-  slots: { "hand.R": "cay-neu", "arm.L": "banh-chung" },
-  mounts: { back: false, "arm.L": { pos: [0, -5, 3], rot: [6, -38, 0] } },
+  omitFrame: ["neck", "shoulderball", "hipball", "wingmount"],
+  slots: {
+    "hand.R": "cay-neu",
+    "arm.L": "banh-chung",
+    "ship-gun": "banh-tet",
+    "ship-side-gun": "bang-phao",
+    "ship-wing": "quat-li-xi",
+    "ship-engine": "phao-hoa",
+    "tank-gun": "ong-loi",
+    "tank-wheel": "trong-hoi",
+    "tank-top-gun": "cay-quat",
+    "tank-plate": "mam-ngu-qua",
+  },
+  modes: {
+    // The flower boat that comes up the river before Tết. Its bow has eyes, its load is blossom, cake and lucky money.
+    ship: {
+      nose: "head",
+      bones: {
+        // He flies high enough to roll without the branches touching the ground.
+        hips: { pos: [0, 13, -4] },
+        // The head slides out in front, stays upright and looks ahead, like the eyes on a river boat.
+        head: { pos: [0, 13, 1], rot: [-90, 0, 0], when: [0.14, 0.44] },
+        // The cloth slides aft and is the deck.
+        back: { pos: [0, -17, 0], when: [0.2, 0.5] },
+        // The branches stay upright while he tips over, and lean out: two masts in blossom.
+        "wing.L": { pos: [1, 0, -5], rot: aim([0.32, 0.5, -0.8], [-0.19, 0.86, 0.48]), when: [0.08, 0.56] },
+        "upperLeg.L": { pos: [-2, -13, 0], when: [0.2, 0.54] },
+        // The shoulder shells are the floats; they rise a little, so the guns fit under them.
+        "shoulder.L": { pos: [0, 0, -5], when: [0, 0.3] },
+        "upperArm.L": { pos: [0, 0, -4], when: [0, 0.3] },
+        "skirtS.L": { when: [0.16, 0.48] },
+        skirtB: { pos: [0, -12, 0], when: [0.36, 0.66] },
+        // The paws turn over and close the stern, toes last.
+        "foot.L": { pos: [0, 5.6, -3.6], rot: [90, 0, 180], when: [0.5, 0.9], via: { rot: aim([0.71, 0.5, -0.5], [0.71, -0.5, 0.5]) } },
+      },
+    },
+    tank: {
+      bones: {
+        hips: { pos: [0, -20, 2] },
+        chest: { pos: [0, 0, -2] },
+        head: { pos: [0, 8, 19], when: [0.06, 0.5] },
+        back: { pos: [0, 27, 22] },
+        "shoulder.L": { pos: [3, 2, 15], rot: [90, 0, 0], when: [0.12, 0.5] },
+        "upperArm.L": { pos: [3, 20, 5], when: [0.12, 0.5] },
+        "hand.L": { pos: [0, 10.5, 0] },
+        "upperLeg.L": { pos: [6, 22, -5] },
+        skirtB: { pos: [0, 50, 10], rot: [90, 0, 0] },
+      },
+    },
+  },
+  mounts: {
+    back: false,
+    "arm.L": { pos: [0, -5, 3], rot: [6, -38, 0] },
+    "ship-gun": { pos: [0, 0, 20] },
+    "ship-side-gun": { pos: [29, 0, 8] },
+    "ship-wing": { pos: [0, 0, -16], rot: aim([1, 0.2, 0], [0, -0.35, 1]) },
+    "tank-gun": { pos: [0, 0, 42] },
+    "tank-wheel": { pos: [0, 0, -18] },
+    "tank-top-gun": { pos: [0, 0, -7] },
+  },
   parts: [
     // head
     { name: "skull", bone: "head", shape: "free", color: "son", mesh: free(skull) },

@@ -125,6 +125,21 @@ Look at the first row again. The barrel floats in front of the gun, a ring float
 
 Then the same agent got the better checker, and a few words about what we saw: the three faults, a friendlier face, a lower head. So round 2 is not the checker alone. A person who looks at the picture and says what is wrong still helps a lot.
 
+## Two agents, one robot
+
+Giao Thừa was made before there were slots for ships and tanks. Two strong agents gave him both forms at the same time, each in its own copy: 18 minutes for the ship, 13 for the tank. We put the two files together, and it was clean at once: the slots do not touch each other.
+
+Both did very well. Their logs still had something for us:
+
+| We saw                                                                                                 | So we                                                                           |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| "Guns should face forward", said the checker about an **engine**. The agent read our source to see why | fixed: only a part that shoots is told to aim                                   |
+| Four of our seven older ships went through the ground in their roll                                    | the roll goes higher, and the checker watches the ground in all moves of a form |
+| "The body drags on the ground." Which part? It was a piece of cloth                                    | the message names the part                                                      |
+| No picture showed the face of a wing                                                                   | each part is now also seen from above                                           |
+| The mouth of a long gun was cut off in the picture                                                     | the camera makes room for it                                                    |
+| "He has 29,000 triangles of 30,000, so a tank is impossible"                                           | the docs say that the parts of a form do not count                              |
+
 ## Be careful with these results
 
 - One run for each job. Another run can be better or worse. The upgrade set got more lines in round 4, because the claws are bigger.
