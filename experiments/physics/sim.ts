@@ -1,6 +1,6 @@
 // key poses -> clock (mass and strength) -> balance -> Rapier (what swings and what hits the floor) -> frames
-import RAPIER from "@dimforge/rapier3d-deterministic-compat";
 import { Matrix3, Matrix4, Quaternion, Vector3 } from "three";
+import { FPS, SUB, swing } from "./swing.ts";
 import { type Lump, lumps } from "./body.ts";
 import { TUNE, clock } from "./clock.ts";
 const T = "../../";
@@ -12,21 +12,7 @@ export const { assemble, expand, solidGeometry } = await import(T + "src/build.t
   { bothOf, posed, worldMatrices } = await import(T + "src/modes.ts"),
   { kindOf } = await import(T + "src/both.ts"),
   { BONES, BONE } = await import(T + "src/skeleton.ts");
-await RAPIER.init();
-export const FPS = 30,
-  SUB = 16;
 export const KNOB = { snap: 1, hold: 0.12, loose: true, balance: true };
-/** How often in a second a loose part swings by itself, and how soon it is still (1 = at once). */
-const LOOSE: Record<string, [hz: number, damp: number]> = {
-  skirtF: [3.2, 0.28],
-  skirtS: [3.2, 0.28],
-  skirtB: [3, 0.28],
-  wing: [2.6, 0.25],
-  shoulder: [6, 0.4],
-  head: [5, 0.45],
-  grip: [14, 0.8],
-};
-const kin = (b: string) => b.replace(/\..*/, "");
 export function blowOf(a: any, move: string, weigh = 1) {
   const L = lumps(a, weigh),
     both = bothOf(a.holds),
@@ -155,94 +141,4 @@ function balance(L: Lump[], h: any, poses: any[]) {
       f = j % 1;
     return { ...p, hips: { ...p.hips, x: p.hips.x + a.x + (b.x - a.x) * f, z: p.hips.z + a.z + (b.z - a.z) * f } };
   });
-}
-/** Rapier: the drawn bones lead, and what hangs on them follows with its own mass. The weapon meets the floor. */
-function swing(a: any, L: Lump[], S: any[]) {
-  const w = new RAPIER.World({ x: 0, y: -TUNE.g, z: 0 });
-  w.timestep = 1 / FPS / SUB;
-  w.integrationParameters.numSolverIterations = 8;
-  w.integrationParameters.lengthUnit = 50; // 50 u is a metre
-  const two = !!bothOf(a.holds),
-    W0 = worldMatrices(S[0]),
-    parts = L.filter((l) => !(l.held && two) && LOOSE[l.held ? "grip" : kin(l.bone)] && (l.held || !/grip|hand/.test(l.bone))),
-    at = (m: any) => {
-      const p = new Vector3(),
-        q = new Quaternion();
-      m.decompose(p, q, new Vector3());
-      return { p, q };
-    };
-  w.createCollider(RAPIER.ColliderDesc.cuboid(400, 10, 400).setTranslation(0, -10, 0).setFriction(0.8).setRestitution(0.25));
-  const list = parts.map((l) => {
-    const { p, q } = at(W0[l.bone]);
-    const parent = BONE[l.bone].parent;
-    const lead = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y, p.z).setRotation(q));
-    const own = w.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(p.x, p.y, p.z)
-        .setRotation(q)
-        .setAdditionalMassProperties(l.m, l.c, { x: l.I.elements[0]!, y: l.I.elements[4]!, z: l.I.elements[8]! }, { x: 0, y: 0, z: 0, w: 1 })
-        .setCanSleep(false),
-    );
-    if (l.held) {
-      const pts: number[] = [];
-      for (const s of expand(a))
-        if (s.slot?.startsWith("hand") && s.bone === l.bone) for (const { geometry } of solidGeometry(s)) pts.push(...floats(geometry));
-      const c = RAPIER.ColliderDesc.convexHull(new Float32Array(pts));
-      if (c) w.createCollider(c.setDensity(0).setFriction(0.6).setRestitution(0.2), own);
-    }
-    w.createImpulseJoint(RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }), lead, own, true);
-    const c = l.c,
-      r2 = c.lengthSq(),
-      k = [c.x, c.y, c.z],
-      about = new Matrix3().set(
-        ...([0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => (i === j ? l.I.elements[i * 4]! + l.m * r2 : 0) - l.m * k[i]! * k[j]!)) as any),
-      ); // to turn it about its joint, on each axis
-    return { l, lead, own, about, parent, hz: LOOSE[l.held ? "grip" : kin(l.bone)]! };
-  });
-  const from = S.map((s) => worldMatrices(s));
-  let last = list.map((o) => at(W0[o.l.bone]).q);
-  S.forEach((s, i) => {
-    const m = from[i]!;
-    list.forEach((o, j) => {
-      const { p, q } = at(m[o.l.bone]);
-      o.lead.setNextKinematicTranslation(p);
-      o.lead.setNextKinematicRotation(q);
-      const r = o.own.rotation(),
-        cur = new Quaternion(r.x, r.y, r.z, r.w),
-        d = q.clone().multiply(cur.clone().invert());
-      if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
-      const ang = 2 * Math.atan2(Math.hypot(d.x, d.y, d.z), d.w),
-        ax = new Vector3(d.x, d.y, d.z);
-      if (ax.lengthSq() > 1e-12) ax.normalize();
-      const dq = q.clone().multiply(last[j]!.clone().invert());
-      if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
-      const lw = new Vector3(dq.x, dq.y, dq.z).multiplyScalar(2 * FPS * SUB);
-      last[j] = q.clone();
-      const v = o.own.angvel(),
-        wn = 2 * Math.PI * o.hz[0];
-      const hang = new Vector3().crossVectors(o.l.c.clone().applyQuaternion(cur), new Vector3(0, o.l.m * TUNE.g, 0)); // the muscles already carry it: only the swing is left
-      const tq = ax
-        .multiplyScalar(ang * wn * wn)
-        .add(lw.sub(new Vector3(v.x, v.y, v.z)).multiplyScalar(2 * o.hz[1] * wn))
-        .applyQuaternion(cur.clone().invert())
-        .applyMatrix3(o.about)
-        .applyQuaternion(cur)
-        .add(hang);
-      o.own.resetTorques(true);
-      o.own.addTorque(tq, true);
-    });
-    w.step();
-    list.forEach((o, j) => {
-      const r = o.own.rotation(),
-        cur = new Quaternion(r.x, r.y, r.z, r.w),
-        par = at(m[o.parent!]).q,
-        max = ((o.l.held ? 14 : kin(o.l.bone) === "head" ? 12 : 26) * Math.PI) / 180,
-        q = last[j]!,
-        off = cur.angleTo(q),
-        edge = Math.min(1, (S.length - 1 - i) / (SUB * 6)),
-        t = (off < 1e-6 ? 0 : (max * Math.tanh(off / max)) / off) * edge;
-      s.q[o.l.bone] = par.clone().invert().multiply(q.clone().slerp(cur, t));
-    });
-  });
-  w.free();
 }
