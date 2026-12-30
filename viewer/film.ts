@@ -91,15 +91,12 @@ function lesson(who: string, form: FormName, parts: [SlotType, string][], moves:
     { who, clip: "idle", time: 1 },
   ];
 }
-/** One move after the other, each with its name and what it is. A little slower than in a game, so that the eye can follow. */
+/** One move after the other, each with its name and what it is. Twice and at full speed: slow motion takes the weight out of a blow. */
 const show = (who: string, ...clips: string[]): Beat[] =>
-  clips.map((clip) => ({
-    who,
-    clip,
-    time: 0,
-    speed: 0.7,
-    say: [{ at: 0, title: clip, text: (CLIPS[clip] ?? { ...FORM_CLIPS.ship, ...FORM_CLIPS.tank }[clip])!.what }],
-  }));
+  clips.flatMap((clip) => {
+    const say = [{ at: 0, title: clip, text: (CLIPS[clip] ?? { ...FORM_CLIPS.ship, ...FORM_CLIPS.tank }[clip])!.what }];
+    return [1, 2].map(() => ({ who, clip, time: 0, say }));
+  });
 const ARMOUR: Slot[] = ["pauldron.R", "head", "sleeve.L", "pack", "leg.R", "chest", "pauldron.L", "waist", "sleeve.R", "leg.L"];
 export const FILMS: Record<string, Film> = {
   "one-skeleton": {
@@ -182,11 +179,11 @@ export const FILMS: Record<string, Film> = {
   "two-hands": {
     tall: 2.9,
     beats: [
-      { who: "harbour-guard", clip: "slash", time: 1.5 },
-      { who: "lantern", clip: "slash", time: 1.5 },
-      { who: "tamamushi-marksman", clip: "shoot", time: 1.3 },
-      { who: "field-marshal", clip: "slash", time: 1.5 },
-      { who: "pepper-stoker", clip: "shoot", time: 1.3 },
+      { who: "harbour-guard", clip: "slash", time: 0 },
+      { who: "lantern", clip: "chop", time: 0 },
+      { who: "tamamushi-marksman", clip: "shoot", time: 0 },
+      { who: "field-marshal", clip: "chop", time: 0 },
+      { who: "pepper-stoker", clip: "burst", time: 0 },
     ],
   },
   tet: {

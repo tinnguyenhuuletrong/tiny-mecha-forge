@@ -385,9 +385,16 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
       free: 0.7,
       fire: { "ship-side-gun.L": SIDE_FIRE.L, "ship-side-gun.R": SIDE_FIRE.R },
       doing: (t) => {
-        const L = kicks(t, SIDE_FIRE.L, 0.35),
-          R = kicks(t, SIDE_FIRE.R, 0.35);
-        return { kick: { "ship-side-gun.L": 4 * L, "ship-side-gun.R": 4 * R }, yaw: 8 * (L - R), bank: 9 * (R - L), push: -4 * Math.max(L, R) };
+        const L = (at: number) => kicks(at, SIDE_FIRE.L, 0.35),
+          R = (at: number) => kicks(at, SIDE_FIRE.R, 0.35),
+          late = t - 1 / FPS, // the hull goes after the barrels: a shot leaves straight
+          turn = L(late) - R(late);
+        return {
+          kick: { "ship-side-gun.L": 4 * L(t), "ship-side-gun.R": 4 * R(t) },
+          yaw: 5 * turn,
+          bank: -9 * turn,
+          push: -4 * Math.max(L(late), R(late)),
+        };
       },
     },
   },
