@@ -20,7 +20,8 @@ const timeOf = (armed: boolean) => +(1.4 / (1 - stowShare(armed))).toFixed(2);
  * So on every bone: bone +Y = ship forward, bone -Z = ship up, bone +X = ship left.
  */
 type Folds = Partial<Record<Bone, Fold>>;
-export const FORMS: Record<"ship" | "none", Folds> = {
+export type FormName = "ship" | "none" | "tank" | "tower" | "prone";
+export const FORMS: Record<FormName, Folds> = {
   // A chain, not a melt: arms tuck, the body tips over, the head sinks, the legs trail out straight, the cowl slides over, wings open, soles lock.
   ship: {
     hips: { pos: [0, 2, -4], rot: [90, 0, 0], when: [0.08, 0.56] },
@@ -42,7 +43,66 @@ export const FORMS: Record<"ship" | "none", Folds> = {
     "drone.L": { pos: [8, -46, 4], when: [0.3, 0.9] },
   },
   none: { hips: { when: [0.2, 0.75] } },
+  // STUDY. Sits down and leans right back: chest = deck, legs = tracks straight ahead, head and pack stay upright = turret, gun on the deck.
+  tank: {
+    hips: { pos: [0, -20, 2], rot: [-90, 0, 0], when: [0.12, 0.56] },
+    "upperArm.L": { pos: [3, 2, 7], when: [0, 0.3], via: { rot: [0, 0, 40] } },
+    "foreArm.L": { when: [0.04, 0.34] },
+    "hand.L": { pos: [0, 7.5, 0], when: [0.16, 0.42] },
+    "shoulder.L": { pos: [2, 1, 7], when: [0, 0.3] },
+    "shield.L": { when: [0.06, 0.4] },
+    chest: { when: [0.12, 0.44] },
+    head: { pos: [0, 0, -2], rot: [90, 0, 0], when: [0.06, 0.5] },
+    back: { pos: [0, 19, 9], rot: [90, 0, 0], when: [0.12, 0.56] },
+    "upperLeg.L": { pos: [10, 24, -6], when: [0.3, 0.7] },
+    "lowerLeg.L": { when: [0.3, 0.7] },
+    "foot.L": { rot: [90, 0, 0], when: [0.12, 0.56] },
+    "skirtF.L": { when: [0.24, 0.56] },
+    "skirtS.L": { when: [0.24, 0.56] },
+    skirtB: { pos: [0, 4, 5], when: [0.3, 0.6] },
+    "drone.L": { pos: [8, -30, 4], when: [0.3, 0.9] },
+  },
+  // STUDY. "Sit-down": the torso stays upright and sinks between two flat legs, the head sinks into the collar, the gun looks out of the chest.
+  tower: {
+    hips: { pos: [0, -22, 0], when: [0.12, 0.5] },
+    chest: { pos: [0, -9, 0], when: [0.5, 0.8] },
+    head: { pos: [0, -11, 0], when: [0.6, 0.9] },
+    back: { pos: [0, -2, 0], when: [0.5, 0.8] },
+    "upperArm.L": { pos: [0, -2, 0], when: [0, 0.3] },
+    "foreArm.L": { rot: [-90, 0, 0], when: [0.04, 0.34] },
+    "hand.L": { pos: [0, 7.5, 0], when: [0.16, 0.42] },
+    "shoulder.L": { when: [0.1, 0.4] },
+    "upperLeg.L": {
+      pos: [10, -1, -22],
+      rot: [-90, 0, 0],
+      when: [0.2, 0.6],
+      via: { rot: [-45, 0, 20] },
+    },
+    "lowerLeg.L": { when: [0.2, 0.6] },
+    "foot.L": { rot: [90, 0, 0], when: [0.24, 0.62] },
+    "drone.L": { pos: [8, -30, 4], when: [0.3, 0.9] },
+  },
+  // STUDY. "All fours": face down like the ship, legs = rear tracks, arms = front tracks, head up in front.
+  prone: {
+    hips: { pos: [0, -18, -4], rot: [90, 0, 0], when: [0.12, 0.56] },
+    "upperArm.L": { pos: [2, -2, 4], rot: [180, 0, 0], when: [0.1, 0.5] },
+    "hand.L": { pos: [0, 7.5, 0], when: [0.16, 0.42] },
+    head: { pos: [0, -4, -8], rot: [-90, 0, 0], when: [0.12, 0.56] },
+    "upperLeg.L": { pos: [10, 4, 4], when: [0.3, 0.66] },
+    "foot.L": { rot: [90, 0, 0], when: [0.6, 0.92] },
+  },
 };
+/** What a form is, apart from its folds. */
+export const TRAITS: Record<FormName, { leap: number; dock: "keel" | "deck" | "front" | false; ground: boolean }> = {
+  ship: { leap: 34, dock: "keel", ground: false },
+  none: { leap: 34, dock: "keel", ground: false },
+  tank: { leap: 8, dock: "deck", ground: true },
+  tower: { leap: 8, dock: "front", ground: true },
+  prone: { leap: 8, dock: "keel", ground: true },
+};
+export const traits = (mode: Mode) => TRAITS[mode.base ?? "ship"];
+/** STUDY: how much a form that stands on the ground has to go up or down for this armour. Found by assemble(). */
+export const settled = new WeakMap<Mode, number>();
 
 /** A weapon in a fist: how it is held, where its sliding end begins, and where it docks in each mode. */
 export interface Held {
@@ -70,23 +130,35 @@ export interface Dock {
   rail: number[];
   /** How much higher the ship must fly to clear it. */
   lift: number;
+  /** On a deck the far end points to the feet of the robot, and the weapon rolls so that its top stays up. */
+  deck?: boolean;
+  /** STUDY: out of the chest, along its +z. */
+  front?: boolean;
 }
 /** The turn from across to along, then the push into its seat, in shares of the fold. */
 const TURN = [0.44, 0.8] as const;
 export const SEAT = [0.82, 0.94] as const;
 /** The weapon's own space (+z = its far end), in the chest's, at share u of the fold. */
-export function rideAt({ pos, lock, side, mid, rail }: Dock, u: number): Matrix4 {
+export function rideAt({ pos, lock, side, mid, rail, deck, front }: Dock, u: number): Matrix4 {
   const t = swing((u - TURN[0]) / (TURN[1] - TURN[0])),
-    angle = (1 - t) * 90 * DEG * -side,
+    angle = (deck ? 1 + t : 1 - t) * 90 * DEG * -side,
     along = new Vector3(-Math.sin(angle), Math.cos(angle), 0).multiplyScalar(mid),
-    at = new Vector3(lock[0] + side * mid, lock[1], 0).lerp(new Vector3(pos[0], pos[1] + mid, 0), t).sub(along),
+    at = new Vector3(lock[0] + side * mid, lock[1], 0).lerp(new Vector3(pos[0], pos[1] + (deck ? -mid : mid), 0), t).sub(along),
     i = Math.min(rail.length - 2, Math.floor(clamp(u) * (rail.length - 1))),
     over = rail[i]! + (rail[i + 1]! - rail[i]!) * smooth(clamp(u) * (rail.length - 1) - i),
     seat = smooth((u - SEAT[0]) / (SEAT[1] - SEAT[0]));
+  if (front) {
+    const q0 = new Quaternion().setFromRotationMatrix(
+        new Matrix4().makeRotationZ(-side * 90 * DEG).multiply(new Matrix4().makeRotationX(-Math.PI / 2)),
+      ),
+      p0 = new Vector3(...lock).setZ(rail[0]!);
+    return new Matrix4().compose(p0.lerp(new Vector3(...pos), t), q0.slerp(new Quaternion(), t), new Vector3(1, 1, 1));
+  }
   return new Matrix4()
     .makeTranslation(at.x, at.y, over + (pos[2] - over) * seat)
     .multiply(new Matrix4().makeRotationZ(angle))
-    .multiply(new Matrix4().makeRotationX(-Math.PI / 2));
+    .multiply(new Matrix4().makeRotationX(-Math.PI / 2))
+    .multiply(new Matrix4().makeRotationZ(deck ? Math.PI * smooth((u - TURN[0]) / (TURN[1] - TURN[0])) : 0));
 }
 export type Holds = Partial<Record<SlotName, Held>>;
 /** The weapon that takes both hands, if there is one. */
@@ -195,7 +267,21 @@ const TO_CHEST = { fwd: 40, out: 10, in: 10, twist: 60, bend: 70 };
 export function modeAt(
   mode: Mode,
   k: number,
-  { bank = 0, bob = 0, holds = {}, name = "" }: { bank?: number; bob?: number; holds?: Holds; name?: string } = {},
+  {
+    bank = 0,
+    bob = 0,
+    aim = 0,
+    kick = 0,
+    holds = {},
+    name = "",
+  }: {
+    bank?: number;
+    bob?: number;
+    aim?: number;
+    kick?: number;
+    holds?: Holds;
+    name?: string;
+  } = {},
 ): Sample {
   const armed = (Object.entries(holds) as [SlotName, Held][]).flatMap(([slot, h]) =>
     h.docks?.[name] ? [{ side: slot.slice(-1) as "L" | "R", h, dock: h.docks[name] }] : [],
@@ -238,9 +324,25 @@ export function modeAt(
         4 * r * (1 - r) * 0.75,
       );
   }
-  at.hips.y += 34 * Math.sin(Math.PI * u) + bob + smooth(u) * Math.max(0, ...armed.map((a) => a.dock.lift));
+  at.hips.y +=
+    traits(mode).leap * Math.sin(Math.PI * u) +
+    bob +
+    smooth(u) * (settled.get(mode) ?? 0) +
+    smooth(u) * Math.max(0, ...armed.map((a) => a.dock.lift));
   q.hips = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), bank * DEG).multiply(q.hips);
 
+  // The turret of a tank: head, pack and gun turn about one upright line through the neck. `aim` in degrees, `kick` in u.
+  const neck = at.head.clone(),
+    turret = new Matrix4()
+      .makeTranslation(neck.x, neck.y, neck.z)
+      .multiply(new Matrix4().makeRotationZ(aim * DEG))
+      .multiply(new Matrix4().makeTranslation(-neck.x, -neck.y, -neck.z));
+  if (aim)
+    for (const b of ["head", "back"] as const)
+      turret
+        .clone()
+        .multiply(new Matrix4().compose(at[b], q[b], new Vector3(1, 1, 1)))
+        .decompose(at[b], q[b], new Vector3());
   for (const { side, h, dock } of armed) {
     // The sliding end goes first. A gun runs out again once it is under the ship; a blade stays in.
     if (h.tuck !== undefined) {
@@ -257,6 +359,8 @@ export function modeAt(
       turn = HOLDS[h.hold][side].map((v) => v * DEG) as [number, number, number];
     const docked = m.chest
       .clone()
+      .multiply(turret)
+      .multiply(new Matrix4().makeTranslation(0, kick, 0))
       .multiply(rideAt(dock, u))
       .multiply(new Matrix4().makeRotationFromEuler(new Euler(...turn)).invert());
     const p0 = new Vector3(),
@@ -302,16 +406,47 @@ export function modeClips(mech?: Pick<Mech, "modes"> | null, holds?: Holds): Rec
       TIME = timeOf(armed),
       stowed = +(TIME * stowShare(armed)).toFixed(2);
     const wave = (t: number) => Math.sin(t * Math.PI * 2);
-    out["to-" + name] = { time: TIME, ...(armed && { stowed }), sample: (t) => modeAt(mode, t / TIME, { holds, name }) };
-    out[name] = { time: 2.4, loop: true, sample: (t) => modeAt(mode, 1, { holds, name, bob: wave(t / 2.4) * 1.8, bank: wave(t / 2.4 - 0.2) * 5 }) };
-    out[name + "-roll"] = {
-      time: 0.8,
-      sample: (t) => {
-        const k = t / 0.8,
-          s = k * k * (3 - 2 * k);
-        return modeAt(mode, 1, { holds, name, bank: -360 * s, bob: Math.sin(Math.PI * k) * 14 });
-      },
+    out["to-" + name] = {
+      time: TIME,
+      ...(armed && { stowed }),
+      sample: (t) => modeAt(mode, t / TIME, { holds, name }),
     };
+    out[name] = {
+      time: 2.4,
+      loop: true,
+      sample: (t) => modeAt(mode, 1, { holds, name, bob: wave(t / 2.4) * 1.8, bank: wave(t / 2.4 - 0.2) * 5 }),
+    };
+    if (traits(mode).ground) {
+      const at = (o: { aim?: number; kick?: number; bob?: number; bank?: number }) => modeAt(mode, 1, { holds, name, ...o });
+      out[name] = {
+        time: 1.2,
+        loop: true,
+        sample: (t) => at({ bob: Math.abs(wave(t / 0.6)) * 0.35 }),
+      };
+      out[name + "-drive"] = {
+        time: 0.8,
+        loop: true,
+        speed: 60,
+        sample: (t) => at({ bob: Math.abs(wave(t / 0.4)) * 0.9, bank: wave(t / 0.8) * 1.2 }),
+      };
+      out[name + "-turn"] = {
+        time: 2.4,
+        sample: (t) => at({ aim: 45 * Math.sin((t / 2.4) * Math.PI * 2) }),
+      };
+      out[name + "-fire"] = {
+        time: 0.8,
+        hit: 0.1,
+        sample: (t) => at({ kick: t < 0.1 ? 0 : 9 * Math.exp(-(t - 0.1) * 7) * (1 - smooth((t - 0.6) / 0.2)) }),
+      };
+    } else
+      out[name + "-roll"] = {
+        time: 0.8,
+        sample: (t) => {
+          const k = t / 0.8,
+            s = k * k * (3 - 2 * k);
+          return modeAt(mode, 1, { holds, name, bank: -360 * s, bob: Math.sin(Math.PI * k) * 14 });
+        },
+      };
     out["from-" + name] = {
       time: TIME,
       ...(armed && { stowed: +(TIME - stowed).toFixed(2) }),

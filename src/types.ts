@@ -106,7 +106,7 @@ export interface Fold {
   note?: string;
 }
 export interface Mode {
-  base?: "ship" | "none";
+  base?: "ship" | "none" | "tank" | "tower" | "prone";
   /** What leads the way. Say "head" only if the face is meant to be a figurehead. */
   nose?: RegionName;
   /** Where the grip of the docked weapon sits, from the chest joint: [left, forward, down], in u. For the weapon in `slots` only; any other lies along the keel. */

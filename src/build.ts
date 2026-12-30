@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildShape, floats } from "./shapes.ts";
 import { BONES, BONE, HOLDS, U, makeBones, runtimeName } from "./skeleton.ts";
-import { type Dock, type Held, type Holds, modeAt, rideAt, stowShare, worldMatrices } from "./modes.ts";
+import { type Dock, type Held, type Holds, modeAt, rideAt, settled, stowShare, traits, worldMatrices } from "./modes.ts";
 import { inside, pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
@@ -140,6 +140,16 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
   const holds: Holds = Object.fromEntries(
     chunks.flatMap((c): [string, Held][] => (SLOTS[c.slot as SlotName]?.type === "hand" ? [[c.slot, heldOf(c.module!, free(c.slot, chunks))]] : [])),
   );
+  for (const mode of Object.values(mech.modes ?? {}))
+    if (traits(mode).ground) {
+      settled.delete(mode);
+      const m = worldMatrices(modeAt(mode, 1)),
+        p = new THREE.Vector3();
+      let low = Infinity;
+      for (const s of expand({ chunks }))
+        if (/Leg|foot/.test(s.bone)) for (const v of reachOf(s)) low = Math.min(low, p.copy(v).applyMatrix4(m[s.bone]).y);
+      settled.set(mode, -low);
+    }
   if (mech.modes && Object.keys(holds).length) findDocks(mech, chunks, holds);
   return { name: loadout.name ?? mech.name, title: loadout.title ?? mech.title, concept: loadout.concept ?? mech.concept, mech, chunks, holds };
 }
@@ -226,6 +236,9 @@ function findDocks(mech: Mech, chunks: Chunk[], holds: Holds) {
     armed = Object.entries(holds) as [SlotName, Held][],
     p = new THREE.Vector3();
   for (const [name, mode] of Object.entries(mech.modes ?? {})) {
+    if (!traits(mode).dock) continue;
+    const deck = traits(mode).dock === "deck",
+      way = deck ? -1 : 1;
     const film = reliefs(mode, hull),
       ship = film[STEPS]!;
     for (const [slot, held] of armed) {
@@ -240,8 +253,9 @@ function findDocks(mech: Mech, chunks: Chunk[], holds: Holds) {
         side = grab < 0 ? (-hand as 1 | -1) : hand,
         x = armed.length > 1 ? -hand * (half + 2) : 0,
         dock: Dock = {
-          pos: [x, 2 - mid, 0],
-          lock: [(-side * grab) / 2, Math.min(4, film[0]!.chin - half - 1), 0],
+          pos: [x, 2 - way * mid, 0],
+          deck,
+          lock: [(-side * grab) / 2, Math.min(4, (deck ? Math.min(...film.map((f) => f.chin)) : film[0]!.chin) - half - 1), 0],
           side,
           mid,
           rail: [0, 0],
@@ -266,16 +280,23 @@ function findDocks(mech: Mech, chunks: Chunk[], holds: Holds) {
       else {
         const cost = (y: number) => {
           dock.pos = [x, y, 0];
-          return over(ship) + Math.abs(y - 2 + mid) * 0.2;
+          return over(ship) + Math.abs(y - 2 + way * mid) * 0.2;
         };
-        const y = Array.from({ length: 18 }, (_, i) => 2 - mid + 10 - i * 2)
+        // On a deck its rear end stands before the turret: from the chin on, the whole weapon looks ahead.
+        const y = Array.from({ length: 18 }, (_, i) => (deck ? 12 + r.min.z : 2 - mid + 10) - i * 2)
           .map((y): [number, number] => [cost(y), y])
           .sort((a, b) => a[0] - b[0])[0]![1];
         cost(y);
         dock.pos = [x, y, over(ship)];
       }
       dock.rail = film.map(over);
-      dock.lift = Math.max(0, 4 - new THREE.Vector3(0, 0, dock.pos[2] - r.min.y).applyMatrix4(ship.chest).y);
+      if (traits(mode).dock === "front") {
+        // Its rear end sits 4u deep in the front of the chest, as in a mantlet, clear of the chin.
+        dock.front = true;
+        dock.pos = [x, Math.min(8, ship.chin - r.max.y - 1), 7 - r.min.z];
+      }
+      if (traits(mode).dock === "keel" && !traits(mode).ground)
+        dock.lift = Math.max(0, 4 - new THREE.Vector3(0, 0, dock.pos[2] - r.min.y).applyMatrix4(ship.chest).y);
       (held.docks ??= {})[name] = dock;
     }
   }
