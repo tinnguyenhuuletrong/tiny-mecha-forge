@@ -785,8 +785,8 @@ function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: strin
   let worst = { miss: 1, clip: "" };
   for (const [clip, c] of Object.entries(clipsOf({ holds })))
     if (suits(c, m.hold!))
-      for (let i = 0; i <= 12; i++) {
-        const miss = sample(c, (c.time * i) / 12).miss ?? 0;
+      for (let t = 0; t <= c.time; t += 1 / LOOKS) {
+        const miss = sample(c, t).miss ?? 0;
         if (miss > worst.miss) worst = { miss, clip };
       }
   if (worst.clip)

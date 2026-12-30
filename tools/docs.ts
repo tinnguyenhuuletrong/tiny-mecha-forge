@@ -184,7 +184,7 @@ type Told = {
   danger?: readonly number[];
   shots?: number[];
   free?: number;
-  /** The same move with a weapon in both hands: another clock. */
+  /** The same move with a weapon in both hands: another clock, the same for every kind of weapon. */
   both?: Told;
 };
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1),

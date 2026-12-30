@@ -58,8 +58,8 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 
 | Move     | What he does                                                        | Seconds                 | He needs       |
 | -------- | ------------------------------------------------------------------- | ----------------------- | -------------- |
-| `slash`  | A cut from above, from his right to his left.                       | 0.97, in two hands 1.57 | blade or staff |
-| `sweep`  | A flat cut back, from his left to his right. Goes well after slash. | 0.97, in two hands 1.57 | blade          |
+| `slash`  | A cut from above, from his right to his left.                       | 1.03, in two hands 1.53 | blade or staff |
+| `sweep`  | A flat cut back, from his left to his right. Goes well after slash. | 1.03, in two hands 1.53 | blade          |
 | `thrust` | A stab straight ahead with a long step. It reaches farthest.        | 0.87, in two hands 1.4  | blade          |
 | `chop`   | Slow and heavy, from high above. For big enemies.                   | 1.3, in two hands 2     | blade or staff |
 | `shoot`  | Takes aim, fires once, rides the kick.                              | 0.87, in two hands 1.33 | gun            |
@@ -113,7 +113,7 @@ A weapon in one hand snaps. A weapon in two hands is **heavy**, so each move has
             4 hangs
           ______
          /      \
-       _/        |   5 falls: 3 or 4 frames
+       _/        |   5 falls: 3 frames
      _/          |
    _/  3 slow    |
   /    lift      |
@@ -140,8 +140,8 @@ One letter is one frame, 1/30 of a second:
 <!-- bars: written by `bun run docs` from src/clips.ts. Do not edit. -->
 
 ```text
-   slash   one hand    -----------#H##------>>>>>>>>
-           two hands   ---------------------#H##---------->>>>>>>>>>>>
+   slash   one hand    -------------#H##------>>>>>>>>
+           two hands   --------------------#H##---------->>>>>>>>>>>>
 
    chop    one hand    -----------------#H##-------->>>>>>>>>>
            two hands   -----------------------------#H##-------------->>>>>>>>>>>>>
@@ -174,9 +174,9 @@ One letter is one frame, 1/30 of a second:
 
 | Robot    | Weapon                                 | `slash`            | `sweep`            | `thrust`           | `chop`             |
 | -------- | -------------------------------------- | ------------------ | ------------------ | ------------------ | ------------------ |
-| Caboose  | `spanner`, in one hand                 | 1.6 m, 5° to 49°   | 1.6 m, -90° to 0°  | 1.9 m, -12° to -1° | 1.7 m, -20° to 0°  |
-| Lantern  | `sweep-oar`, a pole, both hands        | 1.7 m, -20° to 72° | 1.6 m, -47° to 7°  | 1.9 m, -15° to -2° | 1.7 m, -23° to -4° |
-| Sastruga | `lead-runner`, a long hilt, both hands | 2.0 m, -25° to 44° | 2.0 m, -59° to 10° | 2.2 m, -3° to 0°   | 2.0 m, 4° to 11°   |
+| Caboose  | `spanner`, in one hand                 | 1.6 m, 3° to 49°   | 1.6 m, -90° to 1°  | 2.0 m, -11° to -1° | 1.7 m, -20° to 0°  |
+| Lantern  | `sweep-oar`, a pole, both hands        | 1.7 m, -24° to 78° | 1.6 m, -47° to 19° | 2.0 m, -14° to -2° | 1.7 m, -23° to -4° |
+| Sastruga | `lead-runner`, a long hilt, both hands | 2.0 m, -17° to 45° | 2.0 m, -59° to 14° | 2.3 m, 2° to 7°    | 2.0 m, 4° to 11°   |
 
 <!-- /reach -->
 
@@ -190,10 +190,10 @@ These are the seconds:
 | ------------------- | -------------- | ----- | -------------------- | ------ |
 | `dodge-left`        |                |       |                      | 0.36   |
 | `dodge-right`       |                |       |                      | 0.36   |
-| `slash`             | 0.367 to 0.467 | 0.4   |                      | 0.7    |
-| `slash`, two hands  | 0.7 to 0.8     | 0.733 |                      | 1.167  |
-| `sweep`             | 0.367 to 0.467 | 0.4   |                      | 0.7    |
-| `sweep`, two hands  | 0.7 to 0.8     | 0.733 |                      | 1.167  |
+| `slash`             | 0.433 to 0.533 | 0.467 |                      | 0.767  |
+| `slash`, two hands  | 0.667 to 0.767 | 0.7   |                      | 1.133  |
+| `sweep`             | 0.433 to 0.533 | 0.467 |                      | 0.767  |
+| `sweep`, two hands  | 0.667 to 0.767 | 0.7   |                      | 1.133  |
 | `thrust`            | 0.333 to 0.533 | 0.367 |                      | 0.633  |
 | `thrust`, two hands | 0.6 to 0.9     | 0.633 |                      | 1.033  |
 | `chop`              | 0.567 to 0.667 | 0.6   |                      | 0.967  |

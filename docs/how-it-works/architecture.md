@@ -82,8 +82,8 @@ A blow says even less: four poses and a pace. `blow()` in `src/clips.ts` adds th
 
 ```text
    poses    up -> hit -> sunk -> home
-   pace     light: up in 15 frames, falls in 3       (CHOP)
-            heavy: up in 27 frames, falls in 3       (BIG_CHOP)
+   pace     light: a short lift, a fast fall       (CHOP)
+            heavy: a long lift, a fast fall        (BIG_CHOP)
 ```
 
 Feet are solved onto the floor, so they do not slide or sink. For a weapon in two hands the move says where the **weapon** goes, and both arms are solved onto it.

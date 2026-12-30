@@ -38,13 +38,13 @@ type Cut = Record<"back" | "front" | "through", Partial<Carry>> & { body: number
 const CUTS: Record<"pole" | "hilt", Cut> = {
   pole: {
     back: { x: -1, y: 1, z: 1, turn: -33, pitch: 26, roll: 30 },
-    front: { x: 2.5, y: 5.3, z: 1.5, turn: 2, pitch: -27, roll: 74 },
+    front: { x: 3.5, y: 4.3, z: 2.5, turn: 2, pitch: -27, roll: 74 },
     through: { x: -1.4, y: 5, z: 4.4, turn: 25, pitch: -23, roll: 80 },
     body: -34,
   },
   hilt: {
     back: { x: 0, y: 8.4, z: -0.6, turn: -48, pitch: 18 },
-    front: { x: -0.5, y: 4.8, z: 1.3, turn: -1, pitch: -48, roll: 40 },
+    front: { x: -1.5, y: 3.8, z: 0.3, turn: 3, pitch: -44, roll: 44 },
     through: { x: -1.9, y: 5, z: 0.2, turn: 8, pitch: -44, roll: 60 },
     body: 20,
   },
@@ -97,7 +97,7 @@ const UNDER: PoseChange = {
   hips: { y: -9, lean: 11 },
   chest: { lean: 6 },
   head: { lean: -9 },
-  carry: { y: 0, z: 1, pitch: -9 },
+  carry: { z: 1, pitch: -9 },
   footL: { z: 6 },
   footR: { z: -7 },
 };
@@ -141,13 +141,13 @@ function blow(p: Pace, { up, hit, sunk, home, via, jolt = 0 }: Blows): Beat {
     },
   };
 }
-/** Drawn back, a long step ahead, held out so that the eye can read it. */
+/** Drawn back, a leap ahead, held out so that the eye can read it. The arms are short: most of the way is the body's. */
 const thrust = (p: Pace, back: Blow, hit: Blow, home: Arms): Beat => {
-  const out = plus(facing(hit[0], 12), { hips: { y: -10, z: 11 }, footL: { z: 20 }, footR: { z: -10, pitch: 34 }, wings: 1, ...hit[1] }),
+  const out = plus(facing(hit[0], 12), { hips: { y: -10, z: 18 }, footL: { z: 27 }, footR: { z: -3, pitch: 34 }, wings: 1, ...hit[1] }),
     b = blow(p, {
-      up: plus(facing(back[0], 0), { hips: { y: -9, z: -6 }, footL: { z: 6, y: 3 }, footR: { z: -11 }, wings: 0.4, ...back[1] }),
+      up: plus(facing(back[0], 0), { hips: { y: -9, z: -8 }, footL: { z: 4, y: 3 }, footR: { z: -11 }, wings: 0.4, ...back[1] }),
       hit: out,
-      sunk: plus(out, { hips: { y: -11, z: 12 } }),
+      sunk: plus(out, { hips: { y: -11, z: 19 } }),
       home: plus(facing(hit[0] * 0.4, 5), { hips: { y: -6 }, footL: { z: 9 }, ...home }),
     });
   return { ...b, danger: [b.danger![0], frame(p.rest)] }; // it hurts for as long as it is out
@@ -172,32 +172,38 @@ const chop = (p: Pace, up: Blow, hit: Blow, home: Arms) => {
   });
 };
 /** One hand. */
-const CUT: Pace = { gather: 0, up: 9, hit: 12, sunk: 16, rest: 18, home: 23, end: 29, lead: 1 },
+const CUT: Pace = { gather: 0, up: 11, hit: 14, sunk: 18, rest: 20, home: 25, end: 31, lead: 1 },
   STAB: Pace = { gather: 0, up: 8, hit: 11, sunk: 13, rest: 16, home: 21, end: 26, lead: 1 },
   CHOP: Pace = { gather: 0, up: 15, hit: 18, sunk: 22, rest: 26, home: 32, end: 39, lead: 1 },
   /** Two hands. */
-  BIG_CUT: Pace = { gather: 5, up: 18, hit: 22, sunk: 28, rest: 31, home: 39, end: 47, lead: 1 },
+  BIG_CUT: Pace = { gather: 5, up: 18, hit: 21, sunk: 27, rest: 30, home: 38, end: 46, lead: 1 },
   BIG_STAB: Pace = { gather: 4, up: 16, hit: 19, sunk: 22, rest: 27, home: 35, end: 42, lead: 1 },
   BIG_CHOP: Pace = { gather: 6, up: 27, hit: 30, sunk: 35, rest: 42, home: 51, end: 60, lead: 1 };
-/** One shot. Up on the shoulder, still for a moment, and then the kick throws him back a step. `slow` is for a gun in both hands: frames that the lift takes longer. */
-const shot = (aim: PoseChange, kick: PoseChange, slow = 0): Beat => {
-  const n = 8 + slow;
-  return {
-    time: frame(26 + slow * 1.75),
-    shots: [frame(n)],
-    free: frame(17 + slow * 1.5),
-    pose: keyed([
-      [0, {}],
-      ...(slow ? [[frame(4), UNDER] as Key] : []),
-      [frame(n - 2), aim, slow ? "smooth" : "back"],
-      [frame(n + 1), aim],
-      [frame(n + 2), kick, "out"],
-      [frame(n + 4), kick],
-      [frame(17 + slow * 1.5), aim],
-      [frame(26 + slow * 1.75), {}],
-    ]),
-  };
-};
+/** When the beats of one shot come, in frames. A gun in both hands is heavy: he gathers first, and takes his time. */
+interface Aim {
+  gather: number;
+  shot: number;
+  free: number;
+  end: number;
+}
+const SHOT: Aim = { gather: 0, shot: 8, free: 17, end: 26 },
+  BIG_SHOT: Aim = { gather: 4, shot: 16, free: 29, end: 40 };
+/** One shot. Up, still for a moment, and then the kick throws him back a step. */
+const shot = (p: Aim, aim: PoseChange, kick: PoseChange): Beat => ({
+  time: frame(p.end),
+  shots: [frame(p.shot)],
+  free: frame(p.free),
+  pose: keyed([
+    [0, {}],
+    ...(p.gather ? [[frame(p.gather), UNDER] as Key] : []),
+    [frame(p.shot - 2), aim, p.gather ? "smooth" : "back"],
+    [frame(p.shot + 1), aim],
+    [frame(p.shot + 2), kick, "out"],
+    [frame(p.shot + 4), kick],
+    [frame(p.free), aim],
+    [frame(p.end), {}],
+  ]),
+});
 /** Three quick shots. Each one throws him a little farther back. */
 const burst = (aim: PoseChange, kick: PoseChange, slow = 0): Beat => {
   const at = [8, 12, 16].map((n) => n + slow);
@@ -507,7 +513,7 @@ export const CLIPS: Record<string, SharedClip> = {
     both: {
       pole: sweep(
         BIG_CUT,
-        [36, { carry: { y: 6.2, z: 3.6, turn: 7.4, pitch: -25, roll: -96 } }],
+        [52, { carry: { x: 1.5, y: 7.7, z: 3.6, turn: 17, pitch: -25, roll: -96 } }],
         [-52, { carry: { x: 3.5, y: 3.6, z: 1.5, turn: -16, pitch: -22, roll: -63 } }],
         [-80, { carry: { x: 2.3, y: 3.5, z: 3.9, turn: -8, pitch: -30, roll: -66 } }],
         { carry: { y: 5, z: 3 } },
@@ -536,7 +542,7 @@ export const CLIPS: Record<string, SharedClip> = {
       pole: thrust(BIG_STAB, [-60, { carry: { x: -11.8, y: 0.1, z: -4.4, aim: 1 } }], [-30, { carry: { x: 9.4, y: -1.9, z: 0.7, aim: 1 } }], {
         carry: { y: 4, z: 2 },
       }),
-      hilt: thrust(BIG_STAB, [12, { carry: { x: -5.7, y: -2.5, z: -1.1, aim: 1 } }], [9, { carry: { x: -4.8, y: 3.2, z: 1.9, aim: 1 } }], {
+      hilt: thrust(BIG_STAB, [15, { carry: { x: -4.6, y: -2.6, z: -1.6, aim: 1 } }], [30, { carry: { x: -3, y: 7, z: 1, aim: 1 } }], {
         carry: { y: 4, z: 2 },
       }),
     },
@@ -593,31 +599,27 @@ export const CLIPS: Record<string, SharedClip> = {
           wings: 0.4,
         };
       return {
-        ...shot(aim, {
+        ...shot(SHOT, aim, {
           ...aim,
           hips: { turn: -4, y: -7.5, z: -5, lean: -8 },
           chest: { turn: -6, lean: -10 },
           head: { turn: 8, lean: -2 },
-          armR: { fwd: 102, in: -16, out: 3, bend: 20 },
+          armR: { fwd: 102, in: -16, out: 3, bend: 13 },
           footL: { z: 9, pitch: -12 },
           footR: { z: -11 },
           wings: 0.8,
         }),
         both: {
-          gun: shot(
-            side,
-            {
-              ...side,
-              hips: { turn: -34, y: -10, z: -7, lean: -9 },
-              chest: { turn: -40, lean: -10 },
-              head: { turn: 62, lean: 6 },
-              carry: { y: 4, z: -3, aim: 1, kick: 24 },
-              footL: { x: 12, z: 10, y: 2, pitch: -14 },
-              footR: { x: 14, z: -13, yaw: 40 },
-              wings: 1,
-            },
-            8,
-          ),
+          gun: shot(BIG_SHOT, side, {
+            ...side,
+            hips: { turn: -34, y: -10, z: -7, lean: -9 },
+            chest: { turn: -40, lean: -10 },
+            head: { turn: 62, lean: 6 },
+            carry: { y: 4, z: -3, aim: 1, kick: 24 },
+            footL: { x: 12, z: 10, y: 2, pitch: -14 },
+            footR: { x: 14, z: -13, yaw: 40 },
+            wings: 1,
+          }),
         },
       };
     })(),
@@ -646,7 +648,7 @@ export const CLIPS: Record<string, SharedClip> = {
           footR: { x: 14, z: -10, yaw: 40 },
         };
       return {
-        ...burst(low, plus(low, { hips: { z: -3, lean: -1 }, chest: { turn: 8, lean: -1 }, armR: { fwd: 108, bend: 22 } })),
+        ...burst(low, plus(low, { hips: { z: -3, lean: -1 }, chest: { turn: 8, lean: -1 }, armR: { fwd: 105, bend: 12 } })),
         both: { gun: burst(side, plus(side, { hips: { z: -4, lean: -3 }, chest: { lean: -2 }, carry: { y: 3.6, z: -2.2, kick: 9 } }), 5) },
       };
     })(),

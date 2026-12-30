@@ -177,7 +177,7 @@ export const FILMS: Record<string, Film> = {
     ],
   },
   "two-hands": {
-    tall: 2.9,
+    tall: 3.2,
     beats: [
       { who: "harbour-guard", clip: "slash", time: 0 },
       { who: "lantern", clip: "chop", time: 0 },
@@ -209,7 +209,7 @@ export const FILMS: Record<string, Film> = {
       { who: "tocsin", clip: "idle", time: cardTime(TOCSIN), covered: true },
       { who: "tocsin", clip: "run", time: 1.6 },
       { who: "tocsin", clip: "shoot", time: 0 },
-      { who: "tocsin", clip: "slash", time: 0 },
+      { who: "tocsin", clip: "burst", time: 0 },
       { who: "tocsin", clip: "victory", time: 0 },
       { who: "tocsin", clip: "idle", time: 10, covered: true },
     ],
