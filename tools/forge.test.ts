@@ -688,17 +688,19 @@ test("armour that is off the body before the fold begins: the advice is its plac
       .join();
   expect(said).toMatch(/u off when he stands, so no route can help: change the "pos"/);
 });
-test("a free shape with one wrong point on one side is reported as torn, and the even one is not", () => {
+test("a free shape with one wrong point on one side is reported where its mesh has it, and the even one is not", () => {
   const ball = (dent: boolean) => {
     const g = new SphereGeometry(8, 16, 12),
       at = g.getAttribute("position");
     if (dent) for (let i = 0; i < at.count; i++) if (at.getX(i) > 5 && Math.abs(at.getY(i)) < 1) at.setX(i, 2);
     const bp = starter();
-    bp.parts.push({ name: "orb", bone: "head", shape: "free", pos: [0, 30, 0], color: "second", mesh: free(g) });
+    bp.parts.push({ name: "orb", bone: "head", shape: "free", pos: [0, 30, 0], rot: [90, 0, 0], color: "second", mesh: free(g) });
     return validate(bp, { motion: false }).hints!.join();
   };
-  expect(ball(true)).toMatch(/"orb" is the same left and right, but not near \[/);
-  expect(ball(false)).not.toMatch(/torn/);
+  const near = /its mesh near \[(-?\d+), (-?\d+), (-?\d+)\] is not like \[(-?\d+)/.exec(ball(true))!.slice(1).map(Number);
+  expect([Math.abs(near[0]!), near[1]]).toEqual([8, 0]);
+  expect(near[3]).toBe(-near[0]!);
+  expect(ball(false)).not.toMatch(/its mesh near/);
 });
 test("a cloth and the inlay on it move together", () => {
   const cloth = new BoxGeometry(12, 14, 4),
@@ -711,4 +713,16 @@ test("a cloth and the inlay on it move together", () => {
   const advice = validate(bp).warnings.filter((w) => /tried/.test(w) && /to the "pos" of "(cloth|hem)/.test(w));
   for (const w of advice) expect(w).toContain('"cloth" and "hem"');
   expect(advice.length).toBeGreaterThan(0);
+});
+test("free parts that only lack a pos are not one thing", () => {
+  const box = (w: number, h: number, d: number, y: number, z: number) => free(new BoxGeometry(w, h, d).translate(0, y, z)),
+    bp = starter();
+  bp.parts.push(
+    { name: "cloth", bone: "chest", shape: "free", color: "second", mesh: box(12, 18, 5, 9, 10.8) },
+    { name: "pack", bone: "chest", shape: "free", color: "second", mesh: box(12, 10, 6, 9, -10) },
+    { name: "beard", bone: "head", shape: "box", size: [4, 16, 8], pos: [0, -2, 13.9], color: "second" },
+  );
+  const line = validate(bp).warnings.find((w) => w.includes('"beard" cuts') && w.includes("cloth"))!;
+  expect(line).toMatch(/tried/);
+  expect(line).not.toMatch(/pack/);
 });

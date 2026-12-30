@@ -137,7 +137,6 @@ export default defineMech({
       rot: [4, 0, 0],
       weld: "letter",
       mesh: pinwheel(5.4),
-      note: "a pinwheel turns one way",
     },
 
     // ---- shoulders

@@ -752,13 +752,16 @@ function shown(s: Placed, others: Skin[]): number {
   return all ? open / all : 1;
 }
 
-/** A free shape in the middle of the body that is nearly, but not quite, the same on both sides: where it is not. Mostly one wrong point. */
-function lopsided(s: Measured): number[] | null {
-  if (s.part.shape !== "free" || s.gear || s.part.note || /\.[LR]$/.test(s.bone)) return null;
+/** A free shape in the middle of the body that is the same on both sides but for one place: that place and its mirror image, as its mesh has them. */
+function lopsided(s: Measured): [string, string] | null {
+  if (s.part.shape !== "free" || s.part.weld || s.gear || s.part.note || /\.[LR]$/.test(s.bone)) return null;
   const skin = bvhOf(s),
-    off = s.pts.map((p) => ({ p, d: skin.closestPointToPoint(p.clone().multiply(new THREE.Vector3(-1, 1, 1)))!.distance })),
-    worst = off.reduce((a, b) => (b.d > a.d ? b : a));
-  return worst.d > 1.5 && off.filter((o) => o.d < 0.3).length > off.length * 0.8 ? worst.p.toArray().map(Math.round) : null;
+    flip = (p: V) => p.clone().multiply(new THREE.Vector3(-1, 1, 1)),
+    off = s.pts.map((p) => ({ p, d: skin.closestPointToPoint(flip(p))!.distance })),
+    worst = off.reduce((a, b) => (b.d > a.d ? b : a)),
+    drawn = s.matrix.clone().invert(),
+    say = (p: V) => `[${p.clone().applyMatrix4(drawn).toArray().map(Math.round).join(", ")}]`;
+  return worst.d > 1.5 && off.filter((o) => o.d < 0.3).length > off.length * 0.8 ? [say(worst.p), say(flip(worst.p))] : null;
 }
 /** Is there a bar to hold where the second fist closes, is it thin enough, and do both arms reach in every clip? */
 function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: string; box: Box }[], warn: Say) {
@@ -1221,7 +1224,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       const at = lopsided(s);
       if (at)
         hints.push(
-          `"${s.id}" is the same left and right, but not near [${at.join(", ")}], so it looks torn there. Mend its points; if it is meant, say why in its "note".`,
+          `"${s.id}" is the same left and right, but in one place: its mesh near ${at.join(" is not like ")}. If one of the two is a wrong point, mend it; if it is meant, say so in its "note".`,
         );
     }
     const flat = worth(own.filter((s) => !s.gear && !s.bone.endsWith(".R")));
@@ -1498,10 +1501,11 @@ function clashIn(
     const shield = s.gear && SLOTS[s.slot as SlotName]?.type === "arm";
     if (s.hold || (refit && !s.gear) || (s.part.copies?.orbit && !shield)) return null;
     const held = shield ? new THREE.Matrix4().extractRotation(seatOf({ slot: s.slot as SlotName })) : null,
-      // Free parts drawn in the same space, such as a cloth and its inlay, are one thing: they go together.
+      // Free parts put in the same place, such as a cloth and its inlay, are one thing: they go together.
       kin = (o: Measured) =>
         o.part === s.part ||
-        (o.bone === s.bone &&
+        (!!s.part.pos &&
+          o.bone === s.bone &&
           [o, s].every((x) => x.part.shape === "free" && !x.part.weld) &&
           [o, s].map((x) => JSON.stringify([x.part.pos, x.part.rot])).every((x, _, all) => x === all[0])),
       names = [...new Set(solids.filter((o) => o.gear === s.gear && !o.frame && kin(o)).map((o) => o.part.name))],
@@ -1629,19 +1633,14 @@ function clashIn(
       if (!clear(mine) || !l.holds(v)) continue;
       // A welded part does not only move: its back stays on the body, so it gets longer or shorter. Look at the real one.
       const real = new Map<Measured, Measured>();
-      for (const s of mine.flat()) if (s.remade && by(s) && !real.has(s)) real.set(s, measured(s.remade(by(s)!)));
+      const alone = (s: Measured) => !solids.some((o) => o.part.name === s.part.weld && o.gear === s.gear && by(o));
+      for (const s of mine.flat()) if (s.remade && by(s) && alone(s) && !real.has(s)) real.set(s, measured(s.remade(by(s)!)));
       const made = new Set(real.values()),
-        now = (s: Measured) => real.get(s) ?? s;
-      if (
-        real.size &&
-        !clear(
-          mine.map(([a, b]) => [now(a), now(b)]),
-          (s) => (made.has(s) ? new THREE.Vector3() : by(s)),
-        )
-      )
-        continue;
+        now = (list: [Measured, Measured][]) => list.map(([a, b]): [Measured, Measured] => [real.get(a) ?? a, real.get(b) ?? b]),
+        move = (s: Measured) => (made.has(s) ? new THREE.Vector3() : by(s));
+      if (real.size && !clear(now(mine), move)) continue;
       const others = pairs.filter((p) => !same(p, c) && (l.moves(p[0]) || l.moves(p[1])) && !found.some((o) => o.b && same(p, o)));
-      if (!clear(others)) continue;
+      if (!clear(now(others), move)) continue;
       c.fix = l.say(v);
       break;
     }
@@ -2124,16 +2123,18 @@ function checkChange(form: FormName, mode: Mode, solids: Measured[], body: Lump[
     );
   }
   // A part on a wrong route is often far out too. One fault, one line: first the route.
-  for (const [i, w] of (through.length ? [] : thrown).entries()) {
+  let tried = 0;
+  for (const w of through.length ? [] : thrown) {
     const off = w.start > LIMITS.loose,
-      fix = !off && w.at < 1 && i < 2 && mend([w.bone], (now) => !now.through.length && now.thrown.every((t) => t.bone !== w.bone));
+      more = !off && w.at < 1 && ++tried <= 2,
+      fix = more && mend([w.bone], (now) => !now.through.length && now.thrown.every((t) => t.bone !== w.bone));
     say(
       `on the way (${w.at.toFixed(2)} of the fold), the armour on ${w.bone} hangs ${w.gap.toFixed(1)}u from anything else, so it looks thrown, not hinged. ${
         off
           ? `It is ${w.start.toFixed(1)}u off when he stands, so no route can help: change the "pos" of its parts, or add one that reaches the body.`
           : w.at === 1
             ? "It ends there: change where it ends (pos)."
-            : i > 1
+            : !more
               ? "Settle the lines above first."
               : fix || `No other "via" or "when" clears it: make its armour reach closer to the body, or end it in another place (pos).`
       }`,
