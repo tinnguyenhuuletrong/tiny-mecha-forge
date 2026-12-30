@@ -109,7 +109,7 @@ export interface Mode {
   base?: "ship" | "none";
   /** What leads the way. Say "head" only if the face is meant to be a figurehead. */
   nose?: RegionName;
-  /** Where the grip of the docked weapon sits, from the chest joint: [left, forward, down], in u. Under the keel if left out. */
+  /** Where the grip of the docked weapon sits, from the chest joint: [left, forward, down], in u. For the weapon in `slots` only; any other lies along the keel. */
   dock?: Vec3;
   bones?: Partial<Record<ArmourBone, Fold>>;
 }

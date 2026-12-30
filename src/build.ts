@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildShape, floats } from "./shapes.ts";
 import { BONES, BONE, HOLDS, U, makeBones, runtimeName } from "./skeleton.ts";
-import { type Held, type Holds, modeAt, worldMatrices } from "./modes.ts";
+import { type Dock, type Held, type Holds, modeAt, rideAt, stowShare, worldMatrices } from "./modes.ts";
 import { pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
@@ -15,6 +15,7 @@ import type {
   Library,
   Loadout,
   Mech,
+  Mode,
   Module,
   Mount,
   Paint,
@@ -154,28 +155,128 @@ function heldOf(module: Module, second: boolean): Held {
   const ends = module.parts.filter((p) => p.tuck);
   return { hold: module.hold ?? "gun", ...(second && module.second && { second: module.second }), ...(ends.length && { tuck: reach(ends).min.z }) };
 }
+/** Points all over the skin of some solids, so close together that nothing slips between them. In the bone's space, by bone. */
+export function dots(solids: Placed[]): [Bone, THREE.Vector3[]][] {
+  const by = new Map<Bone, Map<number, THREE.Vector3>>(),
+    p = new THREE.Vector3();
+  for (const s of solids) {
+    const out = by.get(s.bone) ?? new Map<number, THREE.Vector3>(),
+      at = reachOf(s);
+    by.set(s.bone, out);
+    for (let i = 0; i < at.length; i += 3) {
+      const [a, b, c] = at.slice(i, i + 3) as [THREE.Vector3, THREE.Vector3, THREE.Vector3],
+        n = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / CELL));
+      for (let u = 0; u <= n; u++)
+        for (let v = 0; v <= n - u; v++) {
+          p.set(0, 0, 0)
+            .addScaledVector(a, 1 - (u + v) / n)
+            .addScaledVector(b, u / n)
+            .addScaledVector(c, v / n);
+          const key = (Math.round(p.x) * 4096 + Math.round(p.y)) * 4096 + Math.round(p.z); // one for each cubic u
+          if (!out.has(key)) out.set(key, p.clone());
+        }
+    }
+  }
+  return [...by].map(([bone, list]) => [bone, [...list.values()]]);
+}
+const CELL = 2, // u
+  WIDE = 200, // cells
+  cell = (p: THREE.Vector3) => Math.round(p.x / CELL + WIDE / 2) + WIDE * Math.round(p.y / CELL + WIDE / 2);
+const STEPS = 20,
+  SINK = 5; // u that a weapon ends up in the hull, as in a recess. Never in the head: there it would go through the face
+
+/** One moment of the fold, felt from in front of the chest: how far the hull stands out there, cell by cell. */
+interface Relief {
+  u: number;
+  high: Float32Array;
+  chin: number;
+  chest: THREE.Matrix4;
+}
+function reliefs(mode: Mode, hull: [Bone, THREE.Vector3[]][]): Relief[] {
+  const first = stowShare(false),
+    p = new THREE.Vector3();
+  return Array.from({ length: STEPS + 1 }, (_, i) => {
+    const u = i / STEPS,
+      m = worldMatrices(modeAt(mode, first + (1 - first) * u)),
+      back = m.chest.clone().invert(),
+      high = new Float32Array(WIDE * WIDE).fill(-Infinity);
+    let chin = Infinity;
+    for (const [bone, list] of hull) {
+      if (u < 0.4 && /Arm|hand|shield/.test(bone)) continue; // the arms have only just let go of it
+      const M = back.clone().multiply(m[bone]);
+      for (const d of list) {
+        p.copy(d).applyMatrix4(M);
+        if (p.z < 0) continue;
+        const c = cell(p),
+          z = p.z - (bone === "head" ? 1 : SINK * u);
+        if (z > high[c]!) high[c] = z;
+        if (bone === "head" && p.z > 8 && p.y < chin) chin = p.y;
+      }
+    }
+    return { u, high, chin, chest: m.chest };
+  });
+}
 /**
- * Where each held weapon rides while the mech is something else: along the keel, muzzle forward, its back against
- * the lowest armour it meets there and sunk in a little, the way a real one would sit in a recess. So any weapon fits under any ship without anyone placing it.
+ * The way of each held weapon to the ship: it slides over the hull as it is at that moment, and ends along the keel, far end
+ * ahead, its middle under the chest joint. So any weapon fits under any ship without anyone placing it.
  */
 function findDocks(mech: Mech, chunks: Chunk[], holds: Holds) {
-  const armour = expand({ chunks }).filter((s) => SLOTS[s.slot as SlotName]?.type !== "hand"),
-    armed = Object.entries(holds) as [SlotName, Held][];
+  const hull = dots(expand({ chunks }).filter((s) => SLOTS[s.slot as SlotName]?.type !== "hand" && !s.bone.startsWith("drone"))),
+    own = spread(mech.slots, SLOTS) as Partial<Record<SlotName, string>>,
+    armed = Object.entries(holds) as [SlotName, Held][],
+    p = new THREE.Vector3();
   for (const [name, mode] of Object.entries(mech.modes ?? {})) {
-    const m = worldMatrices(modeAt(mode, 1)),
-      chest = m.chest.clone().invert();
-    const boxes = armour.map((s) => new THREE.Box3().setFromPoints(reachOf(s)).applyMatrix4(chest.clone().multiply(m[s.bone])));
+    const film = reliefs(mode, hull),
+      ship = film[STEPS]!;
     for (const [slot, held] of armed) {
-      const module = chunks.find((c) => c.slot === slot)!.module!,
-        r = reach(held.hold !== "gun" ? module.parts.filter((p) => !p.tuck) : module.parts),
-        wide = r.max.x - r.min.x;
-      const x = armed.length > 1 ? (slot.endsWith("L") ? 1 : -1) * (wide / 2 + 2) : 0,
-        y = 2 - (r.min.z + r.max.z) / 2;
-      const under = boxes.filter((b) => b.max.x > x + r.min.x && b.min.x < x + r.max.x && b.max.y > y + r.min.z && b.min.y < y + r.max.z);
-      const z = Math.max(8, ...under.map((b) => b.max.z)) + r.max.y - (held.hold !== "gun" ? Math.min(8, r.max.y * 1.3) : Math.min(5, r.max.y * 0.7)),
-        [left, ahead, down] = mode.dock ?? [0, y, z],
-        low = new THREE.Vector3(0, 0, down - r.min.y).applyMatrix4(m.chest).y;
-      (held.docks ??= {})[name] = { pos: [x + left, ahead, down], lift: Math.max(0, 4 - low) };
+      const chunk = chunks.find((c) => c.slot === slot)!,
+        gun = held.hold === "gun",
+        skin = dots(solidsOf({ ...chunk, at: undefined })),
+        r = new THREE.Box3().setFromPoints(skin.flatMap(([bone, list]) => (gun || bone.startsWith("grip") ? list : []))),
+        mid = (r.min.z + r.max.z) / 2,
+        half = (r.max.x - r.min.x) / 2,
+        hand = slot.endsWith("L") ? -1 : 1,
+        grab = held.second?.at[2] ?? 17, // one fist goes where the first of two would be
+        side = grab < 0 ? (-hand as 1 | -1) : hand,
+        x = armed.length > 1 ? -hand * (half + 2) : 0,
+        dock: Dock = {
+          pos: [x, 2 - mid, 0],
+          lock: [(-side * grab) / 2, Math.min(4, film[0]!.chin - half - 1), 0],
+          side,
+          mid,
+          rail: [0, 0],
+          lift: 0,
+        };
+      /** How far out the weapon has to be so that it just touches. */
+      const over = ({ u, high }: Relief) => {
+        const M = rideAt({ ...dock, pos: [dock.pos[0], dock.pos[1], 0], rail: [0, 0] }, u);
+        let z = 8;
+        for (const [bone, list] of skin)
+          if (bone.startsWith("grip") || (gun && u > 0.8))
+            // the sliding end is out again only under a ship
+            for (const d of list) {
+              p.copy(d).applyMatrix4(M);
+              z = Math.max(z, (high[cell(p)] ?? -Infinity) - p.z);
+            }
+        return z;
+      };
+      // `dock` in a design is made for its own weapon. Any other lies where it comes closest: one that would hang from the chin slides back behind it.
+      const meant = chunk.from === own[slot] ? mode.dock : undefined;
+      if (meant) dock.pos = [x + meant[0], meant[1], meant[2]];
+      else {
+        const cost = (y: number) => {
+          dock.pos = [x, y, 0];
+          return over(ship) + Math.abs(y - 2 + mid) * 0.2;
+        };
+        const y = Array.from({ length: 18 }, (_, i) => 2 - mid + 10 - i * 2)
+          .map((y): [number, number] => [cost(y), y])
+          .sort((a, b) => a[0] - b[0])[0]![1];
+        cost(y);
+        dock.pos = [x, y, over(ship)];
+      }
+      dock.rail = film.map(over);
+      dock.lift = Math.max(0, 4 - new THREE.Vector3(0, 0, dock.pos[2] - r.min.y).applyMatrix4(ship.chest).y);
+      (held.docks ??= {})[name] = dock;
     }
   }
 }

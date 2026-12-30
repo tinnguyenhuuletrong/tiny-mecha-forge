@@ -7,7 +7,7 @@
 import { AnimationClip, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
 import { BONES, HOLDS, U, runtimeName } from "./skeleton.ts";
 import { CLIPS, type Pose, type PoseChange, READY, type SharedClip, blend, change, solve } from "./clips.ts";
-import { type Both, type Second, kindOf, mirrored, solveBoth } from "./both.ts";
+import { type Both, READY_CARRY, type Second, kindOf, mirrored, solveBoth } from "./both.ts";
 import type { Bone, Fold, Hold, Mech, Mode, SlotName, Vec3 } from "./types.ts";
 
 const DEG = Math.PI / 180,
@@ -24,7 +24,7 @@ export const FORMS: Record<"ship" | "none", Folds> = {
   // A chain, not a melt: arms tuck, the body tips over, the head sinks, the legs trail out straight, the cowl slides over, wings open, soles lock.
   ship: {
     hips: { pos: [0, 2, -4], rot: [90, 0, 0], when: [0.08, 0.56] },
-    "upperArm.L": { when: [0, 0.3], via: { rot: [0, 0, 26] } },
+    "upperArm.L": { when: [0, 0.3], via: { rot: [0, 0, 56] } },
     "foreArm.L": { when: [0.04, 0.34] },
     "hand.L": { pos: [0, 7.5, 0], when: [0.16, 0.42] },
     "shoulder.L": { when: [0, 0.3] },
@@ -51,8 +51,42 @@ export interface Held {
   tuck?: number;
   /** Where the other hand closes, if it is free to. */
   second?: Second;
-  /** Mode -> its grip on the chest's front, and how much higher the ship must fly to clear it. */
-  docks?: Record<string, { pos: Vec3; lift: number }>;
+  /** Mode -> its way from the fist to the ship. */
+  docks?: Record<string, Dock>;
+}
+/**
+ * The way of a stowed weapon, all of it from the chest joint. It locks on across the chest, under the chin, because there it
+ * passes no face and no knee. Once the body has tipped over and the head is away, it turns on that lock until it lies along the keel.
+ */
+export interface Dock {
+  /** The grip in the finished ship, and across the chest. */
+  pos: Vec3;
+  lock: Vec3;
+  /** Which way the far end points while it lies across: 1 = to the left. */
+  side: 1 | -1;
+  /** Module z of its middle: that is what it turns about. */
+  mid: number;
+  /** How far in front of the chest it has to be to slide over the hull and not through it, at even steps of the fold. */
+  rail: number[];
+  /** How much higher the ship must fly to clear it. */
+  lift: number;
+}
+/** The turn from across to along, then the push into its seat, in shares of the fold. */
+const TURN = [0.44, 0.8] as const;
+export const SEAT = [0.82, 0.94] as const;
+/** The weapon's own space (+z = its far end), in the chest's, at share u of the fold. */
+export function rideAt({ pos, lock, side, mid, rail }: Dock, u: number): Matrix4 {
+  const t = swing((u - TURN[0]) / (TURN[1] - TURN[0])),
+    angle = (1 - t) * 90 * DEG * -side,
+    along = new Vector3(-Math.sin(angle), Math.cos(angle), 0).multiplyScalar(mid),
+    at = new Vector3(lock[0] + side * mid, lock[1], 0).lerp(new Vector3(pos[0], pos[1] + mid, 0), t).sub(along),
+    i = Math.min(rail.length - 2, Math.floor(clamp(u) * (rail.length - 1))),
+    over = rail[i]! + (rail[i + 1]! - rail[i]!) * smooth(clamp(u) * (rail.length - 1) - i),
+    seat = smooth((u - SEAT[0]) / (SEAT[1] - SEAT[0]));
+  return new Matrix4()
+    .makeTranslation(at.x, at.y, over + (pos[2] - over) * seat)
+    .multiply(new Matrix4().makeRotationZ(angle))
+    .multiply(new Matrix4().makeRotationX(-Math.PI / 2));
 }
 export type Holds = Partial<Record<SlotName, Held>>;
 /** The weapon that takes both hands, if there is one. */
@@ -140,7 +174,7 @@ export function worldMatrices({ q, at, size }: Sample): Record<Bone, Matrix4> {
 
 /**
  * The change, done to share k (0 = robot, 1 = mode). It goes the way film and game animators stage it:
- *   1 STOW   feet planted, sinking into a crouch: the blade or barrel slides in, the fist brings the weapon to the chest, it locks on
+ *   1 STOW   feet planted, sinking into a crouch: the blade or barrel slides in, the hands lay the weapon across the chest, it locks on
  *   2 LEAP   the crouch goes off; the body's own arc carries the change, so nothing has to swap on the spot
  *   3 FOLD   part after part turns on its own joint, each in its own `when`, so the eye can follow one thing to the next
  *   4 LOCK   the last parts snap home with a small overshoot, guns slide out again, and it settles
@@ -157,7 +191,7 @@ const CROUCH: PoseChange = {
   armL: { fwd: -16, out: 36, bend: 46 },
   armR: { fwd: -16, out: 36, bend: 46 },
 };
-const TO_CHEST = { fwd: 44, out: 4, in: 34, bend: 88, wrist: 10 };
+const TO_CHEST = { fwd: 40, out: 10, in: 10, twist: 60, bend: 70 };
 export function modeAt(
   mode: Mode,
   k: number,
@@ -171,13 +205,15 @@ export function modeAt(
     u = k >= 1 ? 1 : clamp((k - first) / (1 - first)),
     crouch = change(READY, CROUCH);
   for (const a of armed) Object.assign(crouch[`arm${a.side}`], TO_CHEST);
-  // Two hands: the second lets go first, then the other brings the weapon in.
-  const both = bothOf(holds),
-    start = blend(READY, crouch, smooth(g));
-  if (both) start.carry.free = smooth(g / 0.45);
+  // Two hands bring it all the way: the crouch says where the middle between the fists has to be.
+  const both = bothOf(holds);
+  if (both && armed[0]) Object.assign(crouch.carry, across(both, rideAt(armed[0].dock, 0)));
+  const start = blend(READY, crouch, smooth(both ? g / 0.95 : g));
   // A weapon in the left hand is posed in a mirror; the crouch above is already drawn for the hand it is in.
   const from = posed(both?.main === "L" ? mirrored(start) : start, holds),
-    to = modeBones(mode),
+    loose = armed.some((a) => a.h.hold === "staff") ? posed(start) : null; // a staff stands upright only until he brings it in
+  if (loose) for (const b of BONES) from.q[b.name].slerp(loose.q[b.name], smooth(g / 0.6));
+  const to = modeBones(mode),
     q = {} as Record<Bone, Quaternion>,
     at = {} as Record<Bone, Vector3>,
     size: Partial<Record<Bone, Vector3>> = {};
@@ -214,15 +250,14 @@ export function modeAt(
       size[`tip.${side}`] = gun ? new Vector3(1, s, 1) : new Vector3(1, 1, s); // module +z runs down the grip bone for a gun, forward for a blade
       at[`tip.${side}`] = (gun ? new Vector3(0, -1, 0) : new Vector3(0, 0, 1)).multiplyScalar(h.tuck * (1 - s));
     }
-    // From the fist to the chest, once the fist has brought it there. From then on it rides on the chest.
+    // It turns level in the fist first, or a long blade would go up past the face. Then the fist sets it on the chest, and from there on it rides on the chest.
     const w = smooth((g - 0.45) / 0.5),
       m = worldMatrices({ q, at }),
       hand = m[`grip.${side}`],
       turn = HOLDS[h.hold][side].map((v) => v * DEG) as [number, number, number];
     const docked = m.chest
       .clone()
-      .multiply(new Matrix4().makeTranslation(...dock.pos))
-      .multiply(new Matrix4().makeRotationX(-Math.PI / 2))
+      .multiply(rideAt(dock, u))
       .multiply(new Matrix4().makeRotationFromEuler(new Euler(...turn)).invert());
     const p0 = new Vector3(),
       q0 = new Quaternion(),
@@ -234,10 +269,25 @@ export function modeAt(
     m[`hand.${side}`]
       .clone()
       .invert()
-      .multiply(new Matrix4().compose(p0.lerp(p1, w), q0.slerp(q1, w), new Vector3(1, 1, 1)))
+      .multiply(new Matrix4().compose(p0.lerp(p1, w), q0.slerp(q1, smooth(g / 0.6)), new Vector3(1, 1, 1)))
       .decompose(at[`grip.${side}`], q[`grip.${side}`], s);
   }
   return { q, at, size };
+}
+/** The two-handed carry that puts the weapon exactly there. */
+function across({ hold, second, main }: Both, there: Matrix4) {
+  const base = READY_CARRY[kindOf({ hold, second })],
+    m = main === "R" ? 1 : -1,
+    way = new Vector3(0, 0, 1).transformDirection(there).x * m,
+    middle = new Vector3(...second.at).multiplyScalar(0.5).applyMatrix4(there);
+  return {
+    x: middle.x * m - base.x,
+    y: middle.y - base.y,
+    z: middle.z - base.z,
+    turn: 90 * way - base.turn,
+    pitch: -base.pitch,
+    roll: -90 * way - base.roll,
+  };
 }
 const quat = (r: Vec3) => new Quaternion().setFromEuler(new Euler(r[0] * DEG, r[1] * DEG, r[2] * DEG));
 
