@@ -76,7 +76,7 @@ A command that makes a short film of your robot by itself is [on the roadmap](..
 
 ```text
    kestrel-parts.glb
-   |-- 34 bones                      the same names in every mech
+   |-- 43 bones                      the same names in every mech
    |-- piece_head, piece_chest ...   one mesh for each breakable part
    |-- piece_hand_R                  the gun is a piece too
    |-- socket_hand_R, socket_back    empty points: hang a module here
@@ -107,6 +107,8 @@ Shapes on the same bone become one closed skin (with `--parts`: on the same bone
 
 The frame under it is already there.
 
+The parts of a ship or a tank sit on the armour too: `ship-...` on the chest, `tank-gun` and `tank-top-gun` on the head, `tank-wheel` and `tank-plate` on the waist. When that armour is gone, hide them as well, and do not let him change into a tank without a gun or wheels.
+
 ## Swap a weapon
 
 ```bash
@@ -125,13 +127,18 @@ bun run export --clips
 
 `out/clips.glb` fits every mech. A weapon in two hands and a staff have their own set: `bun run export --clips tide-scythe`. When the weapon is knocked away, go back to the plain set.
 
+## Change into a ship or a tank
+
+Play `to-tank`, then loop `tank`. Drive with `tank-drive`, shoot with `tank-fire`, and go back with `from-tank`. A ship has `to-ship`, `ship`, `ship-roll` and `from-ship`.
+
+These moves also make the weapons small and the cannon big (scale tracks), so keep the scale tracks when you import.
+
 ## Good to know
 
 The top node carries extra data for each move, under `clips.<name>`:
 
-| Key      | Meaning                                                                          |
-| -------- | -------------------------------------------------------------------------------- |
-| `loop`   | play it again and again                                                          |
-| `speed`  | metres per second for `walk` and `run`. Move this fast and the feet do not slide |
-| `hit`    | the second when a slash or shot lands                                            |
-| `stowed` | in a transformation, the second when the weapon is away                          |
+| Key     | Meaning                                                                                        |
+| ------- | ---------------------------------------------------------------------------------------------- |
+| `loop`  | play it again and again                                                                        |
+| `speed` | metres per second for `walk`, `run` and `tank-drive`. Move this fast and the feet do not slide |
+| `hit`   | the second when a slash or shot lands                                                          |

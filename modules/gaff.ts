@@ -20,10 +20,9 @@ export default defineModule({
     { name: "collar", shape: "cyl", color: "brass", r: 5.4, h: 2.6, axis: "z", pos: [0, 6.4, -2], copies: { n: 2, step: [0, 0, 15] } },
     { name: "reel", shape: "cyl", color: "canvas", r: 4.4, h: 5, axis: "x", pos: [0, 12.6, 1] },
     { name: "reelcap", shape: "cyl", color: "brass", r: 5, h: 1.2, axis: "x", pos: [3, 12.6, 1], mirror: true },
-    { name: "spear", tuck: true, shape: "cyl", color: "canvas", r: 1.2, h: 17, axis: "z", sides: 12, pos: [0, 6.4, 22] },
+    { name: "spear", shape: "cyl", color: "canvas", r: 1.2, h: 17, axis: "z", sides: 12, pos: [0, 6.4, 22] },
     {
       name: "spearhead",
-      tuck: true,
       shape: "plate",
       color: "brass",
       outline: [

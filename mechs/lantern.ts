@@ -16,8 +16,8 @@ export default defineMech({
     starboard: { color: "#4fe08c", finish: "glow" },
   },
   omitFrame: ["neck", "wingmount", "backplate"],
-  slots: { "hand.R": "sweep-oar" },
-  mounts: { crest: false, back: false },
+  slots: { "hand.R": "sweep-oar", "ship-gun": "mooring-gun" },
+  mounts: { crest: false, back: false, "ship-gun": { pos: [0, 0, 32] } },
   modes: {
     ship: {
       nose: "pack",

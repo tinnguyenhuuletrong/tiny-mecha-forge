@@ -6,17 +6,15 @@
 // bun run export --clips <weapon>   the same clips with both hands on that weapon: out/clips-<weapon>.glb.
 import { Group, type Object3D } from "three";
 import { assemble, buildMech, buildModule } from "../src/build.ts";
-import { type Holds, makeClips } from "../src/modes.ts";
+import { type Mover, makeClips } from "../src/modes.ts";
 import { type Style, gameFiles, summary } from "../src/game.ts";
 import { writeGlb } from "../src/pack.ts";
-import { makeBones } from "../src/skeleton.ts";
-import type { Mech } from "../src/types.ts";
+import { hideForms, makeBones } from "../src/skeleton.ts";
 import { validate, validateModule } from "../src/validate.ts";
 import { ROOT, find, library, names } from "./lib.ts";
 
-/** mech: a mech for its modes too, null for the shared clips, false for no clips. */
-export const glb = (object: Object3D, mech: Mech | null | false = null, holds?: Holds): Promise<ArrayBuffer> =>
-  writeGlb(object, mech === false ? [] : makeClips(mech, holds));
+/** An assembly for all its moves, nothing for the shared clips, false for no clips. */
+export const glb = (object: Object3D, mover: Mover | false = {}): Promise<ArrayBuffer> => writeGlb(object, mover ? makeClips(mover) : []);
 const write = async (file: string, data: ArrayBuffer) => {
   await Bun.write(ROOT + file, data);
   console.log(`${file}  ${(data.byteLength / 1024) | 0} KB`);
@@ -27,7 +25,9 @@ if (import.meta.main) {
   if (args.includes("--clips")) {
     const g = new Group();
     g.name = "clips";
-    g.add(makeBones().root);
+    const bones = makeBones();
+    hideForms(bones.map);
+    g.add(bones.root);
     const n = args.find((a) => !a.startsWith("--")),
       f = n ? await find(n) : null,
       m = f?.kind === "module" ? f.module : null;
@@ -35,7 +35,7 @@ if (import.meta.main) {
       console.error(`"${n}" moves like any other: use the plain set, bun run export --clips. Only a weapon with "second" or a staff has its own.`);
       process.exit(1);
     }
-    await write(`out/clips${n ? `-${n}` : ""}.glb`, await glb(g, null, m ? { "hand.R": { hold: m.hold!, second: m.second } } : undefined));
+    await write(`out/clips${n ? `-${n}` : ""}.glb`, await glb(g, m ? { holds: { "hand.R": { hold: m.hold!, second: m.second } } } : {}));
   } else {
     const lib = await library(),
       styles = (["one", "parts"] as Style[]).filter((s) => args.includes(`--${s}`)),
@@ -61,7 +61,7 @@ if (import.meta.main) {
         continue;
       }
       const a = assemble(f.mech, f.loadout, lib);
-      await write(`out/${a.name}/${a.name}.glb`, await glb(buildMech(a).object, f.mech, a.holds));
+      await write(`out/${a.name}/${a.name}.glb`, await glb(buildMech(a).object, a));
     }
   }
 }

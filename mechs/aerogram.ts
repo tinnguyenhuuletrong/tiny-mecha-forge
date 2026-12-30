@@ -48,12 +48,11 @@ export default defineMech({
     steel: { color: "#8a93a8", finish: "metal" },
   },
   omitFrame: ["neck", "wingmount", "backplate", "footcore", "knee", "shoulderball"],
-  slots: { "hand.R": "papercut" },
-  mounts: { crest: false, back: false },
+  slots: { "hand.R": "papercut", "ship-gun": "papercut" },
+  mounts: { crest: false, back: false, "ship-gun": { pos: [0, 0, -10] } },
   modes: {
     ship: {
       nose: "head",
-      dock: [0, -10, 13],
       bones: {
         head: { pos: [0, 4, -5], rot: [0, 0, 0], when: [0.08, 0.38] },
         // The two shoulders swing in front of the face and close under the hat.

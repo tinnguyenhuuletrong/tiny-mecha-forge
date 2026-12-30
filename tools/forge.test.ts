@@ -78,7 +78,7 @@ test("no shared clip puts a foot through the floor, and standing clips keep one 
 });
 test("loops close, and clips drive only shared bones", () => {
   const known = new Set(BONES.map((b) => runtimeName(b.name)));
-  for (const clip of makeClips(mech("mantle")))
+  for (const clip of makeClips(assemble(mech("mantle"), {}, lib)))
     for (const t of clip.tracks) {
       expect(known.has(t.name.split(".")[0]!), t.name).toBe(true);
       if (!clip.userData.loop) continue;
@@ -99,7 +99,7 @@ test("a staff stands upright in every clip, in either hand, on any mech", () => 
       { base: "kestrel", slots: { "hand.R": "none", "arm.L": "none", [`hand.${S}`]: "cay-neu" } } as unknown as Loadout,
       lib,
     );
-    for (const [name, c] of Object.entries(clipsOf(null, a.holds)))
+    for (const [name, c] of Object.entries(clipsOf({ holds: a.holds })))
       for (let i = 0; i <= 10; i++) {
         const pole = new Vector3(0, 0, 1).transformDirection(worldMatrices(sample(c, (c.time * i) / 10))[`grip.${S}`]);
         expect(pole.y, `${S}, ${name} at ${i}/10`).toBeGreaterThan(name === "slash" ? 0.8 : 0.95);
@@ -119,7 +119,7 @@ test("two hands stay on a two-handed weapon in every clip, on any mech", () => {
       const T = S === "R" ? "L" : "R",
         a = assemble(mech("kestrel"), { base: "kestrel", slots: { "hand.R": "none", [`hand.${S}`]: w.name } } as unknown as Loadout, lib);
       expect(bothOf(a.holds)?.main).toBe(S);
-      for (const [name, c] of Object.entries(clipsOf(null, a.holds))) {
+      for (const [name, c] of Object.entries(clipsOf({ holds: a.holds }))) {
         if (["shutdown", "victory", w.hold === "gun" ? "slash" : "shoot"].includes(name)) continue;
         for (let i = 0; i <= 10; i++) {
           const m = worldMatrices(sample(c, (c.time * i) / 10)),
@@ -240,10 +240,10 @@ test("pieces break off with what they carry, and go back on", () => {
 test("the GLB opens again with pieces, sockets, bones and clips", async () => {
   const bp = mech("mantle"),
     a = assemble(bp, {}, lib),
-    g = await new GLTFLoader().parseAsync(await exported(buildMech(a).object, bp, a.holds), ""),
+    g = await new GLTFLoader().parseAsync(await exported(buildMech(a).object, a), ""),
     all = nodes(g.scene),
     called = (n: string) => all.some((o) => o.name === n);
-  expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(bp)).sort());
+  expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(a)).sort());
   const info = all.find((o) => o.userData.clips)!.userData.clips;
   expect(info.walk.speed).toBeGreaterThan(0);
   expect(info.slash.hit).toBeGreaterThan(0);
@@ -565,4 +565,23 @@ test("every robot has a head under its helmet, and none of it shows", () => {
   const bald = { ...starter(), omitFrame: ["neck", "skull"] };
   expect(validate(bald).errors.join()).toMatch(/"skull" stays/);
   expect(validate({ ...starter(), omitFrame: ["nek"] } as any).errors.join()).toMatch(/no "nek".*"neck"/);
+});
+
+test("a robot is not clean when a part it wears is not, or when its head floats", () => {
+  const loose: Module = {
+      ...lib.modules.thermal!,
+      parts: [...lib.modules.thermal!.parts, { name: "lost", shape: "ball", color: "cream", size: [3, 3, 3], pos: [0, -12, 20] }],
+    },
+    kestrel = lib.mechs.kestrel!,
+    said = validate(
+      { ...kestrel, slots: { "hand.R": "thermal" } },
+      { motion: false, library: { ...lib, modules: { ...lib.modules, thermal: loose } } },
+    ).warnings.join();
+  expect(said).toMatch(/modules\/thermal\.ts: "thermal\/lost" floats/);
+  const up = (p: Mech["parts"][number]) =>
+    p.bone === "head" ? { ...p, pos: [p.pos?.[0] ?? 0, (p.pos?.[1] ?? 0) + 14, p.pos?.[2] ?? 0] as const } : p;
+  const floats = (omitFrame: Mech["omitFrame"]) =>
+    validate({ ...kestrel, omitFrame, parts: kestrel.parts.map(up) }, { motion: false, library: lib }).warnings.join();
+  expect(floats(["neck"])).toMatch(/The head floats: there are 16u of air/); // 2u as he is, and 14 more
+  expect(floats([])).toMatch(/The head floats: there are 1?\du of air/); // a neck closes a part of it
 });

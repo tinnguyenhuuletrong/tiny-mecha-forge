@@ -101,7 +101,7 @@ export default function Home(): ReactNode {
             <div>
               <p>
                 You bring the idea, your AI agent writes the TypeScript. The forge gives it a body that already moves, a ruler and a pair of eyes. Out
-                comes a robot that walks, fights, breaks apart and turns into a ship.
+                comes a robot that walks, fights, breaks apart and turns into a ship or a tank.
               </p>
               <div className={styles.buttons}>
                 <Link className="button button--primary button--lg" to="/docs/guides/make-with-ai">
@@ -138,13 +138,14 @@ export default function Home(): ReactNode {
           any robot made later.
         </Feature>
         <Feature
-          title="A robot folds into a ship"
+          title="A robot folds into a ship or a tank"
           film="transform"
-          label="A lighthouse robot folds into a boat, a manta ray robot folds into a flying ship"
+          label="A lighthouse robot folds into a boat, a tortoise robot folds into a tank"
           to="/docs/guides/transform"
           link="The four beats"
         >
-          First the weapon goes away. Then a leap, then part after part turns on its own joint, then a snap. No piece appears and no piece goes away.
+          First the weapon hides. Then a leap, then part after part of the body turns on its own joint. Last, the cannon and the tracks come out with
+          a snap. They have slots of their own, so you can swap them.
         </Feature>
         <Feature
           title="Big weapons take two hands"

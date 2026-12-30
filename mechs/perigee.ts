@@ -180,12 +180,11 @@ export default defineMech({
     glass: { color: "#58d3e6", finish: "gloss" },
   },
   omitFrame: ["neck", "wingmount", "backplate"],
-  slots: { "hand.R": "moon-pestle" },
-  mounts: { crest: false, back: false },
+  slots: { "hand.R": "moon-pestle", "ship-gun": "moon-pestle" },
+  mounts: { crest: false, back: false, "ship-gun": { pos: [0, 0, 1] } },
   modes: {
     ship: {
       nose: "head",
-      dock: [0, 1, 9],
       bones: {
         head: { pos: [0, 0, -4], rot: [-LEAN, 0, 0], when: [0.14, 0.44], via: { pos: [0, 0, -8] } },
         "shoulder.L": { pos: [-4, -7, 1], when: [0, 0.3] },

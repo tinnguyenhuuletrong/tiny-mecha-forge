@@ -5,7 +5,7 @@ description: Bone, region, slot, module, refit, mode. Learn these six and you ca
 
 ## 1. Bone
 
-Every robot has the **same 34 bones**. You never move them. You hang armour on them.
+Every robot has the **same 32 bones**. You never move them. You hang armour on them.
 
 ```text
                  head
@@ -79,7 +79,7 @@ A **refit** (in code: `loadout`) is a list of changes to one mech. "Kestrel, wit
 
 ## 6. Mode
 
-A **mode** is a second shape of the same robot, for example a ship. No bone appears or goes away. They only move. See [Turn a robot into a ship](../guides/transform.md).
+A **mode** is a second shape of the same robot: a **ship** or a **tank**. The body only folds. It also needs some parts of its own, such as a cannon and wheels, and they have their own slots. See [Turn a robot into a ship or a tank](../guides/transform.md).
 
 ## All six in one picture
 
@@ -90,5 +90,5 @@ A **mode** is a second shape of the same robot, for example a ship. No bone appe
                                                    |       that moves,
    modules/gatling.ts --- plugs into hand.R -------+       breaks,
                                                    |       exports
-   34 bones + 12 moves -- the same for all --------+
+   32 bones + 12 moves -- the same for all --------+
 ```

@@ -47,12 +47,17 @@ test("game files: fewer triangles at each level, one material, whole when loaded
     expect(levels[0]!.meshes === 1).toBe(style === "one");
     expect([json.materials.length, json.skins.length, json.animations.length]).toEqual([1, 1, 12]);
   }
-  // Skinned, it must fill the same space as the full model.
-  const { object } = (await gameModel(design, "one")).levels[0]!,
-    size = (o: Object3D) => new Box3().setFromObject(o, true),
-    [game, full] = [size(object.getObjectByName("kestrel_body")!), size(buildMech(design).object)];
-  expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
-  expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
+  // Skinned, it must fill the same space as the full model. A robot that turns into a tank does not wear the tank's parts.
+  for (const n of ["kestrel", "testudo"]) {
+    const robot = assemble(mech(n), {}, lib),
+      { object } = (await gameModel(robot, "one")).levels[0]!,
+      whole = buildMech(robot).object,
+      size = (o: Object3D) => new Box3().setFromObject(o, true);
+    for (const o of [object, whole]) o.updateMatrixWorld(true);
+    const [game, full] = [size(object.getObjectByName(`${n}_body`)!), size(whole)];
+    expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
+    expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
+  }
 });
 
 test("two solids in one shape that share an end face are one skin in the game file", async () => {

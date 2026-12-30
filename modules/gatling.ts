@@ -4,7 +4,7 @@ export default defineModule({
   name: "gatling",
   title: "Pepper mill",
   concept: "A kitchen grinder at war: turn the drum, season the target.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun", "tank-gun"],
   size: "M",
   hold: "gun",
   second: { at: [0, -3.5, 17], along: "y" },
@@ -32,7 +32,6 @@ export default defineModule({
     { name: "knob", shape: "ball", color: "trim", size: [5, 5, 5], pos: [0, 5.5, -13] },
     {
       name: "barrel",
-      tuck: true,
       shape: "cyl",
       color: "steel",
       r: 1.2,
@@ -44,7 +43,6 @@ export default defineModule({
     },
     {
       name: "clamp",
-      tuck: true,
       shape: "cyl",
       color: "trim",
       r: 5,

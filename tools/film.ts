@@ -7,23 +7,23 @@ import type { Loadout } from "../src/types.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
-const ALL = ["one-skeleton", "transform", "break-and-refit", "two-hands", "journey", "tet"],
+const ALL = ["one-skeleton", "transform", "tako", "ship", "tank", "break-and-refit", "two-hands", "journey", "tet"],
   FPS = 30,
   [W, H] = [1280, 720],
   lib = await library(),
   loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
-/** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name>. */
-const CARDS = ["journey", "tet"];
+/** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name> if there are any. */
+const WORDS = ["ship", "tank", "journey", "tet"];
 const FONTS = `${ROOT}website/node_modules/@fontsource-variable/`,
   files: Record<string, string> = {};
-async function cards(name: string) {
+async function words(name: string) {
   const from = [
     ...["latin", "vietnamese"].flatMap((s) => [
       `${FONTS}archivo/files/archivo-${s}-wdth-normal.woff2`,
       `${FONTS}geist-mono/files/geist-mono-${s}-wght-normal.woff2`,
       `${FONTS}source-serif-4/files/source-serif-4-${s}-wght-normal.woff2`,
     ]),
-    ...readdirSync(`${ROOT}docs/assets/${name}`).map((f) => `${ROOT}docs/assets/${name}/${f}`),
+    ...(existsSync(`${ROOT}docs/assets/${name}`) ? readdirSync(`${ROOT}docs/assets/${name}`) : []).map((f) => `${ROOT}docs/assets/${name}/${f}`),
   ];
   if (!existsSync(from[0]!)) throw new Error("The fonts come with the website. Run: cd website && bun install");
   for (const f of from) files[basename(f)] = `data:${Bun.file(f).type};base64,${Buffer.from(await Bun.file(f).bytes()).toString("base64")}`;
@@ -42,7 +42,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
     { page, close } = await openPage("viewer/film.ts");
   await rm(frames, { recursive: true, force: true });
   await mkdir(frames, { recursive: true });
-  if (CARDS.includes(name)) await cards(name);
+  if (WORDS.includes(name)) await words(name);
   const sharp = name === "tet" ? 1.5 : 1; // a chat is all small words
   const n = await page.evaluate((a) => window.openFilm(a), { name, library: lib, loadouts, W: W * sharp, H: H * sharp, files });
   for (let i = 0; i < n; i++) {
@@ -52,8 +52,8 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
   await close();
   const from = ["-framerate", String(FPS), "-i", `${frames}/%04d.jpg`];
   run(...from, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart", `${to}.mp4`);
-  // Words are too small for a GIF, and it would be 7 MB.
-  if (!CARDS.includes(name))
+  // A film with words is long: a GIF of it would be 5 MB, and the small words hard to read.
+  if (!WORDS.includes(name))
     run(...from, "-vf", "fps=15,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none", `${to}.gif`);
   run("-i", `${frames}/0000.jpg`, "-q:v", "4", `${to}.jpg`);
   console.log(`docs/assets/${name}.mp4  ${n} frames`);

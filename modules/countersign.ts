@@ -94,12 +94,12 @@ export default defineModule({
       pos: [0, AXIS, 0],
     },
     // nib over feed: the feed is the gun barrel
-    { name: "feed", tuck: true, shape: "cyl", color: "ebonite", r: 3.1, r2: 2.4, h: 21, axis: "z", sides: 18, pos: [0, AXIS - 0.6, 24.6] },
-    { name: "muzzlering", tuck: true, shape: "ring", color: "gilt", r: 2.1, thick: 1.2, axis: "z", pos: [0, AXIS - 0.6, 35] },
-    { name: "bore", tuck: true, shape: "cyl", color: "wet", r: 1.5, h: 1, axis: "z", sides: 16, pos: [0, AXIS - 0.6, 35.2] },
-    { name: "nib", tuck: true, shape: "free", color: "gilt", mesh: free(AHEAD(point.hull)) },
-    { name: "nibslit", tuck: true, shape: "free", color: "dark", mesh: free(AHEAD(point.slit(0.8, 0.42, 0.97, 0.18))) },
-    { name: "nibhole", tuck: true, shape: "free", color: "dark", mesh: free(AHEAD(point.hole(1.6, 0.4, 0.4))) },
+    { name: "feed", shape: "cyl", color: "ebonite", r: 3.1, r2: 2.4, h: 21, axis: "z", sides: 18, pos: [0, AXIS - 0.6, 24.6] },
+    { name: "muzzlering", shape: "ring", color: "gilt", r: 2.1, thick: 1.2, axis: "z", pos: [0, AXIS - 0.6, 35] },
+    { name: "bore", shape: "cyl", color: "wet", r: 1.5, h: 1, axis: "z", sides: 16, pos: [0, AXIS - 0.6, 35.2] },
+    { name: "nib", shape: "free", color: "gilt", mesh: free(AHEAD(point.hull)) },
+    { name: "nibslit", shape: "free", color: "dark", mesh: free(AHEAD(point.slit(0.8, 0.42, 0.97, 0.18))) },
+    { name: "nibhole", shape: "free", color: "dark", mesh: free(AHEAD(point.hole(1.6, 0.4, 0.4))) },
     // the pocket clip is the sight
     {
       name: "clip",

@@ -30,7 +30,7 @@ Open [http://localhost:5173](http://localhost:5173). This is the **hangar**. Lea
 - Pick a mech.
 - Click its head. It falls off, and you see the dark frame under it.
 - Change the gun. Change the legs for the legs of another mech.
-- Pick **Lantern** or **Mantle** and play the move that turns it into a ship.
+- Pick **Lantern** and play the move that turns it into a ship, or **Testudo** and turn it into a tank.
 
 ## 3. Make a gun
 

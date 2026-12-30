@@ -57,7 +57,7 @@ export default defineModule({
   name: "mooring-gun",
   title: "Mooring gun",
   concept: "A striped mooring pole resting in a carved oar crutch, with a harbour lamp for a sight. It tells you where to stop.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun", "tank-gun"],
   size: "L",
   hold: "gun",
   second: { at: [0, -1.4, 17], along: "y" },
@@ -91,11 +91,10 @@ export default defineModule({
       ],
     },
     { name: "breechband", shape: "ring", color: "gilt", r: 3.5, thick: 1.5, axis: "z", pos: [0, AXIS + 0.6, 14.6] },
-    { name: "pole", tuck: true, shape: "cyl", color: "pole", r: 2.4, h: 20, axis: "z", sides: 20, pos: [0, AXIS, 23] },
-    { name: "polestripe", tuck: true, shape: "free", color: "stripe", pos: [0, AXIS, 0], mesh: free(stripe) },
+    { name: "pole", shape: "cyl", color: "pole", r: 2.4, h: 20, axis: "z", sides: 20, pos: [0, AXIS, 23] },
+    { name: "polestripe", shape: "free", color: "stripe", pos: [0, AXIS, 0], mesh: free(stripe) },
     {
       name: "crown",
-      tuck: true,
       shape: "lathe",
       color: "gilt",
       axis: "z",
@@ -114,12 +113,11 @@ export default defineModule({
       ],
       pos: [0, AXIS, 30],
     },
-    { name: "bore", tuck: true, shape: "cyl", color: "dark", r: 1.8, h: 1, axis: "z", sides: 16, pos: [0, AXIS, 35.2] },
+    { name: "bore", shape: "cyl", color: "dark", r: 1.8, h: 1, axis: "z", sides: 16, pos: [0, AXIS, 35.2] },
     { name: "foregrip", shape: "box", color: "dark", size: [2.8, 9, 3.4], pos: [0, -0.6, 17] },
     // the comb from a gondola's prow, as a bayonet
     {
       name: "comb",
-      tuck: true,
       shape: "plate",
       color: "steel",
       outline: [

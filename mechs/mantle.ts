@@ -13,8 +13,8 @@ export default defineMech({
     lure: { color: "#ffd98a", finish: "glow" },
   },
   omitFrame: ["neck", "wingmount", "backplate"],
-  slots: { "hand.R": "ember-saber" },
-  mounts: { crest: false, back: false },
+  slots: { "hand.R": "ember-saber", "ship-gun": "undertow" },
+  mounts: { crest: false, back: false, "ship-engine": { pos: [0, 8, 0] } /* behind the hood */ },
   modes: {
     ship: {
       nose: "pack",

@@ -33,7 +33,6 @@ export default defineModule({
     },
     {
       name: "blade",
-      tuck: true,
       shape: "plate",
       color: "edge",
       outline: [
@@ -52,7 +51,6 @@ export default defineModule({
     },
     {
       name: "core",
-      tuck: true,
       shape: "plate",
       color: "core",
       outline: [

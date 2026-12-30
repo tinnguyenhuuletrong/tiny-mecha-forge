@@ -3,7 +3,7 @@
 // REGIONS are the mech's own armour, cut into pieces that break off or swap with another mech's.
 // SLOTS are hardpoints where a module (gun, shield, rocket pod...) plugs in.
 
-import type { Bone, Hold, Loadout, Mech, Mount, RegionName, Size, SlotName, SlotType, Vec3 } from "./types.ts";
+import type { Bone, FormName, FormSlot, Hold, Loadout, Mech, Mount, RegionName, Size, SlotName, SlotType, Vec3 } from "./types.ts";
 
 /** region -> the bones whose armour belongs to it. Hardpoints in `carries` fall with it. */
 type Region = { bones: Bone[]; carries: SlotName[]; hp: number };
@@ -14,9 +14,13 @@ const side = (s: "L" | "R") =>
     [`leg.${s}`]: { bones: [`upperLeg.${s}`, `lowerLeg.${s}`, `foot.${s}`], carries: [`shin.${s}`], hp: 80 },
   }) as Record<`${"pauldron" | "sleeve" | "leg"}.${typeof s}`, Region>;
 export const REGIONS: Record<RegionName, Region> = {
-  head: { bones: ["head"], carries: ["crest"], hp: 60 },
-  chest: { bones: ["chest"], carries: [], hp: 120 },
-  waist: { bones: ["hips", "skirtF.L", "skirtF.R", "skirtS.L", "skirtS.R", "skirtB"], carries: ["hip.L", "hip.R"], hp: 60 },
+  head: { bones: ["head"], carries: ["crest", "tank-gun", "tank-top-gun"], hp: 60 },
+  chest: { bones: ["chest"], carries: ["ship-gun", "ship-side-gun.L", "ship-side-gun.R", "ship-wing.L", "ship-wing.R", "ship-engine"], hp: 120 },
+  waist: {
+    bones: ["hips", "skirtF.L", "skirtF.R", "skirtS.L", "skirtS.R", "skirtB"],
+    carries: ["hip.L", "hip.R", "tank-wheel.L", "tank-wheel.R", "tank-plate"],
+    hp: 60,
+  },
   pack: { bones: ["back", "wing.L", "wing.R"], carries: ["back"], hp: 50 },
   ...side("L"),
   ...side("R"),
@@ -109,16 +113,26 @@ export const HP = { S: 20, M: 40, L: 70 };
  *   hand                               +Z is the muzzle or blade tip, +Y up, origin is the grip
  *   drone                              +Z is forward, +Y up, origin is its middle
  *   arm                                +Z is the face of the shield, +Y up, origin is the strap
+ *   ship-gun, ship-side-gun, ship-wing,
+ *   tank-gun, tank-top-gun             +Y points OUT of the hull (for a ship's gun: down), +Z ahead
+ *   ship-engine, tank-plate            +Y points OUT of the hull (back, ahead), +Z up
+ *   tank-wheel                         +X points outward, +Y up from the ground, +Z ahead
  * `box` is the room a module of each size may fill: [min, max] in the module's space, in u.
  * `line` is where the socket sits on the bone; how far out it sits is found by feeling for the armour.
  */
 type Room = readonly [Vec3, Vec3];
 export interface SlotDef {
+  /** Only for robots that become this. */
+  form?: FormName;
+  /** The form is not possible without it. */
+  must?: true;
   sides: boolean;
   bone: string;
   fixed?: boolean;
   line: Vec3;
   rot: Vec3;
+  /** It carries the mech: its origin is on the ground, +X is out of the armour, and it looks for that armour this high up. */
+  ground?: number;
   box: Record<Size, Room>;
   what: string;
 }
@@ -295,6 +309,187 @@ export const SLOT_TYPES: Record<SlotType, SlotDef> = {
     },
     what: "units that float beside the mech",
   },
+  // The parts of a form. `line` and `rot` count from the bone above, in the finished form: +X its left, +Y up, +Z ahead.
+  "ship-gun": {
+    form: "ship",
+    must: true,
+    sides: false,
+    bone: "ship-gun",
+    line: [0, 0, 26],
+    rot: [0, 0, 180],
+    box: {
+      S: [
+        [-5, -2, -8],
+        [5, 9, 20],
+      ],
+      M: [
+        [-9, -2, -12],
+        [9, 15, 40],
+      ],
+      L: [
+        [-13, -2, -18],
+        [13, 20, 56],
+      ],
+    },
+    what: "gun 1, under the nose",
+  },
+  "ship-side-gun": {
+    form: "ship",
+    sides: true,
+    bone: "ship-side-gun",
+    line: [24, 0, -4],
+    rot: [0, 0, 180],
+    box: {
+      S: [
+        [-4, -2, -8],
+        [4, 8, 16],
+      ],
+      M: [
+        [-6, -2, -12],
+        [6, 12, 26],
+      ],
+      L: [
+        [-9, -2, -16],
+        [9, 16, 38],
+      ],
+    },
+    what: "guns 2 and 3, under each side",
+  },
+  "ship-wing": {
+    form: "ship",
+    sides: true,
+    bone: "ship-wing",
+    line: [0, 2, -12],
+    rot: [0, 0, -90],
+    box: {
+      S: [
+        [-3, -2, -12],
+        [3, 18, 12],
+      ],
+      M: [
+        [-6, -2, -24],
+        [6, 32, 24],
+      ],
+      L: [
+        [-12, -2, -32],
+        [12, 50, 32],
+      ],
+    },
+    what: "wings, sails, fins",
+  },
+  "ship-engine": {
+    form: "ship",
+    sides: false,
+    bone: "ship-engine",
+    line: [0, 16, 0],
+    rot: [-90, 0, 0],
+    box: {
+      S: [
+        [-6, -2, -6],
+        [6, 12, 6],
+      ],
+      M: [
+        [-10, -2, -10],
+        [10, 20, 10],
+      ],
+      L: [
+        [-16, -2, -14],
+        [16, 28, 14],
+      ],
+    },
+    what: "a booster above the legs, at the back of the deck",
+  },
+  "tank-gun": {
+    form: "tank",
+    must: true,
+    sides: false,
+    bone: "tank-gun",
+    line: [0, 0, 22],
+    rot: [0, 0, 0],
+    box: {
+      S: [
+        [-6, -2, -8],
+        [6, 10, 26],
+      ],
+      M: [
+        [-9, -2, -12],
+        [9, 15, 40],
+      ],
+      L: [
+        [-13, -2, -16],
+        [13, 20, 56],
+      ],
+    },
+    what: "the cannon, on the deck in front of the turret",
+  },
+  "tank-wheel": {
+    form: "tank",
+    must: true,
+    sides: true,
+    bone: "tank-wheel",
+    line: [0, 0, -5],
+    rot: [0, 0, 0],
+    ground: 8,
+    box: {
+      S: [
+        [-6, 0, -22],
+        [10, 16, 22],
+      ],
+      M: [
+        [-8, 0, -30],
+        [13, 22, 30],
+      ],
+      L: [
+        [-10, 0, -40],
+        [16, 30, 40],
+      ],
+    },
+    what: "tracks or wheels, on both sides",
+  },
+  "tank-top-gun": {
+    form: "tank",
+    sides: false,
+    bone: "tank-top-gun",
+    line: [0, 0, 0],
+    rot: [0, 0, 0],
+    box: {
+      S: [
+        [-5, -2, -8],
+        [5, 10, 16],
+      ],
+      M: [
+        [-8, -2, -12],
+        [8, 15, 24],
+      ],
+      L: [
+        [-12, -2, -16],
+        [12, 20, 34],
+      ],
+    },
+    what: "a small gun, a lamp or a hatch on the turret",
+  },
+  "tank-plate": {
+    form: "tank",
+    sides: false,
+    bone: "tank-plate",
+    line: [0, 4, 0],
+    rot: [90, 180, 0],
+    box: {
+      S: [
+        [-10, -2, -8],
+        [10, 6, 8],
+      ],
+      M: [
+        [-16, -2, -12],
+        [16, 9, 12],
+      ],
+      L: [
+        [-24, -2, -16],
+        [24, 14, 16],
+      ],
+    },
+    what: "a front plate, a plow, a bumper",
+  },
 };
 /** The room of a size in a slot. A staff never swings past the floor, so it may stand taller than a blade. */
 export function roomOf(type: SlotType, size: Size, hold?: Hold): readonly [Vec3, Vec3] {
@@ -313,6 +508,12 @@ for (const [type, t] of Object.entries(SLOT_TYPES) as [SlotType, SlotDef][])
   for (const side of t.sides ? (["L", "R"] as const) : [null])
     SLOTS[(side ? `${type}.${side}` : type) as SlotName] = { type, side, bone: (side ? `${t.bone}.${side}` : t.bone) as Bone };
 export const slotNames = Object.keys(SLOTS) as SlotName[];
+/** The slots of a form: all of them, or those it cannot do without. */
+export const slotsOf = (form: FormName, must = false) =>
+  slotNames.filter((s): s is FormSlot => {
+    const t = SLOT_TYPES[SLOTS[s].type];
+    return t.form === form && (!must || !!t.must);
+  });
 export const regionNames = Object.keys(REGIONS) as RegionName[];
 /** The armour a hardpoint is bolted to, if any. */
 export const regionUnder = (slot: SlotName): RegionName | undefined => regionNames.find((r) => REGIONS[r].carries.includes(slot));

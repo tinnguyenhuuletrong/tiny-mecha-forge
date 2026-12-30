@@ -10,6 +10,7 @@ import type {
   ArmourBone,
   Bone,
   Fold,
+  FormName,
   Library,
   Loadout,
   Mech,
@@ -20,18 +21,18 @@ import type {
   Part,
   RegionName,
   SlotName,
+  SlotType,
   Solid,
   Vec2,
   Vec3,
 } from "./types.ts";
-import { BONES, BONE } from "./skeleton.ts";
+import { BONES, BONE, isFormBone } from "./skeleton.ts";
 import {
   type Assembly,
   type Chunk,
   FINISHES,
   type Placed,
   assemble,
-  dots,
   expand,
   isSkull,
   paletteOf,
@@ -40,15 +41,29 @@ import {
   solidsOf,
 } from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
-import { FORMS, type Holds, SEAT, type Sample, bothOf, clipsOf, modeAt, sample, stowShare, worldMatrices, modeBones, posed } from "./modes.ts";
+import { FORMS, type Holds, type Mover, START, type Sample, bothOf, clipsOf, modeAt, modeBones, posed, sample, worldMatrices } from "./modes.ts";
 export { worldMatrices } from "./modes.ts";
 import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
 import { inside, seat, skinOf } from "./seam.ts";
 import { READY } from "./clips.ts";
-import { REGIONS, REGION_OF, ROOMS, SIZES, SLOTS, SLOT_TYPES, roomOf, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
+import {
+  REGIONS,
+  REGION_OF,
+  ROOMS,
+  SIZES,
+  SLOTS,
+  SLOT_TYPES,
+  roomOf,
+  mountOf,
+  regionNames,
+  regionUnder,
+  slotNames,
+  slotsOf,
+  spread,
+} from "./slots.ts";
 
-const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "tuck", "weld"]);
+const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "weld"]);
 const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts"]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "palette", "parts"]);
 // The comments become the table in docs/how-it-works/loop.md, by `bun run docs`.
@@ -63,7 +78,8 @@ export const LIMITS = {
   slack: 1, // u that a part may stick out of its room before anybody complains
   clip: 4.5, // u that two parts may cut into each other in a move. Real model robots rub a little too
   pass: 7, // u that two parts may pass through each other in the middle of a fold
-  adrift: 5, // u that a weapon nobody holds may be away from the robot while it is stowed
+  sunk: 0.2, // share of a part that must show outside the body in a form, such as the gun of a tank
+  neck: 4, // u of air between the head and the body when the robot stands still. More, and the head floats
   loose: 1.5, // u that armour may be away from everything else in a fold. More looks thrown, not hinged
   stuck: 0.05, // share of a shield that may sit inside other parts when the robot stands still
   mask: 0.35, // share of the eyes that a weapon may hide
@@ -215,10 +231,13 @@ function mechSchema(bp: Mech, err: Say) {
   for (const k of Object.keys(bp.mounts ?? {})) if (!slotWords.includes(k)) err(`mounts: there is no slot "${k}".${near(k, slotWords)}`);
   for (const [k, v] of Object.entries(bp.theme ?? {}))
     if (!["main", "second", "accent"].includes(k) || !paletteOf(bp)[v]) err(`theme.${k}: use main, second and accent, each naming a palette colour.`);
-  const bones: string[] = BONES.map((b) => b.name).filter((b) => !/^(grip|tip)/.test(b)); // a held weapon docks by itself
+  const bones: string[] = BONES.map((b) => b.name).filter((b) => !b.startsWith("grip") && !isFormBone(b)); // these hide and come out by themselves
   for (const [name, m] of Object.entries(bp.modes ?? {})) {
-    if (!/^[a-z]+$/.test(name)) err(`modes: "${name}" must be one lower-case word.`);
-    if (m.base && !FORMS[m.base]) err(`modes.${name}: unknown base "${m.base}". Use ${Object.keys(FORMS).join(", ")}.`);
+    if (!(name in FORMS)) {
+      err(`modes: there is no form "${name}". Use ${Object.keys(FORMS).join(" or ")}.`);
+      continue;
+    }
+    for (const k of Object.keys(m)) if (!["nose", "bones"].includes(k)) err(`modes.${name}: unknown key "${k}". Use nose, bones.`);
     for (const [b, d] of Object.entries(m.bones ?? {})) {
       const id = `modes.${name}.${b}`;
       if (!bones.includes(b)) {
@@ -252,6 +271,11 @@ function fitSchema(bp: Mech, loadout: Partial<Loadout>, library: Library, err: S
       err(`slots.${slot}: there is no module "${name}".${near(name, Object.keys(library.modules))}`);
       continue;
     }
+    const { form } = SLOT_TYPES[type];
+    if (form && !bp.modes?.[form])
+      err(
+        `slots.${slot}: ${bp.name} cannot become a ${form}, so this would never show. Give its design modes: { ${form}: {} }, or leave the slot out.`,
+      );
     if (!m.fits.includes(type)) err(`slots.${slot}: "${name}" fits ${m.fits.join(", ")}, not ${type}.`);
     const under = regionUnder(slot),
       lender = under && spread<RegionName, string>(loadout.regions, REGIONS)[under],
@@ -500,10 +524,8 @@ function eyesOn(solids: Shaped[], poses: Partial<Record<Bone, THREE.Matrix4>>[])
     });
 }
 /** The poses a mech is seen in: a few moments of each of its clips. */
-const moments = (mech: Mech | null, holds: Holds, n = 5) =>
-  Object.values(clipsOf(mech, holds)).flatMap((c) =>
-    Array.from({ length: n }, (_, i) => worldMatrices(sample(c, (c.time * i) / (c.loop ? n : n - 1)))),
-  );
+const moments = (mover: Mover, n = 5) =>
+  Object.values(clipsOf(mover)).flatMap((c) => Array.from({ length: n }, (_, i) => worldMatrices(sample(c, (c.time * i) / (c.loop ? n : n - 1)))));
 
 /**
  * Upper arm armour that comes through a thin shoulder plate: a stray corner in the middle of a smooth face. They share a joint,
@@ -512,7 +534,7 @@ const moments = (mech: Mech | null, holds: Holds, n = 5) =>
  */
 function throughShoulder(solids: Measured[], warn: Say) {
   const holds: Holds[] = [{}, ...[14.5, -9].map((z): Holds => ({ "hand.R": { hold: "blade", second: { at: [0, 0, z] } } }))],
-    poses = holds.flatMap((h) => ["idle", "guard"].map((clip) => worldMatrices(sample(clipsOf(null, h)[clip]!, 0)))),
+    poses = holds.flatMap((h) => ["idle", "guard"].map((clip) => worldMatrices(sample(clipsOf({ holds: h })[clip]!, 0)))),
     armour = solids.filter((s) => !s.gear && !s.frame);
   const told = new Set<string>();
   for (const arm of armour.filter((s) => s.bone.startsWith("upperArm")))
@@ -746,7 +768,7 @@ function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: strin
   }
   const holds: Holds = { "hand.R": { hold: m.hold!, second: { at, along } } };
   let worst = { miss: 1, clip: "" };
-  for (const [clip, c] of Object.entries(clipsOf(null, holds)))
+  for (const [clip, c] of Object.entries(clipsOf({ holds })))
     if (clip !== UNUSED[m.hold!])
       for (let i = 0; i <= 12; i++) {
         const miss = sample(c, (c.time * i) / 12).miss ?? 0;
@@ -757,6 +779,28 @@ function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: strin
       `In "${worst.clip}" a hand falls ${worst.miss.toFixed(1)}u short of the weapon. Bring "second" nearer to the grip and to the weapon's middle line.`,
     );
 }
+/** How much air is there between the helmet and the chest or neck under it? Less than 0: the one sits in the other. */
+function headGap(solids: Placed[]): number {
+  const skins = (which: (s: Placed) => boolean) =>
+      solids
+        .filter((s) => !s.gear && which(s))
+        .flatMap((s) => solidGeometry(s).map(({ geometry }) => floats(geometry.translate(...(BONE[s.bone].world as [number, number, number]))))),
+    helmet = skins((s) => s.bone === "head" && !s.frame),
+    chest = skins((s) => s.bone === "chest" || (!!s.frame && plainId(s) === "neck")),
+    [a, b, c, hit] = [0, 0, 0, 0].map(() => new THREE.Vector3()) as [V, V, V, V];
+  const heights = (skins: ArrayLike<number>[], x: number, z: number) => {
+    const ray = new THREE.Ray(new THREE.Vector3(x, -10, z), new THREE.Vector3(0, 1, 0)),
+      out: number[] = [];
+    for (const t of skins)
+      for (let i = 0; i < t.length; i += 9)
+        if (ray.intersectTriangle(a.fromArray(t, i), b.fromArray(t, i + 3), c.fromArray(t, i + 6), false, hit)) out.push(hit.y);
+    return out;
+  };
+  const across = [-12, -8, -4, 0.1, 4, 8, 12],
+    gaps = across.flatMap((x) => across.map((z) => Math.min(...heights(helmet, x, z)) - Math.max(...heights(chest, x, z))));
+  return Math.min(...gaps.filter(Number.isFinite), Infinity);
+}
+const inHand = (f: SlotType) => ["hand", "ship-gun", "tank-gun"].includes(f);
 export function validateModule(m: Module): Result {
   const errors: string[] = [],
     warnings: string[] = [],
@@ -773,7 +817,8 @@ export function validateModule(m: Module): Result {
     if (m.fits?.includes("hand")) {
       if (!["gun", "blade", "staff"].includes(m.hold ?? ""))
         err('A hand module needs "hold": "gun" (barrel along the forearm), "blade" (across the fist) or "staff" (across the fist, always upright).');
-      if (m.fits.length > 1) err('A hand module fits only "hand": its space is turned differently from the others.');
+      if (m.fits.some((f) => !inHand(f)))
+        err('A hand module fits "hand", and the two main guns, "ship-gun" and "tank-gun". The space of the other slots is turned differently.');
     }
     if (m.fits?.includes("arm") && m.fits.length > 1) err('An arm module fits only "arm": its space is turned differently from the others.');
     if (m.fits?.includes("drone") && m.fits.length > 1) err('A drone module fits only "drone": it has no plug.');
@@ -806,7 +851,7 @@ export function validateModule(m: Module): Result {
   const all = solids.reduce((b, s) => b.union(s.box), new THREE.Box3()),
     lo = all.min.toArray(),
     hi = all.max.toArray();
-  for (const f of m.fits) {
+  for (const f of m.fits.filter((t) => t === "hand" || !m.fits.includes("hand"))) {
     const out = (size: Module["size"]) => {
       const [a, b] = roomOf(f, size, m.hold),
         who = (end: "min" | "max", k: "x" | "y" | "z") => solids.find((s) => s.box[end][k] === all[end][k])!.id;
@@ -830,7 +875,10 @@ export function validateModule(m: Module): Result {
   const o = new THREE.Vector3(),
     first = [...solids].sort((a, b) => a.box.distanceToPoint(o) - b.box.distanceToPoint(o))[0]!,
     d = first.box.distanceToPoint(o);
-  if (d > 1 && !m.fits.includes("drone"))
+  if (m.fits.includes("tank-wheel")) {
+    if (Math.abs(lo[1]!) > 0.6) warn(`Its lowest point is y = ${lo[1]!.toFixed(1)}. The ground is y = 0, and wheels stand on it.`);
+    if (lo[0]! > 1) warn(`Its inner side is at x = ${lo[0]!.toFixed(1)}, so it does not reach the tank. Bring it, or an axle, to x = 0.`);
+  } else if (d > 1 && !m.fits.includes("drone"))
     warn(
       `Nothing is at the plug: the nearest solid, "${first.id}", is ${d.toFixed(1)}u from the origin. ${m.fits.includes("hand") ? "Put the grip there." : "Put a mounting foot there, from y = -1 up."}`,
     );
@@ -865,7 +913,8 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   if (!errors.length) fitSchema(bp, loadout, library, err);
   if (errors.length) return { errors, warnings, report: null };
 
-  const solids: Measured[] = [];
+  const solids: Measured[] = [],
+    extras: Measured[] = []; // the parts of a form: hidden on the robot
   let triangles = 0;
   const area: Record<string, number> = {};
   const assembly = assemble(bp, loadout, library);
@@ -874,13 +923,14 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     const r = validateModule(module);
     blind ||= !r.report;
     for (const e of r.errors) err(`modules/${from}.ts: ${e}`);
+    for (const w of r.warnings) warn(`modules/${from}.ts: ${w}`);
   }
   for (const s of expand(assembly)) {
     try {
       const r = pointsOf(s);
-      triangles += r.triangles;
+      if (!isFormBone(s.bone)) triangles += r.triangles; // those of a form show only when what he carries does not
       if (!s.frame && !s.gear) for (const [k, v] of Object.entries(r.area)) area[k] = (area[k] ?? 0) + v;
-      solids.push({ ...s, pts: r.pts, rest: boxOf(r.pts).translate(new THREE.Vector3(...BONE[s.bone].world)) });
+      (isFormBone(s.bone) ? extras : solids).push({ ...s, pts: r.pts, rest: boxOf(r.pts).translate(new THREE.Vector3(...BONE[s.bone].world)) });
     } catch (e) {
       blind = true;
       err(`"${s.id}": ${(e as Error).message}.`);
@@ -915,9 +965,15 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       `The head is ${(share * 100).toFixed(1)}% of the height (parts thinner than 5u, or narrower than 40% of the widest one, do not count); above 45% it swallows the body. Its top is "${mass.reduce((a, b) => (b.rest.max.y > a.rest.max.y ? b : a)).id}".`,
     );
 
+  const air = headGap(solids);
+  if (heads.length && air > LIMITS.neck)
+    warn(
+      `The head floats: there are ${air.toFixed(0)}u of air between it and the body. Move the head's armour ${Math.round(air)}u down, let its chin or the collar of the chest fill the gap, or take "neck" out of omitFrame.`,
+    );
+
   const visible = eyesOn(
     solids.filter((s) => !s.gear), // a person may take the weapon away
-    moments(bp, assembly.holds),
+    moments(assembly),
   );
   // The harness hides the inner head under the helmet, if there is any room for it.
   const helmets = heads.map((s) => skinOf(solidGeometry(s).flatMap(({ geometry }) => floats(geometry)))),
@@ -1067,10 +1123,20 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   }
   if (clashes.length > 8) warn(`...and ${clashes.length - 8} more pairs clash in motion.`);
 
-  const modes: Record<string, unknown> = {},
-    borrowed = assembly.chunks.some((c) => c.slot.startsWith("hand") && !Object.values(bp.slots ?? {}).includes(c.from));
-  for (const [name, mode] of Object.entries(bp.modes ?? {})) modes[name] = checkMode(name, mode, solids, warn, assembly.holds, borrowed);
-  checkStowing(bp, solids, assembly.holds, warn);
+  const modes: Record<string, unknown> = {};
+  for (const [form, mode] of Object.entries(bp.modes ?? {}) as [FormName, Mode][]) {
+    const off = slotsOf(form, true).filter((slot) => !assembly.chunks.some((c) => c.slot === slot)),
+      types = [...new Set(off.map((slot) => SLOTS[slot].type))];
+    for (const type of types) {
+      const fit = Object.values(library.modules).filter((m) => m.fits.includes(type)).map((m) => m.name); // prettier-ignore
+      const empty = off.filter((slot) => SLOTS[slot].type === type),
+        where = empty.length > 1 ? type : empty[0]; // one wheel may be missing
+      warn(
+        `Mode "${form}" is off: slot "${where}" is empty (${SLOT_TYPES[type].what}). ${fit.length ? `Fill it with ${fit.slice(0, 6).join(", ")}, or draw one: ` : "Draw one: "}bun run new module <name> ${type} M.`,
+      );
+    }
+    modes[form] = checkMode(form, mode, [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))], warn);
+  }
 
   const hints: string[] = [];
   if (!loadout.base) {
@@ -1281,7 +1347,7 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
       if (!atRest.has(k)) atRest.set(k, overlap(place(a, M0[a.bone]), place(b, M0[b.bone])).depth);
       return atRest.get(k)!;
     };
-  const frames = Object.entries(clipsOf(null, holds)).flatMap(([clip, c]) =>
+  const frames = Object.entries(clipsOf({ holds })).flatMap(([clip, c]) =>
     Array.from({ length: 8 }, (_, i) => {
       const time = (c.time * i) / (c.loop ? 8 : 7);
       return {
@@ -1651,22 +1717,42 @@ function overlap(A: Posed, B: Posed): { depth: number; axis: V | null } {
   return { depth, axis };
 }
 // --- transforming ---------------------------------------------------------------------------------
+/** What he carries goes away in a fold. */
+const hides = (s: Placed) => /^(grip|shield)/.test(s.bone) && !!s.gear;
 /** Does the folded mech read as the other thing? */
-function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, holds: Holds, borrowed: boolean) {
-  const m = worldMatrices(modeAt(mode, 1, { holds, name })),
-    say: Say = (t) => warn(`Mode "${name}": ${t}`);
-  const put = solids.map((s) => {
-    const pts = s.pts.map((p) => p.clone().applyMatrix4(m[s.bone]));
-    return { s, pts, box: boxOf(pts), axes: axesOf(m[s.bone]) };
-  });
-  const all = put.reduce((b, p) => b.union(p.box), new THREE.Box3()),
+function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
+  const m = worldMatrices(modeAt(form, mode, 1)),
+    say: Say = (t) => warn(`Mode "${form}": ${t}`);
+  const put = solids
+    .filter((s) => !hides(s))
+    .map((s) => {
+      const pts = s.pts.map((p) => p.clone().applyMatrix4(m[s.bone]));
+      return { s, pts, box: boxOf(pts), axes: axesOf(m[s.bone]) };
+    });
+  const body = put.filter((p) => !p.s.gear),
+    all = put.reduce((b, p) => b.union(p.box), new THREE.Box3()),
     z = all.getSize(new THREE.Vector3());
-  // The armour was drawn round the weapon of its own design; another one hangs lower, and nobody can flatten that.
-  if (!borrowed && z.z < z.y * 1.6)
-    say(
-      `it is ${z.z.toFixed(0)}u long but ${z.y.toFixed(0)}u tall, so it still reads as a robot lying down. Flatten it: length should be 1.6 times the height or more.`,
-    );
-  if (all.min.y < 1) say(`it touches the floor (lowest point ${all.min.y.toFixed(1)}u). Raise hips.pos y.`);
+  const [wide, tall, long] = z.toArray().map(Math.round) as [number, number, number];
+  if (form === "ship") {
+    if (long < tall * 1.6)
+      say(
+        `it is ${long}u long but ${tall}u tall, so it still reads as a robot lying down. Flatten it: length should be 1.6 times the height or more.`,
+      );
+    if (all.min.y < 1) say(`it touches the floor (lowest point ${all.min.y.toFixed(1)}u). Raise hips.pos y.`);
+  } else {
+    // The top gun and a horn may stick out; the body has to lie low and wide.
+    const hull = body.reduce((b, p) => b.union(p.box), new THREE.Box3()),
+      low = hull.min.y,
+      { pos } = modeBones(form, mode).hips!;
+    if (low < 1)
+      say(
+        `the body drags on the ground (its lowest point is y = ${low.toFixed(1)}). Raise it: hips: { pos: [${pos[0]}, ${Math.ceil(pos[1] + 3 - low)}, ${pos[2]}] }.`,
+      );
+    if (hull.max.y > Math.max(wide, long))
+      say(
+        `the body is ${Math.round(hull.max.y)}u high, and the tank only ${wide}u wide and ${long}u long, so it reads as a robot that sits. Fold down what stands up.`,
+      );
+  }
 
   // Look from dead ahead: what does the eye meet? A face there gives the trick away.
   const seen: Record<string, number> = {},
@@ -1675,8 +1761,7 @@ function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, hold
     hit = new THREE.Vector3(),
     N = 15;
   let hits = 0;
-  const body = put.filter((p) => !p.s.gear),
-    front = body.reduce((b, p) => b.union(p.box), new THREE.Box3());
+  const front = body.reduce((b, p) => b.union(p.box), new THREE.Box3());
   for (let i = 0; i < N; i++)
     for (let j = 0; j < N; j++) {
       a.set(-16 + (32 * (i + 0.5)) / N, front.min.y + ((front.max.y - front.min.y) * (j + 0.5)) / N, 300);
@@ -1697,19 +1782,19 @@ function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, hold
     }
   const lead = Object.entries(seen).sort((x, y) => y[1] - x[1])[0]?.[0],
     want = mode.nose;
-  if (!want && (seen.head ?? 0) / hits > 0.35)
+  if (form === "ship" && !want && (seen.head ?? 0) / hits > 0.35)
     say(
       `the robot's head is ${Math.round((seen.head / hits) * 100)}% of the view from ahead. Slide a cowl over it (often "back" or "chest"), tuck it in, or say "nose": "head" if it is meant to be the figurehead.`,
     );
 
   const told = new Set<Chunk>();
   for (const p of put)
-    if (p.s.chunk.module?.muzzles && p.s.chunk.at && !told.has(p.s.chunk)) {
+    if (isFormBone(p.s.bone) && p.s.chunk.module?.muzzles && p.s.chunk.at && !told.has(p.s.chunk)) {
       told.add(p.s.chunk);
       const d = new THREE.Vector3(0, 0, 1).transformDirection(m[p.s.bone].clone().multiply(p.s.chunk.at));
       if (d.z < 0.7)
         say(
-          `"${p.s.gear}" on ${p.s.slot} points ${Math.abs(d.y) > 0.7 ? (d.y > 0 ? "up" : "down") : d.z < -0.7 ? "backward" : "sideways"}; guns should face forward. Turn that bone in the mode.`,
+          `"${p.s.gear}" on ${p.s.slot} points ${Math.abs(d.y) > 0.7 ? (d.y > 0 ? "up" : "down") : d.z < -0.7 ? "backward" : "sideways"}; guns should face forward. Turn it: mounts: { "${p.s.slot}": { rot: [...] } }, degrees.`,
         );
     }
 
@@ -1717,7 +1802,7 @@ function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, hold
   const by: Record<string, typeof put> = {};
   for (const p of put) {
     const g = GROUP(p.s.bone);
-    if (g && !p.s.frame && !holds[p.s.slot as SlotName]?.docks?.[name]) /* a docked weapon sits in a recess */ (by[g] ??= []).push(p);
+    if (g && !p.s.frame) (by[g] ??= []).push(p);
   }
   const worst = new Map<string, { a: Measured; b: Measured; depth: number; way: string }>();
   for (const [ga, gb] of PAIRS)
@@ -1733,35 +1818,34 @@ function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, hold
           }
   for (const w of [...worst.values()].sort((x, y) => y.depth - x.depth).slice(0, 4))
     say(`"${w.a.id}" ends ${w.depth.toFixed(1)}u inside "${w.b.id}". Slide ${w.a.bone} ${w.way}, or turn it away.`);
-  // A docked weapon is part of the ship, so it has to touch it.
-  const docked: Record<string, Vec3> = {};
-  for (const [slot, h] of Object.entries(holds)) {
-    const dock = h?.docks?.[name];
-    if (!dock) continue;
-    docked[slot] = dock.pos.map((n) => +n.toFixed(1)) as unknown as Vec3;
-    const arm = put.filter((p) => p.s.slot === slot),
-      hull = put.filter((p) => !p.s.gear),
-      gap = (up: number) => {
-        const d = new THREE.Vector3(0, up, 0);
-        let least = Infinity;
-        for (const a of arm)
-          for (const b of hull)
-            for (const x of piecesOf(a.s)) {
-              const pts = x.map((v) => v.clone().applyMatrix4(m[a.s.bone]).add(d)),
-                X = { pts, box: boxOf(pts), axes: a.axes };
-              if (gapOf(X.box, b.box) < least) least = Math.min(least, apart(X, b));
-            }
-        return least;
-      },
-      now = gap(0);
-    if (now < 1.5) continue;
-    const [left, ahead, down] = docked[slot]!,
-      up = Array.from({ length: 12 }, (_, i) => Math.ceil(now) + i).find((u) => gap(u) < 0.3);
-    say(
-      `"${arm[0]!.s.gear}" hangs ${now.toFixed(1)}u from the hull. ${up ? `Set dock: [${left}, ${ahead}, ${+(down - up).toFixed(1)}]: tried, and it touches.` : `Its grip is at dock: [${left}, ${ahead}, ${down}]; bring it nearer to the armour.`}`,
-    );
+  // What the form adds: it has to sit on the body, and it has to show.
+  const added = Map.groupBy(
+      put.filter((p) => isFormBone(p.s.bone)),
+      (p) => p.s.slot,
+    ),
+    skin = body.map(({ s }) => solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry.applyMatrix4(m[s.bone]))]));
+  for (const [slot, parts] of added) {
+    if (slot.startsWith("tank-wheel") && Math.abs(parts[0]!.s.chunk.at!.elements[12]!) < 1) {
+      say(
+        `"${parts[0]!.s.gear}" on ${slot} found no hull at its side, so it stands under the middle. Lower the body (hips pos y), or hang armour beside the hips.`,
+      );
+      continue;
+    }
+    const gap = Math.min(...parts.flatMap((p) => body.map((b) => apart(p, b)))),
+      name = `"${parts[0]!.s.gear}" on ${slot}`;
+    if (gap > LIMITS.loose) say(`${name} hangs in the air, ${gap.toFixed(1)}u from the body. Give it a longer foot, or put armour under it.`);
+    const home = m[parts[0]!.s.bone].clone().invert(),
+      hull = skin.map((t) => {
+        const pts = Array.from({ length: t.length / 3 }, (_, i) => new THREE.Vector3().fromArray(t, i * 3).applyMatrix4(home));
+        return { tris: pts.flatMap((p) => p.toArray()), box: boxOf(pts) };
+      }),
+      open = parts.reduce((sum, p) => sum + shown(p.s, hull), 0) / parts.length;
+    if (open < LIMITS.sunk)
+      say(
+        `${name} is ${Math.round((1 - open) * 100)}% inside the body, so it hardly shows. Make it bigger or taller, or slide it along the hull to a place with less armour: mounts: { "${slot}": { pos: [...] } }.`,
+      );
   }
-  checkChange(name, mode, solids, say, holds);
+  checkChange(form, mode, solids, say);
   // Where the big parts are now, so that shapes on different bones can be made to meet without sums by hand.
   const at: Record<string, string> = {};
   for (const p of put
@@ -1769,26 +1853,23 @@ function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, hold
     .toSorted((a, b) => b.box.getSize(new THREE.Vector3()).length() - a.box.getSize(new THREE.Vector3()).length())
     .slice(0, 8))
     at[p.s.id] = (["x", "y", "z"] as const).map((k) => `${k} ${p.box.min[k].toFixed(0)}..${p.box.max[k].toFixed(0)}`).join(" ");
-  return { size: z.toArray().map(Math.round), nose: want ?? lead, ...(Object.keys(docked).length && { dock: Object.values(docked)[0] }), at };
+  return { size: z.toArray().map(Math.round), nose: want ?? lead, at };
 }
 
 /** Would the change work as a machine? Films it from the crouch to the lock and looks for parts that pass through each other. */
 type Through = { key: string; a: Measured; b: Measured; depth: number; at: number };
 type Thrown = { bone: Bone; gap: number; at: number };
 /** Films the fold: which parts pass through each other on the way, and which leave the machine. */
-function filmOf(name: string, mode: Mode, solids: Measured[], holds: Holds): { through: Through[]; thrown: Thrown[] } {
-  const first = stowShare(Object.values(holds).some((h) => h.docks?.[name])),
-    N = 14,
-    group = (s: Measured) => (/^(grip|tip)/.test(s.bone) ? "held" : s.frame ? null : GROUP(s.bone));
+function filmOf(form: FormName, mode: Mode, solids: Measured[]): { through: Through[]; thrown: Thrown[] } {
+  const N = 14;
   const by: Record<string, Measured[]> = {};
   for (const s of solids) {
-    const g = group(s);
+    const g = s.frame || hides(s) ? null : GROUP(s.bone);
     if (g) (by[g] ??= []).push(s);
   }
-  const pairs = [...PAIRS, ...["chest", "waist", "back", "legL", "legR"].map((g): [string, string] => ["held", g])];
   const film = Array.from({ length: N + 1 }, (_, i) => {
-    const k = first + ((1 - first) * i) / N,
-      m = worldMatrices(modeAt(mode, k, { holds, name })),
+    const k = START + ((1 - START) * i) / N,
+      m = worldMatrices(modeAt(form, mode, k)),
       live = new Map<Measured, Posed>();
     return {
       k,
@@ -1804,7 +1885,7 @@ function filmOf(name: string, mode: Mode, solids: Measured[], holds: Holds): { t
     };
   });
   const worst = new Map<string, Through>();
-  for (const [ga, gb] of pairs)
+  for (const [ga, gb] of PAIRS)
     for (const a of by[ga] ?? [])
       for (const b of by[gb] ?? []) {
         const deep = film.map(({ m, get }) => {
@@ -1819,10 +1900,9 @@ function filmOf(name: string, mode: Mode, solids: Measured[], holds: Holds): { t
           return real > LIMITS.clip ? real : 0;
         });
         // Nesting at either end is the design; only what happens on the way counts.
-        // A held weapon lies across the chest at the start, and that is no nest.
         const top = Math.max(...deep),
-          over = top - Math.max(ga === "held" ? 0 : deep[0]!, deep[N]!);
-        if (!top || over < 2) continue;
+          over = top - Math.max(deep[0]!, deep[N]!);
+        if (!top || over < 2.5) continue; // a big part runs up to 2.2u too far before it locks, see `swing`
         const key = `${a.bone.slice(0, -2)}|${b.bone.slice(0, -2)}`;
         if (!worst.has(key) || worst.get(key)!.depth < top) {
           worst.set(key, { key, a, b, depth: top, at: deep.indexOf(top) / N });
@@ -1832,7 +1912,7 @@ function filmOf(name: string, mode: Mode, solids: Measured[], holds: Holds): { t
   const far = new Map<Bone, Thrown>();
   for (const bone of ["head", "back", "wing.L", "wing.R", "skirtB", "shoulder.L", "foreArm.L", "lowerLeg.L", "foot.L"] as Bone[]) {
     const own = solids.filter((s) => s.bone === bone && !s.gear),
-      rest = solids.filter((s) => s.bone !== bone && !/^(drone|grip|tip)/.test(s.bone));
+      rest = solids.filter((s) => s.bone !== bone && !hides(s) && !s.bone.startsWith("drone"));
     if (own.length)
       film.forEach(({ get, m }, i) => {
         const bits = new Map<Measured, Posed[]>(),
@@ -1861,88 +1941,10 @@ function filmOf(name: string, mode: Mode, solids: Measured[], holds: Holds): { t
   if (far.has("wing.L")) far.delete("wing.R");
   return { through: [...worst.values()].sort((x, y) => y.depth - x.depth), thrown: [...far.values()] };
 }
-/**
- * Films each held weapon from the ready pose to the ship: how deep it goes into the head on the way, and how far it is from
- * the robot when nobody holds it. The harness stows it, so this must be right for any weapon on any robot, not only for the pair that was drawn together.
- */
-export function stowing(mech: Pick<Mech, "modes">, solids: Placed[], holds: Holds) {
-  const N = 24,
-    body = solids
-      .filter((s) => !s.gear && !s.bone.startsWith("drone"))
-      .map((s) => ({ s, skin: bvhOf(s), box: bvhOf(s).getBoundingBox(new THREE.Box3()) })),
-    heads = body.filter(({ s }) => s.bone === "head"),
-    way = new THREE.Vector3(0.31, 0.83, 0.46).normalize(), // any direction no face is likely to lie along
-    q = new THREE.Vector3(),
-    out: { mode: string; slot: SlotName; k: number; deep: number; into?: Placed; spot?: Vec3; gap: number; adrift: number }[] = [];
-  for (const [name, mode] of Object.entries(mech.modes ?? {}))
-    for (const slot of Object.keys(holds) as SlotName[]) {
-      const skin = dots(solids.filter((s) => s.slot === slot)),
-        most: (typeof out)[number] = { mode: name, slot, k: 0, deep: 0, gap: 0, adrift: 0 };
-      const inHead = (m: Record<Bone, THREE.Matrix4>) => {
-        let deep = 0,
-          into: Placed | undefined,
-          spot: Vec3 | undefined;
-        for (const { s, skin: head, box } of heads)
-          for (const [bone, list] of skin) {
-            const M = m[s.bone].clone().invert().multiply(m[bone]);
-            for (const p of list) {
-              if (!box.containsPoint(q.copy(p).applyMatrix4(M))) continue;
-              const d = head.closestPointToPoint(q)!.distance;
-              if (d > deep && head.raycast(new THREE.Ray(q, way), THREE.DoubleSide).length % 2)
-                [deep, into, spot] = [d, s, p.toArray().map(Math.round) as unknown as Vec3];
-            }
-          }
-        return { deep, into, spot };
-      };
-      const at = (k: number) => worldMatrices(modeAt(mode, k, { holds, name })),
-        first = stowShare(true),
-        // How it is held, and how it sits in the finished ship, is the design. So each excuses only its own end.
-        [held, seated] = [inHead(at(0)).deep, inHead(at(1)).deep];
-      for (let i = 1; i < N; i++) {
-        const k = i / N,
-          m = at(k),
-          { deep, ...where } = inHead(m),
-          over = deep - (k < first ? held : (k - first) / (1 - first) > SEAT[0] ? seated : 0);
-        if (over > most.deep) Object.assign(most, { k, deep: over, ...where });
-        if (k <= first) continue;
-        let gap = Infinity;
-        search: for (const { s, skin: hull, box } of body)
-          for (const [bone, list] of skin) {
-            const M = m[s.bone].clone().invert().multiply(m[bone]);
-            for (const p of list) {
-              if (box.distanceToPoint(q.copy(p).applyMatrix4(M)) >= gap) continue;
-              gap = Math.min(gap, hull.closestPointToPoint(q)!.distance);
-              if (gap < LIMITS.adrift) break search;
-            }
-          }
-        if (gap >= LIMITS.adrift && gap > most.gap) Object.assign(most, { gap, adrift: k });
-      }
-      out.push(most);
-    }
-  return out;
-}
-/** A share of the whole clip, on the clock that `when` and the pictures use. */
-const clock = (k: number) => {
-  const first = stowShare(true);
-  return k < first ? `while it is stowed` : `on the way (${((k - first) / (1 - first)).toFixed(2)} of the fold)`;
-};
-function checkStowing(mech: Pick<Mech, "modes">, solids: Measured[], holds: Holds, warn: Say) {
-  for (const w of stowing(mech, solids, holds)) {
-    const gear = solids.find((s) => s.slot === w.slot)!.gear;
-    if (w.deep > LIMITS.clip)
-      warn(
-        `Mode "${w.mode}": ${clock(w.k)}, "${gear}" goes ${w.deep.toFixed(1)}u through "${w.into!.id}". Make the weapon smaller near [${w.spot!.join(", ")}], or that part of the head where they meet.`,
-      );
-    if (w.gap)
-      warn(
-        `Mode "${w.mode}": ${clock(w.adrift)}, "${gear}" hangs ${w.gap.toFixed(1)}u from the robot and nobody holds it.${mech.modes![w.mode]!.dock ? " Bring dock nearer to the chest." : ""}`,
-      );
-  }
-}
-function checkChange(name: string, mode: Mode, solids: Measured[], say: Say, holds: Holds) {
-  const { through, thrown } = filmOf(name, mode, solids, holds),
+function checkChange(form: FormName, mode: Mode, solids: Measured[], say: Say) {
+  const { through, thrown } = filmOf(form, mode, solids),
     before = through.length + thrown.length,
-    all = modeBones(mode);
+    all = modeBones(form, mode);
   for (const [i, w] of through.slice(0, 4).entries()) {
     // Try it before saying it: one change on one bone that ends this and starts nothing new.
     let fix = "";
@@ -1963,7 +1965,7 @@ function checkChange(name: string, mode: Mode, solids: Measured[], say: Say, hol
                         : (value as unknown as Vec2),
                   };
           if (edit.when && (edit.when[0] < 0 || edit.when[1] > 1)) continue;
-          const now = filmOf(name, { ...mode, bones: { ...mode.bones, [bone]: { ...mode.bones?.[bone as ArmourBone], ...edit } } }, solids, holds);
+          const now = filmOf(form, { ...mode, bones: { ...mode.bones, [bone]: { ...mode.bones?.[bone as ArmourBone], ...edit } } }, solids);
           if (now.through.length + now.thrown.length >= before || now.through.some((t) => t.key === w.key || !through.some((o) => o.key === t.key)))
             continue;
           fix = `Give "${bone}" ${edit.via ? `via: { pos: [${edit.via.pos!.join(", ")}] }` : `when: [${edit.when!.join(", ")}]`}: tried, and it clears this.`;

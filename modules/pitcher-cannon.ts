@@ -42,7 +42,7 @@ export default defineModule({
   name: "pitcher-cannon",
   title: "Pitcher cannon",
   concept: "A trumpet pitcher plant that learned to spit back: what falls into the jug below comes out of the mouth, much faster.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun", "tank-gun"],
   size: "L",
   hold: "gun",
   muzzles: [[0, 3.4, 37]],

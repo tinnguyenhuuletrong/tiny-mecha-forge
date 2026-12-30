@@ -18,7 +18,7 @@ description: From a TypeScript file to a robot on the screen, and which file doe
         |              |               |
         +---- src/clips.ts, modes.ts, both.ts            the moves, the same for all
                        |
-                src/skeleton.ts                          34 bones. Never changes
+                src/skeleton.ts                          32 bones. Never changes
 ```
 
 The folder `src/`, file by file:
@@ -70,7 +70,7 @@ Every mech has other armour. The slot knows only a **line** from the bone outwar
 
 ## Poses in plain words
 
-A move is not a list of angles for 34 bones. It says what the body does:
+A move is not a list of angles for 32 bones. It says what the body does:
 
 ```ts
 { armR: { fwd: 84, bend: 3 }, hips: { lean: 6 } }

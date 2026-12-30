@@ -6,7 +6,7 @@ export default defineModule({
   name: "lead-runner",
   title: "Lead runner",
   concept: "The steering runner of an ice yacht, pulled out with its tiller still on: a skate as long as its skater, swung with both hands.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun"],
   size: "L",
   hold: "blade",
   second: { at: [0, 0, -10] },

@@ -2,14 +2,15 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildShape, floats } from "./shapes.ts";
-import { BONES, BONE, HOLDS, U, makeBones, runtimeName } from "./skeleton.ts";
-import { type Dock, type Held, type Holds, modeAt, rideAt, stowShare, worldMatrices } from "./modes.ts";
+import { BONES, BONE, HOLDS, U, hideForms, makeBones, runtimeName } from "./skeleton.ts";
+import { type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
 import { inside, pullOnto, skinOf } from "./seam.ts";
-import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
+import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
 import type {
   Bone,
   Finish,
+  FormName,
   FramePart,
   Hold,
   Library,
@@ -40,6 +41,8 @@ export interface Chunk {
   hp?: number;
   module?: Module;
   mount?: Mount;
+  /** For the part of a form: how this mech takes that form. */
+  mode?: Mode;
   /** Where a module's space sits on its bone; filled in by expand. */
   at?: THREE.Matrix4;
 }
@@ -50,6 +53,8 @@ export interface Assembly {
   mech: Mech;
   chunks: Chunk[];
   holds: Holds;
+  /** The forms it can take: those its design has, if every slot that such a form needs is filled. */
+  modes?: Modes;
 }
 export interface Placed {
   id: string;
@@ -132,6 +137,7 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
       from: name,
       module,
       mount: mountOf(owner, slot, loadout.mounts),
+      mode: modeOf(mech, slot),
       palette: modulePalette(module, mech),
       hp: module.hp ?? HP[module.size],
       parts: module.parts,
@@ -140,154 +146,30 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
   const holds: Holds = Object.fromEntries(
     chunks.flatMap((c): [string, Held][] => (SLOTS[c.slot as SlotName]?.type === "hand" ? [[c.slot, heldOf(c.module!, free(c.slot, chunks))]] : [])),
   );
-  if (mech.modes && Object.keys(holds).length) findDocks(mech, chunks, holds);
-  return { name: loadout.name ?? mech.name, title: loadout.title ?? mech.title, concept: loadout.concept ?? mech.concept, mech, chunks, holds };
+  const able = (Object.entries(mech.modes ?? {}) as [FormName, Mode][]).filter(([form]) =>
+    slotsOf(form, true).every((slot) => chunks.some((c) => c.slot === slot)),
+  );
+  return {
+    name: loadout.name ?? mech.name,
+    title: loadout.title ?? mech.title,
+    concept: loadout.concept ?? mech.concept,
+    mech,
+    chunks,
+    holds,
+    ...(able.length && { modes: Object.fromEntries(able) }),
+  };
 }
+const modeOf = (mech: Mech, slot: SlotName) => {
+  const { form } = SLOT_TYPES[SLOTS[slot].type];
+  return form && mech.modes?.[form];
+};
 
-const reach = (parts: readonly Solid[]) =>
-  new THREE.Box3().setFromPoints(solidsOf({ kind: "module", slot: "crest", from: "", palette: {}, parts, at: new THREE.Matrix4() }).flatMap(reachOf));
 /** Is the hand across from this one free to help? Not if it holds something, or a shield is strapped to its arm. */
 const free = (slot: string, chunks: Chunk[]) => {
   const S = slot.endsWith("L") ? "R" : "L";
   return !chunks.some((c) => c.slot === `hand.${S}` || c.slot === `arm.${S}`);
 };
-function heldOf(module: Module, second: boolean): Held {
-  const ends = module.parts.filter((p) => p.tuck);
-  return { hold: module.hold ?? "gun", ...(second && module.second && { second: module.second }), ...(ends.length && { tuck: reach(ends).min.z }) };
-}
-/** Points all over the skin of some solids, so close together that nothing slips between them. In the bone's space, by bone. */
-export function dots(solids: Placed[]): [Bone, THREE.Vector3[]][] {
-  const by = new Map<Bone, Map<number, THREE.Vector3>>(),
-    p = new THREE.Vector3();
-  for (const s of solids) {
-    const out = by.get(s.bone) ?? new Map<number, THREE.Vector3>(),
-      at = reachOf(s);
-    by.set(s.bone, out);
-    for (let i = 0; i < at.length; i += 3) {
-      const [a, b, c] = at.slice(i, i + 3) as [THREE.Vector3, THREE.Vector3, THREE.Vector3],
-        n = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / CELL));
-      for (let u = 0; u <= n; u++)
-        for (let v = 0; v <= n - u; v++) {
-          p.set(0, 0, 0)
-            .addScaledVector(a, 1 - (u + v) / n)
-            .addScaledVector(b, u / n)
-            .addScaledVector(c, v / n);
-          const key = (Math.round(p.x) * 4096 + Math.round(p.y)) * 4096 + Math.round(p.z); // one for each cubic u
-          if (!out.has(key)) out.set(key, p.clone());
-        }
-    }
-  }
-  return [...by].map(([bone, list]) => [bone, [...list.values()]]);
-}
-const CELL = 2, // u
-  WIDE = 200, // cells
-  cell = (p: THREE.Vector3) => Math.round(p.x / CELL + WIDE / 2) + WIDE * Math.round(p.y / CELL + WIDE / 2);
-const STEPS = 20,
-  SINK = 5; // u that a weapon ends up in the hull, as in a recess. Never in the head: there it would go through the face
-
-/** One moment of the fold, felt from in front of the chest: how far the hull stands out there, cell by cell. */
-interface Relief {
-  u: number;
-  high: Float32Array;
-  chin: number;
-  chest: THREE.Matrix4;
-}
-function reliefs(mode: Mode, hull: [Bone, THREE.Vector3[]][]): Relief[] {
-  const first = stowShare(false),
-    p = new THREE.Vector3();
-  return Array.from({ length: STEPS + 1 }, (_, i) => {
-    const u = i / STEPS,
-      m = worldMatrices(modeAt(mode, first + (1 - first) * u)),
-      back = m.chest.clone().invert(),
-      high = new Float32Array(WIDE * WIDE).fill(-Infinity);
-    let chin = Infinity;
-    for (const [bone, list] of hull) {
-      if (u < 0.4 && /Arm|hand|shield/.test(bone)) continue; // the arms have only just let go of it
-      const M = back.clone().multiply(m[bone]);
-      for (const d of list) {
-        p.copy(d).applyMatrix4(M);
-        if (p.z < 0) continue;
-        const c = cell(p),
-          z = p.z - (bone === "head" ? 1 : SINK * u);
-        if (z > high[c]!) high[c] = z;
-        if (bone === "head" && p.z > 8 && p.y < chin) chin = p.y;
-      }
-    }
-    return { u, high, chin, chest: m.chest };
-  });
-}
-/**
- * The way of each held weapon to the ship: it slides over the hull as it is at that moment, and ends along the keel, far end
- * ahead, its middle under the chest joint. So any weapon fits under any ship without anyone placing it.
- */
-function findDocks(mech: Mech, chunks: Chunk[], holds: Holds) {
-  const hull = dots(expand({ chunks }).filter((s) => SLOTS[s.slot as SlotName]?.type !== "hand" && !s.bone.startsWith("drone"))),
-    own = spread(mech.slots, SLOTS) as Partial<Record<SlotName, string>>,
-    armed = Object.entries(holds) as [SlotName, Held][],
-    p = new THREE.Vector3();
-  for (const [name, mode] of Object.entries(mech.modes ?? {})) {
-    const film = reliefs(mode, hull),
-      ship = film[STEPS]!;
-    for (const [slot, held] of armed) {
-      const chunk = chunks.find((c) => c.slot === slot)!,
-        gun = held.hold === "gun",
-        skin = dots(solidsOf({ ...chunk, at: undefined })),
-        r = new THREE.Box3().setFromPoints(skin.flatMap(([bone, list]) => (gun || bone.startsWith("grip") ? list : []))),
-        mid = (r.min.z + r.max.z) / 2,
-        half = (r.max.x - r.min.x) / 2,
-        hand = slot.endsWith("L") ? -1 : 1,
-        grab = held.second?.at[2] ?? 17, // one fist goes where the first of two would be
-        side = grab < 0 ? (-hand as 1 | -1) : hand,
-        x = armed.length > 1 ? -hand * (half + 2) : 0,
-        dock: Dock = {
-          pos: [x, 2 - mid, 0],
-          lock: [(-side * grab) / 2, Math.min(4, film[0]!.chin - half - 1), 0],
-          side,
-          mid,
-          rail: [0, 0],
-          lift: 0,
-        };
-      /** How far out the weapon has to be so that it just touches. */
-      const over = ({ u, high }: Relief) => {
-        const M = rideAt({ ...dock, pos: [dock.pos[0], dock.pos[1], 0], rail: [0, 0] }, u);
-        let z = 8;
-        for (const [bone, list] of skin)
-          if (bone.startsWith("grip") || (gun && u > 0.8))
-            // the sliding end is out again only under a ship
-            for (const d of list) {
-              p.copy(d).applyMatrix4(M);
-              z = Math.max(z, (high[cell(p)] ?? -Infinity) - p.z);
-            }
-        return z;
-      };
-      // `dock` in a design is made for its own weapon. Any other lies where it comes closest: one that would hang from the chin slides back behind it.
-      const meant = chunk.from === own[slot] ? mode.dock : undefined;
-      if (meant) dock.pos = [x + meant[0], meant[1], meant[2]];
-      else {
-        const cost = (y: number) => {
-          dock.pos = [x, y, 0];
-          return over(ship) + Math.abs(y - 2 + mid) * 0.2;
-        };
-        const y = Array.from({ length: 18 }, (_, i) => 2 - mid + 10 - i * 2)
-          .map((y): [number, number] => [cost(y), y])
-          .sort((a, b) => a[0] - b[0])[0]![1];
-        cost(y);
-        dock.pos = [x, y, over(ship)];
-      }
-      dock.rail = film.map(over);
-      dock.lift = Math.max(0, 4 - new THREE.Vector3(0, 0, dock.pos[2] - r.min.y).applyMatrix4(ship.chest).y);
-      (held.docks ??= {})[name] = dock;
-    }
-  }
-}
-const reachOf = (s: Placed): THREE.Vector3[] =>
-  solidGeometry(s).flatMap(({ geometry }) => {
-    const p = floats(geometry),
-      out: THREE.Vector3[] = [];
-    for (let i = 0; i < p.length; i += 3) out.push(new THREE.Vector3(p[i], p[i + 1], p[i + 2]));
-    return out;
-  });
-
+const heldOf = (module: Module, second: boolean): Held => ({ hold: module.hold ?? "gun", ...(second && module.second && { second: module.second }) });
 /** A module may paint itself in the mech's own colours: "@main", "@second", "@accent". */
 export function modulePalette(module: Pick<Module, "palette">, mech: Pick<Mech, "palette" | "theme">): Colors {
   const own = paletteOf(mech),
@@ -310,7 +192,7 @@ export function expand(assembly: Pick<Assembly, "chunks">): Placed[] {
   const armour = [...out];
   for (const c of assembly.chunks)
     if (c.kind === "module") {
-      c.at = seat({ slot: c.slot as SlotName, mount: c.mount, module: c.module }, armour);
+      c.at = seat({ ...c, slot: c.slot as SlotName }, armour);
       out.push(...solidsOf(c));
     }
   return out;
@@ -365,7 +247,7 @@ export function solidsOf(chunk: Chunk): Placed[] {
   const tag = { slot: chunk.slot, chunk, frame: chunk.kind === "frame", gear: isModule ? chunk.from : undefined, hold: chunk.module?.hold };
   const base = isModule && chunk.at ? chunk.at : new THREE.Matrix4();
   chunk.parts.forEach((part) => {
-    const bone = home ? (part.tuck ? (home.replace("grip", "tip") as Bone) : home) : (part as Part).bone,
+    const bone = home ?? (part as Part).bone,
       n = part.copies?.n ?? 1,
       c: Partial<NonNullable<Solid["copies"]>> = part.copies ?? {},
       hub = c.orbitAt ?? ZERO;
@@ -408,15 +290,37 @@ function welded(s: Placed, all: Placed[]): Placed {
       const at = pullOnto(floats(geometry), onto);
       return { color, at, tri: Array.from({ length: at.length / 3 }, (_, i) => i) };
     });
-  const { name, note, tuck, color } = s.part,
-    part = { name, color, weld: s.part.weld, ...(note && { note }), ...(tuck && { tuck }), shape: "free", mesh } as Solid,
+  const { name, note, color } = s.part,
+    part = { name, color, weld: s.part.weld, ...(note && { note }), shape: "free", mesh } as Solid,
     done = { ...s, part, matrix: new THREE.Matrix4() };
   known.set(key, done);
   return done;
 }
 
-/** Where a module's space sits on its bone. A hand holds, an arm carries at a fixed strap; the rest come to rest on the armour. */
-export function seat({ slot, mount, module }: { slot: SlotName; mount?: Mount; module?: Module }, solids: Placed[] = []): THREE.Matrix4 {
+/** The armour as it lies in a finished form. Each part of the form feels for it, so it is worked out once. */
+interface Lying {
+  world: ReturnType<typeof worldMatrices>;
+  hull: THREE.BufferGeometry[];
+}
+const LYING = new WeakMap<Placed[], Partial<Record<FormName, Lying>>>();
+function lying(form: FormName, mode: Mode, solids: Placed[]): Lying {
+  if (!LYING.has(solids)) LYING.set(solids, {});
+  return (LYING.get(solids)![form] ??= (() => {
+    const world = worldMatrices(modeAt(form, mode, 1)),
+      hull = solids
+        .filter((s) => !/^(hand|shield|drone)/.test(s.bone))
+        .flatMap((s) => solidGeometry(s).map(({ geometry }) => geometry.applyMatrix4(world[s.bone])));
+    return { world, hull };
+  })());
+}
+/**
+ * Where a module's space sits on its bone. A hand holds, an arm carries at a fixed strap; the rest come to rest on the armour.
+ * The part of a form comes to rest on the armour as it lies in that form.
+ */
+export function seat(
+  { slot, mount, module, mode }: { slot: SlotName; mount?: Mount; module?: Module; mode?: Mode },
+  solids: Placed[] = [],
+): THREE.Matrix4 {
   const { type, side, bone } = SLOTS[slot],
     t = SLOT_TYPES[type],
     right = side === "R";
@@ -432,22 +336,29 @@ export function seat({ slot, mount, module }: { slot: SlotName; mount?: Mount; m
   }
   if (t.fixed) return right ? flipX() : new THREE.Matrix4();
   const own = mount || undefined,
-    rot = own?.rot ?? t.rot,
-    line = new THREE.Vector3(...(own?.pos ?? t.line));
-  if (!own?.pos) {
-    const ax = new THREE.Vector3(),
-      out = new THREE.Vector3(),
-      az = new THREE.Vector3(),
+    // A hand weapon in the slot of a gun keeps its top up, whichever side of the hull that is.
+    rot = own?.rot ?? (module?.hold ? ZERO : t.rot),
+    line = new THREE.Vector3(...(own?.pos ?? t.line)),
+    on = matrix(ZERO, t.rot),
+    way = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).transformDirection(on);
+  if (!own?.pos || t.form) {
+    const [out, ax, az] = t.ground ? [way(1, 0, 0), way(0, 1, 0), way(0, 0, 1)] : [way(0, 1, 0), way(1, 0, 0), way(0, 0, 1)],
       tris: number[][] = [];
-    matrix(ZERO, rot).extractBasis(ax, out, az);
-    for (const s of solids) if (s.bone === bone) for (const { geometry } of solidGeometry(s)) tris.push(floats(geometry));
+    if (t.form) line.addScaledVector(out, -line.dot(out)); // only the armour says how far out
+    if (t.ground) line.y = t.ground;
+    if (t.form && mode) {
+      const { hull, world } = lying(t.form, mode, solids),
+        home = world[bone].clone().invert();
+      for (const g of hull) tris.push(floats(g.clone().applyMatrix4(home)));
+    } else for (const s of solids) if (s.bone === bone) for (const { geometry } of solidGeometry(s)) tris.push(floats(geometry));
     // Feel for the surface at the socket and round it; the lowest touch wins, so the plug is never in the air.
     const a = new THREE.Vector3(),
       b = new THREE.Vector3(),
       c = new THREE.Vector3(),
-      hit = new THREE.Vector3();
+      hit = new THREE.Vector3(),
+      FAR = 100;
     const touch = (x: number, z: number) => {
-      const from = line.clone().addScaledVector(ax, x).addScaledVector(az, z).addScaledVector(out, 60),
+      const from = line.clone().addScaledVector(ax, x).addScaledVector(az, z).addScaledVector(out, FAR),
         dir = out.clone().negate();
       if (right) {
         from.x *= -1;
@@ -458,23 +369,28 @@ export function seat({ slot, mount, module }: { slot: SlotName; mount?: Mount; m
       for (const p of tris)
         for (let i = 0; i < p.length; i += 9)
           if (ray.intersectTriangle(a.fromArray(p, i), b.fromArray(p, i + 3), c.fromArray(p, i + 6), false, hit)) {
-            const d = 60 - hit.distanceTo(from);
+            const d = FAR - hit.distanceTo(from);
             if (best === null || d > best) best = d;
           }
       return best;
     };
-    const hits = (
-      [
-        [0, 0],
-        [2.2, 0],
-        [-2.2, 0],
-        [0, 2.2],
-        [0, -2.2],
-      ] as const
-    )
-      .map(([x, z]) => touch(x, z))
-      .filter((v) => v !== null && v > -12) as number[];
+    const feel = () =>
+      (
+        [
+          [0, 0],
+          [2.2, 0],
+          [-2.2, 0],
+          [0, 2.2],
+          [0, -2.2],
+        ] as const
+      )
+        .map(([x, z]) => touch(x, z))
+        .filter((v) => v !== null && (t.form || v > -12)) as number[];
+    let hits = feel();
+    // The hull may hang high between the wheels: feel further up, as high as the wheel goes.
+    if (t.ground) for (const top = t.box[module?.size ?? "M"][1][1]; !hits.length && line.y + 2 < top; hits = feel()) line.y += 2;
     if (hits.length) line.addScaledVector(out, Math.min(...hits) - 0.8);
+    if (t.ground) line.y = 0;
   }
   const m = matrix([line.x, line.y, line.z], rot);
   return right ? flipX().multiply(m) : m;
@@ -578,6 +494,7 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
     pieces[chunk.slot] = { mesh, from: chunk.from, kind: chunk.kind, hp, maxHp: hp };
   }
   addSockets(assembly, map);
+  hideForms(map);
 
   type Slot = Chunk["slot"];
   const show = (p: Piece, on: boolean) => {
@@ -628,7 +545,7 @@ export function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) 
     const { bone } = SLOTS[slot],
       c = assembly.chunks.find((x) => x.slot === slot),
       mount = mountOf(assembly.mech, slot);
-    if (mount === false && !c) continue;
+    if ((mount === false && !c) || (SLOT_TYPES[SLOTS[slot].type].form && !c)) continue;
     const socket = new THREE.Object3D();
     socket.name = `socket_${runtimeName(slot)}`;
     (c?.at ?? seat({ slot, mount }, armour)).decompose(socket.position, socket.quaternion, socket.scale);
@@ -661,7 +578,8 @@ function debris(mesh: Piece["mesh"], slot: string): Loose[] {
       p.push(pos.getX(i), pos.getY(i), pos.getZ(i));
       n.push(nor.getX(i), nor.getY(i), nor.getZ(i));
     }
-  return [...by].map(([b, parts]) => {
+  return [...by].flatMap(([b, parts]): Loose[] => {
+    if (mesh.skeleton.bones[b]!.scale.length() < 0.1) return []; // it is hidden: nothing falls
     const merged = mergeGeometries(
       [...parts.values()].map(([p, n]) => {
         const q = new THREE.BufferGeometry();
@@ -684,7 +602,7 @@ function debris(mesh: Piece["mesh"], slot: string): Loose[] {
     loose.position.copy(c);
     loose.castShadow = true;
     loose.userData.slot = slot;
-    return loose;
+    return [loose];
   });
 }
 

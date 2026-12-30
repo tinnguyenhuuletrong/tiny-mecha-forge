@@ -12,7 +12,8 @@ export type Bone =
   | "chest"
   | "head"
   | "back"
-  | `${"skirtF" | "skirtS" | "wing" | "shoulder" | "upperArm" | "foreArm" | "hand" | "grip" | "tip" | "shield" | "upperLeg" | "lowerLeg" | "foot" | "drone"}.${Side}`;
+  | `${"skirtF" | "skirtS" | "wing" | "shoulder" | "upperArm" | "foreArm" | "hand" | "grip" | "shield" | "upperLeg" | "lowerLeg" | "foot" | "drone"}.${Side}`
+  | FormSlot;
 
 export type Finish = "gloss" | "armor" | "matte" | "frame" | "metal" | "glow";
 export type Paint = string | { color: string; finish?: Finish };
@@ -76,19 +77,21 @@ export type Shape<C extends string = string> =
   | { shape: "free"; mesh: readonly MeshPiece<C>[] };
 
 /** A solid of a module: the slot decides the bone. */
-export type Solid<C extends string = string> = Common<C> &
-  Shape<C> & {
-    /** On a hand module: this end (blade, barrel) slides back into the rest when the weapon is stowed. */
-    tuck?: boolean;
-  };
-/** Bones armour may sit on. The other two belong to whatever the hand holds. */
-export type ArmourBone = Exclude<Bone, `${"grip" | "tip"}.${Side}`>;
+export type Solid<C extends string = string> = Common<C> & Shape<C>;
+/** Bones armour may sit on. The others belong to what the hand holds, and to the parts of a form. */
+export type ArmourBone = Exclude<Bone, `grip.${Side}` | FormSlot>;
 /** A solid of a mech, pinned to a bone. */
-export type Part<C extends string = string> = Solid<C> & { bone: ArmourBone; tuck?: undefined };
+export type Part<C extends string = string> = Solid<C> & { bone: ArmourBone };
 
 export type Size = "S" | "M" | "L";
-export type SlotType = "hand" | "arm" | "shoulder" | "back" | "hip" | "shin" | "crest" | "drone";
-export type SlotName = "back" | "crest" | `${"hand" | "arm" | "shoulder" | "hip" | "shin" | "drone"}.${Side}`;
+export type SlotType = "hand" | "arm" | "shoulder" | "back" | "hip" | "shin" | "crest" | "drone" | FormSlotType;
+/** Slots of a form. What sits there is hidden on the robot, and comes out when he has become that form. Each has a bone of its own. */
+type FormSlotType = "ship-gun" | "ship-side-gun" | "ship-wing" | "ship-engine" | "tank-gun" | "tank-wheel" | "tank-top-gun" | "tank-plate";
+export type FormSlot =
+  "ship-gun" | "ship-engine" | "tank-gun" | "tank-top-gun" | "tank-plate" | `${"ship-side-gun" | "ship-wing" | "tank-wheel"}.${Side}`;
+export type SlotName = "back" | "crest" | `${"hand" | "arm" | "shoulder" | "hip" | "shin" | "drone"}.${Side}` | FormSlot;
+/** What a robot can become. */
+export type FormName = "ship" | "tank";
 export type RegionName = "head" | "chest" | "waist" | "pack" | `${"pauldron" | "sleeve" | "leg"}.${Side}`;
 /** A name without a side means both. */
 export type SlotKey = SlotName | SlotType;
@@ -106,11 +109,8 @@ export interface Fold {
   note?: string;
 }
 export interface Mode {
-  base?: "ship" | "none";
   /** What leads the way. Say "head" only if the face is meant to be a figurehead. */
   nose?: RegionName;
-  /** Where the grip of the docked weapon sits, from the chest joint: [left, forward, down], in u. For the weapon in `slots` only; any other lies along the keel. */
-  dock?: Vec3;
   bones?: Partial<Record<ArmourBone, Fold>>;
 }
 
@@ -127,7 +127,8 @@ export interface Mech<C extends string = string> {
   slots?: SlotMap;
   mounts?: Partial<Record<SlotKey, Mount>>;
   hp?: Partial<Record<RegionName, number>>;
-  modes?: Readonly<Record<string, Mode>>;
+  /** What this body can become. It does so when the slots that the form needs are filled too, see SLOT_TYPES. */
+  modes?: Readonly<Partial<Record<FormName, Mode>>>;
   parts: readonly Part<NoInfer<C> | "frame">[];
 }
 /** In a hand: a gun runs along the forearm, a blade stands across the fist, a staff too, and it stays upright in every clip. */
