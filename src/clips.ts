@@ -93,7 +93,7 @@ interface Blows {
   /** Degrees by which it springs back when it lands. */
   jolt?: number;
 }
-const UNDER: PoseChange = {
+export const UNDER: PoseChange = {
   hips: { y: -9, lean: 11 },
   chest: { lean: 6 },
   head: { lean: -9 },
@@ -116,6 +116,7 @@ function blow(p: Pace, { up, hit, sunk, home, via, jolt = 0 }: Blows): Beat {
     ]),
     end = frame(p.end);
   return {
+    ...({ keys: { up, hit, sunk, home, via } } as object), // the drawn poses, for experiments/physics
     time: end,
     hit: frame(p.hit),
     danger: [frame(p.hit - 1), frame(p.hit + 2)],
