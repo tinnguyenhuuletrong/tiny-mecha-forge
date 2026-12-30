@@ -1,4 +1,5 @@
 // A film that looks like a chat with an AI agent. The person types, the agent works and answers, pictures lie side by side.
+import { TITLE } from "./cards.ts";
 export type Line = { /** Seconds until the next line comes. */ time: number; /** The minute of the log. */ minute: number } & (
   | { me: string; /** The start of the message, which was pasted and not typed. */ pasted?: string }
   | { ai: string }
@@ -19,7 +20,12 @@ export interface Chat {
 }
 /** A whole run of an agent, docs/guides/make-with-ai.md. Everything in "me", "ai", "quote" and "tool" is copied from the log. */
 export const TET: Chat = {
-  title: ["A robot for Tết", "from one sentence", "A real chat with an AI agent.", "35 minutes, made short."],
+  title: [
+    "A robot for Tết",
+    "from one sentence",
+    "A real run of an AI agent. 35 minutes, made short.",
+    "The person was an AI too. The tall pole was redrawn later.",
+  ],
   name: "Your AI agent",
   lines: [
     {
@@ -63,7 +69,6 @@ export const TET: Chat = {
     ],
   },
 };
-export const TITLE = 3;
 export const chatTime = (chat: Chat) => chat.lines.reduce((n, l) => n + l.time, 0);
 
 const [INK, PAPER, BUBBLE, LINE, QUIET, RED, GREEN] = ["#1f1e1b", "#faf9f5", "#ece8dc", "#dcd7c9", "#6d6a60", "#c0532f", "#3c7a4a"],

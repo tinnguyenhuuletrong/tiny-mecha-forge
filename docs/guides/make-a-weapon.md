@@ -36,7 +36,7 @@ You draw the module on its own. The **plug** is at 0, 0, 0.
 
 - A **gun** goes up to z = 38. Longer, and it cuts the floor when the arm hangs down.
 - A **blade** goes up to z = 62. Its sharp side looks down (`-y`).
-- A **staff** goes up to z = 82 and always stands upright: a pole, a banner, a lantern.
+- A **staff** goes up to z = 82 (size L) and always stands upright: a pole, a banner, a lantern.
 - Something must be at the plug: a handle in the fist, or a foot in the armour.
 
 ## Colours

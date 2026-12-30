@@ -210,7 +210,8 @@ function mechSchema(bp: Mech, err: Say) {
   for (const k of bp.omitFrame ?? [])
     if (/^skull/.test(k))
       err(`omitFrame: "${k}" stays. Every robot has a head under its helmet, and the harness makes it small enough to hide. Delete "${k}" here.`);
-    else if (!FRAME.some((p) => p.name === k)) err(`omitFrame: the frame has no "${k}".${near(k, new Set(FRAME.map((p) => p.name)))}`);
+    else if (!FRAME.some((p) => p.name === k))
+      err(`omitFrame: the frame has no "${k}".${near(k, new Set(FRAME.filter((p) => !p.name.startsWith("skull")).map((p) => p.name)))}`);
   for (const k of Object.keys(bp.mounts ?? {})) if (!slotWords.includes(k)) err(`mounts: there is no slot "${k}".${near(k, slotWords)}`);
   for (const [k, v] of Object.entries(bp.theme ?? {}))
     if (!["main", "second", "accent"].includes(k) || !paletteOf(bp)[v]) err(`theme.${k}: use main, second and accent, each naming a palette colour.`);
@@ -555,7 +556,7 @@ function throughShoulder(solids: Measured[], warn: Say) {
         down = [1, 2, 3, 4].find((d) => showing(new THREE.Vector3(0, -d, 0)).size < 2);
       if (arm.mirrored) at.x *= -1;
       warn(
-        `"${plainId(arm)}" comes out through "${plainId(plate)}" near [${at.toArray().map(Math.round).join(", ")}] when both hands hold a weapon, and shows there as a stray corner. ${
+        `"${plainId(arm)}" comes out through "${plainId(plate)}" near [${at.toArray().map(Math.round).join(", ")}] in some moves, and shows there as a stray corner. ${
           down
             ? `Add [0, -${down}, 0] to the "pos" of "${plainId(arm)}": tried, and it stays under the plate.`
             : `Make "${plainId(arm)}" smaller there, or move "${plainId(plate)}" out.`

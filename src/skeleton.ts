@@ -65,7 +65,7 @@ export const HOLDS: Record<Hold | "shield", { at: Vec3; L: Vec3; R: Vec3 }> = {
   gun: { L: [90, 0, 0], R: [90, 0, 0], at: [0, 0, 0] },
   // Stands across the forearm: forward when the arm hangs, upright when the forearm is level.
   blade: { L: [0, 0, 0], R: [0, 0, 0], at: [0, 0, 0] },
-  // The same, and the arm keeps the forearm level (see `upright` in clips.ts).
+  // The same, and the arm keeps the forearm level (see `staffArm` in modes.ts).
   staff: { L: [0, 0, 0], R: [0, 0, 0], at: [0, 0, 0] },
   // Strapped to the outside of the forearm, face outward and somewhat forward, so that it shows from the front.
   shield: { L: [0, 60, 0], R: [0, -60, 0], at: [0, 0, 0] },

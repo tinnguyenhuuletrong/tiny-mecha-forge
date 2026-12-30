@@ -104,7 +104,7 @@ A held weapon goes to the ship by itself. You design nothing for it, and any wea
 
 - **Across, not upright.** An upright weapon would stand in front of the face and between the knees.
 - **It slides over the hull**, as the hull is at that moment: the harness feels for it all the way, so the path goes as wide as the weapon needs.
-- **In the ship** it lies along the keel, far end ahead, its middle near the chest joint, sunk 5u into the armour but never into the head. If it would hang from the chin, it slides back behind it. Two weapons go side by side.
+- **In the ship** it lies along the keel, far end ahead, its middle near the chest joint, sunk 5u into the armour but hardly into the head. If it would hang from the chin, it slides back behind it. Two weapons go side by side.
 
 If the weapon is a real part of the ship (the prow, the keel, a runner), say where its grip goes with `dock: [left, forward, down]`, in u from the chest joint, and shape the hull around it. This counts only for the weapon in `slots` of the design; any other finds its own place. `inspect` prints where it is now, and says when it hangs in the air:
 

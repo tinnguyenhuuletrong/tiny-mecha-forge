@@ -123,7 +123,7 @@ All mechs have the same bones, so you need the moves only once:
 bun run export --clips
 ```
 
-`out/clips.glb` fits every mech. For a weapon in two hands there is a second set: `bun run export --clips tide-scythe`. When the weapon is knocked away, go back to the plain set.
+`out/clips.glb` fits every mech. A weapon in two hands and a staff have their own set: `bun run export --clips tide-scythe`. When the weapon is knocked away, go back to the plain set.
 
 ## Good to know
 

@@ -31,8 +31,8 @@ if (import.meta.main) {
     const n = args.find((a) => !a.startsWith("--")),
       f = n ? await find(n) : null,
       m = f?.kind === "module" ? f.module : null;
-    if (n && !m?.second) {
-      console.error(`"${n}" is not a two-handed weapon: it has no "second".`);
+    if (n && !m?.second && m?.hold !== "staff") {
+      console.error(`"${n}" moves like any other: use the plain set, bun run export --clips. Only a weapon with "second" or a staff has its own.`);
       process.exit(1);
     }
     await write(`out/clips${n ? `-${n}` : ""}.glb`, await glb(g, null, m ? { "hand.R": { hold: m.hold!, second: m.second } } : undefined));

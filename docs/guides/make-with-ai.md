@@ -6,7 +6,7 @@ description: You say what you want. Your AI agent builds a robot that walks, fig
 
 <video src="../../tet.mp4" poster="../../tet.jpg" width="100%" controls muted playsinline></video>
 
-He is **Giao Thừa**, the lion of the Vietnamese New Year. He was made for this page. We typed two messages and no code. The film is one minute, no sound. It does not play here? Open [the film](../assets/tet.mp4).
+He is **Giao Thừa**, the lion of the Vietnamese New Year. He was made for this page, with two messages and no code from us. The film is one minute, no sound. It does not play here? Open [the film](../assets/tet.mp4).
 
 ## Your turn
 
@@ -34,7 +34,7 @@ Now get a coffee. In 15 to 25 minutes you have a picture. No agent yet? See [whi
 
 **The tools found what a picture hides.** When he strikes, the firecrackers cut through the flowers. The checker said when and how deep, and the agent moved the branches.
 
-**Then it was our turn.** This is the part that you do best:
+**Then came a wish.** This is the part that you do best:
 
 > Wow, I love him! One thing: a real cây nêu is a tall pole, and his looks like a short spear. It also covers his smile when he walks. Can you make it much taller, with a red lantern hanging near the top?
 
@@ -53,7 +53,9 @@ And he made a card for you:
 ![A New Year card: Chúc Mừng Năm Mới, Xuân Đinh Mùi 2027, with Giao Thừa and his lantern](../assets/tet/card.jpg)
 
 :::note[What is real here]
-One run, one agent, no lucky pick. The second message was also written by an AI, which played the person. He also showed us a hole in our tools: they had no way to hold a **staff**, so his new pole went into the floor when he struck. Now the forge knows how to hold one, and the pole you see in the [gallery](../reference/gallery.md) stands upright in every move.
+One run, one agent, no lucky pick. The second message was also written by an AI, which played the person.
+
+He showed us a hole in our tools: they had no way to hold a **staff**, so his new pole leaned, and went into the floor when he struck. We taught the forge to hold one and drew the pole again. So the film, the picture of minute 35 and the [gallery](../reference/gallery.md) show him **after** that repair. The time and the tokens are those of the run alone.
 :::
 
 ## Ideas to steal
