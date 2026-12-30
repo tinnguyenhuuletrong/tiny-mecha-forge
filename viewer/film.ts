@@ -7,7 +7,8 @@ import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout } from "../src/types.ts";
 import { wallOf } from "./colors.ts";
 import { type Story, TITLE, cardTime, drawCards } from "./cards.ts";
-import { TET, TOCSIN } from "./stories.ts";
+import { type Chat, TET, chatTime, drawChat } from "./chat.ts";
+import { TOCSIN } from "./stories.ts";
 
 export const FPS = 30;
 type Slot = Parameters<BuiltMech["detach"]>[0];
@@ -34,6 +35,8 @@ interface Film {
   swing?: number;
   /** Words and pictures on top. The robot moves to the right, and the last beat is the table of costs. */
   cards?: Story;
+  /** Or a chat. The robot comes before and after it. */
+  chat?: Chat;
 }
 const CHANGE = 0.6;
 const both = (who: string, mode: string): Beat[] => [
@@ -75,15 +78,15 @@ export const FILMS: Record<string, Film> = {
   tet: {
     tall: 3.5,
     yaw: -0.3,
-    cards: TET,
+    chat: TET,
     beats: [
       { who: "giao-thua", clip: "idle", time: TITLE },
-      { who: "giao-thua", clip: "idle", time: cardTime(TET), covered: true },
+      { who: "giao-thua", clip: "idle", time: chatTime(TET), covered: true },
       { who: "giao-thua", clip: "walk", time: 2 },
       { who: "giao-thua", clip: "jump", time: 0 },
       { who: "giao-thua", clip: "guard", time: 0 },
       { who: "giao-thua", clip: "victory", time: 0 },
-      { who: "giao-thua", clip: "idle", time: 6 },
+      { who: "giao-thua", clip: "idle", time: 4 },
     ],
   },
   journey: {
@@ -146,16 +149,16 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
   film = FILMS[name]!;
   stage.renderer.setSize(W, H, true);
   cam.aspect = W / H;
-  if (film.cards) cam.setViewOffset(W, H, -W * 0.25, 0, W, H);
+  if (film.cards || film.chat) cam.setViewOffset(W, H, -W * 0.25, 0, W, H);
   cam.updateProjectionMatrix();
   Object.assign(paper, { width: W, height: H });
   // Fonts and pictures for the cards, each as a data address under its file name.
   pictures = {};
   for (const [file, url] of Object.entries(files)) {
-    const font = file.endsWith(".woff2") && (file.startsWith("archivo") ? "Archivo" : "Geist Mono"),
+    const font = file.endsWith(".woff2") && (file.startsWith("archivo") ? "Archivo" : file.startsWith("source") ? "Source Serif" : "Geist Mono"),
       unicodeRange = file.includes("vietnamese")
         ? "U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-309,U+323,U+1EA0-1EF9"
-        : "U+0-FF";
+        : "U+0-FF,U+2000-206F";
     if (font) document.fonts.add(await new FontFace(font, `url(${url})`, { weight: "100 900", stretch: "62% 125%", unicodeRange }).load());
     else pictures[file.replace(".jpg", "")] = await createImageBitmap(await (await fetch(url)).blob());
   }
@@ -240,11 +243,17 @@ window.drawFrame = (i) => {
   cam.position.set(Math.sin(yaw) * Math.cos(up) * d, 1.12 + Math.sin(up) * d, Math.cos(yaw) * Math.cos(up) * d);
   cam.lookAt(0, 1.12, 0);
   stage.renderer.render(stage.scene, cam);
-  if (!film.cards) return stage.renderer.domElement.toDataURL("image/jpeg", 0.95);
+  if (!film.cards && !film.chat) return stage.renderer.domElement.toDataURL("image/jpeg", 0.95);
   pen.drawImage(stage.renderer.domElement, 0, 0);
   return withCards(i / FPS);
 };
 function withCards(t: number) {
+  if (film.chat) {
+    pen.setTransform(paper.width / 1280, 0, 0, paper.height / 720, 0, 0);
+    drawChat(pen, film.chat, t, pictures);
+    pen.resetTransform();
+    return paper.toDataURL("image/jpeg", 0.95);
+  }
   drawCards(
     pen,
     film.cards!,

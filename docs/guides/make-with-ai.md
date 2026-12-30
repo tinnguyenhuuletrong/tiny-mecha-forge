@@ -22,19 +22,17 @@ Now get a coffee. In 15 to 25 minutes you have a picture. No agent yet? See [whi
 
 ## What just happened
 
-![Giao Thừa four times: an angry first draft, then friendly, then clean, then with a tall bamboo pole and a red lantern](../assets/tet/steps.jpg)
-
-```text
-   minute 4           minute 5           minute 12          minute 35
-   first draft        friendly eyes      nothing touches    YOUR wish:
-                                                            a tall pole
-```
+| ![The first draft, with an angry face](../assets/tet/draft.jpg) | ![The same robot, clean and with friendly eyes](../assets/tet/ready.jpg) | ![He walks with a tall bamboo pole and a red lantern](../assets/tet/walk-after.jpg) |
+| :-------------------------------------------------------------: | :----------------------------------------------------------------------: | :---------------------------------------------------------------------------------: |
+|                **Minute 4**<br/>the first draft                 |                 **Minute 21**<br/>"Your robot is ready"                  |                        **Minute 35**<br/>your wish came true                        |
 
 **It had the idea by itself.** We said only "Lunar New Year". It chose the lion dance, yellow _mai_ from the South, pink _đào_ from the North, a _bánh chưng_ for a shield, and a drum for a heart.
 
 **It looked, and changed its mind.** Its first lion was angry. Nobody wants that at Tết, and no checker can say so:
 
-![The face. Left: angry eyebrows. Right: round eyes and an open smile](../assets/tet/face.jpg)
+|                              Before                               |                             After                             |
+| :---------------------------------------------------------------: | :-----------------------------------------------------------: |
+| ![Angry eyebrows and closed teeth](../assets/tet/face-before.jpg) | ![Round eyes and an open smile](../assets/tet/face-after.jpg) |
 
 **The tools found what a picture hides.** When he strikes, the firecrackers cut through the flowers. The checker said when and how deep, and the agent moved the branches.
 
@@ -42,7 +40,9 @@ Now get a coffee. In 15 to 25 minutes you have a picture. No agent yet? See [whi
 
 > Wow, I love him! One thing: a real cây nêu is a tall pole, and his looks like a short spear. It also covers his smile when he walks. Can you make it much taller, with a red lantern hanging near the top?
 
-![He walks. Left: the short spear covers his face. Right: a tall bamboo pole with a red lantern, and you see his smile](../assets/tet/walk.jpg)
+|                              Before                               |                                             After                                             |
+| :---------------------------------------------------------------: | :-------------------------------------------------------------------------------------------: |
+| ![The short spear covers his face](../assets/tet/walk-before.jpg) | ![A tall bamboo pole with a red lantern, and you see his smile](../assets/tet/walk-after.jpg) |
 
 | What it took          |            |
 | --------------------- | ---------: |

@@ -12,7 +12,7 @@ const ALL = ["one-skeleton", "transform", "break-and-refit", "two-hands", "journ
   [W, H] = [1280, 720],
   lib = await library(),
   loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
-/** Films with cards: they use the fonts of the website, and the pictures in docs/assets/<name>. */
+/** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name>. */
 const CARDS = ["journey", "tet"];
 const FONTS = `${ROOT}website/node_modules/@fontsource-variable/`,
   files: Record<string, string> = {};
@@ -21,6 +21,7 @@ async function cards(name: string) {
     ...["latin", "vietnamese"].flatMap((s) => [
       `${FONTS}archivo/files/archivo-${s}-wdth-normal.woff2`,
       `${FONTS}geist-mono/files/geist-mono-${s}-wght-normal.woff2`,
+      `${FONTS}source-serif-4/files/source-serif-4-${s}-wght-normal.woff2`,
     ]),
     ...readdirSync(`${ROOT}docs/assets/${name}`).map((f) => `${ROOT}docs/assets/${name}/${f}`),
   ];
@@ -42,7 +43,8 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
   await rm(frames, { recursive: true, force: true });
   await mkdir(frames, { recursive: true });
   if (CARDS.includes(name)) await cards(name);
-  const n = await page.evaluate((a) => window.openFilm(a), { name, library: lib, loadouts, W, H, files });
+  const sharp = name === "tet" ? 1.5 : 1; // a chat is all small words
+  const n = await page.evaluate((a) => window.openFilm(a), { name, library: lib, loadouts, W: W * sharp, H: H * sharp, files });
   for (let i = 0; i < n; i++) {
     const url = await page.evaluate((k) => window.drawFrame(k), i);
     await Bun.write(`${frames}/${String(i).padStart(4, "0")}.jpg`, Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));

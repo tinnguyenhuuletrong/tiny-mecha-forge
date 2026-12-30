@@ -12,8 +12,8 @@ export interface Scene {
   cards: [at: number, Who, string][];
   /** A picture that the agent saw: from which second, the file, which cell of how many, and what to call it. */
   pictures?: [at: number, file: string, cell: number, of: number, label: string][];
-  /** So far: faults that the checker names (left out: not shown), pictures opened, thousands of tokens written. */
-  faults?: number | "?";
+  /** So far: faults that the checker names, pictures opened, thousands of tokens written. */
+  faults: number | "?";
   /** After how many seconds the checker names none. */
   clean?: number;
   looks: number;
@@ -26,8 +26,8 @@ export interface Story {
   scenes: Scene[];
   /** The name of the robot, and two lines about it. */
   finale: [string, string, string];
-  /** The last card. With `pair` it compares two robots: a picture with both, and a second value in each row. */
-  costs: { title: string; notes: string[]; rows: string[][]; pair?: string };
+  /** The last card compares two robots: a picture with both, and what each one cost. */
+  costs: { title: string; notes: string[]; rows: [string, string, string][]; pair: string };
 }
 /** Seconds that the title stands, and that the cards of a story cover the robot. */
 export const TITLE = 3;
@@ -59,7 +59,7 @@ export function drawCards(c: CanvasRenderingContext2D, story: Story, t: number, 
     say(title[3], LEFT, 464, sans(26, 500));
     return;
   }
-  if (t >= end && costs.pair) {
+  if (t >= end) {
     c.fillStyle = PAPER;
     c.fillRect(0, 0, 1280, 720);
     say(costs.title, LEFT, 84, sans(40, 800));
@@ -68,27 +68,15 @@ export function drawCards(c: CanvasRenderingContext2D, story: Story, t: number, 
       const x = 440 + i * 404;
       say(name, x, 60, sans(24));
       box(x, 78, 380, 280, "#7fb2e0");
-      c.drawImage(pictures[costs.pair!]!, i * 648, 0, 640, 640, x + 50, 78, 280, 280);
+      c.drawImage(pictures[costs.pair]!, i * 648, 0, 640, 640, x + 50, 78, 280, 280);
     });
     costs.rows.forEach(([what, ours, plain], i) => {
       const y = 402 + i * 44;
       c.fillStyle = SOFT;
       c.fillRect(LEFT, y + 13, RIGHT - LEFT, 2);
-      say(what!, LEFT, y, sans(20, 500), QUIET);
-      say(ours!, 440, y, sans(26));
-      if (plain) say(plain, 844, y, sans(26));
-    });
-    return;
-  }
-  if (t >= end) {
-    box(LEFT, 76, 500, 160 + costs.rows.length * 56, PAPER);
-    say(costs.title, LEFT + 32, 140, sans(38, 800));
-    costs.rows.forEach(([what, n], i) => {
-      const y = 200 + i * 56;
-      c.fillStyle = SOFT;
-      c.fillRect(LEFT + 32, y - 36, 436, 2);
-      say(what!, LEFT + 32, y, sans(22, 500), QUIET);
-      say(n!, LEFT + 468, y, sans(26), INK, "right");
+      say(what, LEFT, y, sans(20, 500), QUIET);
+      say(ours, 440, y, sans(26));
+      say(plain, 844, y, sans(26));
     });
     return;
   }
@@ -175,7 +163,6 @@ export function drawCards(c: CanvasRenderingContext2D, story: Story, t: number, 
     [`${Math.round(to(was.wrote, now.wrote))},000`, "tokens written"],
   ];
   counters.forEach(([n, what], i) => {
-    if (i === 1 && faults === undefined) return;
     const x = [LEFT, 300, 680, 960][i]!;
     say(n, x, 680, sans(34, 800), i === 1 && faults ? RED : INK);
     const w = c.measureText(n).width;
