@@ -5,6 +5,7 @@ const run = (cmd: string[], quiet = false) =>
     Bun.spawnSync(cmd, { cwd: ROOT, stdout: quiet ? "ignore" : "inherit", stderr: quiet ? "ignore" : "inherit" }).success,
   works = (quiet: boolean) => run(["bun", "tools/shot.ts", "thermal", "hero"], quiet); // a real picture is the best test
 
+run(["bun", "install"], true); // without the libraries every picture fails
 if (works(true)) console.log("Pictures work. You are ready.");
 else {
   console.log("Getting a browser for the pictures...");

@@ -117,7 +117,7 @@ const forms = Object.keys(FORMS) as FormName[],
     .map(
       (form) =>
         `**${form[0]!.toUpperCase()}${form.slice(1)}**\n\n${table(
-          ["Slot", "", "What goes there", "Try one of these"],
+          ["Slot", "", "What goes there", "Try one of these", "", ""],
           (Object.keys(SLOT_TYPES) as SlotType[])
             .filter((type) => SLOT_TYPES[type].form === form)
             .map((type) => {
@@ -127,7 +127,7 @@ const forms = Object.keys(FORMS) as FormName[],
                 `\`${type}\`${sides ? "<br/>left and right" : ""}`,
                 must ? "**must**" : "extra",
                 what,
-                fit.slice(0, 3).map((m) => `${picture(m.name, m.title)}<br/>\`${m.name}\``).join("<br/>"), // prettier-ignore
+                ...[0, 1, 2].map((k) => (fit[k] ? `${picture(fit[k].name, fit[k].title)}<br/>\`${fit[k].name}\`` : "")),
               ];
             }),
         )}`,
