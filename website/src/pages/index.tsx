@@ -142,7 +142,7 @@ export default function Home(): ReactNode {
           film="transform"
           label="A lighthouse robot folds into a boat, a tortoise robot folds into a tank"
           to="/docs/guides/transform"
-          link="The four beats"
+          link="The five beats"
         >
           First the weapon hides. Then a leap, then part after part of the body turns on its own joint. Last, the cannon and the tracks come out with
           a snap. They have slots of their own, so you can swap them.

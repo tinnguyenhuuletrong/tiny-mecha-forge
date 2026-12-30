@@ -14,7 +14,6 @@ import { validate, validateModule } from "../src/validate.ts";
 import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
 import type { Bone, Loadout, SlotName } from "../src/types.ts";
-import { START } from "../src/modes.ts";
 import { FPS } from "../src/pose.ts";
 import { assemble } from "../src/build.ts";
 import { type Style, gameFiles } from "../src/game.ts";
@@ -55,9 +54,9 @@ if (on && !wearer) {
 }
 
 /** The change step by step, labelled on the clock that `when` and the checker use. */
-const changeSteps = ({ time }: { time: number }): [number, string][] => [
-  [time * START * 0.6, "hide"],
-  ...[0.05, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((f): [number, string] => [time * (START + (1 - START) * f), `fold ${f.toFixed(2)}`]),
+const changeSteps = ({ fold: [leap, land] = [0, 0] }: { fold?: readonly [number, number] }): [number, string][] => [
+  [leap * 0.6, "hide"],
+  ...[0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((f): [number, string] => [leap + (land - leap) * f, `fold ${f.toFixed(2)}`]),
 ];
 const { page, close } = await openPage("viewer/studio.ts");
 try {

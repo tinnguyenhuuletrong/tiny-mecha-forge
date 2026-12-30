@@ -99,11 +99,12 @@ export type RegionKey = RegionName | "pauldron" | "sleeve" | "leg";
 export type SlotMap = Partial<Record<SlotKey, string>>;
 export type Mount = false | { pos?: Vec3; rot?: Vec3; max?: Size };
 
-/** Where a bone goes in another mode. `when` is [start, end] of its move, 0 to 1. */
+/** Where a bone goes in another form. */
 export interface Fold {
   pos?: Vec3;
   rot?: Vec3;
-  when?: Vec2;
+  /** When it starts, as a share of the jump, 0 to 1. Its mass says how long it takes. Left out: it turns with the body. */
+  when?: number;
   /** Bends the route: the part swings out through here before it closes. Same axes as pos and rot. */
   via?: { pos?: Vec3; rot?: Vec3 };
   note?: string;

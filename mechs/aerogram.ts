@@ -54,15 +54,15 @@ export default defineMech({
     ship: {
       nose: "head",
       bones: {
-        head: { pos: [0, 4, -5], rot: [0, 0, 0], when: [0.08, 0.38] },
+        head: { pos: [0, 4, -5], rot: [0, 0, 0], when: 0 },
         // The two shoulders swing in front of the face and close under the hat.
-        "shoulder.L": { pos: [-7, 9, 8], rot: aim([0, 0, 1], [1, 0, 0]), when: [0.3, 0.66], via: { pos: [3, 9, 13] } },
-        "skirtS.L": { pos: [-5, 3, 0], when: [0.04, 0.3] },
-        "upperArm.L": { pos: [-5, -3, -4], rot: [0, 0, 0], when: [0, 0.3] },
-        "upperLeg.L": { pos: [-2, 3, 0], rot: [0, 0, 0], when: [0.14, 0.5] },
-        "foot.L": { pos: [0, 0, 0], rot: [84, 0, 0], when: [0.68, 0.96] },
+        "shoulder.L": { pos: [-7, 9, 8], rot: aim([0, 0, 1], [1, 0, 0]), when: 0.17, via: { pos: [3, 9, 13] } },
+        "skirtS.L": { pos: [-5, 3, 0], when: 0 },
+        "upperArm.L": { pos: [-5, -3, -4], rot: [0, 0, 0], when: 0 },
+        "upperLeg.L": { pos: [-2, 3, 0], rot: [0, 0, 0], when: 0.05 },
+        "foot.L": { pos: [0, 0, 0], rot: [84, 0, 0], when: 0.46 },
         // The cape opens along its fold, like a sheet laid flat on a table.
-        "wing.L": { pos: [-3, 0, 4], rot: [0, -LEAN, 0], when: [0.54, 0.94] },
+        "wing.L": { pos: [-3, 0, 4], rot: [0, -LEAN, 0], when: 0.35 },
       },
     },
   },

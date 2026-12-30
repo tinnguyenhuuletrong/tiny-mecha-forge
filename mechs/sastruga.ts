@@ -134,15 +134,15 @@ export default defineMech({
       nose: "head",
       bones: {
         // The arms go out like the runner plank, then the forearms turn aft and set their blades on the ice.
-        "upperArm.L": { pos: [8, -2, 0], rot: [0, 0, 90], when: [0, 0.26] },
-        "foreArm.L": { pos: [0, 0, 0], rot: [-90, 0, -90], when: [0.12, 0.4] },
-        "shoulder.L": { pos: [0, 0, 0], rot: [90, 0, 0], when: [0.16, 0.42] },
+        "upperArm.L": { pos: [8, -2, 0], rot: [0, 0, 90], when: 0 },
+        "foreArm.L": { pos: [0, 0, 0], rot: [-90, 0, -90], when: 0.03 },
+        "shoulder.L": { pos: [0, 0, 0], rot: [90, 0, 0], when: 0.06 },
         // He bows: the point at the back of the helmet comes over the top and becomes the bow.
-        head: { pos: [0, 16, -18], rot: [90, 0, 0], when: [0.22, 0.54], via: { pos: [0, 5, -18] } },
-        "upperLeg.L": { pos: [-2, 2, 0], rot: [0, 0, 0], when: [0.3, 0.6] },
-        "foot.L": { pos: [0, 0, 0], rot: [90, 0, 0], when: [0.68, 0.96] },
+        head: { pos: [0, 16, -18], rot: [90, 0, 0], when: 0.11, via: { pos: [0, 5, -18] } },
+        "upperLeg.L": { pos: [-2, 2, 0], rot: [0, 0, 0], when: 0.17 },
+        "foot.L": { pos: [0, 0, 0], rot: [90, 0, 0], when: 0.46 },
         // The two half sails close like a book.
-        "wing.L": { pos: [0.4, 0, -3], rot: [0, 91, -REST], when: [0.46, 0.86] },
+        "wing.L": { pos: [0.4, 0, -3], rot: [0, 91, -REST], when: 0.29 },
       },
     },
   },

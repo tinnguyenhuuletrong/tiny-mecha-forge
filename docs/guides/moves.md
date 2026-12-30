@@ -40,7 +40,7 @@ bun run shot rampart strip:thrust
 
 A **loop** goes on until you stop it. Every other move starts and ends in the ready pose, if the text says nothing else. So you can play any move after any other.
 
-<!-- moves: written by `bun run docs` from src/clips.ts and src/modes.ts. Do not edit. -->
+<!-- moves: written by `bun run docs` from src/clips.ts and src/moves.ts. Do not edit. -->
 
 **Move**
 
@@ -77,29 +77,29 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 
 **Ship**
 
-| Move             | What he does                                                       | Seconds   | He needs                 |
-| ---------------- | ------------------------------------------------------------------ | --------- | ------------------------ |
-| `to-ship`        | The robot becomes a ship.                                          | 1.63      |                          |
-| `ship`           | It hovers.                                                         | 2.4, loop |                          |
-| `ship-roll`      | One full roll.                                                     | 1.1       |                          |
-| `ship-boost`     | It gathers, then leaps ahead.                                      | 1.2       |                          |
-| `ship-fire`      | The bow gun, once. Nothing holds a ship, so it is pushed far back. | 0.9       | a gun in `ship-gun`      |
-| `ship-fire-side` | The side guns, left and right in turn.                             | 1         | a gun in `ship-side-gun` |
-| `from-ship`      | And back to the robot.                                             | 1.63      |                          |
+| Move             | What he does                                                       | Seconds      | He needs                 |
+| ---------------- | ------------------------------------------------------------------ | ------------ | ------------------------ |
+| `to-ship`        | The robot becomes a ship.                                          | 1.93 to 2.37 |                          |
+| `ship`           | It hovers.                                                         | 2.4, loop    |                          |
+| `ship-roll`      | One full roll.                                                     | 1.1          |                          |
+| `ship-boost`     | It gathers, then leaps ahead.                                      | 1.2          |                          |
+| `ship-fire`      | The bow gun, once. Nothing holds a ship, so it is pushed far back. | 1.5          | a gun in `ship-gun`      |
+| `ship-fire-side` | The side guns, left and right in turn.                             | 1.6          | a gun in `ship-side-gun` |
+| `from-ship`      | And back to the robot.                                             | 1.67 to 2.03 |                          |
 
 **Tank**
 
-| Move            | What he does                                    | Seconds   | He needs                |
-| --------------- | ----------------------------------------------- | --------- | ----------------------- |
-| `to-tank`       | The robot becomes a tank.                       | 1.63      |                         |
-| `tank`          | It stands, and the engine shakes it.            | 1.2, loop |                         |
-| `tank-drive`    | It drives.                                      | 0.8, loop |                         |
-| `tank-turn`     | The turret looks left and right.                | 2.4       |                         |
-| `tank-fire`     | The cannon, once. The hull rocks on its wheels. | 1.1       | a gun in `tank-gun`     |
-| `tank-fire-top` | The small gun on the turret, three quick shots. | 0.6       | a gun in `tank-top-gun` |
-| `tank-ram`      | Backs up and runs into the enemy.               | 1.4       |                         |
-| `tank-hit`      | Takes a blow.                                   | 0.7       |                         |
-| `from-tank`     | And back to the robot.                          | 1.63      |                         |
+| Move            | What he does                                    | Seconds      | He needs                |
+| --------------- | ----------------------------------------------- | ------------ | ----------------------- |
+| `to-tank`       | The robot becomes a tank.                       | 2.07 to 2.33 |                         |
+| `tank`          | It stands, and the engine shakes it.            | 1.2, loop    |                         |
+| `tank-drive`    | It drives.                                      | 0.8, loop    |                         |
+| `tank-turn`     | The turret looks left and right.                | 2.4          |                         |
+| `tank-fire`     | The cannon, once. The hull rocks on its wheels. | 1.5          | a gun in `tank-gun`     |
+| `tank-fire-top` | The small gun on the turret, three quick shots. | 1.2          | a gun in `tank-top-gun` |
+| `tank-ram`      | Backs up and runs into the enemy.               | 1.4          |                         |
+| `tank-hit`      | Takes a blow.                                   | 0.7          |                         |
+| `from-tank`     | And back to the robot.                          | 1.77 to 2.03 |                         |
 
 <!-- /moves -->
 
@@ -129,6 +129,19 @@ A weapon in one hand snaps. A weapon in two hands is **heavy**, so each move has
 - **The front foot stamps** when a `chop` lands.
 - **A big gun in two hands** comes up slowly too. Its kick is strong and pushes him back a step.
 
+### The gun of a ship or a tank
+
+Here the harness needs only one fact: the shot throws the barrel back. The rest is mass and springs.
+
+```text
+   shot  ->  barrel back  ->  its spring pushes the hull  ->  the hull rocks, and comes home
+             frame 0          frame 1
+```
+
+- **A big gun on a small body kicks hard.** A small gun hardly moves it.
+- **Fast shots add up.** But the hull shakes, not the aim: the next shot still goes straight.
+- **A gun low under the bow** pushes the nose down. A gun high up lifts it.
+
 For a game this means: a heavy weapon hits **later** and he is free **later**. Never write these seconds into your code. Read them from the file of the robot.
 
 ## What a game is told
@@ -157,16 +170,17 @@ One letter is one frame, 1/30 of a second:
    #  danger: the weapon hurts      >  free: the next move may start
 ```
 
-| Fact     | Meaning                                                                                     | Who has it                                 |
-| -------- | ------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `hit`    | the best single moment: the blow lands, or the first shot leaves                            | every attack                               |
-| `danger` | from when to when the weapon hurts                                                          | blows                                      |
-| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front   | blows                                      |
-| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                | blows                                      |
-| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z`         | moves that fire                            |
-| `free`   | from here on the next move may start. Before it only a hit should stop him                  | attacks, dodges, `ship-boost`, `ship-roll` |
-| `form`   | `ship` or `tank`: only while he is one, or on the way. The robot's own moves have no `form` | moves of a ship or a tank                  |
-| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough            | attacks of the robot                       |
+| Fact     | Meaning                                                                                                                        | Who has it                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| `hit`    | the best single moment: the blow lands, or the first shot leaves                                                               | every attack                               |
+| `danger` | from when to when the weapon hurts                                                                                             | blows                                      |
+| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front                                      | blows                                      |
+| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                                                   | blows                                      |
+| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z`                                            | moves that fire                            |
+| `free`   | from here on the next move may start. Before it only a hit should stop him                                                     | attacks, dodges, `ship-boost`, `ship-roll` |
+| `form`   | `ship` or `tank`: only while he is one, or on the way. The robot's own moves have no `form`                                    | moves of a ship or a tank                  |
+| `fold`   | `[leap, land]`: when he leaves the ground, and when all parts are home. A tank or a robot lands then: time for dust and a thud | `to-` and `from-` moves                    |
+| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough                                               | attacks of the robot                       |
 
 `reach` and `arc` are **measured** on this robot with this weapon. The same move reaches farther with a longer sword:
 
@@ -184,7 +198,7 @@ Two things to learn from it: a thrust reaches farthest, and a long pole does **n
 
 These are the seconds:
 
-<!-- times: written by `bun run docs` from src/clips.ts and src/modes.ts. Do not edit. -->
+<!-- times: written by `bun run docs` from src/clips.ts and src/moves.ts. Do not edit. -->
 
 | Move                | `danger`       | `hit` | `shots`              | `free` |
 | ------------------- | -------------- | ----- | -------------------- | ------ |
