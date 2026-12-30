@@ -1,5 +1,6 @@
 ---
 title: The harness
+sidebar_label: Why it is like this
 description: What we give the model, what we take away, and why. The main idea of this project.
 ---
 

@@ -41,7 +41,7 @@ Kestrel, as an example:
 You get three files. The first has the moves; the bones have the same names in all three.
 
 ```text
-   kestrel-one.glb        near      + the 12 moves
+   kestrel-one.glb        near      + his moves
    kestrel-one-lod1.glb   middle
    kestrel-one-lod2.glb   far
 ```
@@ -81,7 +81,7 @@ A command that makes a short film of your robot by itself is [on the roadmap](..
    |-- piece_hand_R                  the gun is a piece too
    |-- socket_hand_R, socket_back    empty points: hang a module here
    |-- muzzle_hand_R_0               empty point: shots start here and fly along its +z
-   '-- idle, walk, run, slash ...    12 moves (more if it transforms)
+   '-- idle, walk, run, slash ...    the moves that fit what he carries
 ```
 
 ## Closed surfaces
@@ -125,11 +125,60 @@ All mechs have the same bones, so you need the moves only once:
 bun run export --clips
 ```
 
-`out/clips.glb` fits every mech. A weapon in two hands and a staff have their own set: `bun run export --clips tide-scythe`. When the weapon is knocked away, go back to the plain set.
+`out/clips.glb` has **every** shared move and fits every mech. A robot's own file has only the moves that fit [what he carries](moves.md#who-gets-which). So if your game lets him pick up another weapon, take the moves from here: `needs` says which weapon each one is for. `shots`, `reach` and `arc` are not in this file, because they depend on the robot and his weapon. You want them for another weapon? Make a [refit](refit.md) with it and export that.
+
+A weapon in two hands and a staff have their own set: `bun run export --clips tide-scythe`. When a weapon is knocked away, stop the moves that need it, and go back to the plain set.
+
+## Let an AI fight with it
+
+Each attack brings its facts: when it hurts, how far, how wide, which barrel fires. [The list is here](moves.md#what-a-game-is-told).
+
+```text
+   how far is the enemy?
+        |
+        v
+   moves with shots, or with reach > distance      nothing? walk closer
+        |
+        v
+   turn to him --> play it --> at `hit`: is he inside reach and arc?      a blow
+                         '--> at each of `shots`: start a bullet there   a gun
+        |
+        v
+   at `free`: choose again
+```
+
+In three.js:
+
+```ts
+let facts = {}; // they sit on the top node of the robot
+robot.scene.traverse((o) => (facts = o.userData.clips ?? facts));
+
+/** What he can do from here. `form` is "ship", "tank", or undefined while he is a robot. */
+const choices = (metres: number, form?: string) =>
+  Object.keys(facts).filter((name) => {
+    const f = facts[name];
+    return f.form === form && (f.shots || f.reach > metres);
+  });
+
+/** Call it once, when the clock of the move passes `hit`. `side` is the angle to the enemy: 0 is ahead, + is to his left. */
+const lands = (f, metres: number, side: number) => metres < f.reach && side > f.arc[0] - 20 && side < f.arc[1] + 20; // 20 degrees: an enemy is not a point
+
+/** Call it for each shot, when the clock passes `shot.at`. */
+function fire(shot) {
+  const muzzle = robot.scene.getObjectByName(shot.from);
+  if (!muzzle) return; // with --parts: also stop if that gun was knocked off
+  bullets.add(muzzle.getWorldPosition(new THREE.Vector3()), muzzle.getWorldDirection(new THREE.Vector3()));
+}
+```
+
+- **Test a blow once, at `hit`.** A cut turns 160 degrees in one or two frames, so "does the blade touch him?" misses.
+- **Broken off before `hit`?** Then it does not count, and the bullet never leaves.
+- **Guns in the hands and on a ship or tank** shoot level and straight ahead. What sits on a shoulder, hip or shin points where the design put it, so let those rockets turn to the enemy by themselves.
+- **Fire while you drive:** play `tank-fire` on top of `tank-drive` as an additive clip (`THREE.AnimationUtils.makeClipAdditive`).
 
 ## Change into a ship or a tank
 
-Play `to-tank`, then loop `tank`. Drive with `tank-drive`, shoot with `tank-fire`, and go back with `from-tank`. A ship has `to-ship`, `ship`, `ship-roll` and `from-ship`.
+Play `to-tank`, then loop `tank`. Drive with `tank-drive`, shoot with `tank-fire`, and go back with `from-tank`. A ship has `to-ship`, `ship`, `ship-fire`, `from-ship` and more: [the list](moves.md#the-list). A gun has its move only if there is something with a muzzle in its slot.
 
 These moves also make the weapons small and the cannon big (scale tracks), so keep the scale tracks when you import.
 
@@ -137,8 +186,8 @@ These moves also make the weapons small and the cannon big (scale tracks), so ke
 
 The top node carries extra data for each move, under `clips.<name>`:
 
-| Key     | Meaning                                                                                        |
-| ------- | ---------------------------------------------------------------------------------------------- |
-| `loop`  | play it again and again                                                                        |
-| `speed` | metres per second for `walk`, `run` and `tank-drive`. Move this fast and the feet do not slide |
-| `hit`   | the second when a slash or shot lands                                                          |
+| Key                                                               | Meaning                                                                                        |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `loop`                                                            | play it again and again                                                                        |
+| `speed`                                                           | metres per second for `walk`, `run` and `tank-drive`. Move this fast and the feet do not slide |
+| `hit`, `danger`, `reach`, `arc`, `shots`, `free`, `needs`, `form` | for a fight: [what a game is told](moves.md#what-a-game-is-told)                               |

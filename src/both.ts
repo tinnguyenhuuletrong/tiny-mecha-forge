@@ -2,7 +2,7 @@
 // Arms this short barely meet in front of the chest, so the shoulder joints pull out, as they do on the plastic kits.
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { BONE, HOLDS } from "./skeleton.ts";
-import { type Kind, type Pose, solve } from "./clips.ts";
+import { type Kind, type Pose, mirrored, solve } from "./pose.ts";
 import type { Bone, Module, Vec3 } from "./types.ts";
 
 const DEG = Math.PI / 180,
@@ -27,21 +27,6 @@ export const READY_CARRY: Record<Kind, { x: number; y: number; z: number; turn: 
   hilt: { x: -1.3, y: 4.2, z: 25.8, turn: -28, pitch: 54, roll: 0 },
   gun: { x: -4, y: 6, z: 25.5, turn: 76, pitch: 9, roll: 0 },
 };
-
-/** The same pose seen in a mirror, for a weapon gripped by the left hand. */
-export function mirrored(p: Pose): Pose {
-  const flip = <T extends { turn: number }>(t: T): T => ({ ...t, turn: -t.turn, ...("tilt" in t && { tilt: -(t.tilt as number) }) });
-  return {
-    ...p,
-    hips: { ...flip(p.hips), x: -p.hips.x },
-    chest: flip(p.chest),
-    head: flip(p.head),
-    armL: p.armR,
-    armR: p.armL,
-    footL: p.footR,
-    footR: p.footL,
-  };
-}
 
 /** Like solve, with both hands on the weapon. `miss` is how far the worse hand falls short, in u. */
 export function solveBoth(drawn: Pose, both: Both) {

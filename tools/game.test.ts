@@ -4,6 +4,7 @@ import { Box3, BoxGeometry, type BufferAttribute, type Object3D, SkinnedMesh } f
 import { assemble, buildMech } from "../src/build.ts";
 import { put } from "../src/forge.ts";
 import { gameFiles, gameModel } from "../src/game.ts";
+import { clipsOf } from "../src/modes.ts";
 import { floats } from "../src/shapes.ts";
 import type { Mech } from "../src/types.ts";
 import { union } from "../src/union.ts";
@@ -45,7 +46,7 @@ test("game files: fewer triangles at each level, one material, whole when loaded
     expect(levels[1]!.triangles).toBeLessThan(levels[0]!.triangles * 0.65);
     expect(levels[2]!.triangles).toBeLessThan(levels[1]!.triangles * 0.6);
     expect(levels[0]!.meshes === 1).toBe(style === "one");
-    expect([json.materials.length, json.skins.length, json.animations.length]).toEqual([1, 1, 12]);
+    expect([json.materials.length, json.skins.length, json.animations.length]).toEqual([1, 1, Object.keys(clipsOf(design)).length]);
   }
   // Skinned, it must fill the same space as the full model. A robot that turns into a tank does not wear the tank's parts.
   for (const n of ["kestrel", "testudo"]) {

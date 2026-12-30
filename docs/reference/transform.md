@@ -159,14 +159,7 @@ Turns happen about x, then y, then z of the part's own axes. A turn is counted f
 
 ### The clips you get
 
-| Ship        |                | Tank         |                                 |
-| ----------- | -------------- | ------------ | ------------------------------- |
-| `to-ship`   | robot to ship  | `to-tank`    | robot to tank                   |
-| `ship`      | hovers, a loop | `tank`       | the engine runs, a loop         |
-| `ship-roll` | one full roll  | `tank-drive` | drives, a loop                  |
-| `from-ship` | back to robot  | `tank-turn`  | the turret looks left and right |
-|             |                | `tank-fire`  | one shot: the cannon jumps back |
-|             |                | `from-tank`  | back to robot                   |
+All of them are written for you: [the moves](../guides/moves.md#the-list). Each gun slot you fill brings its own firing move, and every shot starts at the `muzzles` of that module. The hull rocks when it fires, so leave 3u of air under a tank and do not let a wing hang to the ground.
 
 ## How the change is staged
 

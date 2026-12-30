@@ -148,6 +148,16 @@ export default function Home(): ReactNode {
           a snap. They have slots of their own, so you can swap them.
         </Feature>
         <Feature
+          title="He fights with what he carries"
+          film="moves"
+          label="Robots show their moves one by one: a cut, a stab, a burst of shots, a dodge, a ship that fires left and right, a tank that rams"
+          to="/docs/guides/moves"
+          link="All the moves"
+        >
+          A sword brings a cut, a stab and a chop. A gun brings shots. Each move tells your game when it hurts, how far it reaches and which barrel
+          fires, so a game AI can use it at once.
+        </Feature>
+        <Feature
           title="Big weapons take two hands"
           film="two-hands"
           label="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands"

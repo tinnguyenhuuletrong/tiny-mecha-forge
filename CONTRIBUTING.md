@@ -88,6 +88,8 @@ Nothing from an existing film, game or model kit: no names, no look-alikes, also
 | what it gives, limits, checks | [The loop](docs/how-it-works/loop.md)                       |
 | how an agent works with it    | [One robot, minute by minute](docs/how-it-works/journey.md) |
 | what went wrong before        | [What the tests showed](docs/how-it-works/trials.md)        |
+| every command                 | [The tools](docs/how-it-works/tools.md)                     |
+| the moves, and their facts    | [The moves](docs/guides/moves.md)                           |
 | bones, units, shapes, slots   | [The blueprint](docs/reference/blueprint.md)                |
 | what we do next               | [The roadmap](docs/next.md)                                 |
 

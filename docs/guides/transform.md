@@ -201,14 +201,12 @@ What you do not write comes from a ready-made ship or tank:
 
 ## The moves
 
-| Ship        |                   | Tank         |                                 |
-| ----------- | ----------------- | ------------ | ------------------------------- |
-| `to-ship`   | robot to ship     | `to-tank`    | robot to tank                   |
-| `ship`      | it hovers, a loop | `tank`       | the engine runs, a loop         |
-| `ship-roll` | one full roll     | `tank-drive` | it drives, a loop               |
-|             |                   | `tank-turn`  | the turret looks left and right |
-|             |                   | `tank-fire`  | one shot                        |
-| `from-ship` | back to robot     | `from-tank`  | back to robot                   |
+```text
+   ship   to-ship   ship   ship-roll   ship-boost   ship-fire   ship-fire-side                     from-ship
+   tank   to-tank   tank   tank-drive  tank-turn    tank-fire   tank-fire-top   tank-ram  tank-hit  from-tank
+```
+
+What each one does: [the moves](moves.md#the-list). A gun has its move only if its slot holds something with `muzzles`: no `ship-side-gun`, no `ship-fire-side`.
 
 You write none of them. Every robot with the form gets them, also in the [game file](use-in-a-game.md).
 

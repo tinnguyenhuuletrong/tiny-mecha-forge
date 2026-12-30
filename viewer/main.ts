@@ -3,8 +3,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
-import { CLIPS } from "../src/clips.ts";
-import { type Clip, FORMS, type Holds, clipsOf, makeClips } from "../src/modes.ts";
+import { CLIPS, GROUPS } from "../src/clips.ts";
+import { strikeOf } from "../src/facts.ts";
+import { type Clip, FORMS, clipsOf, makeClips } from "../src/modes.ts";
 import { type Style, gameFiles, summary } from "../src/game.ts";
 import { zip } from "../src/pack.ts";
 import { REGIONS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
@@ -36,6 +37,8 @@ interface State {
   /** Change left and right together. */
   pair: boolean;
   tab: Tab;
+  /** Which kind of moves the Moves tab shows. */
+  group: string;
   /** The slot or region whose choices are open. */
   at: string | null;
   text: Record<string, string>;
@@ -44,7 +47,8 @@ interface State {
 interface Shown {
   mech: BuiltMech;
   assembly: Assembly;
-  holds: Holds;
+  /** Which slots still have their part: a gun that was knocked off fires no more. */
+  armed: string;
   mixer: THREE.AnimationMixer;
   clips: Record<string, Clip>;
   acts: Record<string, THREE.AnimationClip>;
@@ -72,6 +76,7 @@ const state: State = {
   hammer: false,
   pair: true,
   tab: "gear",
+  group: "Move",
   at: null,
   text: {},
   kits: {},
@@ -144,7 +149,7 @@ function show(aim = true) {
   stage.scene.add(mech.object);
   shown = {
     mech,
-    holds: a.holds,
+    armed: "",
     assembly: a,
     mixer: new THREE.AnimationMixer(mech.object),
     clips: clipsOf(a),
@@ -154,7 +159,8 @@ function show(aim = true) {
   stage.setGround(g);
   $("stage").style.background = g;
   if (aim) frame();
-  act(shown.clips[state.clip] ? state.clip : "idle", 0);
+  shown.armed = armed(shown);
+  act(state.clip, 0);
   dock();
 }
 function frame() {
@@ -169,12 +175,17 @@ function frame() {
   orbit.update();
 }
 function act(name: string, fade = 0.18) {
-  const wasMode = !CLIPS[state.clip];
+  const wasMode = !CLIPS[state.clip],
+    s = s0();
+  if (!s.clips[name]) name = "idle"; // he has lost what it takes
   state.clip = name;
   restAt = 0;
-  const s = s0(),
-    c = s.clips[name] ?? s.clips.idle!,
-    a = s.mixer.clipAction(s.acts[s.clips[name] ? name : "idle"]!);
+  const c = s.clips[name]!,
+    a = s.mixer.clipAction(s.acts[name]!);
+  if (c.group !== state.group) {
+    state.group = c.group;
+    if (state.tab === "moves") moves(s);
+  }
   a.reset();
   a.setLoop(c.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
   a.clampWhenFinished = true;
@@ -194,14 +205,17 @@ function sweep() {
   }
   bits = [];
 }
-/** A weapon for two hands and a staff have their own clips. When it is knocked off: back to the plain ones, until it is repaired. */
+const armed = (s: Shown) =>
+  Object.keys({ ...s.assembly.holds, ...s.assembly.guns })
+    .filter((slot) => s.mech.pieces[slot as SlotName]?.mesh.visible)
+    .join();
+/** What he can do depends on what he carries. A weapon is knocked off, or put back: his moves change with it. */
 function rearm(s: Shown) {
-  const holds: Holds = Object.fromEntries(
-    Object.entries(s.assembly.holds).filter(([slot, h]) => !(h.second || h.hold === "staff") || s.mech.pieces[slot as SlotName]?.mesh.visible),
-  );
-  if (Object.keys(holds).join() === Object.keys(s.holds).join()) return;
-  s.holds = holds;
-  const mover = { ...s.assembly, holds };
+  const now = armed(s);
+  if (now === s.armed) return;
+  s.armed = now;
+  const left = <T>(all: Partial<Record<SlotName, T>>) => Object.fromEntries(Object.entries(all).filter(([slot]) => now.split(",").includes(slot))),
+    mover = { ...s.assembly, holds: left(s.assembly.holds), guns: left(s.assembly.guns) };
   s.clips = clipsOf(mover);
   s.mixer.stopAllAction();
   s.acts = Object.fromEntries(makeClips(mover).map((c) => [c.name, c]));
@@ -489,7 +503,7 @@ function dock() {
   if (state.tab === "moves") moves(s);
   if (state.tab === "look")
     $("facts").textContent =
-      `${s.mech.stats.triangles.toLocaleString("en")} triangles. Every robot has the same ${s.mech.skeleton.bones.length} bones and ${Object.keys(CLIPS).length} moves.`;
+      `${s.mech.stats.triangles.toLocaleString("en")} triangles. Every robot has the same ${s.mech.skeleton.bones.length} bones. ${Object.keys(s.clips).length} moves fit what this one carries.`;
   if (exported !== state.pick)
     list("exported", [
       ["", "You get a zip with three GLB files: near, middle and far. Closed surfaces, one material, every move. Your refit is included."],
@@ -601,27 +615,64 @@ function armourOf(m: string, region: RegionName): THREE.Object3D {
   for (const p of Object.values(built.pieces)) if (p.mesh !== mesh) p.mesh.removeFromParent();
   return built.object;
 }
+/** Kinds of moves in one row, the moves of the open kind in the next. Only those that fit what he carries. */
 function moves(s: Shown) {
-  const own = Object.keys(s.clips).filter((c) => !CLIPS[c]),
-    strip = $("clips"),
-    want = [...own, ...Object.keys(CLIPS)];
-  if (strip.dataset.for === want.join()) return;
-  strip.dataset.for = want.join();
-  strip.replaceChildren(
-    ...want.map((c) => {
-      const b = button(nice(c), null, () => {
-        state.play = true;
-        act(c);
-      });
-      b.dataset.c = c;
-      return b;
-    }),
+  const all = Object.entries(s.clips),
+    kinds = [...GROUPS, ...new Set(all.map(([, c]) => c.group).filter((g) => g in FORMS))];
+  $("movekinds").replaceChildren(
+    ...kinds.map((g) =>
+      button(nice(g), g === state.group, () => {
+        state.group = g;
+        moves(s);
+        requestAnimationFrame(edges);
+        [...$("movekinds").querySelectorAll("button")][kinds.indexOf(g)]!.focus();
+      }),
+    ),
   );
+  const row: HTMLElement[] = all
+    .filter(([, c]) => c.group === state.group)
+    .map(([name]) => {
+      const b = button(nice(name.replace(`${state.group}-`, "")), null, () => {
+        state.play = true;
+        act(name);
+      });
+      b.dataset.c = name;
+      return b;
+    });
+  // What he would need for the others.
+  const missing = Object.entries(CLIPS).filter(([name, c]) => c.group === state.group && !s.clips[name]);
+  for (const need of new Set(missing.map(([, c]) => c.needs![0]!)))
+    row.push(el("span", { className: "needs", textContent: `With a ${need}: ${missing.filter(([, c]) => c.needs![0] === need).map(([name]) => nice(name).toLowerCase()).join(", ")}` })); // prettier-ignore
+  $("clips").replaceChildren(...row);
+  press();
+}
+const lines = new WeakMap<Clip, string>();
+/** One line about the move that plays, with the numbers a game gets. Measured once. */
+function about(s: Shown) {
+  const c = s.clips[state.clip]!;
+  if (!lines.has(c)) lines.set(c, tell(s, c));
+  return lines.get(c)!;
+}
+function tell(s: Shown, c: Clip) {
+  const strike = c.danger && strikeOf(s.assembly, c),
+    shots = new Set(c.shots?.map((x) => x.at)).size;
+  return [
+    c.what,
+    strike
+      ? `Hits at ${c.hit} s and reaches ${strike.reach} m.`
+      : shots
+        ? `${shots === 1 ? "Fires" : `${shots} shots, the first`} at ${c.hit} s.`
+        : "",
+    c.free ? `The next move may start at ${c.free} s.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 /** Marks what is on. Cheap, so it runs after every small change. */
 function press() {
   for (const b of document.querySelectorAll<HTMLElement>("[data-c]")) b.setAttribute("aria-pressed", `${b.dataset.c === state.clip}`);
   for (const k of ["ink", "clay", "bare", "spin", "hammer"] as const) $(k).setAttribute("aria-pressed", `${state[k]}`);
+  if (state.tab === "moves") $("what").textContent = about(s0());
   $("play").textContent = state.play ? "Pause" : "Play";
   $("repair").hidden = Object.values(s0().mech.pieces).every((p) => p.mesh.visible);
 }

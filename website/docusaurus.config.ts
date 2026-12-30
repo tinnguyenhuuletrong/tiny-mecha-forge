@@ -11,8 +11,9 @@ const baseUrl = process.env.BASE_URL ?? `/${name}/`;
 
 const groups = [
   { label: "Get started", to: "/docs/category/get-started" },
-  { label: "Guides", to: "/docs/category/guides" },
-  { label: "How it works", to: "/docs/category/how-it-works" },
+  { label: "Make", to: "/docs/category/make" },
+  { label: "Moves and games", to: "/docs/category/moves-and-games" },
+  { label: "The harness", to: "/docs/category/the-harness" },
   { label: "Reference", to: "/docs/category/reference" },
 ];
 

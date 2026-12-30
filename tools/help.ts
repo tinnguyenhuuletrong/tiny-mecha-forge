@@ -1,37 +1,70 @@
-// bun run help
-console.log(`
-  FIRST
-    bun run setup                             once: makes the pictures work
+// bun run help     Every command, in the order you need them. docs/how-it-works/tools.md has the same list.
+type Command = [command: string, what: string];
+export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
+  First: { why: "Once, after you clone.", list: [["bun run setup", "makes the pictures work"]] },
+  See: { why: "For people.", list: [["bun run dev", "the hangar at http://localhost:5173, reloads when you save"]] },
+  Make: {
+    why: "A start file that is right already.",
+    list: [
+      ["bun run new mech <name>", "a plain block on every bone, ready to reshape"],
+      ["bun run new module <name> <slot> <S|M|L>", "gun, blade, arm (shield), shoulder, back... of the right size"],
+      ["bun run new loadout <name> <mech>", "a refit of a mech"],
+    ],
+  },
+  Check: {
+    why: "In this order.",
+    list: [
+      ["bun check", "types: wrong bone, slot, key or colour"],
+      ["bun run inspect <name>", "the built thing: floats, clashes, too big, hidden"],
+      ["bun run shot <name>", "one sheet to judge it by, in out/<name>/review.png. Then LOOK at it"],
+      ["bun run verify", "everything, for every design. Run it before a commit"],
+    ],
+  },
+  Use: {
+    why: "The files you take away.",
+    list: [
+      ["bun run export <name> --one", "game GLB: one mesh, low poly, 3 levels of detail"],
+      ["bun run export <name> --parts", "game GLB: the same, but the parts still break off"],
+      ["bun run export <name>", "the full model, for Blender"],
+      ["bun run export --clips", "every shared move, without a robot"],
+      ["bun run build", "the hangar as one file, dist/index.html"],
+    ],
+  },
+  Docs: {
+    why: "For people who change the forge.",
+    list: [
+      ["bun run site", "this project's website at http://localhost:3000"],
+      ["bun run docs", "the pages and pictures that come from the code"],
+      ["bun run film [name]", "the short films (needs ffmpeg)"],
+      ["bun run log <agent.jsonl>", "what an agent did: time, tokens, and which messages came back"],
+    ],
+  },
+};
+export const SHEETS: Command[] = [
+  ["review", "shape, face, back, and your round before. The default for a mech"],
+  ["turn", "all sides. The default for a module"],
+  ["clay", "all sides without paint: judge the shapes"],
+  ["silhouette", "black on white: can you still tell what it is?"],
+  ["head", "the head from four sides"],
+  ["motion", "every move he has, at its key moment"],
+  ["strip:<move>", "eight moments of one move, such as strip:thrust"],
+  ["mode", "robot, half-way, and the ship or tank from all sides"],
+  ["break", "the armour comes off, piece by piece"],
+  ["sockets", "where add-ons plug in"],
+  ["close:<bone or slot>", "one place from near. In a form: close:head@tank"],
+  ["game", "the game files, loaded back, at each level of detail"],
+];
+if (import.meta.main) {
+  const wide = 42;
+  for (const [group, { why, list }] of Object.entries(COMMANDS))
+    console.log(`\n  ${group.toUpperCase()}  ${why}\n${list.map(([c, what]) => `    ${c.padEnd(wide)}${what}`).join("\n")}`);
+  console.log(`
+  SHEETS  (bun run shot <name> <sheet> [<sheet> ...])
+${SHEETS.map(([s, what]) => `    ${s.padEnd(wide)}${what}`).join("\n")}
+    on:<mech> paints a module in a mech's colours; without:<slot> leaves a slot empty
 
-  SEE
-    bun run dev                               the hangar at http://localhost:5173, reloads when you save
-
-  MAKE
-    bun run new mech <name>                   a plain block on every bone, ready to reshape
-    bun run new module <name> <slot> <S|M|L>  gun, blade, arm (shield), shoulder, back... of the right size
-    bun run new loadout <name> <mech>         a refit of a mech
-
-  CHECK                                       (in this order)
-    bun check                                 types: wrong bone, slot, key or colour
-    bun run inspect <name>                    the built thing: floats, clashes, too big, hidden
-    bun run shot <name>                       one sheet to judge it by, in out/<name>/review.png. Then LOOK at it
-    bun run verify                            everything, for every design. Run it before a commit
-
-  USE
-    bun run export <name> --one               game GLB: one mesh, low poly, 3 levels of detail
-    bun run export <name> --parts             game GLB: the same, but the parts still break off
-    bun run export <name>                     the full model, for Blender
-    bun run build                             the hangar as one file, dist/index.html
-
-  DOCS
-    bun run site                              this project's website at http://localhost:3000
-    bun run docs                              the gallery page and its pictures
-    bun run film [name]                       the short films (needs ffmpeg)
-    bun run log <agent.jsonl>                 what an agent did: time, tokens, and which messages came back
-
-  sheets: review turn clay silhouette head motion mode break sockets game close:<bone> strip:<clip>
-          on:<mech> paints a module in a mech's colours; without:<slot> leaves a slot empty
   slots:  gun blade staff (all three go in the hand) arm shoulder back hip shin crest drone
           for a ship: ship-gun ship-side-gun ship-wing ship-engine   for a tank: tank-gun tank-wheel tank-top-gun tank-plate
   shapes: box loft plate cyl lathe ball ring tube, and free: any mesh you make
 `);
+}

@@ -1,141 +1,35 @@
-// The default animation set. Written once for the shared skeleton, so every mech gets all of it.
-//
-// A pose says what the mech DOES, not what each bone's angles are:
-//   hips  {x,y,z, lean,turn,tilt}   offset from standing, and degrees (lean + = forward, turn + = to its left)
-//   chest {lean,turn,tilt}  head {lean,turn,tilt}
-//   armL / armR {fwd,out,in,twist,bend, wrist,cock}   all + = natural direction, same signs on both sides
-//   footL / footR {x,y,z,pitch,yaw}   where the SOLE is: x outward from the middle, y above the floor,
-//                                     pitch + = heel up, yaw + = toes out. Knees are solved from this.
-//   carry {x,y,z, turn,pitch,roll, aim,kick, free}   only for a weapon held in both hands: how far it moves (u) and turns
-//                                     (degrees) from its ready carry in front of the chest. aim 1 = level and straight ahead
-//                                     whatever the body does, kick = muzzle up, free 1 = the second hand lets go
-//   wings, shield  0..1  wings spread / shield turned square to the front
-// Shoulders and skirt armour follow the limbs by themselves (see solve).
-import { Euler, Matrix4, Quaternion, Vector3 } from "three";
-import { BONES, BONE, HOLDS, SOLE } from "./skeleton.ts";
-import type { Bone, Vec3 } from "./types.ts";
+// The moves every mech shares. Written once for the shared skeleton: a mech plays each one that fits what it carries (`needs`).
+import { type Carry, EASE, FPS, type Foot, type Key, type Kind, type Pose, type PoseChange, READY, change, keyed, mirrored } from "./pose.ts";
+import type { Hold } from "./types.ts";
 
-const DEG = Math.PI / 180;
-const Q = () => new Quaternion(),
-  V = (a: Vec3) => new Vector3(...a);
-const X = new Vector3(1, 0, 0),
-  Y = new Vector3(0, 1, 0),
-  Z = new Vector3(0, 0, 1);
-const turnQ = (axis: Vector3, deg: number) => Q().setFromAxisAngle(axis, deg * DEG);
-
-interface Trunk {
-  lean: number;
-  turn: number;
-  tilt: number;
-}
-interface Arm {
-  fwd: number;
-  out: number;
-  in: number;
-  twist: number;
-  bend: number;
-  wrist: number;
-  cock: number;
-}
-interface Foot {
-  x: number;
-  y: number;
-  z: number;
-  pitch: number;
-  yaw: number;
-}
-interface Carry {
-  x: number;
-  y: number;
-  z: number;
-  turn: number;
-  pitch: number;
-  roll: number;
-  aim: number;
-  kick: number;
-  free: number;
-}
-/** How a weapon is held in both hands: the second fist ahead on a shaft, behind on a long hilt, or under a gun. */
-export type Kind = "pole" | "hilt" | "gun";
-export interface Pose {
-  hips: Trunk & { x: number; y: number; z: number };
-  chest: Trunk;
-  head: Trunk;
-  armL: Arm;
-  armR: Arm;
-  footL: Foot;
-  footR: Foot;
-  carry: Carry;
-  wings: number;
-  shield: number;
-}
-/** Changes from READY; anything left out stays as it is there. */
-export type PoseChange = { [K in keyof Pose]?: Pose[K] extends number ? number : Partial<Pose[K]> };
+/** What a move needs him to carry: something of this kind in a hand, or a launcher, which is any gun that is not in a hand. */
+export type Need = Hold | "launcher";
+export const GROUPS = ["Move", "Attack", "React"] as const;
 export interface SharedClip {
+  /** Where a menu puts it, and one line for people. */
+  group: (typeof GROUPS)[number];
+  what: string;
+  /** One of these is enough. Without it, every mech can do it. */
+  needs?: readonly Need[];
   time: number;
   loop?: boolean;
   /** Ground speed in u/s at which the feet do not slide. */
   speed?: number;
-  /** The second at which the attack lands. */
+  /** The second at which a blow lands, and from when to when it hurts. */
   hit?: number;
-  use?: "hand" | "shoulder";
+  danger?: readonly [from: number, to: number];
+  /** The seconds at which a gun fires. */
+  shots?: readonly number[];
+  /** From this second on the next move may start: most of the weight is back. */
+  free?: number;
+  /** It goes to one side of the world, so a weapon in the left hand does not turn it round. */
+  sideways?: boolean;
+  /** Drawn for a weapon in the right hand. For one in the left hand it is mirrored. */
   pose: (t: number) => Pose;
   /** Its own version for a weapon in both hands, where swapping the arms is not enough. */
   both?: Partial<Record<Kind, (t: number) => Pose>>;
 }
-type Ease = "smooth" | "linear" | "in" | "out" | "back";
-type Key = [time: number, change: PoseChange, ease?: Ease];
-
-export const READY: Pose = {
-  hips: { x: 0, y: -4, z: 0, lean: 3, turn: 0, tilt: 0 },
-  chest: { lean: 3, turn: 0, tilt: 0 },
-  head: { lean: -4, turn: 0, tilt: 0 },
-  armL: { fwd: 6, out: 24, in: 0, twist: 0, bend: 38, wrist: 0, cock: 0 },
-  armR: { fwd: 6, out: 24, in: 0, twist: 0, bend: 38, wrist: 0, cock: 0 },
-  footL: { x: 13, y: 0, z: 4, pitch: 0, yaw: 14 },
-  footR: { x: 13, y: 0, z: -4, pitch: 0, yaw: 18 },
-  carry: { x: 0, y: 0, z: 0, turn: 0, pitch: 0, roll: 0, aim: 0, kick: 0, free: 0 },
-  wings: 0.2,
-  shield: 0,
-};
-
-type Nums = { [k: string]: number | Nums };
-const mixAny = (a: Nums, b: Nums, t: number): Nums =>
-  Object.fromEntries(
-    Object.entries(a).map(([k, v]) => {
-      const w = b[k]!;
-      return [k, typeof v === "number" ? v + ((w as number) - v) * t : mixAny(v, w as Nums, t)];
-    }),
-  );
-const mix = (a: Pose, b: Pose, t: number) => mixAny(a as unknown as Nums, b as unknown as Nums, t) as unknown as Pose;
-const over = (base: Pose, d: PoseChange = {}): Pose =>
-  Object.fromEntries(
-    Object.entries(base).map(([k, v]) => {
-      const c = d[k as keyof Pose];
-      return [k, typeof v === "number" ? (c ?? v) : { ...v, ...(c as object) }];
-    }),
-  ) as unknown as Pose;
-const EASE: Record<Ease, (t: number) => number> = {
-  smooth: (t) => t * t * (3 - 2 * t),
-  linear: (t) => t,
-  in: (t) => t * t * t,
-  out: (t) => 1 - (1 - t) ** 3,
-  back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, // overshoots, then settles: weight
-};
-export const blend = mix,
-  change = over;
-/** keys: [time, pose changes from READY, ease into this key]. */
-const keyed =
-  (keys: Key[]) =>
-  (t: number): Pose => {
-    let i = 0;
-    while (i < keys.length - 2 && t > keys[i + 1]![0]) i++;
-    const [t0, a] = keys[i]!,
-      [t1, b, ease = "smooth"] = keys[i + 1]!;
-    return mix(over(READY, a), over(READY, b), EASE[ease](Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))));
-  };
-/** A two-handed cut: wound up to the right, through the front at 0.36, out to the left. */
-/** The carry at the three key moments, and how far the body has turned (to its left) at the hit so that the edge is in front. */
+/** A two-handed cut: wound up to the right, through the front at 0.36, out to the left. The carry at the three key moments, and how far the body has turned (to its left) at the hit so that the edge is in front. */
 type Cut = Record<"back" | "front" | "through", Partial<Carry>> & { body: number };
 // Found by search: every two-handed weapon on every mech, scored by the checker (reach, clashes, floor), starting from drawn poses.
 const CUTS: Record<"pole" | "hilt", Cut> = {
@@ -152,6 +46,109 @@ const CUTS: Record<"pole" | "hilt", Cut> = {
     body: 20,
   },
 };
+/** Two changes on top of each other. */
+const plus = (a: PoseChange, b: PoseChange): PoseChange => {
+  const out: Record<string, unknown> = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = typeof v === "object" ? { ...(out[k] as object), ...v } : v;
+  return out as PoseChange;
+};
+/** The body turned (degrees, to its left) and leaning ahead, with the face still on the enemy. */
+const facing = (turn: number, lean = 6): PoseChange => ({
+  hips: { turn: turn * 0.45, lean },
+  chest: { turn: turn * 0.55, lean: lean * 0.6 },
+  head: { turn: -turn * 0.85, lean: -lean },
+});
+type Arms = Pick<PoseChange, "armL" | "armR" | "carry">;
+/** One moment of a blow: how far the body is turned, and what the arms do. */
+type Blow = [turn: number, arms: Arms];
+
+/** Drawn back, a long step ahead, held out so that the eye can read it. */
+const thrust = (back: Blow, hit: Blow, home: Arms) => {
+  const out = plus(facing(hit[0], 12), { hips: { y: -9, z: 8 }, footL: { z: 16 }, footR: { z: -10, pitch: 24 }, wings: 1, ...hit[1] });
+  return keyed([
+    [0, {}],
+    [0.22, plus(facing(back[0], 2), { hips: { y: -7, z: -3 }, footL: { z: 6 }, footR: { z: -10 }, wings: 0.5, ...back[1] })],
+    [0.32, out, "in"],
+    [0.44, out],
+    [0.6, plus(facing(hit[0] * 0.4, 5), { hips: { y: -6 }, footL: { z: 9 }, ...home })],
+    [0.8, {}],
+  ]);
+};
+/** Low on both feet, from his left to his right: the way back after `slash`. */
+const sweep = (back: Blow, hit: Blow, end: Blow, home: Arms) =>
+  keyed([
+    [0, {}],
+    [0.2, plus(facing(back[0], 8), { hips: { y: -8 }, footL: { z: 9 }, footR: { z: -9 }, wings: 0.7, ...back[1] })],
+    [0.32, plus(facing(hit[0], 10), { hips: { y: -9, z: 3 }, footL: { z: 9 }, footR: { z: -9 }, wings: 1, ...hit[1] }), "in"],
+    [0.44, plus(facing(end[0], 8), { hips: { y: -8, z: 2 }, footL: { z: 11 }, footR: { z: -9 }, wings: 0.8, ...end[1] }), "out"],
+    [0.62, plus(facing(end[0] * 0.3, 5), { hips: { y: -6 }, ...home })],
+    [0.85, {}],
+  ]);
+/** Slow on purpose: up, a breath, and down in front of him. It stops level, never in the floor. */
+const chop = (up: Blow, hit: Blow, home: Arms) => {
+  const high = plus(facing(up[0], -6), { hips: { y: -2, z: -2 }, footL: { z: 7 }, footR: { z: -8, pitch: 8 }, wings: 0.8, ...up[1] }),
+    low = plus(facing(hit[0], 14), { hips: { y: -9, z: 5 }, footL: { z: 14 }, footR: { z: -11, pitch: 18 }, wings: 1, ...hit[1] });
+  return keyed([
+    [0, {}],
+    [0.34, high],
+    [0.42, high],
+    [0.52, low, "in"],
+    [0.72, plus(low, { hips: { y: -10 } }), "out"], // the weight sinks in
+    [0.9, plus(facing(hit[0] * 0.4, 6), { hips: { y: -7 }, footL: { z: 9 }, ...home })],
+    [1.15, {}],
+  ]);
+};
+/** Seconds. A shot must sit on a frame, and the kick wait one more: a file keeps only the frames, and a game blends between them. */
+const frame = (n: number) => +(n / FPS).toFixed(3);
+/** Three quick shots. */
+const BURST = [8, 12, 16];
+const burst = (aim: PoseChange, kick: PoseChange) =>
+  keyed([
+    [0, {}],
+    [0.2, aim, "back"],
+    ...BURST.flatMap((n): Key[] => [
+      [frame(n), aim],
+      [frame(n + 1), aim],
+      [frame(n + 2), kick, "out"],
+    ]),
+    [0.68, aim],
+    [1, {}],
+  ]);
+/** A low hop to his left. The game moves him; the hop hides that the feet slide. */
+const dodge = keyed([
+  [0, {}],
+  [0.08, { hips: { y: -6, x: -2, lean: 8, tilt: 6 }, armL: { out: 40 }, armR: { out: 38 }, carry: { y: 3 } }],
+  [
+    0.2,
+    {
+      hips: { y: -3, x: 3, lean: 10, tilt: -16 },
+      chest: { tilt: -6 },
+      head: { tilt: 2, lean: -8 },
+      armL: { fwd: -10, out: 40, bend: 60 },
+      armR: { fwd: 6, out: 38, bend: 34 },
+      carry: { y: 6, z: 1 },
+      footL: { x: 17, y: 7, z: 2, pitch: 14 },
+      footR: { x: 9, y: 6, z: -6, pitch: 34 },
+      wings: 1,
+    },
+    "out",
+  ],
+  [
+    0.34,
+    {
+      hips: { y: -8, x: 1, lean: 10, tilt: 4 },
+      head: { lean: -10 },
+      footL: { x: 16 },
+      footR: { x: 15 },
+      armL: { out: 40 },
+      armR: { out: 40 },
+      carry: { y: 4 },
+      wings: 0.7,
+    },
+    "in",
+  ],
+  [0.5, {}],
+]);
 const swing = ({ back, front, through, body }: Cut) =>
   keyed([
     [0, {}],
@@ -211,9 +208,11 @@ function step(p: number, { stride, down, lift, x = 11, yaw = 8 }: { stride: numb
   return { x, yaw, y: lift * Math.sin(Math.PI * k), z: stride * (s - 0.5), pitch: 26 + (-14 - 26) * k + 20 * Math.sin(Math.PI * k) };
 }
 
-const pose = (d: PoseChange) => over(READY, d);
+const pose = (d: PoseChange) => change(READY, d);
 export const CLIPS: Record<string, SharedClip> = {
   idle: {
+    group: "Move",
+    what: "Stands ready and breathes.",
     time: 2.4,
     loop: true,
     pose: (t) => {
@@ -232,6 +231,8 @@ export const CLIPS: Record<string, SharedClip> = {
   },
 
   walk: {
+    group: "Move",
+    what: "A heavy walk.",
     time: 0.96,
     loop: true,
     speed: 24 / (0.96 * 0.6),
@@ -252,6 +253,8 @@ export const CLIPS: Record<string, SharedClip> = {
   }, // steadier than the left: it carries the weapon
 
   run: {
+    group: "Move",
+    what: "Leans in and runs.",
     time: 0.6,
     loop: true,
     speed: 32 / (0.6 * 0.36),
@@ -274,6 +277,8 @@ export const CLIPS: Record<string, SharedClip> = {
 
   // Thruster glide just above the floor. Move the mech as fast as you like: no foot touches.
   boost: {
+    group: "Move",
+    what: "Slides over the ground on its engines.",
     time: 1.2,
     loop: true,
     pose: (t) => {
@@ -293,6 +298,8 @@ export const CLIPS: Record<string, SharedClip> = {
   },
 
   jump: {
+    group: "Move",
+    what: "Up and down on the spot. The game moves him.",
     time: 1.2,
     pose: keyed([
       [0, {}],
@@ -343,11 +350,17 @@ export const CLIPS: Record<string, SharedClip> = {
     ]),
   },
 
-  // Overhead cut with a blade in the right hand. `hit` is the moment to deal damage.
+  "dodge-left": { group: "Move", what: "A quick hop to his left.", time: 0.5, free: 0.36, sideways: true, pose: dodge },
+  "dodge-right": { group: "Move", what: "A quick hop to his right.", time: 0.5, free: 0.36, sideways: true, pose: (t) => mirrored(dodge(t)) },
+
   slash: {
+    group: "Attack",
+    what: "A cut from above, from his right to his left.",
+    needs: ["blade", "staff"],
     time: 0.9,
     hit: 0.36,
-    use: "hand",
+    danger: [0.32, 0.42],
+    free: 0.5,
     pose: keyed([
       [0, {}],
       [
@@ -405,17 +418,99 @@ export const CLIPS: Record<string, SharedClip> = {
     },
   },
 
+  sweep: {
+    group: "Attack",
+    what: "A flat cut back, from his left to his right. Goes well after slash.",
+    needs: ["blade"],
+    time: 0.85,
+    hit: 0.32,
+    danger: [0.28, 0.38],
+    free: 0.48,
+    pose: sweep(
+      [44, { armR: { fwd: 66, in: 26, out: 4, bend: 24, wrist: 74 }, armL: { fwd: -14, out: 48 } }],
+      [-8, { armR: { fwd: 70, in: 4, out: 10, bend: 8, wrist: 60 }, armL: { fwd: 10, out: 34 } }],
+      [-48, { armR: { fwd: 60, in: -30, out: 24, bend: 10, wrist: 56 }, armL: { fwd: 26, out: 30 } }],
+      { armR: { fwd: 30, out: 34, bend: 40, wrist: 20 } },
+    ),
+    both: {
+      pole: sweep(
+        [36, { carry: { y: 6.2, z: 3.6, turn: 7.4, pitch: -25, roll: -96 } }],
+        [-52, { carry: { x: 0.5, y: 5.1, z: -3.9, turn: -12, pitch: -22, roll: -63 } }],
+        [-97, { carry: { y: 3.3, z: -0.3, turn: -25, pitch: -35, roll: -66 } }],
+        { carry: { y: 2 } },
+      ),
+      hilt: sweep(
+        [70, { carry: { x: -2, y: 1.9, z: -0.5, turn: 35.4, pitch: -32.6, roll: -105 } }],
+        [-1, { carry: { x: -4, y: -2.8, z: 0.9, turn: 15, pitch: -37, roll: -66 } }],
+        [-48, { carry: { x: -3.3, y: 5.9, z: -0.7, turn: -14, pitch: -38, roll: -52 } }],
+        { carry: { y: 2 } },
+      ),
+    },
+  },
+  thrust: {
+    group: "Attack",
+    what: "A stab straight ahead with a long step. It reaches farthest.",
+    needs: ["blade"],
+    time: 0.8,
+    hit: 0.32,
+    danger: [0.31, 0.44],
+    free: 0.5,
+    pose: thrust(
+      [-40, { armR: { fwd: -22, out: 26, bend: 92, wrist: 64 }, armL: { fwd: 40, out: 20, bend: 50 } }],
+      [38, { armR: { fwd: 84, in: -30, out: 4, bend: 6, wrist: 71 }, armL: { fwd: -30, out: 34 } }],
+      { armR: { fwd: 30, out: 26, bend: 60, wrist: 40 } },
+    ),
+    // The shoulder of the fist that is ahead leads, or that fist cannot reach.
+    both: {
+      pole: thrust([-60, { carry: { x: -11.8, y: 0.1, z: -4.4, aim: 1 } }], [-30, { carry: { x: 9.4, y: -1.9, z: 0.7, aim: 1 } }], {
+        carry: { y: 4, z: 2 },
+      }),
+      hilt: thrust([12, { carry: { x: -5.7, y: -2.5, z: -1.1, aim: 1 } }], [9, { carry: { x: -4.8, y: 3.2, z: 1.9, aim: 1 } }], {
+        carry: { y: 4, z: 2 },
+      }),
+    },
+  },
+  chop: {
+    group: "Attack",
+    what: "Slow and heavy, from high above. For big enemies.",
+    needs: ["blade", "staff"],
+    time: 1.15,
+    hit: 0.52,
+    danger: [0.48, 0.58],
+    free: 0.8,
+    pose: chop(
+      [-14, { armR: { fwd: 165, out: 34, bend: 20, wrist: 10 }, armL: { fwd: 40, out: 24, bend: 40 } }],
+      [12, { armR: { fwd: 66, in: 12, out: 8, bend: 8, wrist: 56 }, armL: { fwd: -26, out: 34 } }],
+      { armR: { fwd: 34, out: 30, bend: 44, wrist: 20 } },
+    ),
+    both: {
+      pole: chop(
+        [-53, { carry: { x: 2.4, y: 6, z: 2.3, turn: -15, pitch: 40, roll: 13 } }],
+        [-48, { carry: { x: 3.8, y: -0.7, z: 4.1, turn: -3, pitch: -22, roll: 20 } }],
+        { carry: { y: 3 } },
+      ),
+      hilt: chop(
+        [15, { carry: { x: 1, y: 12.5, z: 2.6, turn: 14.5, pitch: 37 } }],
+        [24, { carry: { x: 1.6, y: 1.9, z: -0.3, turn: 7.5, pitch: -35.5, roll: -4 } }],
+        { carry: { y: 3 } },
+      ),
+    },
+  },
+
   // Level the right arm, fire once, ride the recoil.
   shoot: {
+    group: "Attack",
+    what: "Takes aim, fires once, rides the kick.",
+    needs: ["gun"],
     time: 0.8,
-    hit: 0.26,
-    use: "hand",
+    shots: [frame(8)],
+    free: 0.5,
     pose: (() => {
       const aim: PoseChange = {
         hips: { turn: 10, y: -5.5 },
         chest: { turn: 14, lean: 2 },
         head: { turn: -22 },
-        armR: { fwd: 84, in: -24, out: 0, bend: 3 },
+        armR: { fwd: 92, in: -24, out: 0, bend: 3 },
         armL: { fwd: 20, out: 26, bend: 62 },
         footL: { z: 7 },
         footR: { z: -7 },
@@ -429,8 +524,8 @@ export const CLIPS: Record<string, SharedClip> = {
       return keyed([
         [0, {}],
         [0.2, aim, "back"],
-        [0.26, aim],
-        [0.31, kick, "out"],
+        [frame(9), aim],
+        [frame(10), kick, "out"],
         [0.5, aim],
         [0.8, {}],
       ]);
@@ -455,8 +550,8 @@ export const CLIPS: Record<string, SharedClip> = {
         return keyed([
           [0, {}],
           [0.2, aim, "back"],
-          [0.26, aim],
-          [0.31, kick, "out"],
+          [frame(9), aim],
+          [frame(10), kick, "out"],
           [0.5, aim],
           [0.8, {}],
         ]);
@@ -464,11 +559,44 @@ export const CLIPS: Record<string, SharedClip> = {
     },
   },
 
-  // Brace and let the shoulder, back or crest weapons go. `hit` is when the first round leaves.
+  burst: {
+    group: "Attack",
+    what: "Three quick shots from a low stance.",
+    needs: ["gun"],
+    time: 1,
+    shots: BURST.map(frame),
+    free: 0.7,
+    ...(() => {
+      const low: PoseChange = {
+          hips: { turn: 10, y: -6.5, lean: 6 },
+          chest: { turn: 14, lean: 4 },
+          head: { turn: -22, lean: -8 },
+          armR: { fwd: 98, in: -24, out: 0, bend: 3 },
+          armL: { fwd: 20, out: 26, bend: 62 },
+          footL: { z: 9 },
+          footR: { z: -9 },
+        },
+        side: PoseChange = {
+          hips: { turn: -26, y: -7, lean: 5 },
+          chest: { turn: -32, lean: 3 },
+          head: { turn: 50, lean: -6 },
+          carry: { y: 3, aim: 1 },
+          footL: { x: 12, z: 10 },
+          footR: { x: 14, z: -10, yaw: 40 },
+        };
+      return {
+        pose: burst(low, plus(low, { hips: { z: -1.5, lean: 3 }, armR: { fwd: 104, bend: 12 } })),
+        both: { gun: burst(side, plus(side, { hips: { z: -2, lean: 1 }, carry: { y: 3.4, z: -1.4, kick: 5 } })) },
+      };
+    })(),
+  },
   launch: {
+    group: "Attack",
+    what: "Braces, and all that he carries on his body fires twice.",
+    needs: ["launcher"],
     time: 1.3,
-    hit: 0.42,
-    use: "shoulder",
+    shots: [0.4, 0.6],
+    free: 0.95,
     pose: (() => {
       const brace: PoseChange = {
         hips: { y: -11, lean: 10 },
@@ -484,10 +612,11 @@ export const CLIPS: Record<string, SharedClip> = {
       return keyed([
         [0, {}],
         [0.3, brace, "back"],
-        [0.42, brace],
-        [0.48, kick, "out"],
-        [0.62, brace],
-        [0.68, kick, "out"],
+        [frame(13), brace],
+        [0.5, kick, "out"],
+        [0.6, brace],
+        [frame(19), brace],
+        [0.7, kick, "out"],
         [0.95, brace],
         [1.3, {}],
       ]);
@@ -495,6 +624,8 @@ export const CLIPS: Record<string, SharedClip> = {
   },
 
   guard: {
+    group: "React",
+    what: "Behind the shield, or behind the weapon.",
     time: 1.6,
     loop: true,
     pose: (t) => {
@@ -514,6 +645,8 @@ export const CLIPS: Record<string, SharedClip> = {
   },
 
   hit: {
+    group: "React",
+    what: "Takes a blow.",
     time: 0.55,
     pose: keyed([
       [0, {}],
@@ -537,6 +670,8 @@ export const CLIPS: Record<string, SharedClip> = {
 
   // Power fails: down on one knee, head drops, arms go slack. Holds the last frame.
   shutdown: {
+    group: "React",
+    what: "The power fails: down on one knee. It holds the last frame.",
     time: 1.6,
     pose: (() => {
       const knee: PoseChange = {
@@ -562,6 +697,8 @@ export const CLIPS: Record<string, SharedClip> = {
   },
 
   victory: {
+    group: "React",
+    what: "Weapon up. It holds the last frame.",
     time: 2.0,
     pose: (() => {
       const up: PoseChange = {
@@ -586,86 +723,3 @@ export const CLIPS: Record<string, SharedClip> = {
     })(),
   },
 };
-
-// --- pose -> bone rotations ---------------------------------------------------------------------
-
-const trunk = ({ lean, turn, tilt }: Trunk) => Q().setFromEuler(new Euler(lean * DEG, turn * DEG, tilt * DEG, "YXZ"));
-const basis = (down: Vector3, front: Vector3) => {
-  // turns -Y onto `down`, keeping +Z near `front`
-  const y = down.clone().negate().normalize(),
-    x = new Vector3().crossVectors(y, front).normalize(),
-    z = new Vector3().crossVectors(x, y);
-  return Q().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
-};
-
-/** One pose to local rotations for every bone, plus where the hips are (u). */
-export function solve(pose: Pose) {
-  const q = Object.fromEntries(BONES.map((b) => [b.name, Q()])) as Record<Bone, Quaternion>;
-  const hipsAt = V(BONE.hips.world).add(new Vector3(pose.hips.x, pose.hips.y, pose.hips.z));
-  q.hips = trunk(pose.hips);
-  q.chest = trunk(pose.chest);
-  q.head = trunk(pose.head);
-  const back: number[] = [],
-    drones = {} as Record<"drone.L" | "drone.R", Vector3>;
-  for (const [S, s] of [
-    ["L", 1],
-    ["R", -1],
-  ] as const) {
-    const a = pose[`arm${S}`];
-    q[`upperArm.${S}`] = turnQ(Y, -s * a.in)
-      .multiply(turnQ(X, -a.fwd))
-      .multiply(turnQ(Z, s * a.out))
-      .multiply(turnQ(Y, -s * a.twist));
-    q[`foreArm.${S}`] = turnQ(X, -a.bend);
-    q[`hand.${S}`] = turnQ(X, a.wrist).multiply(turnQ(Z, s * a.cock));
-    q[`shoulder.${S}`] = Q().slerp(turnQ(X, -a.fwd).multiply(turnQ(Z, s * a.out)), 0.32);
-    q[`wing.${S}`] = turnQ(Z, s * pose.wings * 26).multiply(turnQ(Y, -s * pose.wings * 12));
-    if (pose.shield) {
-      const world = q.hips.clone().multiply(q.chest).multiply(q[`upperArm.${S}`]).multiply(q[`foreArm.${S}`]);
-      q[`shield.${S}`] = Q().slerp(world.invert().multiply(turnQ(Y, -HOLDS.shield[S][1])), pose.shield);
-    }
-
-    // Leg: put the sole where the pose says, then solve hip and knee.
-    const f = pose[`foot${S}`],
-      c = Math.cos(f.pitch * DEG),
-      n = Math.sin(f.pitch * DEG);
-    const lowest = Math.min(SOLE.y * c - SOLE.toe * n, SOLE.y * c - SOLE.heel * n);
-    const ankle = new Vector3(s * f.x, f.y - lowest, f.z);
-    const footQ = turnQ(Y, s * f.yaw).multiply(turnQ(X, f.pitch));
-    const thigh = V(BONE[`lowerLeg.${S}`].local),
-      shin = V(BONE[`foot.${S}`].local),
-      l1 = thigh.length(),
-      l2 = shin.length();
-    const joint = V(BONE[`upperLeg.${S}`].local).applyQuaternion(q.hips).add(hipsAt);
-    const to = ankle.sub(joint),
-      d = Math.min(to.length(), (l1 + l2) * 0.9995),
-      dir = to.normalize();
-    const front = new Vector3(0, 0, 1).applyQuaternion(turnQ(Y, s * f.yaw));
-    const side = new Vector3().crossVectors(dir, front).normalize(); // turning about this swings the thigh toward the front
-    const A = Math.acos(Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
-    const t = dir.clone().applyAxisAngle(side, A),
-      k = dir.clone().multiplyScalar(d).addScaledVector(t, -l1);
-    const thighQ = basis(t, front).multiply(basis(thigh, Z).invert()),
-      shinQ = basis(k, front).multiply(basis(shin, Z).invert());
-    const hipsInv = q.hips.clone().invert();
-    q[`upperLeg.${S}`] = hipsInv.clone().multiply(thighQ);
-    q[`lowerLeg.${S}`] = thighQ.clone().invert().multiply(shinQ);
-    q[`foot.${S}`] = shinQ.clone().invert().multiply(footQ);
-
-    // Skirt plates are pushed by the thigh and never swing into it.
-    const rel = t.clone().applyQuaternion(hipsInv);
-    const fwd = Math.atan2(rel.z, -rel.y) / DEG,
-      out = Math.atan2(s * rel.x, -rel.y) / DEG;
-    q[`skirtF.${S}`] = turnQ(X, -Math.max(0, fwd) * 0.8);
-    q[`skirtS.${S}`] = turnQ(Z, s * Math.max(0, out) * 0.7);
-    back.push(-fwd);
-  }
-  q.skirtB = turnQ(X, Math.max(0, ...back) * 0.7);
-  // Drones hold their place in the air and trail the body a little.
-  for (const [S, s] of [
-    ["L", 1],
-    ["R", -1],
-  ] as const)
-    drones[`drone.${S}`] = V(BONE[`drone.${S}`].world).add(new Vector3(pose.hips.x * 0.5, (pose.hips.y + 4) * 0.7 + s * 1.2, pose.hips.z * 0.4));
-  return { q, hipsAt, drones };
-}

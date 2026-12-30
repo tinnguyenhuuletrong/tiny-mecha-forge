@@ -330,14 +330,14 @@ An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`.
 
 The head share counts head solids thicker than 5u and wider than 40% of the widest one. 30,000 triangles with the frame and the gear (42,000 with a loadout). The parts of a ship or a tank do not count here: they are hidden while he is a robot. At most 260 solids. Armour stays within 75u of the middle.
 
-`inspect` samples every shared clip and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine. A gun is not judged in `slash` nor a blade in `shoot`.
+`inspect` samples every shared clip this robot has and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine.
 
 ## The clips
 
-`idle` `walk` `run` `boost` `guard` loop. `jump` `slash` `shoot` `launch` `hit` `shutdown` `victory` play once. All stay in place. `slash` and `shoot` use the right hand, `guard` the left arm, `launch` the shoulders and back.
+The robot plays only what fits his gear: [who gets which, and the whole list](../guides/moves.md). All moves stay in place. A blade brings `slash` `sweep` `thrust` `chop`, a gun `shoot` `burst`, a staff `slash` `chop`, and any muzzle on the body `launch`. `guard` holds the left arm in front.
 
 ## In the GLB
 
 `bun run export <name>` writes the full model, good for Blender. For a game use `--one` or `--parts`: see [Use it in a game](../guides/use-in-a-game.md).
 
-Every piece is skinned to the same 43 joints: 32 of the robot, and 11 that carry the parts of a ship or a tank. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), `hit`, the second an attack lands. In a robot that transforms, some bones also have scale tracks: that is how a sword hides and a cannon comes out. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.
+Every piece is skinned to the same 43 joints: 32 of the robot, and 11 that carry the parts of a ship or a tank. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), and for a fight `hit`, `danger`, `reach`, `arc`, `shots`, `free`, `needs` ([what they mean](../guides/moves.md#what-a-game-is-told)). In a robot that transforms, some bones also have scale tracks: that is how a sword hides and a cannon comes out. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.

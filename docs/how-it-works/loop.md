@@ -41,7 +41,7 @@ The agent never has to make these:
 | Given                    | What that saves                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------- |
 | A skeleton of 32 bones   | No rig to build. Every robot fits every move                                    |
-| 12 moves                 | Walk, run, jump, shoot... No animation to write                                 |
+| The moves                | Walk, run, cut, shoot... [those that fit what he carries](../guides/moves.md)   |
 | A frame under the armour | When a part breaks off, there is a robot under it                               |
 | 8 ready shapes           | Boxes, barrels, helmets, hoses, with one line each                              |
 | Free shapes, with makers | `skin`, `cut`, `inlay`, `hull`... for any form the eight cannot say             |
@@ -60,7 +60,7 @@ A limit is good when it takes away a choice that has one right answer.
 
 | The agent cannot                                     | Because                                                      |
 | ---------------------------------------------------- | ------------------------------------------------------------ |
-| change the skeleton or the 12 moves                  | all robots share them                                        |
+| change the skeleton or the shared moves              | all robots share them                                        |
 | name a bone, slot, colour or key that does not exist | TypeScript says no in 0.1 seconds                            |
 | put a big gun in a small slot                        | each slot has a room for S, M and L                          |
 | let a free shape leave the room of its bone          | an arm that is wider than the robot cannot move              |
@@ -97,7 +97,7 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 
 ## 3. What it checks
 
-Four gates, from quick to slow. Each one finds what the one before cannot:
+Four gates, from quick to slow ([all commands](tools.md)). Each one finds what the one before cannot:
 
 ```text
    bun check       0.1 s     the WORDS     is there a bone called "haed"?
@@ -109,7 +109,7 @@ Four gates, from quick to slow. Each one finds what the one before cannot:
    verify          2 min     EVERYTHING    all robots, all moves, all game files
 ```
 
-`inspect` builds the robot, plays **every move**, and measures:
+`inspect` builds the robot, plays **every move he has**, and measures:
 
 ```text
   FLOATS                CLASHES               TOO BIG              HIDDEN
@@ -143,7 +143,7 @@ Four gates, from quick to slow. Each one finds what the one before cannot:
 
 **It cannot see** a boring face, ugly colours, or an idea that is not clear. No number says "beautiful". For this there is `shot`: one sheet with the black shape, the face, the back, and **your round before**, side by side.
 
-It lets some things pass. Two parts may rub up to 4.5u, as in a real model kit. Neighbours, for example a knee and a skirt, may overlap. A gun is not judged in `slash`: nobody slashes with a gun.
+It lets some things pass. Two parts may rub up to 4.5u, as in a real model kit. Neighbours, for example a knee and a skirt, may overlap. A robot is judged only in [the moves he has](../guides/moves.md#who-gets-which): nobody slashes with a gun.
 
 It judges each design with the gear its author gave it. In the hangar you can put any shoulder with any shield. Some of these mixes cut each other, and that is fine.
 

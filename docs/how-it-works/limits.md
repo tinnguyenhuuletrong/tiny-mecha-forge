@@ -15,7 +15,8 @@ description: What does not work yet, said plainly.
 
 ## Known small faults
 
-- A robot with a gun plays `slash` like it has a sword, and the gun goes into the floor.
+- Tracks and wheels do not turn. Add dust in your game.
+- Rockets on a shin or a hip do not point straight ahead when they fire. Let them turn to the enemy by themselves.
 - Lantern: in the middle of the fold, one half of the coat looks loose for a moment.
 - In the hangar you can mix any shoulder with any shield. Some mixes cut each other. The looks that designs come with are checked.
 

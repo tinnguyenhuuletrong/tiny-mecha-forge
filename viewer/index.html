@@ -327,6 +327,37 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      #movekinds {
+        gap: 0;
+      }
+      #movekinds button {
+        border-radius: 0;
+        background: none;
+        border-bottom: 3px solid transparent;
+        color: var(--quiet);
+      }
+      #movekinds button[aria-pressed="true"] {
+        border-color: var(--ink);
+        color: var(--ink);
+      }
+      #p-moves {
+        gap: 6px;
+      }
+      #what {
+        margin: 0;
+        padding: 0 20px;
+        font-size: 15px;
+        color: var(--quiet);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .needs {
+        align-self: center;
+        padding: 0 8px;
+        font-size: 15px;
+        color: var(--quiet);
+      }
       .more {
         position: absolute;
         bottom: 64px;
@@ -493,11 +524,20 @@
           right: 12px;
         }
         .bar,
-        .strip {
+        .strip,
+        #what {
           padding-inline: 12px;
         }
         .bar span {
           display: none;
+        }
+        #what {
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+          white-space: normal;
+          font-size: 14px;
+          line-height: 1.3;
         }
         .card {
           width: 104px;
@@ -585,7 +625,9 @@
           <div class="strip" id="gear"></div>
         </div>
         <div class="panel" id="p-moves" role="tabpanel" aria-labelledby="t-moves" hidden>
+          <div class="bar" id="movekinds" role="group" aria-label="Kind of move"></div>
           <div class="strip" id="clips"></div>
+          <p id="what"></p>
           <div class="bar">
             <button id="play">Pause</button>
             <label class="sr" for="scrub">Step through the move</label>
