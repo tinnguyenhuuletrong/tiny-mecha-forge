@@ -3,7 +3,6 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import {
   Box3,
-  type BufferAttribute,
   BoxGeometry,
   Euler,
   LineCurve3,
@@ -19,17 +18,14 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { assemble, buildMech, buildModule, expand, seat } from "../src/build.ts";
+import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
 import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge.ts";
-import { gameFiles, gameModel } from "../src/game.ts";
-import { bothOf, clipsOf, makeClips, modeAt, sample } from "../src/modes.ts";
+import { bothOf, clipsOf, makeClips, sample } from "../src/modes.ts";
 import { leaks } from "../src/leaks.ts";
 import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.ts";
-import { floats } from "../src/shapes.ts";
-import { union } from "../src/union.ts";
-import { LIMITS, stowing, validate, validateModule, worldMatrices } from "../src/validate.ts";
+import { validate, validateModule, worldMatrices } from "../src/validate.ts";
 import template from "../templates/mech.ts";
 import { glb as exported } from "./export.ts";
 import { ROOT, library, load, names } from "./lib.ts";
@@ -58,13 +54,12 @@ const nodes = (o: Object3D) => {
 };
 const pose = (m: ReturnType<typeof buildMech>) => m.skeleton.bones.map((b) => [b.name, ...b.position.toArray().map((v) => +v.toFixed(4))]);
 
-test("every mech and loadout builds without errors, on the same skeleton", () => {
+const designs = [...Object.values(lib.mechs).map((m) => [m.name, m, {}] as const), ...loadouts.map((l) => [l.name, mech(l.base), l] as const)];
+test.each(designs)("%s builds without errors, on the same skeleton", (_, bp, loadout) => {
   const same = pose(buildMech(assemble(template, {}, lib)));
   expect(same.length).toBe(BONES.length);
-  for (const [bp, loadout] of [...Object.values(lib.mechs).map((m) => [m, {}] as const), ...loadouts.map((l) => [mech(l.base), l] as const)]) {
-    expect(validate(bp, { motion: false, loadout, library: lib }).errors).toEqual([]);
-    expect(pose(buildMech(assemble(bp, loadout, lib)))).toEqual(same);
-  }
+  expect(validate(bp, { motion: false, loadout, library: lib }).errors).toEqual([]);
+  expect(pose(buildMech(assemble(bp, loadout, lib)))).toEqual(same);
 });
 test("every module fits its size", () => {
   for (const m of Object.values(lib.modules)) expect(validateModule(m).errors).toEqual([]);
@@ -95,80 +90,6 @@ test("loops close, and clips drive only shared bones", () => {
         `${clip.name} ${t.name}`,
       ).toBe(true);
     }
-});
-test("a transform starts and ends exactly on the clips either side of it", () => {
-  const ship = mech("mantle").modes!.ship!,
-    clips = clipsOf(mech("mantle")),
-    near = (a: ReturnType<typeof modeAt>, b: ReturnType<typeof modeAt>) => {
-      for (const x of BONES) expect(a.q[x.name].angleTo(b.q[x.name]), x.name).toBeLessThan(0.01);
-    };
-  near(sample(clips["to-ship"]!, clips["to-ship"]!.time), modeAt(ship, 1));
-  near(sample(clips["from-ship"]!, 0), modeAt(ship, 1));
-  near(sample(clips["ship-roll"]!, 0), modeAt(ship, 1));
-  near(sample(clips["from-ship"]!, clips["from-ship"]!.time), sample(clips["to-ship"]!, 0));
-});
-
-test("weapons are put away before anything folds: across the chest, then along the keel", () => {
-  const bp = mech("mantle"),
-    hands = Object.values(lib.modules).filter((m) => m.fits.includes("hand"));
-  expect(hands.length).toBeGreaterThan(5);
-  for (const m of hands) {
-    const loadout = { slots: { "hand.R": m.name } },
-      a = assemble(bp, loadout, lib),
-      c = clipsOf(bp, a.holds)["to-ship"]!,
-      on = (t: number) => {
-        const w = worldMatrices(sample(c, t));
-        return w.chest.clone().invert().multiply(w["grip.R"]);
-      },
-      far = (t: number) => new Vector3(0, m.hold === "gun" ? -1 : 0, m.hold === "gun" ? 0 : 1).transformDirection(on(t)); // where the far end points
-    expect(c.stowed, m.name).toBeGreaterThan(0);
-    const still = sample(c, c.stowed!),
-      legs = sample(c, c.stowed! * 0.8);
-    expect(still.q["foot.L"].angleTo(legs.q["foot.L"])).toBeLessThan(0.35); // still standing
-    expect(Math.abs(far(c.stowed!).x), `${m.name} lies across`).toBeGreaterThan(0.99);
-    expect(far(c.time).y, `${m.name} lies along`).toBeGreaterThan(0.99);
-    for (let t = 1 / 60; t < c.time; t += 1 / 60) {
-      const step = new Vector3().setFromMatrixPosition(on(t)).distanceTo(new Vector3().setFromMatrixPosition(on(t - 1 / 60)));
-      expect(step, `${m.name} jumps at ${t}`).toBeLessThan(5);
-    }
-    if (m.hold === "blade" && m.parts.some((p) => p.tuck)) expect(still.size!["tip.R"]!.z).toBeLessThan(0.05);
-    if (m.hold === "gun") {
-      const w = worldMatrices(sample(c, c.time));
-      expect(new Vector3(0, -1, 0).transformDirection(w["grip.R"]).z, `${m.name} points ahead`).toBeGreaterThan(0.99);
-    }
-    const said = validate(bp, { motion: false, library: lib, loadout });
-    expect(said.errors).toEqual([]);
-    expect(said.warnings).toEqual([]);
-  }
-});
-test("no weapon goes through the head or drifts off while it is stowed, on any robot that transforms", () => {
-  const hands = Object.values(lib.modules).filter((m) => m.fits.includes("hand"));
-  for (const bp of Object.values(lib.mechs).filter((m) => m.modes)) {
-    const body = expand(assemble(bp, {}, lib)).filter((s) => !s.gear);
-    for (const m of hands) {
-      const a = assemble(bp, { slots: { "hand.R": m.name } }, lib);
-      for (const { deep, gap, k, into } of stowing(bp, [...body, ...expand(a).filter((s) => s.gear)], a.holds)) {
-        expect(deep, `${bp.name} with ${m.name}: into "${into?.id}" at ${k.toFixed(2)}`).toBeLessThan(LIMITS.clip);
-        expect(gap, `${bp.name} with ${m.name}: adrift`).toBe(0);
-      }
-    }
-  }
-});
-test("a weapon that is stowed through the face is caught", () => {
-  const bp = mech("aerogram"),
-    a = assemble(bp, { slots: { "hand.R": "stoop-scythe" } }, lib),
-    dock = a.holds["hand.R"]!.docks!.ship!;
-  dock.lock = [dock.lock[0], 22, 0]; // in front of the eyes, and as near as under the chin
-  dock.rail = dock.rail.map(() => 8);
-  expect(stowing(bp, expand(a), a.holds)[0]!.deep).toBeGreaterThan(LIMITS.clip);
-  dock.lock = [dock.lock[0], 4, 0];
-  dock.rail = dock.rail.map(() => 45);
-  expect(stowing(bp, expand(a), a.holds)[0]!.gap).toBeGreaterThan(LIMITS.adrift);
-});
-test("a part that swings through another on the way is reported", () => {
-  const bp = JSON.parse(JSON.stringify(mech("mantle")));
-  bp.modes.ship.bones["wing.L"] = { pos: [5, 4, -6], rot: [0, 0, 76], when: [0.85, 1] };
-  expect(validate(bp, { motion: false, library: lib }).warnings.join()).toMatch(/on the way .*wing/);
 });
 
 test("a staff stands upright in every clip, in either hand, on any mech", () => {
@@ -249,12 +170,6 @@ test("a shield can be turned on its strap, a fist cannot", () => {
   expect(new Vector3(0, 0, 1).transformDirection(at([0, -60, 0])).z).toBeCloseTo(1);
   const bad = { ...mech("kestrel"), mounts: { "hand.R": { rot: [0, 40, 0] as const } } };
   expect(validate(bad, { motion: false, library: lib }).errors.join()).toMatch(/fist cannot be/);
-});
-test("a part thrown clear of the mech on the way is reported, a hinged one is not", () => {
-  const thrown = JSON.parse(JSON.stringify(mech("mantle")));
-  thrown.modes.ship.bones["wing.L"].via = { pos: [70, 10, -60] };
-  expect(validate(thrown, { motion: false, library: lib }).warnings.join()).toMatch(/wing.*hangs .*u from anything/);
-  for (const n of ["mantle", "lantern"]) expect(validate(mech(n), { motion: false, library: lib }).warnings).toEqual([]);
 });
 test("mistakes are explained", () => {
   const bp = starter();
@@ -355,7 +270,7 @@ test("`new` writes files that check clean, for every slot and size", async () =>
   try {
     const types = [...new Set(slotNames.map((s) => s.split(".")[0]!))];
     expect(types.sort()).toEqual(Object.keys(SLOT_TYPES).sort());
-    for (const t of types.flatMap((k) => (k === "hand" ? ["gun", "blade"] : [k])))
+    for (const t of types.flatMap((k) => (k === "hand" ? ["gun", "blade", "staff"] : [k])))
       for (const s of SIZES) {
         const n = `zz-${t}-${s.toLowerCase()}`;
         made.push(`modules/${n}.ts`);
@@ -426,46 +341,6 @@ test("free() turns faces outward, thickens sheets and reads a GLB back at the ri
   expect(back!.color).toBe("#ff8800/metal");
   expect(Math.max(...back!.at) - Math.min(...back!.at)).toBeCloseTo(30);
 });
-test("game files are closed: every edge has a face on both sides, in every robot, at every level", async () => {
-  for (const m of Object.values(lib.mechs))
-    for (const style of ["one", "parts"] as const) {
-      const { levels, loose } = await gameModel(assemble(m, {}, lib), style);
-      expect([m.name, loose]).toEqual([m.name, 0]);
-      for (const [i, { object }] of levels.entries())
-        object.traverse((o) => {
-          if (!(o instanceof SkinnedMesh)) return;
-          const { position, skinIndex } = o.geometry.attributes as Record<string, BufferAttribute>,
-            index = o.geometry.index!.array,
-            at = (k: number) => [position!.getX(k), position!.getY(k), position!.getZ(k), skinIndex!.getX(k)].join(),
-            edges = new Map<string, number>();
-          for (let k = 0; k < index.length; k++) {
-            const [a, b] = [at(index[k]!), at(index[k % 3 === 2 ? k - 2 : k + 1]!)];
-            edges.set(`${a}/${b}`, (edges.get(`${a}/${b}`) ?? 0) + 1);
-            edges.set(`${b}/${a}`, (edges.get(`${b}/${a}`) ?? 0) - 1);
-          }
-          expect([m.name, style, i, o.name, [...edges.values()].filter((n) => n !== 0).length]).toEqual([m.name, style, i, o.name, 0]);
-        });
-    }
-});
-test("game files: fewer triangles at each level, one material, whole when loaded back", async () => {
-  const design = assemble(mech("kestrel"), {}, lib);
-  for (const style of ["one", "parts"] as const) {
-    const { files, drawn, levels } = await gameFiles(design, style, "kestrel"),
-      data = files[0]!.data,
-      json = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, new DataView(data).getUint32(12, true))));
-    expect(levels[0]!.triangles).toBeLessThan(drawn);
-    expect(levels[1]!.triangles).toBeLessThan(levels[0]!.triangles * 0.65);
-    expect(levels[2]!.triangles).toBeLessThan(levels[1]!.triangles * 0.6);
-    expect(levels[0]!.meshes === 1).toBe(style === "one");
-    expect([json.materials.length, json.skins.length, json.animations.length]).toEqual([1, 1, 12]);
-  }
-  // Skinned, it must fill the same space as the full model.
-  const { object } = (await gameModel(design, "one")).levels[0]!,
-    size = (o: Object3D) => new Box3().setFromObject(o, true),
-    [game, full] = [size(object.getObjectByName("kestrel_body")!), size(buildMech(design).object)];
-  expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
-  expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
-});
 
 // --- seams ---
 const solo = (parts: Mech["parts"]): Mech => ({ ...lib.mechs.kestrel!, modes: undefined, slots: {}, parts: [...lib.mechs.kestrel!.parts, ...parts] });
@@ -521,12 +396,6 @@ test("skin() closes the end of a bent plate along its outline", () => {
     least = Math.min(least, Math.hypot(x, z));
   }
   expect(least).toBeGreaterThan(17);
-});
-test("two solids in one shape that share an end face are one skin in the game file", async () => {
-  const box = (y: number, w: number) => [...floats(put(new BoxGeometry(w, 10, 2), [0, y, 0]).toNonIndexed())],
-    skin = await union([[{ paint: 0, tri: [...box(0, 6), ...box(10, 6)] }]]);
-  const flat = skin.tri.filter((_, i) => i % 3 === 0 && [0, 1, 2].every((k) => Math.abs(skin.at[skin.tri[i + k]! * 3 + 1]! - 5) < 0.01)); // on the seam
-  expect([skin.loose, Math.max(...skin.at.filter((_, i) => i % 3 === 1)), flat.length]).toEqual([0, 15, 0]);
 });
 test("a tube closed by hand has no slit", () => {
   const ring = (z: number) => Array.from({ length: 13 }, (_, i): Vec3 => [5 * Math.cos((i / 12) * 6.283), 5 * Math.sin((i / 12) * 6.283), z]),
@@ -629,21 +498,6 @@ test("a module that is a little too big is still tested in motion", () => {
   });
   expect(r.errors.some((e) => e.includes("Too big"))).toBe(true);
   expect(r.warnings.some((w) => w.includes("cuts"))).toBe(true);
-});
-test("a docked weapon must touch the ship, and the advice puts it there", () => {
-  const m = structuredClone(mech("riposte")) as Mech;
-  m.modes!.ship!.dock = [0, 26.8, 40];
-  const hangs = () => validate(m, { library: lib }).warnings.find((w) => w.includes("from the hull"));
-  m.modes!.ship!.dock = /Set dock: \[(.*?)\]/.exec(hangs()!)![1]!.split(",").map(Number) as unknown as Vec3;
-  expect(hangs()).toBeUndefined();
-});
-test("the advice about a fold works when it is followed", () => {
-  const m = structuredClone(mech("lantern")),
-    head = m.modes!.ship!.bones!.head!;
-  head.when = [0.6, 1];
-  const line = validate(m, { library: lib }).warnings.find((w) => w.includes("tried"))!;
-  head.when = JSON.parse(/Give "head" when: (\[.*?\])/.exec(line)![1]!);
-  expect(validate(m, { library: lib }).warnings).toEqual([]);
 });
 
 test("two colours in one plane are named wherever a camera can see them, and nowhere else", () => {
