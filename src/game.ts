@@ -20,7 +20,7 @@ import {
 } from "./build.ts";
 import { makeClips } from "./modes.ts";
 import { paletteWidth, writeGlb } from "./pack.ts";
-import { BONES, BONE, U, makeBones, runtimeName } from "./skeleton.ts";
+import { BONES, BONE, U, hideForms, makeBones, runtimeName } from "./skeleton.ts";
 import { floats } from "./shapes.ts";
 import { type Painted, union } from "./union.ts";
 import type { Bone, Module } from "./types.ts";
@@ -127,6 +127,7 @@ export async function gameModel(subject: Assembly | Module, style: Style): Promi
       level.triangles += index.length / 3;
       level.meshes++;
     }
+    hideForms(map);
     if (assembly) addSockets(assembly, map);
     else tagModule(object, module!);
     return level;
