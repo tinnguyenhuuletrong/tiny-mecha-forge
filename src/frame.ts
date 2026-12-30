@@ -1,5 +1,5 @@
 // The inner frame under every mech: joints, core, skull and fists. Armour goes on top; this is what shows when armour breaks off.
-// Drop a piece with `omitFrame: ["name"]`.
+// Drop a piece with `omitFrame: ["name"]`. The skull stays: build.ts makes it as small as the helmet needs.
 import type { Part } from "./types.ts";
 
 export const FRAME: readonly Part[] = [
@@ -21,7 +21,7 @@ export const FRAME: readonly Part[] = [
     ],
   },
   { name: "skulljaw", bone: "head", shape: "box", color: "frame", size: [10, 6, 8], taper: [1.3, 1.1], pos: [0, 5, 5] },
-  { name: "skulleye", bone: "head", shape: "cyl", color: "spark", r: 2.2, h: 2, axis: "z", sides: 14, pos: [4.4, 14, 9.6], mirror: true },
+  { name: "skulleye", bone: "head", shape: "cyl", color: "spark", r: 2.2, h: 2, axis: "z", sides: 8, pos: [4.4, 14, 9.6], mirror: true },
   { name: "backplate", bone: "back", shape: "box", size: [12, 10, 6], pos: [0, 0, 1], color: "frame" },
   { name: "wingmount", bone: "wing.L", shape: "ball", size: [5, 5, 5], color: "frame" },
   { name: "shoulderball", bone: "upperArm.L", shape: "ball", size: [10, 10, 10], color: "frame" },

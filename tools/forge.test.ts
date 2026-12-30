@@ -594,3 +594,70 @@ test("the advice about a fold works when it is followed", () => {
   head.when = JSON.parse(/Give "head" when: (\[.*?\])/.exec(line)![1]!);
   expect(validate(m, { library: lib }).warnings).toEqual([]);
 });
+
+test("two colours in one plane are named wherever a camera can see them, and nowhere else", () => {
+  const said = (edit: (parts: any[]) => void) => {
+    const m = starter();
+    edit(m.parts);
+    return validate(m).warnings.filter((w) => /flicker/.test(w));
+  };
+  expect(said(() => {})).toEqual([]);
+  // The end of a sleeve faces down at rest, and the camera when the arm bends. The forearm of the frame ends at -11.5.
+  const cuff = said((parts) =>
+    Object.assign(
+      parts.find((p) => p.name === "gauntlet")!,
+      { size: [11, 11, 12] },
+    ),
+  );
+  expect(cuff).toHaveLength(1);
+  expect(cuff[0]).toMatch(/"gauntlet" and the frame's "forearm".*0\.3u toward -y/);
+  // A sole shows when the mech kneels. It may not go into the floor, so the other one has to go up.
+  const sole = said((parts) => parts.push({ name: "tread", bone: "foot.L", shape: "box", size: [10, 3, 12], pos: [0, -6.5, 3], color: "main" }));
+  expect(sole).toHaveLength(1);
+  expect(sole[0]).toMatch(/"tread".*raise the bottom/);
+  // The end of the frame's shin is always in the boot.
+  expect(
+    said((parts) =>
+      Object.assign(
+        parts.find((p) => p.name === "shinplate")!,
+        { size: [13, 13, 14], pos: [0, -7, 0] },
+      ),
+    ),
+  ).toEqual([]);
+});
+
+test("a corner of the arm that comes out through a thin shoulder plate is named, an arm that leaves a solid pad is not", () => {
+  const said = (pad: Vec3, z: number) => {
+    const m = starter();
+    Object.assign(
+      m.parts.find((p: any) => p.name === "pauldron"),
+      { size: pad, pos: [6, -2, z] },
+    );
+    m.parts.push({ name: "bicep", bone: "upperArm.L", shape: "box", size: [6, 8, 11], pos: [1, -4, 0], color: "accent" });
+    return validate(m).warnings.filter((w) => /comes out through/.test(w));
+  };
+  expect(said([18, 18, 9], 0)).toEqual([]);
+  expect(said([18, 18, 2], 5).join()).toMatch(/"bicep" comes out through "pauldron" near \[/);
+});
+
+test("every robot has a head under its helmet, and none of it shows", () => {
+  const skull = (m: Mech, options = {}) => {
+    const mesh = buildMech(assemble(m, {}, lib), { onlyFrame: true, ...options }).pieces.frame!.mesh.geometry.getAttribute("position"),
+      top = Array.from({ length: mesh.count }, (_, i) => mesh.getY(i) / 0.02);
+    return Math.max(...top) - BONES.find((b) => b.name === "head")!.world[1];
+  };
+  for (const m of Object.values(lib.mechs)) expect([m.name, skull(m) > 14]).toEqual([m.name, true]);
+
+  const small = starter(),
+    helmet = small.parts.find((p: any) => p.name === "helmet");
+  Object.assign(helmet, { size: [22, 20, 22], chamfer: 2, pos: [0, 12, 0] });
+  expect(skull(starter())).toBeCloseTo(25, 1);
+  expect(skull(small)).toBeLessThan(22); // the helmet ends there
+  expect(validate(small, { motion: false }).warnings.join()).not.toMatch(/inner head/);
+  Object.assign(helmet, { size: [10, 20, 8] });
+  expect(validate(small, { motion: false }).warnings.join()).toMatch(/inner head shows through the helmet near \[/);
+
+  const bald = { ...starter(), omitFrame: ["neck", "skull"] };
+  expect(validate(bald).errors.join()).toMatch(/"skull" stays/);
+  expect(validate({ ...starter(), omitFrame: ["nek"] } as any).errors.join()).toMatch(/no "nek".*"neck"/);
+});

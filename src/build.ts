@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildShape, floats } from "./shapes.ts";
 import { BONES, BONE, HOLDS, U, makeBones, runtimeName } from "./skeleton.ts";
 import { type Held, type Holds, modeAt, worldMatrices } from "./modes.ts";
-import { pullOnto, skinOf } from "./seam.ts";
+import { inside, pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
 import type {
@@ -205,6 +205,7 @@ export function modulePalette(module: Pick<Module, "palette">, mech: Pick<Mech, 
 export function expand(assembly: Pick<Assembly, "chunks">): Placed[] {
   const out: Placed[] = [];
   for (const c of assembly.chunks) if (c.kind !== "module") out.push(...solidsOf(c));
+  fitSkull(out);
   const armour = [...out];
   for (const c of assembly.chunks)
     if (c.kind === "module") {
@@ -213,6 +214,47 @@ export function expand(assembly: Pick<Assembly, "chunks">): Placed[] {
     }
   return out;
 }
+
+/**
+ * Every robot has a head under its helmet. The skull goes in at the largest size, and with the smallest shift, that keeps all of
+ * it inside the armour: then it cannot come out in a move or a fold either, for both ride on the same bone.
+ */
+function fitSkull(solids: Placed[]) {
+  const skull = solids.filter((s) => s.frame && isSkull(s)),
+    helmet = solids
+      .filter((s) => s.bone === "head" && !s.frame)
+      .map((s) => skinOf(solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)])));
+  if (!skull.length || !helmet.length) return;
+  const spots = skull.flatMap((s) => solidGeometry(s).flatMap(({ geometry }) => spotsOf(floats(geometry))));
+  for (const size of [1, 0.9, 0.8, 0.7, 0.6])
+    for (const at of SHIFTS) {
+      const place = (k: number) =>
+          matrix(add(MIDDLE, at))
+            .scale(new THREE.Vector3(k, k, k))
+            .multiply(matrix(sub(ZERO, MIDDLE))),
+        a_little_more = place(size * 1.03);
+      if (!spots.every((p) => helmet.some((h) => inside(p.clone().applyMatrix4(a_little_more), h)))) continue;
+      for (const s of skull) s.matrix = place(size).multiply(s.matrix);
+      return;
+    }
+}
+export const isSkull = (s: Placed) => s.part.name.startsWith("skull");
+const MIDDLE: Vec3 = [0, 14, 0];
+const SHIFTS = [0, -2, 2, -4].flatMap((y) => [0, -2, 2, -4].map((z): Vec3 => [0, y, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+/** Points all over the triangles, 2.5u apart or closer. */
+const spotsOf = (t: ArrayLike<number>) =>
+  Array.from({ length: t.length / 9 }, (_, i) => {
+    const [a, b, c] = [0, 3, 6].map((k) => new THREE.Vector3().fromArray(t, i * 9 + k)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3],
+      n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 2.5);
+    return Array.from({ length: n + 1 }, (_, u) =>
+      Array.from({ length: n + 1 - u }, (_, v) =>
+        a
+          .clone()
+          .lerp(b, u / n)
+          .addScaledVector(c.clone().sub(a), v / n),
+      ),
+    ).flat();
+  }).flat();
 
 export function solidsOf(chunk: Chunk): Placed[] {
   const out: Placed[] = [],
@@ -339,6 +381,7 @@ export function seat({ slot, mount, module }: { slot: SlotName; mount?: Mount; m
 
 const ZERO: Vec3 = [0, 0, 0];
 const times = (v: Vec3 = ZERO, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 function matrix(pos: Vec3 = ZERO, rot: Vec3 = ZERO): THREE.Matrix4 {
   return new THREE.Matrix4().compose(
@@ -390,7 +433,9 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
     pieces: Partial<Record<Chunk["slot"], Piece>> = {},
     buckets: Partial<Record<Chunk["slot"], Map<string, THREE.BufferGeometry[]>>> = {};
   let triangles = 0;
-  for (const solid of expand(assembly)) {
+  // By itself the frame is shown whole: what a mech leaves out is only in the way of its own armour.
+  const drawn = onlyFrame ? { chunks: assembly.chunks.map((c) => (c.kind === "frame" ? { ...c, parts: FRAME } : c)) } : assembly;
+  for (const solid of expand(drawn)) {
     if (onlyFrame && !solid.frame) continue;
     for (const { geometry, color } of solidGeometry(solid)) {
       const n = geometry.getAttribute("position").count,

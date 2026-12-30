@@ -179,7 +179,7 @@ export default defineMech({
     amber: { color: "#ffc93c", finish: "glow" },
     glass: { color: "#58d3e6", finish: "gloss" },
   },
-  omitFrame: ["neck", "wingmount", "backplate", "skull", "skulleye", "skulljaw"],
+  omitFrame: ["neck", "wingmount", "backplate"],
   slots: { "hand.R": "moon-pestle" },
   mounts: { crest: false, back: false },
   modes: {

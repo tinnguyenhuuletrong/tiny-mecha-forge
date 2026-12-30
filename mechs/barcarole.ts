@@ -42,7 +42,7 @@ const shoe = (from: number, to: number, off: number) =>
       const t = from + (to - from) * k,
         z = -9.4 + 28.4 * t + off,
         w = off + 7.6 * (t < 0.55 ? 0.86 + 0.25 * t : 1 - 0.95 * ((t - 0.55) / 0.45) ** 1.7),
-        sole = -8 + 5.5 * Math.max(0, (t - 0.72) / 0.28) ** 2,
+        sole = -7.7 - 0.6 * off + 5.5 * Math.max(0, (t - 0.72) / 0.28) ** 2,
         top = off + (t < 0.5 ? 0.6 - 2.4 * t : -0.6 - 1 * Math.sin((t - 0.5) * 6.28) + 3.4 * Math.max(0, (t - 0.7) / 0.3) ** 2);
       return [
         [w * 0.86, sole, z],
@@ -71,7 +71,7 @@ export default defineMech({
     glass: { color: "#ff9ec0", finish: "glow" },
   },
   theme: { main: "lacquer", second: "velvet", accent: "gilt" },
-  omitFrame: ["neck", "skull", "skulljaw", "skulleye"],
+  omitFrame: ["neck"],
   slots: { "hand.R": "mooring-gun", "arm.L": "half-gondola" },
   mounts: { "arm.L": { pos: [0, 1, 4], rot: [0, -18, -8] } },
   parts: [
@@ -471,7 +471,7 @@ export default defineMech({
       rot: [0, 90, -6],
       inset: { color: "velvet", margin: 1, lift: 0.4 },
     },
-    { name: "cuff", bone: "foreArm.L", shape: "box", color: "gilt", size: [12, 2.2, 12], chamfer: 1, pos: [0, -10.4, 0] },
+    { name: "cuff", bone: "foreArm.L", shape: "box", color: "gilt", size: [12, 2.2, 12], chamfer: 1, pos: [0, -10.8, 0] },
     // hips
     { name: "sash", bone: "hips", shape: "box", color: "velvet", size: [18, 5, 14], chamfer: 1.8, pos: [0, 2.6, 0] },
     { name: "crotch", bone: "hips", shape: "box", color: "lacquer", size: [8, 9, 12], taper: [1.3, 1], pos: [0, -3, 0] },

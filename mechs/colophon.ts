@@ -99,13 +99,13 @@ const shoe = (t0: number, off: number) =>
         w = off + 7.8 * (t < 0.42 ? 0.84 + 0.38 * t : 0.04 + 0.96 * (0.5 + 0.5 * Math.cos(Math.PI * s)) ** 0.8),
         top = off + 0.8 - 7 * s ** 1.15 + (t < 0.2 ? -2 * (0.2 - t) : 0);
       return [
-        [w * 0.94, -8, z],
+        [w * 0.94, -7.7 - 0.6 * off, z],
         [w, -5.6, z],
         [w * 0.55, (top - 5.6) / 2 + 1.6, z],
         [0, top, z],
         [-w * 0.55, (top - 5.6) / 2 + 1.6, z],
         [-w, -5.6, z],
-        [-w * 0.94, -8, z],
+        [-w * 0.94, -7.7 - 0.6 * off, z],
       ];
     }),
   );
@@ -125,7 +125,7 @@ export default defineMech({
     frame: { color: "#3a3d49", finish: "frame" },
   },
   theme: { main: "ink", second: "paper", accent: "gilt" },
-  omitFrame: ["neck", "skull", "skulljaw", "skulleye"],
+  omitFrame: ["neck", "wingmount"],
   mounts: { "arm.L": { pos: [2.5, -2, 2], rot: [0, -30, -8] } },
   slots: { "hand.R": "countersign", "arm.L": "broadnib" },
   parts: [

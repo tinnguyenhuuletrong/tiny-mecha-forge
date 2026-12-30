@@ -33,7 +33,7 @@ export default defineMech({
     { name: "brow", bone: "head", shape: "box", color: "bronze", size: [28, 3, 5], chamfer: 1, pos: [0, 17.5, 13.5] },
     { name: "recess", bone: "head", shape: "box", color: "ink", size: [24, 5, 3], pos: [0, 12.5, 14] },
     { name: "visor", bone: "head", shape: "box", color: "glow", size: [21, 3, 2.4], chamfer: 0.8, pos: [0, 12.5, 15.2] },
-    { name: "lip", bone: "head", shape: "box", color: "lacquer", size: [33, 3, 4], chamfer: 1, pos: [0, 1.5, 13.5] },
+    { name: "lip", bone: "head", shape: "box", color: "lacquer", size: [33, 3, 4], chamfer: 1, pos: [0, 1.2, 13.5] },
     { name: "clapper", bone: "head", shape: "ball", color: "ink", size: [4.5, 6, 4.5], pos: [0, -2, 12] },
     { name: "cheek", bone: "head", shape: "box", color: "bronze", size: [5, 9, 10], chamfer: 1.2, pos: [16, 6, 0], mirror: true },
     { name: "cheekbolt", bone: "head", shape: "ball", color: "ivory", size: [2.2, 2.2, 2.2], pos: [18.6, 6, 4], mirror: true },
@@ -55,7 +55,7 @@ export default defineMech({
       color: "verdigris",
       corner: 0.45,
       rings: [
-        { y: 0, w: 24, d: 17 },
+        { y: 0.4, w: 24, d: 17 },
         { y: 6, w: 28, d: 21, z: 1 },
         { y: 12, w: 27, d: 19 },
         { y: 17, w: 21, d: 15 },
@@ -110,7 +110,7 @@ export default defineMech({
       copies: { n: 3, step: [0, 0, 4] },
     },
     { name: "forearm-ring", bone: "foreArm.L", shape: "ring", color: "lacquer", r: 6.2, thick: 1.4, axis: "y", pos: [0, -2, 0] },
-    { name: "gauntlet", bone: "foreArm.L", shape: "box", color: "ink", size: [11, 11, 12], taper: [0.9, 0.9], pos: [0, -6, 0] },
+    { name: "gauntlet", bone: "foreArm.L", shape: "box", color: "ink", size: [11, 11.6, 12], taper: [0.9, 0.9], pos: [0, -6, 0] },
     { name: "cuff", bone: "hand.L", shape: "box", color: "bronze", size: [12, 5, 13], chamfer: 1, pos: [0, -1, 0] },
     { name: "waist", bone: "hips", shape: "box", color: "ink", size: [8, 8, 13], taper: [1.3, 1], pos: [0, -1, 0.5] },
     {

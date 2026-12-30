@@ -57,7 +57,7 @@ export default defineMech({
     eye: { color: "#7fe6ff", finish: "glow" },
   },
   theme: { main: "chrome", second: "coat", accent: "signal" },
-  omitFrame: ["neck", "skull", "skulljaw", "skulleye"],
+  omitFrame: ["neck"],
   slots: { "hand.R": "firebranch", "arm.L": "double-bit" },
   mounts: { "arm.L": { pos: [0, -3, 4], rot: [28, -34, 0] } },
   parts: [

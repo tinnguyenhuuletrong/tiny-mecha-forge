@@ -55,7 +55,7 @@ export default defineModule({
     },
     { name: "claw", shape: "free", color: "horn", mesh: free(talon(claw, 0.05, 0.84, { low: -0.5, n: 26 })) },
     { name: "tip", shape: "free", color: "ink", mesh: free(talon(claw, 0.83, 1, { grow: 0.15 })) },
-    { name: "edge", shape: "free", color: "hot", mesh: free(talon(claw, 0.2, 0.84, { high: -0.45, n: 22 })) },
+    { name: "edge", shape: "free", color: "hot", mesh: free(talon(claw, 0.2, 0.84, { high: -0.45, n: 22, grow: 0.12 })) },
     { name: "scale-1", shape: "free", color: "scale", mesh: free(talon(claw, 0, 0.22, { grow: 0.9 })) },
     { name: "scale-2", shape: "free", color: "scale", mesh: free(talon(claw, 0.2, 0.42, { grow: 0.6, low: 0.1 })) },
     { name: "scale-3", shape: "free", color: "scale", mesh: free(talon(claw, 0.4, 0.62, { grow: 0.35, low: 0.4 })) },

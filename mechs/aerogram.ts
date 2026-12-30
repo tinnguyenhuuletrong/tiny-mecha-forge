@@ -47,7 +47,7 @@ export default defineMech({
     lamp: { color: "#ffd84a", finish: "glow" },
     steel: { color: "#8a93a8", finish: "metal" },
   },
-  omitFrame: ["neck", "wingmount", "backplate", "footcore", "knee", "shoulderball", "skull", "skulljaw", "skulleye"],
+  omitFrame: ["neck", "wingmount", "backplate", "footcore", "knee", "shoulderball"],
   slots: { "hand.R": "papercut" },
   mounts: { crest: false, back: false },
   modes: {
@@ -142,9 +142,9 @@ export default defineMech({
     },
 
     // ---- arms: rolled sleeves
-    { name: "armfold", bone: "upperArm.L", shape: "free", color: "rose", mesh: free(hull([[-3.6, -1, 3.2], [-3.6, -1, -3.6], [4, -1, 3.2], [4, -1, -3.6], [5.4, -4, 0], [4.6, -8, 3.2], [4.6, -8, -3.8], [-3.6, -8, 3.2], [-3.6, -8, -3.8]])) }, // prettier-ignore
+    { name: "armfold", bone: "upperArm.L", shape: "free", color: "rose", mesh: free(hull([[-4, -4, 3.4], [-4, -4, -3.8], [1, -5.5, 3.4], [1, -5.5, -3.8], [4.4, -9.5, 0], [3.8, -11, 3.2], [3.8, -11, -3.8], [-4, -11, 3.4], [-4, -11, -3.8]])) }, // prettier-ignore
     { name: "sleeve", bone: "foreArm.L", shape: "free", color: "rose", mesh: free(hull(both([[4, 1, 4.6], [4, 1, -4.6], [6.4, -9, 6], [6.4, -9, -6], [0, -9, 8], [0, -9, -8], [0, 1, 6]]))) }, // prettier-ignore
-    { name: "cuff", bone: "foreArm.L", shape: "free", color: "paper", mesh: free(hull(both([[6.8, -7, 6.4], [6.8, -7, -6.4], [7.4, -11.5, 6.8], [7.4, -11.5, -6.8], [0, -5, 8.6], [0, -11.5, 9.2], [0, -7, -8.6], [0, -11.5, -9.2]]))) }, // prettier-ignore
+    { name: "cuff", bone: "foreArm.L", shape: "free", color: "paper", mesh: free(hull(both([[6.8, -7, 6.4], [6.8, -7, -6.4], [7.4, -11.9, 6.8], [7.4, -11.9, -6.8], [0, -5, 8.6], [0, -11.9, 9.2], [0, -7, -8.6], [0, -11.9, -9.2]]))) }, // prettier-ignore
 
     // ---- waist
     { name: "belt", bone: "hips", shape: "box", color: "ink", size: [18, 5, 13], pos: [0, 3, 0] },

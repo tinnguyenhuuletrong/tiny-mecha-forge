@@ -138,7 +138,7 @@ function show(aim = true) {
     for (const p of Object.values(mech.pieces))
       p.mesh.material = p.mesh.material.map(
         () =>
-          new THREE.MeshStandardMaterial({ color: "#d6d2c9", roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+          new THREE.MeshStandardMaterial({ color: "#d6d2c9", roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 1 }),
       );
   mech.object.rotation.y = 0.12;
   stage.scene.add(mech.object);

@@ -12,7 +12,7 @@ export default defineMech({
     { name: "breastplate", bone: "chest", shape: "box", size: [26, 15, 17], taper: [1.1, 1], pos: [0, 9, 0.5], color: "main" },
     { name: "pack", bone: "back", shape: "box", size: [18, 15, 9], pos: [0, 0, -3], color: "second" },
     { name: "pauldron", bone: "shoulder.L", shape: "box", size: [15, 13, 17], pos: [8, 1, 0], color: "second" },
-    { name: "gauntlet", bone: "foreArm.L", shape: "box", size: [11, 11, 12], taper: [0.9, 0.9], pos: [0, -6, 0], color: "main" },
+    { name: "gauntlet", bone: "foreArm.L", shape: "box", size: [11, 11.6, 12], taper: [0.9, 0.9], pos: [0, -6, 0], color: "main" },
     { name: "skirt-front", bone: "skirtF.L", shape: "box", size: [10, 11, 3], pos: [0, -4, 1], color: "second" },
     { name: "skirt-side", bone: "skirtS.L", shape: "box", size: [3, 11, 11], pos: [2, -4, 0], color: "second" },
     { name: "skirt-back", bone: "skirtB", shape: "box", size: [18, 11, 3], pos: [0, -4, -1], color: "second" },

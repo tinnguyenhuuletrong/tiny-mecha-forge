@@ -124,7 +124,9 @@ Four gates, from quick to slow. Each one finds what the one before cannot:
 | **Free shapes**       | outside the room of the bone, not closed, too heavy                                  |
 | **Floats**            | a part that touches nothing: how far, and what it could touch                        |
 | **Seams**             | a part that touches its body with one corner only                                    |
-| **Flicker**           | two colours in exactly one plane                                                     |
+| **Flicker**           | two colours in one plane, where a camera can see them in some move                   |
+| **Shoulder**          | an arm that comes out through a thin shoulder plate, with two hands on a weapon      |
+| **Inner head**        | a helmet with no room to hide the head under it                                      |
 | **Hidden**            | a part that is nearly all inside others                                              |
 | **Proportions**       | the head is too small or too big, the feet hover or sink                             |
 | **Size**              | a module that does not fit its slot, or has nothing at its plug                      |
