@@ -61,6 +61,17 @@ test("a form needs its body and its gun", () => {
   expect(said("rampart", { "ship-gun": "long-cannon" }).errors.join()).toMatch(/cannot become a ship/);
 });
 
+test("only a part that shoots must face forward", () => {
+  const said = (muzzles: [number, number, number][]) =>
+    validate(mech("lantern"), {
+      loadout: { slots: { "ship-engine": "samovar" } },
+      library: { ...lib, modules: { ...lib.modules, samovar: { ...lib.modules.samovar!, muzzles } } },
+      motion: false,
+    }).warnings.join();
+  expect(said([])).not.toMatch(/guns should face forward/); // `bun run new` writes an empty list
+  expect(said([[0, 10, 0]])).toMatch(/guns should face forward/);
+});
+
 test("a part that swings through another on the way is reported", () => {
   const bp = JSON.parse(JSON.stringify(mech("mantle")));
   bp.modes.ship.bones["wing.L"] = { pos: [5, 4, -6], rot: [0, 0, 76], when: [0.85, 1] };

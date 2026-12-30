@@ -585,3 +585,12 @@ test("a robot is not clean when a part it wears is not, or when its head floats"
   expect(floats(["neck"])).toMatch(/The head floats: there are 16u of air/); // 2u as he is, and 14 more
   expect(floats([])).toMatch(/The head floats: there are 1?\du of air/); // a neck closes a part of it
 });
+
+test("every gun says where its shots start, and nothing of the gun is in the way", () => {
+  const thermal = lib.modules.thermal!,
+    said = (muzzles: Vec3[]) => validateModule({ ...thermal, muzzles }).warnings.join();
+  expect(said(thermal.muzzles as Vec3[])).toBe("");
+  expect(said([])).toMatch(/without a muzzle.*muzzles: \[\[/);
+  expect(said([[0, 5.5, 10]])).toMatch(/goes through/);
+  expect(validateModule({ ...lib.modules.rostrum!, muzzles: [] }).warnings.join()).toMatch(/without a muzzle/); // a sword, and the gun of a ship
+});

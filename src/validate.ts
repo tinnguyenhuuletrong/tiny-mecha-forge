@@ -779,6 +779,38 @@ function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: strin
       `In "${worst.clip}" a hand falls ${worst.miss.toFixed(1)}u short of the weapon. Bring "second" nearer to the grip and to the weapon's middle line.`,
     );
 }
+/** A game starts a shot at a muzzle and sends it along +z. So every gun has one, and nothing of the gun is in the way. */
+function checkMuzzles(m: Module, solids: (Shaped & { box: Box })[], warn: Say) {
+  const ahead = (from: V) =>
+      solids.flatMap((s) =>
+        bvhOf(s)
+          .raycast(new THREE.Ray(from, new THREE.Vector3(0, 0, 1)), THREE.DoubleSide)
+          .map((h) => ({ far: h.distance, id: s.id })),
+      ),
+    all = solids.reduce((b, s) => b.union(s.box), new THREE.Box3()),
+    say = (v: V) =>
+      `[${v
+        .toArray()
+        .map((n) => +n.toFixed(1))
+        .join(", ")}]`;
+  if (!m.muzzles?.length) {
+    if (m.hold !== "gun" && !m.fits.some((f) => f.endsWith("-gun"))) return;
+    const tip = new THREE.Box3().setFromPoints(solids.flatMap((s) => s.pts.filter((p) => p.z > all.max.z - 1)));
+    warn(
+      `A gun without a muzzle: a game cannot know where its shots start. Its front end is at ${say(tip.getCenter(new THREE.Vector3()))}: muzzles: [${say(tip.getCenter(new THREE.Vector3()).setZ(all.max.z))}].`,
+    );
+  }
+  for (const p of m.muzzles ?? []) {
+    const at = new THREE.Vector3(...p),
+      away = all.distanceToPoint(at),
+      last = ahead(at).sort((a, b) => b.far - a.far)[0];
+    if (away > 4) warn(`Muzzle [${p}] is ${away.toFixed(1)}u away from the module.`);
+    else if (last && last.far > 1)
+      warn(
+        `The shot from muzzle [${p}] goes through "${last.id}". Shots leave along +z: put the muzzle in front of it, at z = ${(at.z + last.far).toFixed(1)}.`,
+      );
+  }
+}
 /** How much air is there between the helmet and the chest or neck under it? Less than 0: the one sits in the other. */
 function headGap(solids: Placed[]): number {
   const skins = (which: (s: Placed) => boolean) =>
@@ -892,9 +924,7 @@ export function validateModule(m: Module): Result {
       `The barrel ends at z = ${hi[2]!.toFixed(0)}. A gun in one hand points at the floor when the arm hangs and cuts it past z = 38; only blades may use the room beyond.`,
     );
   if (m.second) checkSecond(m, m.second, solids, warn);
-  for (const p of m.muzzles ?? [])
-    if (all.distanceToPoint(new THREE.Vector3(...p)) > 4)
-      warn(`Muzzle [${p}] is ${all.distanceToPoint(new THREE.Vector3(...p)).toFixed(1)}u away from the module.`);
+  checkMuzzles(m, solids, warn);
   if (triangles > LIMITS.module) warn(`${triangles} triangles; keep a module under ${LIMITS.module}.`);
   return { errors, warnings, report: { solids: solids.length, triangles, min: lo.map((v) => +v.toFixed(1)), max: hi.map((v) => +v.toFixed(1)) } };
 }
@@ -1789,7 +1819,7 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
 
   const told = new Set<Chunk>();
   for (const p of put)
-    if (isFormBone(p.s.bone) && p.s.chunk.module?.muzzles && p.s.chunk.at && !told.has(p.s.chunk)) {
+    if (isFormBone(p.s.bone) && p.s.chunk.module?.muzzles?.length && p.s.chunk.at && !told.has(p.s.chunk)) {
       told.add(p.s.chunk);
       const d = new THREE.Vector3(0, 0, 1).transformDirection(m[p.s.bone].clone().multiply(p.s.chunk.at));
       if (d.z < 0.7)

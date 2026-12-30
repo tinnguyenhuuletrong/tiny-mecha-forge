@@ -257,7 +257,7 @@ export default defineModule({
   fits: ["hand"], // one or more slots; it must suit the directions of each
   size: "M",
   hold: "gun", // hand only: "gun", "blade" or "staff"
-  muzzles: [[0, 5.5, 38.2]], // where shots leave; becomes muzzle_<slot>_<n> in the GLB
+  muzzles: [[0, 5.5, 38.2]], // where shots leave, along +z. Every gun needs one. Becomes muzzle_<slot>_<n> in the GLB
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
   parts: [{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }],
 });

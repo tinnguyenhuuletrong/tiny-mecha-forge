@@ -9,6 +9,7 @@ export default defineModule({
   fits: ["hand", "ship-gun"],
   size: "L",
   hold: "blade",
+  muzzles: [[0, 4.1, 61.3]], // as the gun of a ship it fires from the tip
   second: { at: [0, 0, -10] },
   palette: {
     stock: "@main",
