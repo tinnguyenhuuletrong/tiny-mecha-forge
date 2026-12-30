@@ -1,0 +1,62 @@
+import { defineModule } from "../src/forge.ts";
+
+export default defineModule({
+  name: "thermal",
+  title: "Thermal rifle",
+  concept: "A bird-watcher's spotting scope that happens to fire.",
+  fits: ["hand"],
+  size: "M",
+  hold: "gun",
+  muzzles: [[0, 5.5, 38.2]],
+  palette: {
+    teal: "#1c7c86",
+    cream: "#f2ead6",
+    ink: { color: "#22303b", finish: "matte" },
+    steel: { color: "#8b98a3", finish: "metal" },
+    eye: { color: "#ffe98a", finish: "glow" },
+  },
+  parts: [
+    { name: "grip", shape: "box", color: "ink", size: [2.6, 7, 3.4], pos: [0, -0.5, 0], rot: [14, 0, 0] },
+    {
+      name: "receiver",
+      shape: "box",
+      color: "teal",
+      size: [5, 7, 20],
+      chamfer: 1.4,
+      pos: [0, 5.5, 2],
+      inset: { color: "cream", margin: 1.6, face: "left" },
+    },
+    {
+      name: "stock",
+      shape: "plate",
+      color: "ink",
+      outline: [
+        [0, 3],
+        [10, 4],
+        [10, -5],
+        [6, -5],
+        [0, 0],
+      ],
+      depth: 3,
+      pos: [0, 5, -7],
+      rot: [0, 90, 0],
+    },
+    {
+      name: "shroud",
+      shape: "loft",
+      color: "cream",
+      corner: 0.4,
+      pos: [0, 5.5, 11],
+      rot: [90, 0, 0],
+      rings: [
+        { y: 0, w: 5.4, d: 6.4 },
+        { y: 14, w: 4, d: 4.4 },
+      ],
+    },
+    { name: "barrel", tuck: true, shape: "cyl", color: "steel", r: 1.3, h: 16, axis: "z", sides: 14, pos: [0, 5.5, 28] },
+    { name: "brake", tuck: true, shape: "box", color: "ink", size: [4, 3.4, 5], chamfer: 0.8, pos: [0, 5.5, 35.5] },
+    { name: "scope", shape: "cyl", color: "ink", r: 2, h: 11, axis: "z", sides: 16, pos: [0, 11.4, 3] },
+    { name: "lens", shape: "cyl", color: "eye", r: 1.5, h: 1, axis: "z", sides: 16, pos: [0, 11.4, 8.7] },
+    { name: "scopemount", shape: "box", color: "steel", size: [1.6, 3, 5], pos: [0, 9.4, 3] },
+  ],
+});

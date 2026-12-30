@@ -1,0 +1,85 @@
+// bun run new mech <name>                     a plain block on every bone, ready to reshape
+// bun run new module <name> <slot> <S|M|L>    a block that fills the slot's room, with its plug in the right place.
+//                                             For the hand, say "gun" or "blade" as the slot
+// bun run new loadout <name> <mech>           a mech with every region and slot written out
+import { existsSync } from "node:fs";
+import { SIZES, SLOT_TYPES, regionNames } from "../src/slots.ts";
+import type { Size, SlotType } from "../src/types.ts";
+import { ROOT, fail, names } from "./lib.ts";
+
+const [kind, name = "", a = "", b = "M"] = process.argv.slice(2),
+  title = name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+const dir = { mech: "mechs", module: "modules", loadout: "loadouts" }[kind ?? ""];
+if (!dir) fail("Usage: bun run new mech <name> | module <name> <slot> <S|M|L> | loadout <name> <mech>");
+if (!/^[a-z][a-z0-9-]*$/.test(name)) fail("The name must be lower-case letters, digits and dashes.");
+if ([...names("mechs"), ...names("modules"), ...names("loadouts")].includes(name)) fail(`"${name}" is taken.`);
+const file = `${ROOT}${dir}/${name}.ts`;
+if (existsSync(file)) fail(`${file} is already there.`);
+
+let text = "";
+if (kind === "mech") {
+  text = (await Bun.file(`${ROOT}templates/mech.ts`).text())
+    .replace('name: "starter"', `name: "${name}"`)
+    .replace(/title: "[^"]*"/, `title: "${title}"`)
+    .replace(/concept: "[^"]*"/, 'concept: "One sentence: what is it, what is its job, what shape does it repeat?"');
+} else if (kind === "module") {
+  const hold = a === "gun" || a === "blade" ? a : null,
+    type = (hold ? "hand" : a) as SlotType,
+    size = b as Size,
+    t = SLOT_TYPES[type];
+  if (type === "hand" && !hold) fail(`Say what the hand holds: bun run new module ${name} gun ${size}, or blade.`);
+  if (!t)
+    fail(
+      `Slot must be gun, blade, or one of ${Object.keys(SLOT_TYPES)
+        .filter((k) => k !== "hand")
+        .join(", ")}.`,
+    );
+  if (!SIZES.includes(size)) fail("Size must be S, M or L.");
+  const [lo, top] = t.box[size],
+    hi = hold === "gun" ? [top[0], top[1], Math.min(top[2], 35)] : top, // further, and it cuts the floor when the arm hangs
+    mid = [0, 1, 2].map((i) => (i === 0 ? 0 : +((lo[i]! + hi[i]!) / 2).toFixed(1))),
+    room = [Math.min(-lo[0], hi[0]) * 1.7, (hi[1] - lo[1]) * 0.86, (hi[2]! - lo[2]) * 0.86].map((v) => +v.toFixed(1));
+  const plug =
+    type === "hand"
+      ? '{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }'
+      : type === "drone"
+        ? '{ name: "core", shape: "ball", color: "dark", size: [6, 6, 6] }'
+        : type === "arm"
+          ? '{ name: "strap", shape: "box", color: "dark", size: [6, 8, 5], pos: [0, 0, -0.5] }'
+          : '{ name: "foot", shape: "cyl", color: "dark", r: 3, h: 4, pos: [0, 0.4, 0] }';
+  text = `import { defineModule } from "../src/forge.ts";
+
+// Room for size ${size} on "${type}" (${t.what}): x ${lo[0]} to ${hi[0]}, y ${lo[1]} to ${hi[1]}, z ${lo[2]} to ${hi[2]}.
+// ${type === "hand" ? "+z is the muzzle or blade tip, +y up, the origin is the grip." : type === "arm" ? "+z is the face, +y up, the origin is the strap on the forearm." : type === "drone" ? "+z is forward, +y up, the origin is its middle." : "+y points out of the socket, +z is forward (up, on the back), the origin is the plug."}
+export default defineModule({
+  name: "${name}",
+  title: "${title}",
+  concept: "One sentence: what everyday thing is it made from, and what does it do?",
+  fits: ["${type}"],
+  size: "${size}",${type === "hand" ? `\n  hold: "${hold}",${hold === "gun" ? " // it ends by z = 35, or it cuts the floor" : ""}\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick` : ""}
+  muzzles: [], // where shots leave, if it shoots
+  palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
+  parts: [
+    ${plug},
+    { name: "body", shape: "box", color: "body", size: [${room.join(", ")}], pos: [${mid.join(", ")}] },
+  ],
+});
+`;
+} else {
+  if (!names("mechs").includes(a)) fail(`Base must be one of ${names("mechs").join(", ")}.`);
+  text = `import { defineLoadout } from "../src/forge.ts";
+
+// Regions: ${regionNames.join(", ")} (no side = both). Each takes a mech's name, or "none" for the bare frame.
+// Slots: ${Object.keys(SLOT_TYPES).join(", ")}, with .L or .R where there are two. Each takes a module's name, or "none".
+export default defineLoadout({
+  name: "${name}",
+  title: "${title}",
+  concept: "One sentence: what is this version for?",
+  base: "${a}",
+  regions: {},
+  slots: {},
+});
+`;
+}
+await Bun.write(file, text);
+console.log(`Wrote ${dir}/${name}.ts. Next: bun check && bun run inspect ${name}`);

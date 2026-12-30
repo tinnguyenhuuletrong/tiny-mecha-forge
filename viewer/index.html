@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tiny mecha forge</title>
+    <meta
+      name="claude:search"
+      content="An interactive 3D hangar of original super-deformed robots that share one skeleton and one set of animations. Five tabs under a full-screen stage: pick a robot, click a part to swap its armour or weapon from picture cards, play moves, fold one into a ship, and export a GLB for a game with levels of detail, as one mesh or as separate parts. A hammer knocks parts off. A chibi robot customiser and model viewer."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#fffdf7, #1d1f24);
+        --ink: light-dark(#1a1c22, #f4f0e6);
+        --soft: light-dark(#ece7da, #2d3038);
+        --off: light-dark(#fffdf7, #1a1c22);
+        --quiet: light-dark(#5b5748, #b9b4a6);
+        --bad: light-dark(#b3261e, #ff9d92);
+        --ok: light-dark(#1c6b50, #7fd8b4);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.45 Archivo,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        line-height: 1.15;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--soft);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button:hover {
+        filter: brightness(0.93);
+      }
+      button[aria-pressed="true"],
+      button[aria-checked="true"] {
+        background: var(--ink);
+        color: var(--off);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #1f6fe0;
+        outline-offset: 2px;
+      }
+
+      /* the stage */
+      #stage {
+        position: relative;
+        overflow: hidden;
+        background: #f3c64e;
+        color: #1a1c22;
+      }
+      canvas#view {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        outline-offset: -5px;
+      }
+      #title {
+        position: absolute;
+        left: 28px;
+        top: 22px;
+        width: min(46%, 520px);
+        pointer-events: none;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(30px, 5vw, 58px);
+        line-height: 1;
+        font-weight: 800;
+        font-stretch: 125%;
+      }
+      #title p {
+        margin: 10px 0 0;
+        max-width: 38ch;
+      }
+      #tools {
+        position: absolute;
+        right: 20px;
+        top: 20px;
+        display: flex;
+        gap: 8px;
+      }
+      #stage button {
+        background: #fffdf7;
+        color: #1a1c22;
+      }
+      #stage button[aria-pressed="true"] {
+        background: #1a1c22;
+        color: #fffdf7;
+      }
+      .turn {
+        position: absolute;
+        top: 50%;
+        width: 48px;
+        height: 64px;
+        margin-top: -32px;
+        padding: 0;
+        font-size: 26px;
+      }
+      #prev {
+        left: 20px;
+      }
+      #next {
+        right: 20px;
+      }
+      #tag {
+        position: absolute;
+        left: 0;
+        top: 0;
+        padding: 6px 12px;
+        border-radius: 6px;
+        background: #1a1c22;
+        color: #fffdf7;
+        font-size: 15px;
+        font-weight: 600;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+
+      /* the dock: what you can change, always in reach */
+      #dock {
+        display: grid;
+        grid-template-rows: 214px auto;
+      }
+      #tray {
+        position: relative;
+        display: grid;
+        align-items: center;
+      }
+      .panel {
+        height: 100%;
+        display: grid;
+        align-content: center;
+        gap: 10px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px 14px;
+        padding: 0 20px;
+        min-height: 44px;
+      }
+      .bar strong {
+        font-size: 18px;
+        white-space: nowrap;
+      }
+      .bar span {
+        color: var(--quiet);
+        font-size: 15px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .bar button {
+        flex: none;
+      }
+      .strip {
+        display: flex;
+        gap: 8px;
+        padding: 4px 20px;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        scroll-padding: 20px;
+        scrollbar-width: none;
+      }
+      .strip::-webkit-scrollbar {
+        display: none;
+      }
+      .strip > * {
+        flex: none;
+        scroll-snap-align: start;
+      }
+      .card {
+        width: 124px;
+        padding: 0;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: 92px 40px;
+        font-size: 14px;
+        text-align: center;
+      }
+      .card img,
+      .card i {
+        display: block;
+        width: 100%;
+        height: 92px;
+        object-fit: cover;
+        background: var(--ground, transparent);
+      }
+      .card span {
+        align-self: center;
+        padding: 0 6px;
+      }
+      .place {
+        display: grid;
+        align-content: center;
+        gap: 2px;
+        min-height: 60px;
+        text-align: left;
+        max-width: 190px;
+      }
+      .place small {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--quiet);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .more {
+        position: absolute;
+        bottom: 64px;
+        z-index: 1;
+        width: 44px;
+        height: 52px;
+        padding: 0;
+        font-size: 22px;
+        background: var(--ink);
+        color: var(--off);
+      }
+      .more.left {
+        left: 4px;
+      }
+      .more.right {
+        right: 4px;
+      }
+      #tabs {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        background: var(--soft);
+      }
+      #tabs button {
+        min-height: 56px;
+        padding: 0 4px;
+        border-radius: 0;
+        font-size: 17px;
+      }
+      #tabs button[aria-selected="true"] {
+        background: var(--ink);
+        color: var(--off);
+      }
+      #tabs button:focus-visible {
+        outline-offset: -5px;
+      }
+      #scrub {
+        flex: 1;
+        height: 44px;
+        margin: 0;
+        accent-color: var(--ink);
+        cursor: pointer;
+      }
+      #p-export {
+        grid-template-columns: auto auto minmax(0, 1fr);
+        justify-content: start;
+        align-items: center;
+        padding: 0 20px;
+        gap: 12px;
+      }
+      .choice {
+        display: grid;
+        grid-template-columns: 64px 1fr;
+        align-items: center;
+        gap: 14px;
+        width: 330px;
+        padding: 14px 16px;
+        text-align: left;
+      }
+      .choice svg {
+        width: 64px;
+        height: 88px;
+        fill: currentColor;
+      }
+      .choice small {
+        display: block;
+        margin-top: 4px;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1.35;
+      }
+      .say {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .ok {
+        color: var(--ok);
+        font-weight: 600;
+      }
+      dialog {
+        width: min(760px, 94vw);
+        max-height: 90vh;
+        border: 0;
+        border-radius: 12px;
+        padding: 20px;
+        background: var(--paper);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: #1a1c22aa;
+      }
+      dialog h2 {
+        margin: 0 0 6px;
+      }
+      dialog p {
+        margin: 0 0 10px;
+      }
+      dialog .bar {
+        padding: 12px 0 0;
+        flex-wrap: wrap;
+      }
+      textarea {
+        width: 100%;
+        height: 46vh;
+        font:
+          13px/1.45 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        background: var(--soft);
+        color: var(--ink);
+        border: 0;
+        border-radius: 8px;
+        padding: 12px;
+        white-space: pre;
+        tab-size: 2;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      @media (max-width: 760px) {
+        #title {
+          left: 16px;
+          top: 14px;
+          width: auto;
+          right: 16px;
+        }
+        #title p {
+          font-size: 15px;
+          line-height: 1.35;
+          margin-top: 6px;
+        }
+        #tools {
+          top: auto;
+          bottom: 12px;
+          right: 12px;
+        }
+        .turn {
+          width: 44px;
+          top: 58%;
+        }
+        #prev {
+          left: 8px;
+        }
+        #next {
+          right: 8px;
+        }
+        .bar,
+        .strip {
+          padding-inline: 12px;
+        }
+        .bar span {
+          display: none;
+        }
+        .card {
+          width: 104px;
+        }
+        #tabs button {
+          font-size: 15px;
+        }
+        .more {
+          display: none;
+        }
+        #p-export {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          padding: 0 12px;
+          gap: 8px;
+        }
+        .choice {
+          width: auto;
+          display: block;
+          padding: 10px 12px;
+        }
+        .choice svg {
+          display: none;
+        }
+        #exported {
+          grid-column: 1 / -1;
+          font-size: 13px;
+          line-height: 1.35;
+        }
+        #exported li + li {
+          display: inline;
+          margin-right: 8px;
+        }
+        textarea {
+          font-size: 16px;
+        }
+      }
+      @media (max-height: 560px) {
+        #title p {
+          display: none;
+        }
+        #dock {
+          grid-template-rows: 206px auto;
+        }
+        #tabs button {
+          min-height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="stage">
+      <canvas
+        id="view"
+        tabindex="0"
+        role="application"
+        aria-label="3D view. Arrow keys turn it, plus and minus zoom. Every part can also be reached in the Gear tab below."
+      ></canvas>
+      <div id="title">
+        <h1 id="name"></h1>
+        <p id="concept"></p>
+      </div>
+      <div id="tools">
+        <button id="repair" hidden>Repair</button>
+        <button id="hammer" aria-pressed="false" title="Every click knocks a part off">Hammer</button>
+      </div>
+      <button class="turn" id="prev" aria-label="Previous robot">&#8249;</button>
+      <button class="turn" id="next" aria-label="Next robot">&#8250;</button>
+      <div id="tag" aria-hidden="true" hidden></div>
+    </main>
+    <section id="dock" aria-label="Workshop">
+      <div id="tray">
+        <button class="more left" aria-label="Show earlier choices" tabindex="-1" hidden>&#8249;</button>
+        <button class="more right" aria-label="Show more choices" tabindex="-1" hidden>&#8250;</button>
+        <div class="panel" id="p-robots" role="tabpanel" aria-labelledby="t-robots">
+          <div class="strip" id="robots"></div>
+        </div>
+        <div class="panel" id="p-gear" role="tabpanel" aria-labelledby="t-gear" hidden>
+          <div class="bar" id="gearbar"></div>
+          <div class="strip" id="gear"></div>
+        </div>
+        <div class="panel" id="p-moves" role="tabpanel" aria-labelledby="t-moves" hidden>
+          <div class="strip" id="clips"></div>
+          <div class="bar">
+            <button id="play">Pause</button>
+            <label class="sr" for="scrub">Step through the move</label>
+            <input type="range" id="scrub" min="0" max="1" step="0.002" value="0" />
+          </div>
+        </div>
+        <div class="panel" id="p-look" role="tabpanel" aria-labelledby="t-look" hidden>
+          <div class="strip">
+            <button id="ink" aria-pressed="true">Panel lines</button>
+            <button id="clay" aria-pressed="false">Clay</button>
+            <button id="bare" aria-pressed="false">Inner frame</button>
+            <button id="spin" aria-pressed="false">Turn round</button>
+            <button id="open">Edit as data</button>
+          </div>
+          <div class="bar"><span id="facts"></span></div>
+        </div>
+        <div class="panel" id="p-export" role="tabpanel" aria-labelledby="t-export" hidden>
+          <button class="choice" id="one">
+            <svg viewBox="0 0 64 88" aria-hidden="true">
+              <path d="M18 4h28l5 8v16l-5 6h12l4 6v20l-6 6h-6V50h-2v22l6 6v6H36V66h-8v18H10v-6l6-6V50h-2v16H8l-6-6V40l4-6h12l-5-6V12z" />
+            </svg>
+            <span>One mesh, low poly<small>Cheapest to draw. Cannot break. For crowds and far enemies.</small></span>
+          </button>
+          <button class="choice" id="parts">
+            <svg viewBox="0 0 64 88" aria-hidden="true">
+              <path
+                d="M20 0h24l5 7v14l-5 6H20l-5-6V7zM18 34h28v20H18zM0 32h13v13H0zM51 32h13v13H51zM2 50h9v14H2zM53 50h9v14h-9zM16 60h14v14H16zM34 60h14v14H34zM12 79h18v9H12zM34 79h18v9H34z"
+              />
+            </svg>
+            <span>Separate parts<small>Armour falls off, weapons swap. For the player and the boss.</small></span>
+          </button>
+          <ul class="say" id="exported" aria-live="polite"></ul>
+        </div>
+      </div>
+      <div id="tabs" role="tablist" aria-label="Workshop">
+        <button role="tab" id="t-robots" aria-controls="p-robots">Robots</button>
+        <button role="tab" id="t-gear" aria-controls="p-gear">Gear</button>
+        <button role="tab" id="t-moves" aria-controls="p-moves">Moves</button>
+        <button role="tab" id="t-look" aria-controls="p-look">Look</button>
+        <button role="tab" id="t-export" aria-controls="p-export">Export</button>
+      </div>
+    </section>
+    <p class="sr" id="news" aria-live="polite"></p>
+    <dialog id="edit" aria-labelledby="edit-title">
+      <h2 id="edit-title">Edit as data</h2>
+      <p><label for="json">The robot behind this window changes as you type. In the project it is a TypeScript file.</label></p>
+      <textarea id="json" spellcheck="false"></textarea>
+      <ul class="say" id="say" aria-live="polite"></ul>
+      <div class="bar"><button id="copy">Copy</button><button id="reset">Undo my edits</button><button id="close">Close</button></div>
+    </dialog>
+    <!--SCRIPT-->
+  </body>
+</html>

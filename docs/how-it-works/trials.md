@@ -1,0 +1,113 @@
+---
+title: What the tests showed
+description: Agents that never saw the harness get a job. We read their logs and fix the harness, not the models.
+---
+
+How do you know that a harness is good? Give it to an agent that has never seen it. Then read **everything** it did.
+
+## The first test
+
+Three AI models, from small to large, got the same job: a picture for inspiration, and "design an original mech, a long gun and a tall shield". Each worked alone, in its own copy. Nobody helped.
+
+```text
+                      the same job
+                    /      |       \
+              small      medium      large
+                |          |           |
+              model + log, model + log, model + log
+                    \      |       /
+                   we read the 3 logs
+                           |
+                    fix the HARNESS
+                           |
+                   small model, again
+```
+
+## The results
+
+| Model                  | Made                                                 | Time    | Tool calls | Look-and-fix rounds | Armour parts | Checks |
+| ---------------------- | ---------------------------------------------------- | ------- | ---------- | ------------------- | ------------ | ------ |
+| Medium                 | [Tamamushi](../reference/gallery.md), a jewel beetle | 3.3 min | 33         | 5                   | 72           | clean  |
+| Large                  | [Cadenza](../reference/gallery.md), a cello player   | 5.8 min | 38         | 4                   | 76           | clean  |
+| Small, first time      | a bell tower                                         | 3.5 min | 38         | 3                   | 28           | clean  |
+| Small, after the fixes | [Carillon](../reference/gallery.md), a temple bell   | 4.8 min | 43         | 3                   | 48           | clean  |
+
+_Armour parts: solids on the mech itself, one side counted, without gun and shield._
+
+![First row: medium. Second: large. Third: small, before. Fourth: small, after](../assets/trial.jpg)
+
+All four were "clean". Look at row three. **Clean is not the same as good.**
+
+## What the logs said
+
+| We saw                                                                                        | It was                                          | So we                                                    |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------- |
+| Two agents turned the shield, and nothing happened. They read our source code to find out why | **our bug**: the setting was ignored in silence | made it work. A setting that cannot work is now an error |
+| Two agents said the colours looked washed out                                                 | our lighting                                    | changed it, so a colour stays close to what you typed    |
+| The small model put a dark visor 88% inside the head and did not notice                       | a missing check                                 | "this part is hidden, move it out"                       |
+| The small model stopped when all checks were clean                                            | a missing goal                                  | hints for a plain head, chest or back                    |
+| After its first look, most of its changes went to the gun and the shield, not the robot       | an unclear guide                                | "at least two rounds must change the mech itself"        |
+| Two pages of the guide said different things                                                  | our docs                                        | removed one                                              |
+
+Most problems were **ours**, not the model's. Without the logs we would have said "the small model is not good enough".
+
+## The second time
+
+The small model did better: a clear bell shape, a brow, a visor, a back with something on it. But the log also had this line:
+
+> "Inspect still wants more armour solids, so I'll add detail on the head, chest, pauldron, forearm and pack."
+
+It worked for the **number**, not for the robot. Many of the new parts were tiny rivets. So we took the number out of the hint. That is [the trap](harness.md#and-one-trap).
+
+## The later rounds: strong agents only
+
+Then we did it as a loop. The agent may make [any shape](../reference/blueprint.md#free-shapes-anything-you-can-make), the skill is short (principles only), and the checker does the teaching. Each round has the same three jobs: a robot from a photo, a robot that becomes a ship, and an upgrade set for Kestrel.
+
+```text
+   agents build --> we read the logs --> we fix the harness --> new agents, same jobs
+        ^                                                              |
+        +--------------------------------------------------------------+
+```
+
+| Lines from the checker | Round 3       | Round 4      | Round 5          | Round 6           | Round 7        |
+| ---------------------- | ------------- | ------------ | ---------------- | ----------------- | -------------- |
+| Robot                  | 60 (Colophon) | 37 (Rubric)  | 45 (a shoe)      | 39 (Fenwarden)    | 38 (Tocsin)    |
+| Transformer            | 32 (Sastruga) | 19 (Riposte) | 42 (a flat iron) | 25 (Perigee)      | 60 (Aerogram)  |
+| Upgrade set            | 42 (Stoop)    | 53 (Talon)   | 30 (a smithy)    | 24 (Giant's Heir) | 25 (Windhover) |
+| **Marks of a judge**   | 60 of 90      | **68**       | 43               | 61                | **67**         |
+
+The judge is a strong model that sees only pictures and does not know which round is which. It gives marks for hero, idea and craft. A second judge gave rounds 3 to 6 nearly the same: 57, 69, 41, 56. **Fewer lines is not a better robot:** lines count the trouble on the way, marks count what came out.
+
+What these rounds taught us:
+
+| We saw                                                                                                                               | So we                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| "Move it toward -z" did not work, four times                                                                                         | the checker **tries** a change first, and prints it only if it works                                                                |
+| Parts that touch with one corner, and nobody noticed                                                                                 | a check for seams, `weld`, and `inlay()`                                                                                            |
+| One small error, and no picture at all: 13 blind rounds                                                                              | there is always a picture                                                                                                           |
+| A part 0.3u too big hid all the clashes                                                                                              | one error does not stop the other checks                                                                                            |
+| A shoulder cut a shield in two. We tested 12 animations, and never the robot that stands still                                       | the check "as it stands"                                                                                                            |
+| Five lines for one shoulder, each with a small change. The answer was to move the whole thing                                        | one line: where to put the hardpoint. Five clashes gone                                                                             |
+| An agent wrote its own search script                                                                                                 | **the best hint of all**: what an agent must search for, the checker should search for                                              |
+| Two agents, the same photo, the same idea: a knight made of pen nibs                                                                 | the skill asks for five ideas first                                                                                                 |
+| A judge who did not know the rounds put **round 5 last in all three jobs**. "The idea nobody expects" gave us a shoe and a flat iron | first we asked for "the strongest **fighter** nobody expects": better, not enough. Now "nobody expects" is gone: take the best hero |
+| One warning cost an agent five rounds. The parts only rubbed: the checker measured the filled hull of a hollow shell                 | it measures the real skins now                                                                                                      |
+| "Move the shield out", we said. Out it went, off the arm                                                                             | a shield must touch its arm                                                                                                         |
+| The skill said "what they ask for is big first" and "take the best hero". The judge put the new robot first of all five              | keep it. And one more: a child names it in one second                                                                               |
+| A white panel on a pointed hat came out torn. Our `inlay()` and our cutting tool made holes: 9 of 100 cuts                           | an exact lift, another way of cutting, and a test. **An agent calls it "torn" and goes around it. Read the log, or you never know** |
+| `inspect` crashed on a first draft with many clashes, the moment it was needed most                                                  | fixed. Test the tools with bad designs, not only with finished ones                                                                 |
+| Every new robot made each check slower: 3.8 s for one                                                                                | only the files it needs are run: 0.9 s                                                                                              |
+
+The skill got shorter each time, and the checker got smarter. That is the right direction: a rule in a text is forgotten, a message at the right moment is not.
+
+## Be careful with these results
+
+- One run for each job. Another run can be better or worse. The upgrade set got more lines in round 4, because the claws are bigger.
+- The marks come from one judge at a time. Two judges differ by a few points, so 67 and 68 are the same.
+
+## Do it yourself
+
+1. Copy the project to a new folder.
+2. Start an agent there with a short job. Tell it to use only the docs, and to say when the docs fail.
+3. Read its log: `bun run log <file.jsonl>` gives the time, the tokens and the messages that came back. Look for: errors that come back, source files it opened, things it tried twice.
+4. For each one ask: _what could the harness have said, so this did not happen?_

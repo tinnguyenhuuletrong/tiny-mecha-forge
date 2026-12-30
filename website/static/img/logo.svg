@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Tiny mecha forge">
+  <path d="M15 5V1.5h2V5z" fill="#1a1c22"/>
+  <path d="M6 5h20l3 5v11l-4 5H7l-4-5V10z" fill="#f3c64e" stroke="#1a1c22" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M6 12h20v6H6z" fill="#1a1c22"/>
+  <path d="M9 13.5h4.5v3H9zM18.500 13.5H23v3h-4.500z" fill="#fffdf7"/>
+  <path d="M12 26h8v4h-8z" fill="#1a1c22"/>
+</svg>

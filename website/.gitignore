@@ -1,0 +1,6 @@
+node_modules
+build
+.docusaurus
+.cache-loader
+# written by `bun run hangar`
+static/play

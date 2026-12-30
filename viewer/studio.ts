@@ -1,0 +1,287 @@
+// Runs inside headless Chromium for tools/shot.ts. Same picture every time: fixed poses, no clock.
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
+import { CLIPS, READY } from "../src/clips.ts";
+import { type Holds, type Sample, bothOf, clipsOf, posed, sample } from "../src/modes.ts";
+import { inkLines, makeStage } from "../src/stage.ts";
+import { BONES, U } from "../src/skeleton.ts";
+import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
+import type { Bone, Library, Loadout, Mech, Module } from "../src/types.ts";
+
+export interface Shot {
+  view: keyof typeof VIEWS;
+  pose: "rest" | "ready" | { clip: string; time: number };
+  focus?: Bone;
+  broken?: string[];
+  sockets?: boolean;
+  /** For this shot only; the sheet's look if left out. */
+  look?: Look;
+  /** The mech without its refit. */
+  plain?: boolean;
+  /** A finished picture to put here instead (a data URL). */
+  picture?: string;
+  label: string;
+}
+type Look = "paint" | "clay" | "silhouette";
+export interface Sheet {
+  cols: number;
+  cell: number;
+  look?: Look;
+  /** All at one scale, to compare them. */
+  same?: boolean;
+}
+export interface GameShot {
+  /** One file for each level, near to far. The moves are in the first. */
+  levels: string[];
+  clip?: string;
+  time: number;
+  labels: string[];
+}
+interface Subject {
+  mech?: Mech;
+  loadout?: Partial<Loadout>;
+  module?: Module;
+  library: Library;
+}
+declare global {
+  interface Window {
+    sheet: (subject: Subject, shots: Shot[], how: Sheet) => { W: number; H: number };
+    levels: (files: GameShot[], cell: number) => Promise<{ W: number; H: number }>;
+    clipsFor: (subject: Subject) => Record<string, { time: number; hit?: number; loop?: boolean; stowed?: number; mode: boolean }>;
+  }
+}
+
+const stage = makeStage(document.querySelector("canvas")!, { ground: "#7d8b99", preserve: true }),
+  cam = new THREE.PerspectiveCamera(12, 1, 0.5, 200);
+const VIEWS = {
+  front: [0, 6],
+  left: [90, 4],
+  back: [180, 6],
+  hero: [-32, 9],
+  rear: [148, 14],
+  top: [0, 89],
+  low: [28, -2],
+  deck: [-38, 34],
+} as const;
+
+function apply(mech: BuiltMech, s: Sample | null) {
+  for (const b of BONES) {
+    const o = mech.bones[b.name];
+    o.quaternion.copy(s?.q[b.name] ?? new THREE.Quaternion());
+    o.position.copy(s?.at[b.name] ?? new THREE.Vector3(...b.local)).multiplyScalar(U);
+    o.scale.copy(s?.size?.[b.name] ?? new THREE.Vector3(1, 1, 1));
+  }
+  mech.object.updateMatrixWorld(true);
+  mech.skeleton.update();
+}
+const tag = (text: string) => Object.assign(document.createElement("div"), { textContent: text, style: "padding:8px" });
+
+window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, look = "paint", same }) => {
+  const W = cols * cell,
+    H = Math.ceil(shots.length / cols) * cell,
+    r = stage.renderer;
+  r.setPixelRatio(1);
+  r.setSize(W, H, true);
+  r.setScissorTest(true);
+  const clay = new THREE.MeshStandardMaterial({ color: "#c9c6bf", roughness: 0.8 }),
+    black = new THREE.MeshBasicMaterial({ color: "#0b0d11" });
+  const make = (loadout?: Partial<Loadout>) => {
+    let object: THREE.Object3D,
+      mech: BuiltMech | null = null,
+      clips: ReturnType<typeof clipsOf> = {},
+      holds: Holds = {};
+    if (module) {
+      object = buildModule(module, bp);
+      const [x, y, z] = SLOT_TYPES[module.fits[0]!].rot; // as it is worn: a pack stands up, a shoulder pod leans out
+      object.rotation.set((x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180);
+    } else if (!bp) throw new Error("nothing to draw");
+    else {
+      const a = assemble(bp, loadout, library);
+      mech = buildMech(a);
+      inkLines(mech);
+      clips = clipsOf(bp, a.holds);
+      holds = a.holds;
+      object = mech.object;
+    }
+    const meshes: THREE.Mesh[] = [],
+      lines: THREE.Object3D[] = [];
+    object.traverse((o) => {
+      if (o instanceof THREE.Mesh) meshes.push(o);
+      if (o instanceof THREE.LineSegments) lines.push(o);
+    });
+    if (module)
+      for (const o of meshes)
+        o.add(
+          new THREE.LineSegments(
+            new THREE.EdgesGeometry(o.geometry, 34),
+            new THREE.LineBasicMaterial({ color: "#14161c", transparent: true, opacity: 0.55 }),
+          ),
+        );
+    return { object, mech, clips, holds, lines, paint: new Map(meshes.map((o) => [o, o.material])) };
+  };
+  const full = make(loadout),
+    plain = shots.some((s) => s.plain) ? make() : full;
+  const sockets: [string, number, number][] = [];
+  /** Poses and dresses the scene for a shot; says where to look, and how much there is to see. */
+  const place = (s: Shot) => {
+    const { object, mech, clips, holds, lines, paint } = s.plain ? plain : full;
+    stage.scene.remove(full.object, plain.object).add(object);
+    if (mech) {
+      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? posed(READY, bothOf(holds)) : sample(clips[s.pose.clip]!, s.pose.time));
+      const pieces = (Object.keys(mech.pieces) as (keyof BuiltMech["pieces"])[]).filter((k) => k !== "frame");
+      for (const k of pieces) mech.attach(k);
+      for (const k of pieces) if (s.broken?.includes(k)) mech.detach(k); // after the rest: a leg takes its shin module along
+    }
+    const as = s.look ?? look,
+      flat = as === "clay" ? clay : as === "silhouette" ? black : null;
+    for (const [o, own] of paint) o.material = flat ? (Array.isArray(own) ? own.map(() => flat) : flat) : own;
+    for (const l of lines) if (as === "silhouette") l.visible = false;
+    stage.setGround(as === "silhouette" ? "#f2f2ee" : "#7d8b99");
+    stage.floor.visible = !module && as !== "silhouette";
+    r.toneMapping = as === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+    const box = new THREE.Box3();
+    if (mech)
+      for (const p of Object.values(mech.pieces)) {
+        if (p.mesh.visible) {
+          p.mesh.computeBoundingBox();
+          box.union(p.mesh.boundingBox!);
+        }
+      }
+    else box.setFromObject(object);
+    const at =
+      s.focus && mech
+        ? mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0))
+        : box.getCenter(new THREE.Vector3());
+    const yaw = (VIEWS[s.view][0] * Math.PI) / 180,
+      up = (VIEWS[s.view][1] * Math.PI) / 180,
+      eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+    // Fit what this camera sees, not the box's longest side: a long blade held at a slant needs more room.
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
+      above = new THREE.Vector3().crossVectors(eye, right);
+    let half = s.sockets ? 1.6 : mech ? 1.1 : 0.05;
+    if (mech && typeof s.pose === "object") {
+      // A folded ship is much smaller than its box, so in a clip the real points count.
+      const v = new THREE.Vector3(),
+        fit = new THREE.Box2();
+      for (const { mesh } of Object.values(mech.pieces))
+        if (mesh.visible)
+          for (let i = 0; i < mesh.geometry.attributes.position!.count; i++) {
+            mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).sub(at);
+            fit.expandByPoint(new THREE.Vector2(v.dot(right), v.dot(above)));
+          }
+      const mid = fit.getCenter(new THREE.Vector2());
+      at.addScaledVector(right, mid.x).addScaledVector(above, mid.y);
+      half = Math.max(0.8, fit.getSize(new THREE.Vector2()).length() * 0.36, (fit.max.x - fit.min.x) / 2, (fit.max.y - fit.min.y) / 2);
+    } else
+      for (let c = 0; c < 8; c++) {
+        const v = new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).sub(at);
+        half = Math.max(half, Math.abs(v.dot(right)), Math.abs(v.dot(above)));
+      }
+    return { object, at, eye, half };
+  };
+  const reach = same ? Math.max(...shots.filter((s) => !s.focus && !s.picture).map((s) => place(s).half)) : 0;
+  shots.forEach((s, i) => {
+    const { object, at, eye, half: own } = place(s),
+      half = Math.max(own, reach);
+    const dist = (s.focus ? 0.575 : half * 1.08) / Math.tan((6 * Math.PI) / 180);
+    cam.position.copy(eye).multiplyScalar(dist).add(at);
+    cam.near = dist * 0.3;
+    cam.far = dist * 3;
+    cam.updateProjectionMatrix();
+    cam.lookAt(at);
+    cam.updateMatrixWorld();
+    const x = (i % cols) * cell,
+      row = Math.floor(i / cols);
+    r.setViewport(x, H - cell * (1 + row), cell, cell);
+    r.setScissor(x, H - cell * (1 + row), cell, cell);
+    const rooms: THREE.Object3D[] = [];
+    if (s.sockets)
+      for (const slot of slotNames) {
+        const o = object.getObjectByName(`socket_${slot.replace(".", "_")}`);
+        if (!o) continue;
+        const { type, side } = SLOTS[slot],
+          [lo, hi] = SLOT_TYPES[type].box.L.map((p) => new THREE.Vector3(...p).multiplyScalar(U)) as [THREE.Vector3, THREE.Vector3];
+        if (!SLOT_TYPES[type].fixed && side !== "R") {
+          // The room of the largest size, so that nobody has to work out how high a backpack can go.
+          const room = new THREE.Box3Helper(new THREE.Box3(lo, hi), "#ffd23f");
+          o.add(room);
+          rooms.push(room);
+        }
+        const v = o.getWorldPosition(new THREE.Vector3()).project(cam);
+        sockets.push([slot, x + ((v.x + 1) / 2) * cell, row * cell + ((1 - v.y) / 2) * cell]);
+      }
+    r.render(stage.scene, cam);
+    for (const o of rooms) o.removeFromParent();
+  });
+  const names = document.querySelector<HTMLElement>("#names")!;
+  names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:#fff`;
+  names.replaceChildren(
+    ...shots.map((s) => {
+      const t = tag(s.label);
+      if ((s.look ?? look) === "silhouette") t.style.color = "#333";
+      if (s.picture) t.style.background = `url(${s.picture}) center/cover`;
+      return t;
+    }),
+    ...sockets.map(([n, x, y]) =>
+      Object.assign(tag(n!), {
+        style: `position:absolute;left:${x - 4}px;top:${y - 9}px;font:600 12px sans-serif;background:#111c;border-left:8px solid #ffd23f;padding:1px 5px`,
+      }),
+    ),
+  );
+  stage.scene.remove(full.object, plain.object);
+  return { W, H };
+};
+/** Photographs finished game files: loaded back from the bytes, one level at a time, in the middle of a move. */
+window.levels = async (files, cell) => {
+  const cols = files[0]!.levels.length,
+    W = cols * cell,
+    H = files.length * cell,
+    r = stage.renderer;
+  r.setPixelRatio(1);
+  r.setSize(W, H, true);
+  r.setScissorTest(true);
+  stage.setGround("#7d8b99");
+  for (const [row, f] of files.entries()) {
+    let clip: THREE.AnimationClip | undefined;
+    for (const [i, file] of f.levels.entries()) {
+      const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(atob(file), (c) => c.charCodeAt(0)).buffer, ""),
+        mixer = new THREE.AnimationMixer(scene);
+      clip ??= animations.find((a) => a.name === f.clip);
+      if (clip) mixer.clipAction(clip).play();
+      mixer.setTime(f.time);
+      stage.scene.add(scene);
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
+        o.frustumCulled = false;
+      });
+      scene.updateMatrixWorld(true);
+      if (!i) {
+        const box = new THREE.Box3().setFromObject(scene, true),
+          at = box.getCenter(new THREE.Vector3()),
+          half = box.getSize(new THREE.Vector3()).length() / 2,
+          dist = (half * 0.74) / Math.tan((6 * Math.PI) / 180);
+        cam.position.set(-0.52, 0.16, 0.84).normalize().multiplyScalar(dist).add(at);
+        cam.near = dist * 0.3;
+        cam.far = dist * 3;
+        cam.updateProjectionMatrix();
+        cam.lookAt(at);
+      }
+      r.setViewport(i * cell, H - cell * (row + 1), cell, cell);
+      r.setScissor(i * cell, H - cell * (row + 1), cell, cell);
+      r.render(stage.scene, cam);
+      stage.scene.remove(scene);
+    }
+  }
+  const names = document.querySelector<HTMLElement>("#names")!;
+  names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:#fff`;
+  names.replaceChildren(...files.flatMap((f) => f.labels.map(tag)));
+  return { W, H };
+};
+window.clipsFor = ({ mech, loadout, library }) =>
+  Object.fromEntries(
+    Object.entries(clipsOf(mech, assemble(mech!, loadout, library).holds)).map(([k, c]) => [
+      k,
+      { time: c.time, hit: c.hit, loop: c.loop, stowed: c.stowed, mode: !(k in CLIPS) },
+    ]),
+  );

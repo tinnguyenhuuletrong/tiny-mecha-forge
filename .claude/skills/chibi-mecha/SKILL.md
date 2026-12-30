@@ -1,0 +1,59 @@
+---
+name: chibi-mecha
+description: Design super-deformed (SD / chibi) mecha in TypeScript on the shared, already animated skeleton in this repository - whole mechs, add-on modules for a hardpoint (gun, blade, scythe, shield, rocket pod, booster, drone), refits that mix parts, and robots that transform into a ship. Use whenever the user wants a new mech, weapon, shield, backpack or transformation, a change to one ("bigger shoulders", "make it red", "swap the arms"), a new animation for all mechs, or a GLB for a game engine.
+---
+
+# Chibi mecha
+
+You write TypeScript data; the harness builds, checks, photographs and exports it. The skeleton, inner frame and animations exist already and are the same for every mech.
+
+| The user wants                            | You write                                                                          | Start with                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| a mech                                    | `mechs/<name>.ts`: a palette and armour solids pinned to bones                     | `bun run new mech <name>`                                           |
+| a gun, blade, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot, or gun / blade> <S\|M\|L>`        |
+| a refit of what exists                    | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                 |
+| robot to ship                             | a `modes` entry in the mech                                                        | [docs/reference/transform.md](../../../docs/reference/transform.md) |
+
+Before you write, read [the blueprint](../../../docs/reference/blueprint.md): bones, shapes, free shapes, seams, slots, which way things face. When you choose what to make, read [the genre page](../../../docs/reference/genre.md). `mechs/kestrel.ts` is the short example, `mechs/barcarole.ts` the rich one with free shapes; `modules/thermal.ts` is a gun, `mechs/mantle.ts` a transformation.
+
+## The idea
+
+**Original.** Take the _grammar_ of the genre: big head, stubby limbs, layered plates, oversized weapon. Never rebuild a franchise machine, even with other colours or another name. If there is a reference picture, decide what is good about it (proportions? layers? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name.
+
+**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Write down five, drop what the gallery has, and take the best **hero**: a fighter a child wants on their side, not a monster and not a joke. A child names it in one second: a fire captain, a moon hare. Write in `concept` what it is, its job, and the one shape it repeats, from the head to the weapon.
+
+## The loop
+
+```text
+  write --> bun check --> bun run inspect --> bun run shot --> LOOK --+
+    ^        names          measures           one sheet              |
+    |                                                                 |
+    +----- write down the 3 worst things you see, fix those ----------+
+```
+
+`bun run shot <name>` puts shape, face, back and your round before on one sheet. `inspect` tells what comes next. `bun run help` lists the rest: other sheets, `close:<bone>`, one clip as a strip.
+
+The tools measure; only you can see. **Clean means it can be judged, not that it is good.** A plain lump passes every check. When a check and the picture disagree, the picture wins: say why in the part's `note`. If your edit does not show on the sheet, it was too small.
+
+## Principles
+
+1. **Large to small.** Silhouette, then volumes, then face, then colour, then detail. Do not go on while the step before is weak. A stranger should name the concept from the black shape without gear. What the request asks for (a big gun, a pack, a fast ship) is oversized and shows in the black shape before you add detail.
+2. **Loud and quiet.** One or two dense places (usually the face, and the weapon or the chest), and large calm surfaces around them. Trim on every edge is the same as trim on none.
+3. **The face gets the most care.** A dark recess, eyes inside it that you can see from far, a brow over it, a jaw under it, one odd feature beside the eyes. Both eyes show from the front, also past the weapon.
+4. **One colour owns the machine**, one supports it, and the accent is small and sits where the eye should land. Dark on dark is lost.
+5. **Free shapes for the forms people remember**: the head, the shoulders, the weapon, the shield. If you stack five boxes to fake one curve, it is one free shape. Plain shapes for the rest.
+6. **Everything is held.** A part sits in its body with its whole back, not on one corner: sink it, `weld` it, or cut it from the body's own skin with `inlay`.
+7. **Let the frame show** at elbows, knees and waist. That dark gap says "machine".
+8. **Finish the back.** A game shows it most.
+9. **It moves.** Look at `motion` before you are done: what is fine at rest can cut, hide or look stiff in a run.
+10. **An upgrade changes the outline.** As black shapes side by side, the new one is clearly wider or taller, and every new part shows in it. New parts repeat a shape the base already has.
+11. **A transformer is two machines.** The ship has an outline of its own: long and pointed if it is fast, no limbs as lumps. The robot's biggest shapes become its nose, wings and tail.
+
+## Done
+
+- `inspect` is clean, or you can say why what is left is harmless.
+- You looked at the sheet and at `motion` (and `mode` if it transforms) after your last change, and you cannot name one thing you would still fix.
+- `bun run docs` was run: it adds the design to the gallery, and `bun run verify` (about 2 minutes) is red without it.
+- Name, silhouette and emblem are its own.
+- You read the request again, word by word, and each thing in it shows in the main view.
+- Tell the user what it is, what you kept and changed from their reference, and what you are still not happy with. Show the picture. If the docs or a message misled you, say where: the harness gets better that way.

@@ -1,0 +1,76 @@
+---
+title: What is this
+description: A harness that lets an AI agent build small, animated, breakable robots by writing TypeScript.
+sidebar_position: 1
+slug: /
+---
+
+Tiny mecha forge helps an AI agent build **small robots with big heads**. The agent writes a TypeScript file. The forge turns it into a 3D robot that already walks, fights, breaks apart and, if you like, folds into a ship.
+
+![The same run, nine robots](./assets/one-skeleton.gif)
+
+That is one run animation on nine robots. Nobody animated them one by one.
+
+## The problem
+
+Ask an AI for a 3D robot and you often get this:
+
+```text
+   "make me a robot"
+          |
+          v
+   +-------------+      floating arm?      nobody told it
+   |  500 lines  |      wrong scale?       nobody told it
+   |  of 3D code |      ugly face?         it never looked
+   +-------------+      no animation       start again
+```
+
+The model is not stupid. It works **blind**. It has no ruler, no eyes and no skeleton.
+
+## The idea
+
+A **harness** is everything around the model that makes good work easy. We give it four things:
+
+```text
+        1. A SMALL LANGUAGE          2. A SHARED BODY
+        "a box on the chest,         34 bones, 12 moves,
+         32 wide, colour teal"       done once, for all
+                  \                    /
+                   \                  /
+                    +----------------+
+                    |    THE MODEL   |
+                    +----------------+
+                   /                  \
+                  /                    \
+        3. A RULER                   4. EYES
+        "cuts 5u into the head,      pictures from all sides,
+         move it 2u up"              in every pose
+```
+
+The model keeps the fun part: the idea and the shapes.
+
+## What you get
+
+|                     |                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| **Mechs**           | Whole robots. A falcon, a castle, a lighthouse, a cello player...                                   |
+| **Modules**         | Guns, blades, shields, rockets, boosters, drones. Each has a slot and a size, so it fits every mech |
+| **Refits**          | Mix the armour of one mech with the legs of another                                                 |
+| **Breakable parts** | Every piece comes off. A bare frame is below                                                        |
+| **Ship mode**       | A robot can fold into a ship, part by part                                                          |
+| **GLB files**       | For Unity, Godot, Unreal, Blender or three.js                                                       |
+
+## Originals only
+
+This is a fan's learning project, not for sale. Every robot here is an original design. We use the _style_ of the genre (big head, short legs, thick plates). We do not copy any machine from a film, game or model kit, and the agent is told not to either.
+
+## Who made this
+
+[Claude Code](https://claude.com/claude-code) did most of the work: the code, the robots, the tests and these docs. Tin Nguyen had the idea, set the direction, and said what was wrong.
+
+## Where to go next
+
+- [Quickstart](getting-started/quickstart.md): see it run in 2 minutes.
+- [The six words](getting-started/concepts.md): bone, region, slot, module, refit, mode.
+- [Make it with an AI](guides/make-with-ai.md): what to type.
+- [How the harness works](how-it-works/harness.md): the reason this project exists.
