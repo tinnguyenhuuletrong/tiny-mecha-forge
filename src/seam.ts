@@ -20,15 +20,17 @@ const corners = (t: number[], i: number, a: V, b: V, c: V) => {
 const [a, b, c, hit, e] = [0, 0, 0, 0, 0].map(() => new THREE.Vector3()) as [V, V, V, V, V];
 const tri = new THREE.Triangle();
 
+/** Going out means as many faces from behind as from the front. One solid may be made of several that overlap, so counting faces is not enough. */
 export function inside(p: V, s: Skin): boolean {
   if (!s.box.containsPoint(p)) return false;
   const ray = new THREE.Ray(p, way);
   let n = 0;
   for (let i = 0; i < s.tris.length; i += 9) {
     corners(s.tris, i, a, b, c);
-    if (ray.intersectTriangle(a, b, c, false, hit)) n++;
+    if (ray.intersectTriangle(a, b, c, true, hit)) n++;
+    else if (ray.intersectTriangle(c, b, a, true, hit)) n--;
   }
-  return n % 2 === 1;
+  return n !== 0;
 }
 function nearest(p: V, s: Skin): { at: V; out: V; d: number } | null {
   let best: { at: V; out: V; d: number } | null = null,

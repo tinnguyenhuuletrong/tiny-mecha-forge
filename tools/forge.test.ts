@@ -599,3 +599,61 @@ test("every gun says where its shots start, and nothing of the gun is in the way
   expect(said([[0, 5.5, 10]])).toMatch(/goes through/);
   expect(validateModule({ ...lib.modules.rostrum!, muzzles: [] }).warnings.join()).toMatch(/without a muzzle/); // a sword, and the gun of a ship
 });
+
+test("a sign that sinks into a welded card is reported, though the card is made of two solids that overlap", () => {
+  const bp = starter();
+  bp.parts.push(
+    {
+      name: "card",
+      bone: "chest",
+      shape: "plate",
+      outline: [
+        [-6, 7],
+        [6, 7],
+        [6, -7],
+        [-6, -7],
+      ],
+      depth: 1.2,
+      pos: [0, 9, 12],
+      weld: "breastplate",
+      inset: { color: "eye", margin: 1.4, face: "front" },
+      color: "second",
+    },
+    { name: "sign", bone: "chest", shape: "box", size: [5, 1.2, 1.2], pos: [0, 9, 10.8], color: "eye" },
+  );
+  expect(validate(bp, { motion: false }).warnings.join()).toMatch(/"sign" is \d+% inside other solids/);
+});
+test("the advice for a clash never takes a part off its body, and never moves a welded part, which would only stretch", () => {
+  const bp = (weld?: string): Mech => {
+      const m = starter();
+      m.parts.push(
+        { name: "beard", bone: "head", shape: "box", size: [4, 14, 4], pos: [0, -4, 15], color: "second" },
+        { name: "card", bone: "chest", shape: "box", size: [12, 14, 4], pos: [0, 9, 12], ...(weld && { weld }), color: "second" },
+      );
+      return m;
+    },
+    advice = (m: Mech) =>
+      validate(m, { library: lib }).warnings.flatMap((w) => {
+        const [, x, y, z, name] = /Add \[([-\d.]+), ([-\d.]+), ([-\d.]+)\] to the "pos" of "(\w+)": tried/.exec(w) ?? [];
+        return name ? [{ name, by: [+x!, +y!, +z!] }] : [];
+      });
+  for (const { name, by } of advice(bp())) {
+    const m = bp(),
+      part = m.parts.find((p) => p.name === name)! as unknown as { pos: number[] };
+    part.pos = part.pos.map((v, i) => v + by[i]!);
+    expect(validate(m, { motion: false }).warnings.join(), `${name} by ${by}`).not.toMatch(new RegExp(`"${name}" floats`));
+  }
+  expect(advice(bp("breastplate")).filter((a) => a.name === "card")).toEqual([]);
+});
+test("a refit is not blamed for a clash of its base", () => {
+  const base = starter();
+  base.name = "base";
+  base.parts.push(
+    { name: "beard", bone: "head", shape: "box", size: [6, 16, 6], pos: [0, -5, 15], color: "second" },
+    { name: "card", bone: "chest", shape: "box", size: [16, 14, 6], pos: [0, 9, 13], color: "second" },
+  );
+  const refit = { name: "refit", title: "Refit", concept: "", base: "base", slots: {} } as unknown as Loadout;
+  expect(validate(base, { loadout: refit, library: { ...lib, mechs: { ...lib.mechs, base } } }).warnings.join("\n")).toMatch(
+    /Both belong to base: run inspect base/,
+  );
+});

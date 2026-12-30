@@ -48,7 +48,7 @@ import { type Mover, clipsOf, modeClips, sample, suits } from "./moves.ts";
 export { worldMatrices } from "./modes.ts";
 import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
-import { inside, seat, skinOf } from "./seam.ts";
+import { type Skin, inside, seat, skinOf } from "./seam.ts";
 import { READY } from "./pose.ts";
 import {
   REGIONS,
@@ -739,19 +739,9 @@ function facets(s: Placed): { at: V; n: V; size: number }[] {
  * How much of a solid can be seen, 0 to 1: points spread over its faces, minus those inside another solid.
  * A dark visor sunk a little too deep into a helmet passes every other test and shows nothing.
  */
-function shown(s: Placed, others: { tris: Float32Array | number[]; box: Box }[]): number {
+function shown(s: Placed, others: Skin[]): number {
   const pts = facets(s);
   while (pts.length > 700) for (let i = pts.length - 1; i >= 0; i -= 2) pts.splice(i, 1); // enough for a share
-  const way = new THREE.Vector3(0.31, 0.83, 0.46).normalize(), // any direction no face is likely to lie along
-    [a, b, c, at] = [0, 0, 0, 0].map(() => new THREE.Vector3()) as [V, V, V, V];
-  const inside = (p: V, o: { tris: Float32Array | number[]; box: Box }) => {
-    if (!o.box.containsPoint(p)) return false;
-    const ray = new THREE.Ray(p, way);
-    let hits = 0;
-    for (let i = 0; i < o.tris.length; i += 9)
-      if (ray.intersectTriangle(a.fromArray(o.tris, i), b.fromArray(o.tris, i + 3), c.fromArray(o.tris, i + 6), false, at)) hits++;
-    return hits % 2 === 1;
-  };
   let all = 0,
     open = 0;
   for (const { at: p, size } of pts) {
@@ -1140,6 +1130,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
 
   if (motion && !loadout.base) throughShoulder(solids, warn);
   const clashes = motion ? clashIn(solids, assembly, !!loadout.base) : [];
+  const owner = (s: Measured) => assembly.chunks.find((k) => k.slot === s.slot)!.from;
   for (const c of clashes.slice(0, 8)) {
     const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,
       big = Math.ceil(c.depth - LIMITS.clip + 0.5);
@@ -1154,7 +1145,9 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
               ? `${capital(c.calm)}: tried, and it clears this pair in every clip.`
               : yours.length
                 ? `No small move helps: make ${yours.map(([s, i]) => `"${plainId(s)}" near [${c.spots![i].join(", ")}]`).join(" or ")} about ${big}u smaller.`
-                : `Neither is part of a module. ${bothOf(assembly.holds) ? 'The weapon leads both arms, so move its "second" a little along the bar' : "Take the armour of another mech for one of them"}.`
+                : owner(c.a) === owner(c.b)
+                  ? `Both belong to ${owner(c.a)}: run inspect ${owner(c.a)} and mend it there.`
+                  : `Neither is part of a module. ${bothOf(assembly.holds) ? 'The weapon leads both arms, so move its "second" a little along the bar' : "Take the armour of another mech for one of them"}.`
         }`,
       );
   }
@@ -1210,7 +1203,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       if (n < least)
         // No count in the text: given a number, an agent adds small parts until it is met.
         hints.push(
-          `The ${region} is plain next to the finished mechs. Put your picture beside kestrel's: which of these is missing or unclear: ${what}?`,
+          `The ${region} is plain next to the finished mechs. Open docs/assets/gallery/kestrel.jpg beside your sheet: which of these is missing or unclear: ${what}?`,
         );
     }
     const flat = worth(own.filter((s) => !s.gear && !s.bone.endsWith(".R")));
@@ -1469,10 +1462,23 @@ function clashIn(
 
   // An agent does what a message says, so try it first: the smallest move that ends this clash and starts no other.
   const strap = (slot: string) => chunks.find((c) => c.slot === slot);
-  /** What a person can move: a part by its "pos" (copies and the mirrored one follow), a shield by its mount. Never a thing in a hand. */
+  /** Do the solids on the bone of `s` still hang on something when some have moved? What floated before is told elsewhere. */
+  const stillHeld = (s: Measured, by: (o: Measured) => V | null) => {
+    const frame = solids.filter((o) => o.bone === s.bone && o.frame),
+      here = solids.filter((o) => o.bone === s.bone && o.slot === s.slot && !o.frame),
+      loose = (list: Measured[]) =>
+        floating([...frame, ...list], frame.length ? frame : list.slice(0, 1), (o) => boxOf(o.pts)).flatMap((f) => f.all.map((o) => o.id)),
+      before = loose(here),
+      moved = here.map((o) => {
+        const d = by(o);
+        return d ? { ...o, matrix: new THREE.Matrix4().makeTranslation(d).multiply(o.matrix), pts: o.pts.map((p) => p.clone().add(d)) } : o;
+      });
+    return loose(moved).every((id) => before.includes(id) && !here.some((o) => o.id === id && by(o)));
+  };
+  /** What a person can move: a part by its "pos" (copies and the mirrored one follow), a shield by its mount. Never a thing in a hand, or a welded part: that stretches. */
   const lever = (s: Measured) => {
     const shield = s.gear && SLOTS[s.slot as SlotName]?.type === "arm";
-    if (s.hold || (refit && !s.gear) || (s.part.copies?.orbit && !shield)) return null;
+    if (s.hold || s.part.weld || (refit && !s.gear) || (s.part.copies?.orbit && !shield)) return null;
     const held = shield ? new THREE.Matrix4().extractRotation(seatOf({ slot: s.slot as SlotName })) : null,
       moves = (o: Measured) => (shield ? o.slot === s.slot : o.gear === s.gear && o.part.name === s.part.name),
       // A module's parts are written in the module's own directions, and a pair sits mirrored on the two sides.
@@ -1487,7 +1493,8 @@ function clashIn(
               solids.map((o) => ({ s: o, pts: o.pts, by: moves(o) ? new THREE.Vector3(...v).applyMatrix4(held!) : null })),
               s.slot,
             )
-          : !v[1] || !s.bone.startsWith("foot"), // the sole stays on the ground
+          : (!v[1] || !s.bone.startsWith("foot")) && // the sole stays on the ground
+            stillHeld(s, (o) => (moves(o) ? turned(o, new THREE.Vector3(o.mirrored ? -v[0] : v[0], v[1], v[2])) : null)),
       say: (v: Vec3) => {
         if (!shield) return `Add [${v.join(", ")}] to the "pos" of "${s.part.name}"${s.gear ? ` in modules/${s.gear}.ts` : ""}`;
         const mount = strap(s.slot)?.mount || undefined,
@@ -1587,13 +1594,13 @@ function clashIn(
     const both = [c.a, c.b] as const,
       mine = pairs.filter((p) => same(p, c)),
       tries = [
-        ...steps.flatMap((v) => both.map(lever).flatMap((l) => (l?.holds(v) ? [{ v, l }] : []))),
-        ...slides.flatMap((v) => both.map(rail).flatMap((l) => (l?.holds(v) ? [{ v, l }] : []))),
+        ...steps.flatMap((v) => both.map(lever).flatMap((l) => (l ? [{ v, l }] : []))),
+        ...slides.flatMap((v) => both.map(rail).flatMap((l) => (l ? [{ v, l }] : []))),
       ];
     for (const { v, l } of tries) {
       const by = l.by(v),
         clear = (list: [Measured, Measured][]) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, by)));
-      if (!clear(mine)) continue;
+      if (!clear(mine) || !l.holds(v)) continue;
       const others = pairs.filter((p) => !same(p, c) && (l.moves(p[0]) || l.moves(p[1])) && !found.some((o) => o.b && same(p, o)));
       if (!clear(others)) continue;
       c.fix = l.say(v);

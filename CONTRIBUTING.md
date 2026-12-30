@@ -123,7 +123,7 @@ A new design:
 A change in the code:
 
 - [ ] It is the smallest change that works.
-- [ ] `bun run verify` says `Every design is clean.` and ends with `Nothing is broken.`
+- [ ] `bun run verify` says `Every design is clean.` and then `Nothing is broken.`
 - [ ] The docs say the same as the code.
 - [ ] The pull request says **what you saw** before, and what is better now.
 

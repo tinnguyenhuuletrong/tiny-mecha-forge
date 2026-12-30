@@ -36,7 +36,9 @@ for (const n of want) {
     hints = [],
     report,
   } = f.kind === "module" ? validateModule(f.module) : validate(f.mech, { loadout: f.loadout, library: lib });
-  console.log(`${f.kind} ${n}: ${errors.length ? "BROKEN" : warnings.length ? `builds, ${warnings.length} warning(s)` : "clean"}`);
+  console.log(
+    `${f.kind} ${n}: ${errors.length ? "BROKEN" : warnings.length ? `builds, ${warnings.length} warning(s)` : `clean${hints.length ? ", but not good yet" : ""}`}`,
+  );
   for (const e of errors) console.log(`  error  ${e}`);
   for (const w of warnings) console.log(`  warn   ${w}`);
   for (const h of hints) console.log(`  look   ${h}`);

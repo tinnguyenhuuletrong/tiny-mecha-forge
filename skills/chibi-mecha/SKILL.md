@@ -51,9 +51,9 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 
 ## Done
 
-- `inspect` is clean, or you can say why what is left is harmless.
+- `inspect` has no `warn` and no `look` line left, or you can say why what is left is harmless. `verify` does not stop for them.
 - You looked at the sheet and at `motion` (and `mode` if it transforms) after your last change, and you cannot name one thing you would still fix.
-- A module made for one mech has a loadout too, so the user sees the two together.
+- A module you made is worn by a mech: in its own `slots`, or in a loadout. So the user sees the two together.
 - `bun fmt` and `bun run docs` were run (`docs` adds the design to the gallery), and then `bun run verify` (about 2 minutes) is green.
 - Name, silhouette and emblem are its own.
 - You read the request again, word by word, and each thing in it shows in the main view.

@@ -1,12 +1,12 @@
 // The files for a game engine. Slow, so they have a file of their own, like the folds.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { Box3, BoxGeometry, type BufferAttribute, type Object3D, SkinnedMesh } from "three";
+import { Box3, BoxGeometry, type BufferAttribute, CylinderGeometry, type Object3D, SkinnedMesh } from "three";
 import { assemble, buildMech } from "../src/build.ts";
-import { put } from "../src/forge.ts";
+import { cut, free, put } from "../src/forge.ts";
 import { gameFiles, gameModel } from "../src/game.ts";
 import { clipsOf } from "../src/moves.ts";
 import { floats } from "../src/shapes.ts";
-import type { Mech } from "../src/types.ts";
+import type { Mech, Module } from "../src/types.ts";
 import { union } from "../src/union.ts";
 import { library, names } from "./lib.ts";
 
@@ -14,25 +14,30 @@ setDefaultTimeout(60_000); // the checks build every design; slow machines need 
 const lib = await library();
 const mech = (n: string): Mech => lib.mechs[n]!;
 
+/** Edges with a face on one side only: a hole in the skin. */
+function openEdges(object: Object3D): number {
+  let open = 0;
+  object.traverse((o) => {
+    if (!(o instanceof SkinnedMesh)) return;
+    const { position, skinIndex } = o.geometry.attributes as Record<string, BufferAttribute>,
+      index = o.geometry.index!.array,
+      at = (k: number) => [position!.getX(k), position!.getY(k), position!.getZ(k), skinIndex!.getX(k)].join(),
+      edges = new Map<string, number>();
+    for (let k = 0; k < index.length; k++) {
+      const [a, b] = [at(index[k]!), at(index[k % 3 === 2 ? k - 2 : k + 1]!)];
+      edges.set(`${a}/${b}`, (edges.get(`${a}/${b}`) ?? 0) + 1);
+      edges.set(`${b}/${a}`, (edges.get(`${b}/${a}`) ?? 0) - 1);
+    }
+    open += [...edges.values()].filter((n) => n !== 0).length;
+  });
+  return open;
+}
 test.each(names("mechs"))("the game files of %s are closed: every edge has a face on both sides, at every level", async (n) => {
   const m = mech(n);
   for (const style of ["one", "parts"] as const) {
     const { levels, loose } = await gameModel(assemble(m, {}, lib), style);
     expect([m.name, loose]).toEqual([m.name, 0]);
-    for (const [i, { object }] of levels.entries())
-      object.traverse((o) => {
-        if (!(o instanceof SkinnedMesh)) return;
-        const { position, skinIndex } = o.geometry.attributes as Record<string, BufferAttribute>,
-          index = o.geometry.index!.array,
-          at = (k: number) => [position!.getX(k), position!.getY(k), position!.getZ(k), skinIndex!.getX(k)].join(),
-          edges = new Map<string, number>();
-        for (let k = 0; k < index.length; k++) {
-          const [a, b] = [at(index[k]!), at(index[k % 3 === 2 ? k - 2 : k + 1]!)];
-          edges.set(`${a}/${b}`, (edges.get(`${a}/${b}`) ?? 0) + 1);
-          edges.set(`${b}/${a}`, (edges.get(`${b}/${a}`) ?? 0) - 1);
-        }
-        expect([m.name, style, i, o.name, [...edges.values()].filter((n) => n !== 0).length]).toEqual([m.name, style, i, o.name, 0]);
-      });
+    for (const [i, { object }] of levels.entries()) expect([m.name, style, i, openEdges(object)]).toEqual([m.name, style, i, 0]);
   }
 });
 
@@ -66,4 +71,24 @@ test("two solids in one shape that share an end face are one skin in the game fi
     skin = await union([[{ paint: 0, tri: [...box(0, 6), ...box(10, 6)] }]]);
   const flat = skin.tri.filter((_, i) => i % 3 === 0 && [0, 1, 2].every((k) => Math.abs(skin.at[skin.tri[i + k]! * 3 + 1]! - 5) < 0.01)); // on the seam
   expect([skin.loose, Math.max(...skin.at.filter((_, i) => i % 3 === 1)), flat.length]).toEqual([0, 15, 0]);
+});
+
+test("a rim that cuts through a field stays closed when it gets fewer triangles", async () => {
+  const oval = (a: number, b: number, depth: number, z: number) =>
+      put(new CylinderGeometry(1, 1, depth, 48).rotateX(Math.PI / 2).scale(a, b, 1), [0, 0, z]),
+    shield: Module = {
+      ...lib.modules.drawbridge!,
+      name: "ward",
+      palette: { body: "@main", trim: "@accent" },
+      parts: [
+        { name: "field", shape: "free", color: "body", mesh: free(oval(15.5, 23.5, 6, 4)) },
+        { name: "rim", shape: "free", color: "trim", mesh: free(cut(oval(17, 25, 5, 7), oval(12.5, 20.5, 8, 7))) },
+      ],
+    };
+  const rampart = mech("rampart"),
+    { levels } = await gameModel(
+      assemble({ ...rampart, slots: { "arm.L": "ward" } }, {}, { ...lib, modules: { ...lib.modules, ward: shield } }),
+      "one",
+    );
+  expect(levels.map(({ object }) => openEdges(object))).toEqual([0, 0, 0]);
 });

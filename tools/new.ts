@@ -23,6 +23,7 @@ const WAYS: Partial<Record<SlotType, string>> = {
   arm: "+z is the face, +y up, the origin is the strap on the forearm.",
   drone: "+z is forward, +y up, the origin is its middle.",
   back: "+y points out of the socket, +z is up, the origin is the plug.",
+  "ship-gun": "+y points out of the socket, which is DOWN under the ship, +z is the muzzle, to the front, the origin is the plug.",
   "ship-engine": "+y points out of the socket, to the back, +z is up, the origin is the plug.",
   "tank-plate": "+y points out of the socket, to the front, +z is up, +x is his right, the origin is the plug.",
   "tank-wheel": "+x points away from the tank, +z is forward, y = 0 is the ground. The inner side is at x = 0.",
