@@ -73,22 +73,23 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 
 <!-- limits: written by `bun run docs` from src/validate.ts. Do not edit. -->
 
-| Limit        | Of what                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------- |
-| 30000        | triangles in a mech, with its gear                                                      |
-| 42000        | triangles in a mech with parts of other mechs                                           |
-| 8000         | triangles in a weapon, a pack or another module                                         |
-| 260          | solids in a mech                                                                        |
-| 4000         | triangles in one free shape                                                             |
-| 0.28 to 0.45 | share of the height that is head: this is what makes it chibi                           |
-| 75           | u from the middle, for armour. Past it, it leaves the camera                            |
-| 1            | u that a part may stick out of its room before anybody complains                        |
-| 4.5          | u that two parts may cut into each other in a move. Real model robots rub a little too  |
-| 7            | u that two parts may pass through each other in the middle of a fold                    |
-| 0.2          | share of a part that must show outside the body in a form, such as the gun of a tank    |
-| 1.5          | u that armour may be away from everything else in a fold. More looks thrown, not hinged |
-| 0.05         | share of a shield that may sit inside other parts when the robot stands still           |
-| 0.35         | share of the eyes that a weapon may hide                                                |
+| Limit        | Of what                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------- |
+| 30000        | triangles in a mech, with its gear                                                            |
+| 42000        | triangles in a mech with parts of other mechs                                                 |
+| 8000         | triangles in a weapon, a pack or another module                                               |
+| 260          | solids in a mech                                                                              |
+| 4000         | triangles in one free shape                                                                   |
+| 0.28 to 0.45 | share of the height that is head: this is what makes it chibi                                 |
+| 75           | u from the middle, for armour. Past it, it leaves the camera                                  |
+| 1            | u that a part may stick out of its room before anybody complains                              |
+| 4.5          | u that two parts may cut into each other in a move. Real model robots rub a little too        |
+| 7            | u that two parts may pass through each other in the middle of a fold                          |
+| 0.2          | share of a part that must show outside the body in a form, such as the gun of a tank          |
+| 4            | u of air between the head and the body when the robot stands still. More, and the head floats |
+| 1.5          | u that armour may be away from everything else in a fold. More looks thrown, not hinged       |
+| 0.05         | share of a shield that may sit inside other parts when the robot stands still                 |
+| 0.35         | share of the eyes that a weapon may hide                                                      |
 
 <!-- /limits -->
 

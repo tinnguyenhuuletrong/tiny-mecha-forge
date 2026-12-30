@@ -566,3 +566,21 @@ test("every robot has a head under its helmet, and none of it shows", () => {
   expect(validate(bald).errors.join()).toMatch(/"skull" stays/);
   expect(validate({ ...starter(), omitFrame: ["nek"] } as any).errors.join()).toMatch(/no "nek".*"neck"/);
 });
+
+test("a robot is not clean when a part it wears is not, or when its head floats", () => {
+  const loose: Module = {
+      ...lib.modules.thermal!,
+      parts: [...lib.modules.thermal!.parts, { name: "lost", shape: "ball", color: "cream", size: [3, 3, 3], pos: [0, -12, 20] }],
+    },
+    kestrel = lib.mechs.kestrel!,
+    said = validate(
+      { ...kestrel, slots: { "hand.R": "thermal" } },
+      { motion: false, library: { ...lib, modules: { ...lib.modules, thermal: loose } } },
+    ).warnings.join();
+  expect(said).toMatch(/modules\/thermal\.ts: "thermal\/lost" floats/);
+  const up = (p: Mech["parts"][number]) =>
+    p.bone === "head" ? { ...p, pos: [p.pos?.[0] ?? 0, (p.pos?.[1] ?? 0) + 14, p.pos?.[2] ?? 0] as const } : p;
+  expect(validate({ ...kestrel, parts: kestrel.parts.map(up) }, { motion: false, library: lib }).warnings.join()).toMatch(
+    /The head floats: there are \d+u of air/,
+  );
+});

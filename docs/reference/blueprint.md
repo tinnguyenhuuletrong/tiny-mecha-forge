@@ -32,24 +32,24 @@ Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they
 
 World position of each joint, and the armour that usually sits there (size w × h × d, centred near the given bone-local `pos`).
 
-| Bone         | Joint      | Usual armour                                                                  |
-| ------------ | ---------- | ----------------------------------------------------------------------------- |
-| `head`       | 0, 63, 0   | helmet 32-38 × 30-36 × 30-38 at 0, 15, 0; face at z +14 to +18                |
-| `chest`      | 0, 43, 0   | 26-32 × 16-19 × 17-23 at 0, 9, 0. Shoulders begin at x = 16                   |
-| `back`       | 0, 54, -10 | pack 15-24 × 14 × 8-11 at 0, -3, -4                                           |
-| `wing.L`     | 7, 58, -14 | wings, binders, tanks. Spread by `boost`, `jump`, `slash`                     |
-| `shoulder.L` | 18, 57, 0  | pauldron 13-20 × 12-18 × 16-20 at 8, 0, 0. Follows a third of the arm's swing |
-| `upperArm.L` | 21, 56, 0  | usually hidden by the pauldron                                                |
-| `foreArm.L`  | 22, 45, 0  | gauntlet 10-13 × 12 × 11-14 at 0, -6, 0                                       |
-| `hand.L`     | 22, 33, 0  | fist is in the frame; add a cuff or knuckle guard                             |
-| `shield.L`   | 29, 38, 0  | mount for the `arm` slot. Stays upright in `guard`                            |
-| `hips`       | 0, 36, 0   | belt, crotch plate 8 × 8 × 13                                                 |
-| `skirtF.L`   | 6, 38, 7   | front skirt 10-12 × 11-14 × 2.5, hanging from the joint. Lifted by the thigh  |
-| `skirtS.L`   | 13, 38, 0  | side skirt 2.5-4.5 × 11-14 × 11-14 at 2, -4, 0                                |
-| `skirtB`     | 0, 38, -8  | rear skirt 18-22 × 11-14 × 2.5, one piece across                              |
-| `upperLeg.L` | 9, 35, 0   | thigh 10-14 × 10 × 11-15 at 0.5, -7, 0                                        |
-| `lowerLeg.L` | 10, 22, 0  | shin 12-16 × 13 × 13-16 at 0, -6.5, 0; knee cap at 0, 1, 6.5                  |
-| `foot.L`     | 10, 8, 0   | boot 14-18 × 7 × 22-27 at 0.5, -4.5, 2.5. Sole at y = **-8**                  |
+| Bone         | Joint      | Usual armour                                                                                   |
+| ------------ | ---------- | ---------------------------------------------------------------------------------------------- |
+| `head`       | 0, 63, 0   | helmet 32-38 × 30-36 × 30-38 at 0, 15, 0; face at z +14 to +18                                 |
+| `chest`      | 0, 43, 0   | 26-32 × 16-19 × 17-23 at 0, 9, 0. Shoulders begin at x = 16                                    |
+| `back`       | 0, 54, -10 | pack 15-24 × 14 × 8-11 at 0, -3, -4                                                            |
+| `wing.L`     | 7, 58, -14 | wings, binders, tanks. Spread by `boost`, `jump`, `slash`                                      |
+| `shoulder.L` | 18, 57, 0  | pauldron 13-20 × 12-18 × 16-20 at 8, 0, 0. Follows a third of the arm's swing                  |
+| `upperArm.L` | 21, 56, 0  | usually hidden by the pauldron                                                                 |
+| `foreArm.L`  | 22, 45, 0  | gauntlet 10-13 × 12 × 11-14 at 0, -6, 0                                                        |
+| `hand.L`     | 22, 33, 0  | fist is in the frame; add a cuff or knuckle guard                                              |
+| `shield.L`   | 29, 38, 0  | mount for the `arm` slot. Stays upright in `guard`                                             |
+| `hips`       | 0, 36, 0   | belt, crotch plate 8 × 8 × 13                                                                  |
+| `skirtF.L`   | 6, 38, 7   | front skirt 10-12 × 11-14 × 2.5, hanging from the joint. Lifted by the thigh                   |
+| `skirtS.L`   | 13, 38, 0  | side skirt 2.5-4.5 × 11-14 × 11-14 at 2, -4, 0                                                 |
+| `skirtB`     | 0, 38, -8  | rear skirt 18-22 × 11-14 × 2.5, one piece across                                               |
+| `upperLeg.L` | 9, 35, 0   | thigh 10-14 × 10 × 11-15 at 0.5, -7, 0                                                         |
+| `lowerLeg.L` | 10, 22, 0  | shin 12-16 × 13 × 13-16 at 0, -6.5, 0; knee cap at 0, 1, 6.5                                   |
+| `foot.L`     | 10, 8, 0   | boot 14-18 × 7 × 22-27 at 0.5, -4.5, 2.5. Sole at y = **-8** from the joint: that is the floor |
 
 `drone.L` (40, 84, -8) hangs in the air, for things that fly along. `.R` bones exist too. Use them only for a part that must be on the right alone.
 

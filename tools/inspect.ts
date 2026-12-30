@@ -7,6 +7,7 @@ import { find, library, names } from "./lib.ts";
 const want = process.argv.slice(2),
   lib = await library();
 let bad = 0;
+const faulty: string[] = [];
 for (const n of want.length ? want : [...names("mechs"), ...names("modules"), ...names("loadouts")]) {
   const f = await find(n);
   const {
@@ -25,5 +26,7 @@ for (const n of want.length ? want : [...names("mechs"), ...names("modules"), ..
       `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${f.mech.modes ? " mode" : ""}`}`,
     );
   bad += errors.length;
+  if (errors.length + warnings.length) faulty.push(n);
 }
+if (!want.length) console.log(faulty.length ? `\nNot clean: ${faulty.join(", ")}. Look at each: bun run inspect <name>` : "\nEvery design is clean.");
 process.exit(bad ? 1 : 0);
