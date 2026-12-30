@@ -21,6 +21,7 @@ export interface Mover {
   modes?: Modes;
   /** What each bone carries, on the robot or in a form. The moves of a form take their time and their force from it, and loose plates swing by it. */
   body?: (form?: FormName) => Lump[];
+  /** How loose each plate hangs. */
   loose?: Looseness;
 }
 

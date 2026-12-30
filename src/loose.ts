@@ -30,7 +30,7 @@ export const LOOSE: Readonly<Record<LooseName, Hinge>> = {
   skirtF: { what: "front skirt", hz: 3.2, long: 8, damp: 0.28, open: 28, close: 3, away: [0, 0, 1], axis: [1, 0, 0] },
   skirtS: { what: "side skirt", hz: 3.2, long: 10, damp: 0.28, open: 24, close: 3, away: [1, 0, 0], axis: [0, 0, 1] },
   skirtB: { what: "rear skirt", hz: 3, long: 11, damp: 0.28, open: 28, close: 3, away: [0, 0, -1], axis: [1, 0, 0] },
-  shoulder: { what: "shoulder armour", hz: 4.5, long: 15, damp: 0.3, open: 14, close: 4, away: [1, 0, 0] },
+  shoulder: { what: "shoulder armour", hz: 4.5, long: 15, damp: 0.3, open: 14, close: 4, away: [0, 1, 0] },
   wing: { what: "wings, tanks, sails", hz: 2.6, long: 26, damp: 0.25, open: 18, close: 6, away: [0, 0, -1] },
   back: { what: "back pack", hz: 6, long: 15, damp: 0.4, open: 4, close: 1, away: [0, 0, -1] },
   shield: { what: "shield", hz: 4, long: 24, damp: 0.3, open: 12, close: 4, away: [1, 0, 0] },
@@ -39,7 +39,7 @@ export const LOOSE: Readonly<Record<LooseName, Hinge>> = {
 export type Looseness = Partial<Record<Bone, number>>;
 export const plateOf = (bone: Bone) => bone.replace(/\..*/, "") as LooseName;
 
-/** Looks at the move, and steps of the springs, in a second. */
+/** Looks at the move, and steps of the springs, in a second. A knock is cut off for each look, so more looks swing a little more. */
 const LOOKS = 60,
   STEPS = 480,
   /** A move that repeats is played this often first, so that its end meets its start. */
@@ -96,6 +96,7 @@ function filmOf(move: Move, plates: Lump[], how: Looseness): [Bone, Vector3[]][]
         poses.map((m) => m[l.bone]),
         look,
         !!move.loop,
+        !!hinge.axis,
       ),
       w = 2 * Math.PI * hinge.hz * Math.sqrt(hinge.long / Math.min(Math.max(lengthOf(l), hinge.long / 2), hinge.long * 2)),
       most = w * w * ((hinge.open * Math.PI) / 180), // a knock is no stronger than what holds the plate half open
@@ -109,15 +110,15 @@ function filmOf(move: Move, plates: Lump[], how: Looseness): [Bone, Vector3[]][]
       place = still(0),
       speed = new Vector3(),
       steps = Math.round(STEPS * look),
-      film: Vector3[] = [];
-    for (let k = 0; k <= n * (move.loop ? ROUNDS : 1); k++) {
+      film = [place.clone()];
+    for (let k = 0; k < n * (move.loop ? ROUNDS : 1); k++) {
       const i = k % n;
-      film[k && !i ? n : i] = place.clone();
       for (let s = 0; s < steps; s++) {
         const f = push[i]!.clone().lerp(push[i + 1]!, s / steps);
         speed.addScaledVector(f.addScaledVector(place, -w * w).addScaledVector(speed, -2 * hinge.damp * w), look / steps);
         place.addScaledVector(speed, look / steps);
       }
+      film[i + 1] = place.clone();
     }
     if (move.loop) film[0] = film[n]!.clone();
     else {
@@ -128,13 +129,15 @@ function filmOf(move: Move, plates: Lump[], how: Looseness): [Bone, Vector3[]][]
   });
 }
 const lengthOf = ({ middle, spread }: Lump) => (middle.lengthSq() + spread.y + (spread.x + spread.z) / 2) / Math.max(middle.length(), 1e-6);
-/** What turns the plate about its joint: it wants to stay where it was, and gravity pulls it. In the space of the bone. */
-function forcesOn({ middle: c, spread: s }: Lump, at: Matrix4[], look: number, loop: boolean) {
+/** What turns the plate about its joint: it wants to stay where it was, and gravity pulls it. In the space of the bone. A skirt lies on the thigh, which holds its weight. */
+function forcesOn({ middle: c, spread: s }: Lump, at: Matrix4[], look: number, loop: boolean, lies: boolean) {
   const n = at.length - 1,
     near = <T>(list: T[], i: number) => list[loop ? (i + n) % n : Math.min(n, Math.max(0, i))]!,
     joint = at.map((m) => new Vector3().setFromMatrixPosition(m)),
     turn = at.map((m) => new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m))),
-    inertia = new Vector3(c.y ** 2 + c.z ** 2 + s.y + s.z, c.x ** 2 + c.z ** 2 + s.x + s.z, c.x ** 2 + c.y ** 2 + s.x + s.y),
+    inertia = new Vector3(c.y ** 2 + c.z ** 2 + s.y + s.z, c.x ** 2 + c.z ** 2 + s.x + s.z, c.x ** 2 + c.y ** 2 + s.x + s.y).max(
+      new Vector3(1e-6, 1e-6, 1e-6),
+    ),
     // The plate was drawn as it hangs when he stands, so only a change of "down" turns it.
     down = new Vector3(0, -GRAVITY, 0);
   return at.map((_, i) => {
@@ -156,7 +159,7 @@ function forcesOn({ middle: c, spread: s }: Lump, at: Matrix4[], look: number, l
         .sub(between(i - 1))
         .divideScalar(look * look)
         .applyQuaternion(back);
-    const weight = c.clone().cross(hang).divide(inertia);
+    const weight = lies ? new Vector3() : c.clone().cross(hang).divide(inertia);
     return { weight, push: c.clone().cross(pulled).divide(inertia).sub(twist).add(weight) };
   });
 }
@@ -169,10 +172,10 @@ function hangs({ bone, middle }: Lump, { axis, away, open, close }: Hinge, how: 
     along,
     /** Soft at both ends, so that it never hits a wall. */
     stop: (v: Vector3) => {
-      const angle = v.length();
-      if (angle < 1e-6) return v.clone();
-      const end = ((close + ((v.dot(opens) / angle + 1) / 2) * (open - close)) * how * Math.PI) / 180;
-      return v.clone().multiplyScalar((end * Math.tanh(angle / end)) / angle);
+      const angle = v.length() * how;
+      if (angle < 1e-6) return new Vector3();
+      const end = ((close + ((v.dot(opens) / v.length() + 1) / 2) * (open - close)) * how * Math.PI) / 180;
+      return v.clone().setLength(end * Math.tanh(angle / end));
     },
   };
 }

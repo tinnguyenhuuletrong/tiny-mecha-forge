@@ -1144,14 +1144,14 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,
       big = Math.ceil(c.depth - LIMITS.clip + 0.5);
     const yours = [c.a, c.b].flatMap((s, i): [Measured, 0 | 1][] => (s && (s.gear || !loadout.base) ? [[s, i as 0 | 1]] : []));
-    if (!c.b) warn(`${at} the floor. ${c.calm ? `${first(c.calm)}, or make` : "Make"} it ${big}u shorter.`);
+    if (!c.b) warn(`${at} the floor. ${c.calm ? `${capital(c.calm)}, or make` : "Make"} it ${big}u shorter.`);
     else
       warn(
         `${at} "${c.b.id}". ${
           c.fix
             ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.${c.left ? ` Do it first: ${c.left} more may need another change after it.` : ""}${c.calm ? ` Or ${c.calm}: tried too.` : ""}`
             : c.calm
-              ? `${first(c.calm)}: tried, and it clears this pair in every clip.`
+              ? `${capital(c.calm)}: tried, and it clears this pair in every clip.`
               : yours.length
                 ? `No small move helps: make ${yours.map(([s, i]) => `"${plainId(s)}" near [${c.spots![i].join(", ")}]`).join(" or ")} about ${big}u smaller.`
                 : `Neither is part of a module. ${bothOf(assembly.holds) ? 'The weapon leads both arms, so move its "second" a little along the bar' : "Take the armour of another mech for one of them"}.`
@@ -1359,7 +1359,7 @@ interface Clash {
   /** Where they meet, in the numbers the two parts are written in. */
   spots?: [Vec3, Vec3];
 }
-const first = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const plainId = (s: Placed) => s.id.replace(/[#'].*/, "");
 /** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
 const LOOKS = 20;
@@ -1515,11 +1515,11 @@ function clashIn(
             moved = { pts: pts.map((q) => q.clone().add(d)), box: box.clone().translate(d), axes };
           return home.some((h) => overlap(moved, place(h, M0[h.bone])).depth > 0.3);
         }),
-      loose = !held([0, 0, 0]);
+      adrift = !held([0, 0, 0]);
     return {
       moves,
       by,
-      holds: (v: Vec3) => (loose || held(v)) && (!v[0] || !!SLOTS[s.slot as SlotName].side), // a pack stays in the middle
+      holds: (v: Vec3) => (adrift || held(v)) && (!v[0] || !!SLOTS[s.slot as SlotName].side), // a pack stays in the middle
       say: (v: Vec3) => {
         const pos = p.toArray().map((n, i) => +(n + v[i]!).toFixed(1));
         return `Set mounts: { ${type}: { pos: [${pos.join(", ")}]${mount?.rot ? `, rot: [${mount.rot.join(", ")}]` : ""} } }, which moves the whole "${s.gear}"`;
@@ -1600,17 +1600,20 @@ function clashIn(
       break;
     }
   }
-  // A plate that swings less may end it too.
+  // A plate that swings less may end it too. Often one plate meets many things, so each try is kept.
+  const calmed = new Map<string, Clash[]>();
   for (const c of told.slice(0, 8)) {
-    const plate = [c.a, c.b].find((s) => s && !s.gear && plateOf(s.bone) in LOOSE);
-    if (!plate) continue;
-    const name = plateOf(plate.bone),
-      from = chunks.find((k) => k.slot === plate.slot)!.from;
-    for (const share of [0.6, 0.3, 0]) {
-      const both = Object.fromEntries(BONES.filter((b) => plateOf(b.name) === name).map((b) => [b.name, share * (loose[b.name] ?? 1)])),
-        left = clashIn(solids, { chunks, guns, holds, body, loose: { ...loose, ...both } }, refit, true);
+    const plate = [c.a, c.b].find((s) => s && !s.gear && plateOf(s.bone) in LOOSE),
+      now = plate ? (loose[plate.bone] ?? 1) : 0;
+    if (!plate || !now) continue;
+    const name = plateOf(plate.bone);
+    for (const share of [0.6, 0.3, 0].map((x) => +(x * now).toFixed(2))) {
+      const key = `${name} ${share}`,
+        sides = Object.fromEntries(BONES.filter((b) => plateOf(b.name) === name && loose[b.name] !== 0).map((b) => [b.name, share])),
+        left = calmed.get(key) ?? clashIn(solids, { chunks, guns, holds, body, loose: { ...loose, ...sides } }, refit, true);
+      calmed.set(key, left);
       if (left.length >= found.length || left.some((o) => same([o.a, o.b], c))) continue;
-      c.calm = `set loose: { ${name}: ${+(share * (loose[plate.bone] ?? 1)).toFixed(2)} } in mechs/${from}.ts, so that it swings less`;
+      c.calm = `set loose: { ${name}: ${share} } in mechs/${chunks.find((k) => k.slot === plate.slot)!.from}.ts, so that it swings less`;
       break;
     }
   }

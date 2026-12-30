@@ -172,7 +172,8 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     loose: Object.fromEntries(
       BONES.flatMap(({ name }) => {
         const from = regions[REGION_OF[name]!] ?? mech.name,
-          share = (from === mech.name ? mech : (library.mechs[from] ?? mech)).loose?.[plateOf(name)];
+          armed = (Object.keys(guns) as SlotName[]).some((slot) => SLOTS[slot].bone === name), // a gun must point where he aims
+          share = armed ? 0 : (from === mech.name ? mech : (library.mechs[from] ?? mech)).loose?.[plateOf(name)];
         return share === undefined ? [] : [[name, share]];
       }),
     ),

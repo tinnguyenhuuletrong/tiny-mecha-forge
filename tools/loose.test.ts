@@ -1,12 +1,14 @@
 // Armour that swings: late, not too far, and still at the end.
 import { expect, test } from "bun:test";
+import { Vector3 } from "three";
 import { type Assembly, assemble } from "../src/build.ts";
-import { LOOSE, type Looseness, plateOf } from "../src/loose.ts";
+import { LOOSE, type Looseness, plateOf, swinging } from "../src/loose.ts";
 import { type Clip, clipsOf, sample } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import { BONES } from "../src/skeleton.ts";
 import type { Bone, Mech } from "../src/types.ts";
 import { validate } from "../src/validate.ts";
+import heir from "../loadouts/giants-heir.ts";
 import { library } from "./lib.ts";
 
 const lib = await library(),
@@ -50,21 +52,28 @@ test("a design says how loose its plates hang, and 0 is bolted on", () => {
   expect(most(1)).toBeGreaterThan(5);
   expect(assemble({ ...lib.mechs.rampart!, loose: { shoulder: 0 } }, {}, lib).loose).toEqual({ "shoulder.L": 0, "shoulder.R": 0 });
 });
+const stand = sample(clipsOf(robot("rampart")).idle!, 0);
+/** One plate on a robot that is only pushed around: `way(t)` is how far his hips have gone. */
+const pushed = (bone: Bone, middle: Vector3, time: number, way: (t: number) => Vector3) => {
+  const hips = stand.at.hips ?? new Vector3(),
+    lump = { bone, mass: 1, middle, spread: new Vector3(1, 1, 1) },
+    move = { time, sample: (t: number) => ({ ...stand, q: { ...stand.q }, at: { ...stand.at, hips: hips.clone().add(way(t)) } }) },
+    loose = swinging(move, () => [lump]);
+  /** Where the middle of the plate has swung to, from where it hangs. */
+  return (t: number) =>
+    middle
+      .clone()
+      .applyQuaternion(stand.q[bone].clone().invert().multiply(loose.sample(t).q[bone]))
+      .sub(middle);
+};
 test("a long plate swings slower than a short one", () => {
-  const plate = (long: number): Mech => ({
-      ...lib.mechs.rampart!,
-      parts: [
-        ...lib.mechs.rampart!.parts.filter((p) => p.bone !== "skirtB"),
-        { name: "plate", bone: "skirtB", shape: "box", chamfer: 0, size: [18, long, 2], pos: [0, -long / 2, 0], color: "frame" },
-      ],
-    }),
-    /** How long it takes until the plate is back in its place after the first swing. */
-    home = (long: number) => {
-      const turns = swings(assemble(plate(long), {}, lib), "hit", {}, 120).skirtB!,
-        far = turns.indexOf(Math.max(...turns));
-      return turns.findIndex((t, i) => i > far && t < turns[i + 1]!);
-    };
-  expect(home(24)).toBeGreaterThan(home(6));
+  /** He stops, and the plate goes on. When it is back in its place. */
+  const home = (long: number) => {
+    const swung = pushed("skirtB", new Vector3(0, -long / 2, 0), 1, (t) => new Vector3(0, 0, 20 * Math.min(t, 0.1)));
+    for (let t = 0.15; t < 1; t += 1 / 240) if (swung(t).z <= 0) return t;
+    return 1;
+  };
+  expect(home(24)).toBeGreaterThan(home(6) * 1.2);
 });
 test("a plate that swings into something is reported, and the advice about looseness is true", () => {
   const lantern = { ...lib.mechs.lantern!, loose: {} },
@@ -73,3 +82,18 @@ test("a plate that swings into something is reported, and the advice about loose
   expect(line).toContain("Set loose: { wing:");
   expect(lines({ ...lantern, loose: { wing: +/wing: ([\d.]+)/.exec(line!)![1]! } })).toEqual([]);
 }, 20_000);
+
+test("a plate stays behind: he goes forward and the rear skirt swings back, he drops and the shoulders lift, the same left and right", () => {
+  const faster = (x: number, y: number, z: number) => (t: number) => new Vector3(x, y, z).multiplyScalar(400 * t * t),
+    after = (bone: Bone, middle: Vector3, way: (t: number) => Vector3) => pushed(bone, middle, 0.3, way)(0.15);
+  expect(after("skirtB", new Vector3(0, -10, -2), faster(0, 0, 1)).z).toBeLessThan(-0.5);
+  const [l, r] = (["L", "R"] as const).map((side) => after(`shoulder.${side}`, new Vector3(side === "L" ? 10 : -10, 0, 0), faster(0, -1, 0)));
+  expect(l!.y).toBeGreaterThan(0.2);
+  expect(r!.y).toBeCloseTo(l!.y, 2);
+});
+test("a plate that carries a gun is bolted on, and a wrong `loose` is an error that says what is allowed", () => {
+  expect(assemble(lib.mechs.kestrel!, heir, lib).loose).toMatchObject({ "shoulder.L": 0, "shoulder.R": 0 });
+  const said = (loose: object) => validate({ ...lib.mechs.rampart!, loose } as Mech, { library: lib }).errors.join();
+  expect(said({ tail: 1 })).toContain("tail");
+  expect(said({ wing: 3 })).toContain("wing");
+});

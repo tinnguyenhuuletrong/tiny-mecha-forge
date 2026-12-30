@@ -234,11 +234,11 @@ How to use all this in code: [Let an AI fight with it](use-in-a-game.md#let-an-a
 Nobody animates the armour. A plate that hangs on a hinge swings by itself, because he moves:
 
 ```text
-   he stops          the plate goes on      it comes back        it hangs still
-     _                    _                     _                    _
-    |_|                  |_|                   |_|                  |_|
-    / \\                 /   \\                /|                   / \\
-                              ^ it is late                swings less each time
+   he stops         the plate goes on    it comes back        it hangs still
+     _                   _                    _                    _
+    |_|                 |_|                  |_|                  |_|
+    / \                 /  \                 / |                  / \
+                             ^ it is late        ^ a bit too far     less each time
 ```
 
 The same robot, with all plates bolted on, and as he is:
@@ -263,9 +263,9 @@ A long plate swings slower than a short one. It opens far and hardly closes: his
 
 <!-- /loose -->
 
-- A weapon is held firm, so a blow lands where it always did.
+- A weapon is held firm, so a blow lands where it always did. So is a plate that carries a gun: it must point where he aims.
 - A ship and a tank lock their plates.
-- `inspect` tests every move **with** the swing. If a plate hits something, it says how to move it, or how much less it should swing.
+- `inspect` plays every move **with** the swing. If a plate goes through a part it should not touch, it says how to move it, or how much less it should swing.
 
 Is a plate meant to be stiff, or very loose? Say it in the design:
 
