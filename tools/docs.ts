@@ -1,7 +1,8 @@
-// bun run docs             Writes docs/reference/gallery.md from the designs, and takes a picture of all that is new or changed.
+// bun run docs             Writes docs/reference/gallery.md from the designs and the file list in architecture.md from the code,
+//                          and takes a picture of all that is new or changed.
 // bun run docs <name ...>  Also takes these pictures again.
-// bun run docs --check     Fails if the page is out of date. `bun run verify` runs this.
-import { existsSync } from "node:fs";
+// bun run docs --check     Fails if a page is out of date. `bun run verify` runs this.
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import type { Loadout } from "../src/types.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
@@ -75,20 +76,46 @@ ${table(
 )}
 `;
 
+/** The first sentence of the comment a source file starts with. */
+async function purpose(file: string) {
+  const text = await Bun.file(ROOT + file).text(),
+    comment = (/^(\/\/.*\n)+/.exec(text)?.[0] ?? "").replace(/^\/\/ ?/gm, "").replace(/\s+/g, " "),
+    sentence = /^(.+?[.?])( |$)/.exec(comment)?.[1]?.replace(/\.$/, "");
+  if (!sentence) throw new Error(`${file} must start with a comment: one sentence that says what the file is for.`);
+  return sentence;
+}
+const sources = readdirSync(`${ROOT}src`)
+    .filter((f) => !f.endsWith(".d.ts"))
+    .sort()
+    .map((f) => `src/${f}`),
+  CODE = `${ROOT}docs/how-it-works/architecture.md`,
+  files = table(["File", "Its job"], await Promise.all(sources.map(async (f) => [`\`${f}\``, await purpose(f)]))),
+  [before, after] = (await Bun.file(CODE).text()).split(/(?<=<!-- files: .*-->)[^]*(?=<!-- \/files -->)/),
+  code = `${before}\n\n${files}\n\n${after}`;
+if (!after) throw new Error(`${CODE} lost its two marks: <!-- files: ... --> and <!-- /files -->. The list goes between them.`);
+
 const args = process.argv.slice(2),
   everything = [...names("mechs"), ...names("modules"), ...names("loadouts")],
   missing = everything.filter((n) => !existsSync(`${ROOT}${PICTURES}/${n}.jpg`));
 if (args.includes("--check")) {
-  const old = existsSync(PAGE) ? await Bun.file(PAGE).text() : "";
+  const read = async (file: string) => (existsSync(file) ? await Bun.file(file).text() : "");
   const plain = (t: string) => t.replace(/-{3,}/g, "---").replace(/\s+/g, " "); // `bun fmt` lines the tables up
-  if (plain(old) !== plain(page) || missing.length) {
-    console.error(`docs/reference/gallery.md is out of date${missing.length ? ` (no picture of ${missing.join(", ")})` : ""}. Run: bun run docs`);
+  const old = [];
+  for (const [file, text] of [
+    [PAGE, page],
+    [CODE, code],
+  ] as const)
+    if (plain(await read(file)) !== plain(text)) old.push(file.slice(ROOT.length));
+  if (missing.length) old.push(`${PICTURES} (no picture of ${missing.join(", ")})`);
+  if (old.length) {
+    console.error(`Out of date: ${old.join(", ")}. Run: bun run docs`);
     process.exit(1);
   }
 } else {
   await Bun.write(PAGE, page);
-  Bun.spawnSync(["bun", "fmt", PAGE]);
-  console.log("docs/reference/gallery.md");
+  await Bun.write(CODE, code);
+  Bun.spawnSync(["bun", "fmt", PAGE, CODE]);
+  console.log("docs/reference/gallery.md\ndocs/how-it-works/architecture.md");
   await mkdir(ROOT + PICTURES, { recursive: true });
   // What changed since the last commit gets a new picture, also when only the helper it imports changed.
   const git = Bun.spawnSync(["git", "status", "--porcelain", "-uall"], { cwd: ROOT }).stdout.toString(),
@@ -104,23 +131,10 @@ if (args.includes("--check")) {
     );
   const todo = [...new Set([...missing, ...stale.flat(), ...args.filter((n) => everything.includes(n))])];
   const shoot = async (n: string) => {
-    const shot = Bun.spawn(["bun", "tools/shot.ts", n, "hero"], { cwd: ROOT, stdout: "pipe", stderr: "inherit" }),
+    const shot = Bun.spawn(["bun", "tools/shot.ts", n, "card"], { cwd: ROOT, stdout: "pipe", stderr: "inherit" }),
       file = (await new Response(shot.stdout).text()).trim();
     if (await shot.exited) throw new Error(`no picture of ${n}`);
-    const small = Bun.spawnSync([
-      "ffmpeg",
-      "-y",
-      "-loglevel",
-      "error",
-      "-i",
-      file,
-      "-vf",
-      "scale=400:-1",
-      "-q:v",
-      "4",
-      `${ROOT}${PICTURES}/${n}.jpg`,
-    ]);
-    if (small.exitCode) throw new Error(`ffmpeg: ${small.stderr}`);
+    await Bun.write(`${ROOT}${PICTURES}/${n}.jpg`, Bun.file(file));
     console.log(`${PICTURES}/${n}.jpg`);
   };
   while (todo.length) await Promise.all(todo.splice(0, 4).map(shoot));

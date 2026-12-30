@@ -1,65 +1,128 @@
 # Contributing
 
-Thank you! New robots, weapons and fixes are welcome.
-
-## Set up
-
-```bash
-bun install
-```
-
-```bash
-bun run verify
-```
-
-If that is green, you are ready. `bun run help` lists all commands.
-
-For pictures (`shot`, `docs`) you also need Playwright. For the gallery and the films, `ffmpeg` too.
-
-```bash
-bun add -d playwright && bunx playwright install chromium
-```
-
-Please do not commit that change to `package.json`.
-
-## The loop
+For people **and** for AI agents. Most of this project is written by agents, so both follow the same rules.
 
 ```text
-   edit --> bun check --> bun run inspect <name> --> bun run shot <name> turn --> look --> edit
+   YOU: an idea, or a fault you saw
+        |
+        v
+   YOUR AI AGENT: reads this page, changes the code, runs the checks
+        |
+        v
+   YOU: look at the result  -->  pull request  -->  GitHub runs the same checks
 ```
 
-Before you open a pull request:
+Paste this into your agent, with your idea at the end:
+
+```text
+Clone https://github.com/tinnguyenhuuletrong/tiny-mecha-forge and go into the folder.
+Read AGENTS.md and CONTRIBUTING.md and follow them. Run `bun install` and `bun run setup`.
+Then: add a check that finds a weapon which touches the floor.
+```
+
+You want to **make a robot**, not change the code? Go to [Make it with an AI](docs/guides/make-with-ai.md).
+
+## Principles
+
+### 1. The code explains itself
+
+Good names, small functions, one job for each file. A comment says **why**, in a few words. The code says what.
+
+### 2. Simple and straight. Never over-engineer
+
+```text
+   needed today?  -- no -->  do not write it (YAGNI)
+        |
+       yes
+        |
+   the smallest thing that works  -->  done
+```
+
+- No option without a second user. No layer "for later". Delete what nobody uses.
+- **Composition over inheritance.** Plain data and small functions that you put together. There is no class tree here, and we want no first one.
+
+```text
+   not this                      this
+
+   Robot                         a mech   = armour + modules + a palette
+     '-- FlyingRobot             a refit  = a mech + other parts
+           '-- FlyingGunRobot    a robot  = build(mech)
+```
+
+### 3. Docs in simple English, with ASCII drawings
+
+Short sentences, common words. This goes for errors and commits too. If a drawing is clearer, draw it:
+
+````text
+   [box] --> [box]      inside a ```text block, not wider than 76 letters
+````
+
+### 4. Docs come from the source when possible, so they are never old
+
+```text
+   mechs/ modules/ loadouts/  ---+
+                                 +--> bun run docs --> gallery, file list
+   first sentence of src/*.ts ---+
+                                        `bun run verify` fails if they are old
+```
+
+- Do not edit a generated part. Change the source, then run `bun run docs`.
+- What cannot be generated is written **once**. Other pages link to it. `docs/reference` is read by people and by agents: there is no second copy.
+
+### 5. The harness is the product
+
+- **A message says what to do:** which part, how far, which way. Try the advice in code before you print it.
+- **No false alarms.** An agent tries to satisfy every line you print. If a check is not sure, it stays quiet. Do not print a number that you do not want as a goal.
+- **Never change `src/skeleton.ts` for one mech.** Every move and every exported file depends on it.
+
+### 6. Original designs only
+
+Nothing from an existing film, game or model kit: no names, no look-alikes, also not in other colours. No photos of kits in the repository.
+
+## Find your way
+
+| You want to know             | Read                                                 |
+| ---------------------------- | ---------------------------------------------------- |
+| which file does what         | [Inside the code](docs/how-it-works/architecture.md) |
+| why the harness is like this | [The harness](docs/how-it-works/harness.md)          |
+| what the checker measures    | [The checker](docs/how-it-works/checker.md)          |
+| what went wrong before       | [What the tests showed](docs/how-it-works/trials.md) |
+| bones, units, shapes, slots  | [The blueprint](docs/reference/blueprint.md)         |
+| what we do next              | [The roadmap](docs/next.md)                          |
+
+## Work on it
+
+Set up as in [AGENTS.md](AGENTS.md#set-up-once). Then `bun run help` lists all commands. Only the films need more: `ffmpeg`.
+
+Before you commit (about 2 minutes, GitHub runs the same):
 
 ```bash
 bun fmt && bun run verify
 ```
 
-GitHub runs the same.
+**The tests cannot see.** After a change in `src/clips.ts`, `src/build.ts` or `src/stage.ts`, look at the picture too:
 
-## A new design
+```bash
+bun run shot kestrel turn motion
+```
 
-- [ ] It is **your own idea**. No machine from a film, game or model kit, also not with other colours.
-- [ ] It starts from a thing that is not a robot. Write it in `concept`.
+A bug fix comes with a test that fails without the fix. Test the tools with **bad** designs, not only with finished ones.
+
+## Checklists
+
+A new design:
+
+- [ ] It is your own idea and starts from a thing that is not a robot. Write it in `concept`.
 - [ ] `bun run inspect <name>` is clean, or the pull request says why not.
 - [ ] You looked at it from behind, and in `motion`.
-- [ ] You ran `bun run docs`. It adds the design to the gallery.
+- [ ] You ran `bun run docs`.
 
-## A change in the code
+A change in the code:
 
-1. **Keep it simple.** No new option without a second user.
-2. **One source of truth.** The AI and people read the same `docs/reference`. Do not write it twice.
-3. **Never change `src/skeleton.ts` for one mech.** Every move and every exported file depends on it.
-4. **An error message says what to do**, not only what is wrong.
-5. **No false alarms.** If a check is not sure, it stays quiet.
-6. **A comment says why**, in a few words. The code says what.
-
-## Words
-
-Simple English. Short sentences, common words. If a drawing is clearer, draw it with ASCII:
-
-````text
-   [box] --> [box]      inside a ```text block, not wider than 76 letters
-````
+- [ ] It is the smallest change that works.
+- [ ] `bun run verify` ends with `All good.`
+- [ ] The docs say the same as the code.
+- [ ] The pull request says **what you saw** before, and what is better now.
 
 ## The website
 

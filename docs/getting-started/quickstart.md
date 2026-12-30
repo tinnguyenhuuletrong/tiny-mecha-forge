@@ -1,7 +1,9 @@
 ---
-title: Quickstart
-description: From a clone to your own robot in a few minutes.
+title: Quickstart by hand
+description: See it, break it, and make a gun yourself in a few minutes.
 ---
+
+This page is for people who want to do it **by hand** once. To let an AI do the work, go to [Make it with an AI](../guides/make-with-ai.md).
 
 You need [Bun](https://bun.sh) 1.4 or later. That is all. Bun runs the code, checks the types, formats and tests.
 
@@ -68,7 +70,7 @@ bun run shot pea-shooter turn
 ```
 
 :::note[Pictures need a browser]
-`shot` uses Playwright. Once: `bun add -d playwright && bunx playwright install chromium`. The hangar and all checks work without it.
+`shot` needs a browser without a window. Once: `bun run setup`. The hangar and all checks work without it.
 :::
 
 ## 5. Use it

@@ -90,7 +90,7 @@ const TRIALS = [
 export default function Home(): ReactNode {
   const { organizationName, projectName, tagline } = useDocusaurusContext().siteConfig,
     play = useBaseUrl("/play/index.html"),
-    clone = `git clone https://github.com/${organizationName}/${projectName} && cd ${projectName} && bun install && bun run dev`;
+    prompt = `Clone https://github.com/${organizationName}/${projectName} and go into the folder. Read AGENTS.md and follow it. Install what it needs. Then make me a new robot: a lighthouse that turns into a boat.`;
   return (
     <Layout description={tagline}>
       <main className={styles.page}>
@@ -100,12 +100,12 @@ export default function Home(): ReactNode {
             <h1>Small robots, written by an AI</h1>
             <div>
               <p>
-                The agent writes TypeScript. The forge gives it a body that already moves, a ruler and a pair of eyes. Out comes a robot that walks,
-                fights, breaks apart and turns into a ship.
+                You bring the idea, your AI agent writes the TypeScript. The forge gives it a body that already moves, a ruler and a pair of eyes. Out
+                comes a robot that walks, fights, breaks apart and turns into a ship.
               </p>
               <div className={styles.buttons}>
-                <Link className="button button--primary button--lg" to="/docs/getting-started/quickstart">
-                  Get started
+                <Link className="button button--primary button--lg" to="/docs/guides/make-with-ai">
+                  Tell your AI
                 </Link>
                 <a className="button button--outline button--secondary button--lg" href={play}>
                   Play with the robots
@@ -134,8 +134,8 @@ export default function Home(): ReactNode {
           to="/docs/getting-started/concepts"
           link="Regions, slots and sizes"
         >
-          Armour comes in ten pieces. Weapons, shields and rockets plug into 13 slots, in three sizes. A gun made for the falcon fits the castle too,
-          and any robot made later.
+          Armour comes in ten pieces. Weapons, shields and rockets plug into slots, in three sizes. A gun made for the falcon fits the castle too, and
+          any robot made later.
         </Feature>
         <Feature
           title="A robot folds into a ship"
@@ -181,11 +181,12 @@ export default function Home(): ReactNode {
         </section>
 
         <section className={styles.start}>
-          <h2>Run it</h2>
+          <h2>Tell your AI</h2>
           <p>
-            You need <Link href="https://bun.sh">Bun</Link>, nothing else. Then open http://localhost:5173.
+            Paste this into an agent that can run commands and open pictures: Claude Code, Codex, Gemini CLI, Cursor. Change the end to your idea.{" "}
+            <Link to="/docs/guides/make-with-ai">What to say next</Link>
           </p>
-          <Copy text={clone} />
+          <Copy text={prompt} />
         </section>
       </main>
     </Layout>

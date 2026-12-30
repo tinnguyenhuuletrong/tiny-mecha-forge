@@ -23,16 +23,19 @@ try {
   try {
     playwright = require(`${globalRoot()}/playwright`);
   } catch {
-    console.error("Pictures need Playwright: bun add -d playwright && bunx playwright install chromium");
+    console.error("Pictures need a browser without a window. Run: bun run setup");
     process.exit(1);
   }
 }
 /** Opens an empty page with a canvas and #names, and runs `entry` in it. */
 export async function openPage(entry: string): Promise<{ page: Page; close: () => Promise<void> }> {
   const built = await Bun.build({ entrypoints: [ROOT + entry], minify: true, format: "iife", target: "browser" }),
-    browser = await playwright.chromium.launch({
-      args: ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-    }),
+    browser = await playwright.chromium
+      .launch({ args: ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] })
+      .catch((e: Error) => {
+        console.error(`${e.message}\nThe browser for the pictures does not start. Run: bun run setup`);
+        process.exit(1);
+      }),
     page = await browser.newPage();
   page.on("pageerror", (e) => {
     console.error("page:", e.message);

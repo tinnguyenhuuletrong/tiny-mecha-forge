@@ -1,55 +1,62 @@
 # Tiny mecha forge
 
-**An AI agent writes TypeScript. You get a small robot that walks, fights, breaks apart and turns into a ship.**
-It is a learning project about one question: what do you put around an AI model, so that it does good work by itself?
-
 [![CI](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-website-c2410c)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**You say "a lighthouse that turns into a boat". Your AI agent builds it: a small 3D robot that walks, fights, breaks apart and turns into a ship.**
+
+```text
+   YOU                      YOUR AI AGENT               YOU GET
+   an idea, and     --->    with the tools      --->    a tiny mecha, already animated,
+   an AI you pay for        in this repository          for your game or your video
+   already
+```
+
+**For whom?** You have an AI subscription (Claude, ChatGPT, Gemini, Cursor...) and want a small robot for a game, a video or just for fun. You do not need to know 3D modelling, and you do not write code.
+
+It is also a learning project about one question: what do you put around an AI model, so that it does good work by itself?
 
 <img src="docs/assets/one-skeleton.gif" alt="Nine different robots take turns in the same run, without missing a step" width="100%">
 
 One run animation, nine robots. Nobody animated them one by one.
 
+## Start: tell your AI
+
+**1.** Open your AI **agent** in an empty folder: Claude Code, Codex, Gemini CLI, Cursor... It must run commands and open pictures. A chat page alone is not enough.
+
+**2.** Paste this. Change the last line to your idea:
+
 ```text
-   "a lighthouse that          +-----------+        +--------+
-    turns into a boat"  -----> | THE MODEL | -----> | robot  |
-                               +-----------+        +--------+
-                                ^         |
-                     "cuts 4u   |         |  TypeScript
-                      into the  |         v
-                      chest,   +-----------+
-                      move it  | check     |  0.1 s   is the text right?
-                      2u up"   | inspect   |  1-4 s   does the thing work?
-                      + a      | shot      |  5-9 s   how does it look?
-                      picture  +-----------+
+Clone https://github.com/tinnguyenhuuletrong/tiny-mecha-forge and go into the folder.
+Read AGENTS.md and follow it. Install what it needs.
+Then make me a new robot: a lighthouse that turns into a boat.
 ```
 
-## Quick start
+**3.** Wait 10 to 15 minutes, look at the picture, and talk: _"bigger lamp"_, _"I cannot see the eyes"_, _"give it a hammer"_.
 
-You need [Bun](https://bun.sh) 1.4 or later. In a clone:
-
-```bash
-bun install
+```text
+   YOU: an idea  -->  AI: writes, checks, looks, fixes  -->  YOU: look, say what is wrong
+                             ^                                             |
+                             +---------------------------------------------+
 ```
 
-```bash
-bun run dev
-```
+Then ask for more:
 
-Open http://localhost:5173. Pick a robot, click its head to knock it off, swap its gun, turn it into a ship.
+| You want             | Say                                                 |
+| :------------------- | :-------------------------------------------------- |
+| to play with it      | "Start the hangar." Then open http://localhost:5173 |
+| a weapon             | "Make a big two-handed hammer for Kestrel."         |
+| a mix                | "Give Kestrel the shoulders and legs of Rampart."   |
+| a file for your game | "Export it as GLB, with parts that can break off."  |
 
-| I want to...               | Do this                                                                                                       |
-| :------------------------- | :------------------------------------------------------------------------------------------------------------ |
-| play first                 | the [live hangar](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html), nothing to install |
-| make a gun in 5 minutes    | the [quickstart](docs/getting-started/quickstart.md)                                                          |
-| let an AI make a robot     | open the folder in Claude Code and ask. [What to type](docs/guides/make-with-ai.md)                           |
-| use one in my game         | `bun run export kestrel`, then [this page](docs/guides/use-in-a-game.md)                                      |
-| know how the harness works | [The harness](docs/how-it-works/harness.md)                                                                   |
+More: [Make it with an AI](docs/guides/make-with-ai.md), with what to say when it goes wrong. No agent yet? Play in the [live hangar](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html), nothing to install.
+
+We tested with Claude models only. The guide for the agent is plain text and should work with others. If it does not, [tell us](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/issues).
 
 ## What it can do
 
-**Everything breaks, everything swaps.** Ten armour regions, 13 slots, three sizes. Under the armour is a bare frame.
+**Everything breaks, everything swaps.** Armour in ten pieces. Slots for weapons, shields, packs and drones, in three sizes. Under the armour is a bare frame.
 
 <img src="docs/assets/break-and-refit.gif" alt="A falcon robot loses all its armour, then comes back with the shoulders and legs of a castle" width="100%">
 
@@ -61,36 +68,21 @@ Open http://localhost:5173. Pick a robot, click its head to knock it off, swap i
 
 <img src="docs/assets/two-hands.gif" alt="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands" width="100%">
 
-## Commands
+## How it works
 
-`bun run help` prints this list.
-
-|                                              |                                                   |
-| :------------------------------------------- | :------------------------------------------------ |
-| `bun run dev`                                | The hangar. Reloads when you save                 |
-| `bun run new mech <name>`                    | A plain block on every bone                       |
-| `bun run new module <name> <slot> <S\|M\|L>` | A gun, blade, shield... of the right size         |
-| `bun run new loadout <name> <mech>`          | A refit of a mech                                 |
-| `bun check`                                  | Types: wrong bone, slot, key or colour            |
-| `bun run inspect <name>`                     | The built thing: floats, clashes, too big, hidden |
-| `bun run shot <name>`                        | One sheet to judge it by, in `out/<name>/`        |
-| `bun run export <name>`                      | GLB for Unity, Godot, Unreal, Blender, three.js   |
-| `bun run verify`                             | Everything. Run it before a commit                |
-
-`shot` needs Playwright once: `bun add -d playwright && bunx playwright install chromium`.
-
-## Documentation
-
-The full docs are at **[tinnguyenhuuletrong.github.io/tiny-mecha-forge](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/)** (sources in [`docs/`](docs)). Simple English, many drawings.
-
-|              |                                                                                                                                                                                                                                                                                  |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Get started  | [What is this](docs/intro.md) · [Quickstart](docs/getting-started/quickstart.md) · [The six words](docs/getting-started/concepts.md)                                                                                                                                             |
-| Guides       | [Make it with an AI](docs/guides/make-with-ai.md) · [Make a mech](docs/guides/make-a-mech.md) · [Make a weapon](docs/guides/make-a-weapon.md) · [Mix parts](docs/guides/refit.md) · [Robot to ship](docs/guides/transform.md) · [Use it in a game](docs/guides/use-in-a-game.md) |
-| How it works | [The harness](docs/how-it-works/harness.md) · [What the tests showed](docs/how-it-works/trials.md) · [The checker](docs/how-it-works/checker.md) · [Inside the code](docs/how-it-works/architecture.md) · [Limits](docs/how-it-works/limits.md)                                  |
-| Reference    | [Blueprint](docs/reference/blueprint.md) · [Transformations](docs/reference/transform.md) · [The genre](docs/reference/genre.md) · [Gallery](docs/reference/gallery.md)                                                                                                          |
-
-## Does the harness work?
+```text
+   "a lighthouse that          +-----------+        +--------+
+    turns into a boat"  -----> | YOUR  AI  | -----> | robot  |
+                               +-----------+        +--------+
+                                ^         |
+                     "cuts 4u   |         |  TypeScript
+                      into the  |         v
+                      chest,   +-----------+
+                      move it  | check     |  0.1 s   is the text right?
+                      2u up"   | inspect   |  1-4 s   does the thing work?
+                      + a      | shot      |  5-9 s   how does it look?
+                      picture  +-----------+
+```
 
 We give jobs to AI agents that never saw the project, read their logs, and fix the harness. Then again, with new agents.
 
@@ -102,19 +94,15 @@ One agent needs 10 to 15 minutes for a robot with free shapes, a gun and a shiel
 
 Most problems we found were in our harness, not in the models. The best lesson: **try an advice before you print it.** All rounds: [What the tests showed](docs/how-it-works/trials.md).
 
-## The folders
+## Read more
 
-```text
-  mechs/  modules/  loadouts/    the designs. This is where you work
-  src/                           skeleton, shapes, moves, builder, checker
-  tools/                         one small file for each command
-  viewer/                        the hangar
-  docs/                          these docs. The AI reads docs/reference too
-  website/                       the site made from docs/
-  .claude/skills/chibi-mecha/    how an AI should work here
-```
+The docs are a [website](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs). Simple English, many drawings.
 
-To change something: [CONTRIBUTING.md](CONTRIBUTING.md).
+- [The quickstart](docs/getting-started/quickstart.md): do it by hand once, to see what your agent does
+- [The harness](docs/how-it-works/harness.md): what we put around the model, and why
+- [Use it in a game or a video](docs/guides/use-in-a-game.md): Unity, Godot, Unreal, three.js, Blender
+- [What comes next](docs/next.md): the roadmap. First: own moves for each robot
+- [CONTRIBUTING.md](CONTRIBUTING.md): help us, yourself or with your agent. Our principles, and a map of the code
 
 ## Originals only
 

@@ -684,8 +684,10 @@ export function validateModule(m: Module): Result {
         who = (end: "min" | "max", k: "x" | "y" | "z") => solids.find((s) => s.box[end][k] === all[end][k])!.id;
       return (["x", "y", "z"] as const)
         .flatMap((k, i) => [
-          lo[i]! < a[i]! - LIMITS.slack && `"${who("min", k)}" reaches ${k} = ${lo[i]!.toFixed(1)}, limit ${a[i]}`,
-          hi[i]! > b[i]! + LIMITS.slack && `"${who("max", k)}" reaches ${k} = ${hi[i]!.toFixed(1)}, limit ${b[i]}`,
+          lo[i]! < a[i]! - LIMITS.slack &&
+            `"${who("min", k)}" reaches ${k} = ${lo[i]!.toFixed(1)}, limit ${a[i]}: ${(a[i]! - lo[i]!).toFixed(1)}u too far`,
+          hi[i]! > b[i]! + LIMITS.slack &&
+            `"${who("max", k)}" reaches ${k} = ${hi[i]!.toFixed(1)}, limit ${b[i]}: ${(hi[i]! - b[i]!).toFixed(1)}u too far`,
         ])
         .filter(Boolean);
     };
@@ -693,7 +695,7 @@ export function validateModule(m: Module): Result {
       fit = SIZES.find((s) => !out(s).length);
     if (over.length)
       err(
-        `Too big for a size ${m.size} ${f} slot: ${over.join("; ")}.${fit ? ` It would fit as size ${fit}.` : " L is the largest there is, so trim it by that much."}`,
+        `Too big for a size ${m.size} ${f} slot: ${over.join("; ")}.${fit ? ` It would fit as size ${fit}.` : " L is the largest there is: make it smaller, or move it back to the plug."}`,
       );
     else if (fit !== m.size) warn(`On ${f} it would fit in size ${fit}. Use the room, or call it ${fit}.`);
   }

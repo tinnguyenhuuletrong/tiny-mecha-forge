@@ -21,21 +21,35 @@ description: From a TypeScript file to a robot on the screen, and which file doe
                 src/skeleton.ts                          34 bones. Never changes
 ```
 
-| File                           | Its job                                                                              |
-| ------------------------------ | ------------------------------------------------------------------------------------ |
-| `src/types.ts`, `src/forge.ts` | The language: types and a few helpers                                                |
-| `src/skeleton.ts`              | The 34 bones. Everything depends on them, so we do not change them for one mech      |
-| `src/slots.ts`                 | Regions, slots, and the room for each size                                           |
-| `src/shapes.ts`                | The eight ready shapes                                                               |
-| `src/free.ts`, `src/glb.ts`    | Free shapes: any mesh, repaired and turned into plain numbers                        |
-| `src/game.ts`, `src/pack.ts`   | The game export: closed skins (`src/union.ts`), one material, three levels of detail |
-| `src/build.ts`                 | Data in, robot out                                                                   |
-| `src/clips.ts`                 | The 12 moves, written as poses                                                       |
-| `src/both.ts`                  | Two hands on one weapon                                                              |
-| `src/modes.ts`                 | Transformations: stow, leap, fold, lock                                              |
-| `src/validate.ts`              | The checker                                                                          |
-| `viewer/`                      | The hangar page, the picture page, the film page                                     |
-| `tools/`                       | One small file for each `bun run` command                                            |
+The folder `src/`, file by file:
+
+<!-- files: written by `bun run docs` from the first sentence of each file. Do not edit. -->
+
+| File              | Its job                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src/both.ts`     | Two hands on one weapon                                                                                             |
+| `src/build.ts`    | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                        |
+| `src/clips.ts`    | The default animation set                                                                                           |
+| `src/forge.ts`    | The authoring API                                                                                                   |
+| `src/frame.ts`    | The inner frame under every mech: joints, core, skull and fists                                                     |
+| `src/free.ts`     | Free shapes: any mesh an author can make, in code or in a modelling program, baked into plain numbers               |
+| `src/game.ts`     | The model as a game wants it: few triangles, one material, three levels of detail                                   |
+| `src/glb.ts`      | Reads a .glb for a "free" part                                                                                      |
+| `src/leaks.ts`    | Is a mesh a closed solid?                                                                                           |
+| `src/modes.ts`    | Transforming mechs                                                                                                  |
+| `src/pack.ts`     | Finishes a game model as one .glb: three small pictures hold every colour, and nothing is stored twice              |
+| `src/seam.ts`     | Where one solid meets another: pulls a loose edge onto the body, and measures the air that is left                  |
+| `src/shapes.ts`   | The shape vocabulary                                                                                                |
+| `src/skeleton.ts` | The one skeleton every mech shares                                                                                  |
+| `src/slots.ts`    | What can come off a mech and what can go on it                                                                      |
+| `src/stage.ts`    | The hobby-shelf look: soft key light, cool rim, painted backdrop, dark panel lines                                  |
+| `src/types.ts`    | What an author writes                                                                                               |
+| `src/union.ts`    | Many solids that stick into each other become one closed skin: what is inside is gone, and every edge has two faces |
+| `src/validate.ts` | Everything a blueprint can get wrong, said in words an LLM can act on                                               |
+
+<!-- /files -->
+
+And around it: `tools/` has one small file for each `bun run` command (`bun run help` lists them), `viewer/` has the hangar page, the picture page and the film page.
 
 ## No weights to paint
 
@@ -66,6 +80,4 @@ Feet are solved onto the floor, so they do not slide or sink. For a weapon in tw
 
 ## Rules for the code
 
-- One source of truth. The docs in `docs/reference` are what the agent reads too. There is no second copy.
-- The gallery page is written by `bun run docs`. A test fails if it is old.
-- `bun run verify` runs types, format, tests, every design and the gallery. GitHub runs the same on every push.
+They are in one place: [CONTRIBUTING.md](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/blob/main/CONTRIBUTING.md#principles).

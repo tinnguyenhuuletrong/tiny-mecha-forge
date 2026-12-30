@@ -1,5 +1,5 @@
 ---
-title: Limits and next steps
+title: Limits
 description: What does not work yet, said plainly.
 ---
 
@@ -19,8 +19,4 @@ description: What does not work yet, said plainly.
 - Lantern: in the middle of the fold, one half of the coat looks loose for a moment.
 - In the hangar you can mix any shoulder with any shield. Some mixes cut each other. The looks that designs come with are checked.
 
-## Ideas
-
-- More than one run for each job, so the numbers mean more.
-- Extra skeletons: four legs, or a very big robot.
-- Damage steps: cracked armour before it falls off.
+What we do about it: [What comes next](../next.md).

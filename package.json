@@ -6,6 +6,7 @@
   "description": "A modelling harness that lets an LLM design super-deformed mecha in TypeScript on one shared, pre-animated skeleton.",
   "scripts": {
     "help": "bun tools/help.ts",
+    "setup": "bun tools/setup.ts",
     "dev": "bun tools/dev.ts",
     "new": "bun tools/new.ts",
     "inspect": "bun tools/inspect.ts",

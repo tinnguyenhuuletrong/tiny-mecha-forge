@@ -1,0 +1,89 @@
+---
+title: What comes next
+description: The roadmap. What we do next, why, and when it is done.
+---
+
+For whom do we build? For people with an AI subscription who want a tiny mecha in their **game or video**. So each step must help them, not only us.
+
+```text
+  NOW            1. own moves for each robot
+                      |
+  THEN           2. big backs, fast ships
+                      |
+                 3. a film of your robot
+                      |
+                 4. tests with other AI agents
+                      |
+  LATER          5. body types       6. damage steps
+```
+
+One step at a time. Each step ends the same way: new agents that never saw the project try it, we read their logs, and we fix the **harness**.
+
+## 1. Own moves for each robot
+
+Today all robots share 12 moves. That is why they work at once, but a hare and a castle also **move** the same.
+
+```text
+   today                              next
+
+   hare   --+                         hare   --> hops from foot to foot
+            +--> the same idle        castle --> stands like a wall
+   castle --+                         both   --> the same walk, run, jump...
+```
+
+- The agent may write **one idle** and **one attack** for a robot. The shared moves stay as they are.
+- It writes a few key poses. The harness fills in the rest.
+- The checker looks for: feet in the floor, a fist through the chest, a jump in the loop, a second hand that lets go of its weapon.
+- This also ends an old fault: a robot with a gun swings it like a sword.
+
+**Done when** you can tell two robots apart in the dark, only from how they move.
+
+## 2. Big backs, fast ships
+
+These came out weakest in [our tests](how-it-works/trials.md). A backpack hides behind the robot, and many ships look like a robot that lies down.
+
+- Backpacks that you see from the **front**: over the shoulders, out to the sides.
+- A ship that is long and pointed. The checker shows its black shape next to the robot's.
+
+**Done when** a stranger sees only the black shape and says "that one flies".
+
+## 3. A film of your robot
+
+A game takes the GLB file. A video still needs Blender, and that is a lot to learn.
+
+```text
+   "a film: it runs in, turns, shoots"  -->  mp4, or pictures with no background
+```
+
+The films on our front page are made in this repository already, but each one is written by hand.
+
+**Done when** your agent makes a 10-second clip that you can drop into your video.
+
+## 4. Tests with other AI agents
+
+The skill is plain text and should work with any agent that can run commands and look at pictures. But all our tests were done with Claude models. So we do not **know** yet.
+
+- Give the same three jobs to agents from other makers.
+- `bun run log` reads only the logs of Claude Code today. Teach it the others.
+
+**Done when** the table with the results has more than one maker in it.
+
+## 5. Body types
+
+Three skeletons and not one: normal, tall, heavy. The same bone names, so all moves and all weapons still fit.
+
+**Done when** the same gun and the same run work on all three.
+
+## 6. Damage steps
+
+Today a part is there, or it is gone. Between the two: scratched, then cracked, then off.
+
+**Done when** the agent has to do nothing for it. The harness makes the cracks.
+
+## Not planned
+
+Four legs, wheels, robots that join into one, cloth. See [Limits](how-it-works/limits.md).
+
+## You have a better idea?
+
+[Open an issue](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/issues) and say what you wanted to make, and what stopped you.

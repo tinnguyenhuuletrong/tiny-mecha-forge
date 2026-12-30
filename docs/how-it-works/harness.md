@@ -17,7 +17,8 @@ That thing around the model is the **harness**.
                        into a boat"
                              |
    +-------------------------v--------------------------+
-   |  SKILL.md           how to work, step by step      |
+   |  AGENTS.md          the door: which job is it      |
+   |  SKILL.md           how to work                    |
    |  docs/reference     the words it may use           |
    |  mechs/*.ts         good examples to read          |
    +-------------------------+--------------------------+
