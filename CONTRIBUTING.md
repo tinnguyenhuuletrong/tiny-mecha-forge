@@ -92,15 +92,7 @@ Nothing from an existing film, game or model kit: no names, no look-alikes, also
 
 ## Work on it
 
-```bash
-bun install
-```
-
-```bash
-bun run setup
-```
-
-`setup` makes the pictures work. New gallery pictures and the films also need `ffmpeg`. `bun run help` lists all commands.
+Set up as in [AGENTS.md](AGENTS.md#set-up-once). Then `bun run help` lists all commands. Only the films need more: `ffmpeg`.
 
 Before you commit (about 2 minutes, GitHub runs the same):
 

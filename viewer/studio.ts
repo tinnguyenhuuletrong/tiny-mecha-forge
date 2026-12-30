@@ -48,6 +48,8 @@ declare global {
   interface Window {
     sheet: (subject: Subject, shots: Shot[], how: Sheet) => { W: number; H: number };
     levels: (files: GameShot[], cell: number) => Promise<{ W: number; H: number }>;
+    /** What is on the canvas now, as a small JPEG (a data URL). */
+    small: (size: number) => string;
     clipsFor: (subject: Subject) => Record<string, { time: number; hit?: number; loop?: boolean; stowed?: number; mode: boolean }>;
   }
 }
@@ -77,6 +79,13 @@ function apply(mech: BuiltMech, s: Sample | null) {
 }
 const tag = (text: string) => Object.assign(document.createElement("div"), { textContent: text, style: "padding:8px" });
 
+window.small = (size) => {
+  const to = Object.assign(document.createElement("canvas"), { width: size, height: size }),
+    pen = to.getContext("2d")!;
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(stage.renderer.domElement, 0, 0, size, size);
+  return to.toDataURL("image/jpeg", 0.88);
+};
 window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, look = "paint", same }) => {
   const W = cols * cell,
     H = Math.ceil(shots.length / cols) * cell,

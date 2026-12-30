@@ -21,20 +21,6 @@ It is also a learning project about one question: what do you put around an AI m
 
 One run animation, nine robots. Nobody animated them one by one.
 
-```text
-   "a lighthouse that          +-----------+        +--------+
-    turns into a boat"  -----> | THE MODEL | -----> | robot  |
-                               +-----------+        +--------+
-                                ^         |
-                     "cuts 4u   |         |  TypeScript
-                      into the  |         v
-                      chest,   +-----------+
-                      move it  | check     |  0.1 s   is the text right?
-                      2u up"   | inspect   |  1-4 s   does the thing work?
-                      + a      | shot      |  5-9 s   how does it look?
-                      picture  +-----------+
-```
-
 ## Start: tell your AI
 
 **1.** Open your AI **agent** in an empty folder: Claude Code, Codex, Gemini CLI, Cursor... It must run commands and open pictures. A chat page alone is not enough.
@@ -70,7 +56,7 @@ We tested with Claude models only. The guide for the agent is plain text and sho
 
 ## What it can do
 
-**Everything breaks, everything swaps.** Ten armour regions, 13 slots, three sizes. Under the armour is a bare frame.
+**Everything breaks, everything swaps.** Armour in ten pieces. Slots for weapons, shields, packs and drones, in three sizes. Under the armour is a bare frame.
 
 <img src="docs/assets/break-and-refit.gif" alt="A falcon robot loses all its armour, then comes back with the shoulders and legs of a castle" width="100%">
 
@@ -82,19 +68,21 @@ We tested with Claude models only. The guide for the agent is plain text and sho
 
 <img src="docs/assets/two-hands.gif" alt="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands" width="100%">
 
-## What your agent reads
+## How it works
 
 ```text
-  AGENTS.md                      the door: which job is it, how to set up
-  skills/chibi-mecha/SKILL.md    how to work. Plain text, for any agent
-  docs/reference/                the words: bones, shapes, slots
-  mechs/  modules/  loadouts/    the designs. This is where it works
-  src/  tools/  viewer/          the harness: builder, checker, commands, hangar
+   "a lighthouse that          +-----------+        +--------+
+    turns into a boat"  -----> | YOUR  AI  | -----> | robot  |
+                               +-----------+        +--------+
+                                ^         |
+                     "cuts 4u   |         |  TypeScript
+                      into the  |         v
+                      chest,   +-----------+
+                      move it  | check     |  0.1 s   is the text right?
+                      2u up"   | inspect   |  1-4 s   does the thing work?
+                      + a      | shot      |  5-9 s   how does it look?
+                      picture  +-----------+
 ```
-
-`bun run help` lists the commands. To do it by hand once: the [quickstart](docs/getting-started/quickstart.md).
-
-## Does the harness work?
 
 We give jobs to AI agents that never saw the project, read their logs, and fix the harness. Then again, with new agents.
 
@@ -110,6 +98,7 @@ Most problems we found were in our harness, not in the models. The best lesson: 
 
 The docs are a [website](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs). Simple English, many drawings.
 
+- [The quickstart](docs/getting-started/quickstart.md): do it by hand once, to see what your agent does
 - [The harness](docs/how-it-works/harness.md): what we put around the model, and why
 - [Use it in a game or a video](docs/guides/use-in-a-game.md): Unity, Godot, Unreal, three.js, Blender
 - [What comes next](docs/next.md): the roadmap. First: own moves for each robot

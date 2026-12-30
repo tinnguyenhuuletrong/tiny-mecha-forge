@@ -2,7 +2,7 @@
 //                          and takes a picture of all that is new or changed.
 // bun run docs <name ...>  Also takes these pictures again.
 // bun run docs --check     Fails if a page is out of date. `bun run verify` runs this.
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import type { Loadout } from "../src/types.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
@@ -84,10 +84,15 @@ async function purpose(file: string) {
   if (!sentence) throw new Error(`${file} must start with a comment: one sentence that says what the file is for.`);
   return sentence;
 }
-const sources = [...new Bun.Glob("src/*.ts").scanSync(ROOT)].filter((f) => !f.endsWith(".d.ts")).sort(),
+const sources = readdirSync(`${ROOT}src`)
+    .filter((f) => !f.endsWith(".d.ts"))
+    .sort()
+    .map((f) => `src/${f}`),
   CODE = `${ROOT}docs/how-it-works/architecture.md`,
   files = table(["File", "Its job"], await Promise.all(sources.map(async (f) => [`\`${f}\``, await purpose(f)]))),
-  code = (await Bun.file(CODE).text()).replace(/(<!-- files: .*-->\n)[^]*?(<!-- \/files -->)/, (_, start, end) => `${start}\n${files}\n\n${end}`);
+  [before, after] = (await Bun.file(CODE).text()).split(/(?<=<!-- files: .*-->)[^]*(?=<!-- \/files -->)/),
+  code = `${before}\n\n${files}\n\n${after}`;
+if (!after) throw new Error(`${CODE} lost its two marks: <!-- files: ... --> and <!-- /files -->. The list goes between them.`);
 
 const args = process.argv.slice(2),
   everything = [...names("mechs"), ...names("modules"), ...names("loadouts")],
@@ -126,23 +131,10 @@ if (args.includes("--check")) {
     );
   const todo = [...new Set([...missing, ...stale.flat(), ...args.filter((n) => everything.includes(n))])];
   const shoot = async (n: string) => {
-    const shot = Bun.spawn(["bun", "tools/shot.ts", n, "hero"], { cwd: ROOT, stdout: "pipe", stderr: "inherit" }),
+    const shot = Bun.spawn(["bun", "tools/shot.ts", n, "card"], { cwd: ROOT, stdout: "pipe", stderr: "inherit" }),
       file = (await new Response(shot.stdout).text()).trim();
     if (await shot.exited) throw new Error(`no picture of ${n}`);
-    const small = Bun.spawnSync([
-      "ffmpeg",
-      "-y",
-      "-loglevel",
-      "error",
-      "-i",
-      file,
-      "-vf",
-      "scale=400:-1",
-      "-q:v",
-      "4",
-      `${ROOT}${PICTURES}/${n}.jpg`,
-    ]);
-    if (small.exitCode) throw new Error(`ffmpeg: ${small.stderr}`);
+    await Bun.write(`${ROOT}${PICTURES}/${n}.jpg`, Bun.file(file));
     console.log(`${PICTURES}/${n}.jpg`);
   };
   while (todo.length) await Promise.all(todo.splice(0, 4).map(shoot));

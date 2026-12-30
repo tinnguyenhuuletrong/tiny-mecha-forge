@@ -134,8 +134,8 @@ export default function Home(): ReactNode {
           to="/docs/getting-started/concepts"
           link="Regions, slots and sizes"
         >
-          Armour comes in ten pieces. Weapons, shields and rockets plug into 13 slots, in three sizes. A gun made for the falcon fits the castle too,
-          and any robot made later.
+          Armour comes in ten pieces. Weapons, shields and rockets plug into slots, in three sizes. A gun made for the falcon fits the castle too, and
+          any robot made later.
         </Feature>
         <Feature
           title="A robot folds into a ship"

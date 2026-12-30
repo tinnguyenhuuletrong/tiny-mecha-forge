@@ -1,5 +1,5 @@
 // bun run shot <name> [sheet ...]     Pictures without a window, into out/<name>/.
-//   hero            one good picture, for a gallery
+//   hero            one good picture               card   the same, small, for the gallery
 //   review          the default for a mech: shape, face, back, and your round before, on one sheet
 //   turn            front, left, back, hero       clay   the same without paint: judge the shapes
 //   silhouette      black on white                head   the head from four sides
@@ -217,7 +217,7 @@ try {
             ),
             { cols: 4, cell: 520 },
           ]
-        : sheets[w];
+        : sheets[w === "card" ? "hero" : w];
     if (!c && !sheet) {
       console.error(
         `No sheet "${w}" for ${name}. One name at a time; then a sheet: ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone or slot>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
@@ -235,7 +235,7 @@ try {
       { cols: 4, cell: 420 },
     ];
     const variant = [on && `on-${on}`, ...without.map((k) => `without-${k}`)].filter(Boolean).map((v) => `.${v}`), // so it does not replace the plain sheet
-      file = `${ROOT}out/${id}/${w.replace(":", "-")}${variant.join("")}.png`;
+      file = `${ROOT}out/${id}/${w.replace(":", "-")}${variant.join("")}.${w === "card" ? "jpg" : "png"}`;
     rmSync(file, { force: true }); // an old picture must not pass for a new one
     const { W, H } = await page.evaluate(([b, s, o]) => window.sheet(b, s, o), [
       f.kind === "module" ? { module: f.module, mech: wearer, library: lib } : { mech: f.mech, loadout: f.loadout, library: lib },
@@ -243,7 +243,10 @@ try {
       opt,
     ] as Parameters<typeof window.sheet>);
     await page.setViewportSize({ width: W, height: H });
-    await Bun.write(file, await page.screenshot());
+    if (w === "card") {
+      const url = await page.evaluate((size) => window.small(size), 400);
+      await Bun.write(file, Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));
+    } else await Bun.write(file, await page.screenshot());
     if (w === "review") await Bun.write(before, await page.screenshot({ type: "jpeg", clip: { x: 0, y: 512, width: 480, height: 448 } }));
     console.log(file);
   }

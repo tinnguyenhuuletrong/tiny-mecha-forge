@@ -70,7 +70,7 @@ bun run shot pea-shooter turn
 ```
 
 :::note[Pictures need a browser]
-`shot` uses Playwright. Once: `bun add -d playwright && bunx playwright install chromium`. The hangar and all checks work without it.
+`shot` needs a browser without a window. Once: `bun run setup`. The hangar and all checks work without it.
 :::
 
 ## 5. Use it
