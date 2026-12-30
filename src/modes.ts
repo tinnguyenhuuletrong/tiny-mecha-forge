@@ -205,15 +205,25 @@ export interface Doing {
   /** How far each gun jumps back, in u. */
   kick?: Partial<Record<SlotName, number>>;
 }
+/** Another clock for the change: experiments/physics gives one that comes from mass. */
+export interface Clock {
+  /** The robot he starts from, and how far his weapon is hidden. */
+  start: Pose;
+  hide: number;
+  /** How far a bone is on its way, and a part of the form. */
+  part: (bone: Bone) => number;
+  slot: (slot: SlotName, order: number) => number;
+}
 export function modeAt(
   form: FormName,
   mode: Mode,
   k: number,
   { holds = {}, bank = 0, pitch = 0, yaw = 0, bob = 0, push = 0, aim = 0, kick = {} }: Doing = {},
+  clock?: Clock,
 ): Sample {
-  const g = clamp(k / START),
+  const g = clock ? clock.hide : clamp(k / START),
     u = k >= 1 ? 1 : clamp((k - START) / (1 - START)),
-    start = blend(READY, change(READY, CROUCH), smooth(g)),
+    start = clock ? clock.start : blend(READY, change(READY, CROUCH), smooth(g)),
     // A weapon in the left hand is posed in a mirror; the crouch above is already drawn for the hand it is in.
     from = posed(bothOf(holds)?.main === "L" ? mirrored(start) : start, holds);
   const to = modeBones(form, mode),
@@ -222,7 +232,7 @@ export function modeAt(
     size: Partial<Record<Bone, Vector3>> = {};
   for (const b of BONES) {
     const d: Route = to[b.name] ?? { pos: [0, 0, 0], rot: [0, 0, 0], when: [0.1, 0.8] },
-      e = u >= 1 ? 1 : swing((u - d.when[0]) / (d.when[1] - d.when[0]));
+      e = clock ? clock.part(b.name) : u >= 1 ? 1 : swing((u - d.when[0]) / (d.when[1] - d.when[0]));
     const start = from.q[b.name],
       goal = quat(d.rot),
       rest = new Vector3(...b.local),
@@ -241,7 +251,7 @@ export function modeAt(
         4 * r * (1 - r) * 0.75,
       );
   }
-  at.hips.y += FORMS[form].leap * Math.sin(Math.PI * u);
+  if (!clock) at.hips.y += FORMS[form].leap * Math.sin(Math.PI * u);
   // It rocks about its axles, or about its middle in the air, and not about the hips: the nose would swing too far.
   const calm = new Matrix4().compose(at.hips, q.hips, new Vector3(1, 1, 1)),
     rock = new Quaternion().setFromEuler(new Euler(-pitch * DEG, yaw * DEG, bank * DEG, "YXZ")),
@@ -281,7 +291,7 @@ export function modeAt(
       q[slot] = new Quaternion().setFromRotationMatrix(steady).multiply(back);
     }
     if (kick[slot]) at[slot] = new Vector3(0, 0, -kick[slot]).applyQuaternion(back);
-    size[slot] = new Vector3().setScalar(Math.max(HIDDEN, swing(t)));
+    size[slot] = new Vector3().setScalar(Math.max(HIDDEN, clock ? clock.slot(slot, order.indexOf(type)) : swing(t)));
   }
   if (aim) {
     // The pack is the back of the turret: it turns about the same upright line, through the neck.

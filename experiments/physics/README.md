@@ -38,6 +38,21 @@ bun experiments/physics/loose.ts rampart lantern
 - The clash check does not look at skirts against legs.
 - After a sudden move (a hit, a dodge) a plate can go its whole way in one frame.
 
+## A transformation with weight
+
+`transform.ts` keeps the fold of the robot (what goes where, in which order) and gives it another clock.
+
+```
+ GATHER    PUSH     AIR                         TANK: LAND        SHIP: CAUGHT
+ sinks     legs     centre of mass flies a      springs squash,   engines stop the fall,
+ 0.42 s    0.13 s   true curve; he turns        hull rocks        it dips and rises
+                    faster when he is tucked in
+```
+
+- Small parts fold fast, heavy ones slowly. Each hits its stop and bounces a little.
+- Somebody chooses only the seconds (`PLAN`). Time in the air gives the height, through gravity.
+- 8 of 9 robots pass the fold check. On Lantern the head goes through a wing on the way.
+
 ## What we know
 
 - Heavier weapon: longer lift, a little longer fall. Nobody typed that.
@@ -47,4 +62,4 @@ bun experiments/physics/loose.ts rampart lantern
 - Of the nine robots that have these moves, five pass the clash check. On the other four a loose part swings into the body (before `swing.ts` had limits).
 - How strong a joint is (`STRENGTH`, `TUNE` in clock.ts) is a guess, set once for all robots.
 
-Not done: feet and balance forces, jumps, ship and tank.
+Not done: feet and balance forces, the way back to the robot, the kick of a gun.
