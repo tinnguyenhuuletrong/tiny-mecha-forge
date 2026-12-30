@@ -1,10 +1,11 @@
-// bun run docs             Writes docs/reference/gallery.md from the designs and the file list in architecture.md from the code,
-//                          and takes a picture of all that is new or changed.
+// bun run docs             Writes docs/reference/gallery.md from the designs, and the tables in architecture.md and loop.md from
+//                          the code. Takes a picture of all that is new or changed.
 // bun run docs <name ...>  Also takes these pictures again.
 // bun run docs --check     Fails if a page is out of date. `bun run verify` runs this.
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import type { Loadout } from "../src/types.ts";
+import { LIMITS } from "../src/validate.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
 
 const PAGE = `${ROOT}docs/reference/gallery.md`,
@@ -84,15 +85,26 @@ async function purpose(file: string) {
   if (!sentence) throw new Error(`${file} must start with a comment: one sentence that says what the file is for.`);
   return sentence;
 }
+/** Puts `text` between <!-- mark: ... --> and <!-- /mark --> in a page that is written by hand. */
+async function fill(file: string, mark: string, text: string): Promise<[string, string]> {
+  const path = `${ROOT}docs/how-it-works/${file}`,
+    [before, after] = (await Bun.file(path).text()).split(new RegExp(`(?<=<!-- ${mark}: .*-->)[^]*(?=<!-- /${mark} -->)`));
+  if (!after) throw new Error(`${path} lost its two marks: <!-- ${mark}: ... --> and <!-- /${mark} -->. The table goes between them.`);
+  return [path, `${before}\n\n${text}\n\n${after}`];
+}
 const sources = readdirSync(`${ROOT}src`)
     .filter((f) => !f.endsWith(".d.ts"))
     .sort()
     .map((f) => `src/${f}`),
-  CODE = `${ROOT}docs/how-it-works/architecture.md`,
-  files = table(["File", "Its job"], await Promise.all(sources.map(async (f) => [`\`${f}\``, await purpose(f)]))),
-  [before, after] = (await Bun.file(CODE).text()).split(/(?<=<!-- files: .*-->)[^]*(?=<!-- \/files -->)/),
-  code = `${before}\n\n${files}\n\n${after}`;
-if (!after) throw new Error(`${CODE} lost its two marks: <!-- files: ... --> and <!-- /files -->. The list goes between them.`);
+  limits = [...(await Bun.file(`${ROOT}src/validate.ts`).text()).matchAll(/^ {2}(\w+): .*, \/\/ (.+)$/gm)]
+    .filter(([, key]) => key! in LIMITS)
+    .map(([, key, why]) => [String(LIMITS[key as keyof typeof LIMITS]).replace(",", " to "), why!]),
+  pages: [string, string][] = [
+    [PAGE, page],
+    await fill("architecture.md", "files", table(["File", "Its job"], await Promise.all(sources.map(async (f) => [`\`${f}\``, await purpose(f)])))),
+    await fill("loop.md", "limits", table(["Limit", "Of what"], limits)),
+  ];
+if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/validate.ts needs a comment on its line that says what it is.");
 
 const args = process.argv.slice(2),
   everything = [...names("mechs"), ...names("modules"), ...names("loadouts")],
@@ -101,21 +113,16 @@ if (args.includes("--check")) {
   const read = async (file: string) => (existsSync(file) ? await Bun.file(file).text() : "");
   const plain = (t: string) => t.replace(/-{3,}/g, "---").replace(/\s+/g, " "); // `bun fmt` lines the tables up
   const old = [];
-  for (const [file, text] of [
-    [PAGE, page],
-    [CODE, code],
-  ] as const)
-    if (plain(await read(file)) !== plain(text)) old.push(file.slice(ROOT.length));
+  for (const [file, text] of pages) if (plain(await read(file)) !== plain(text)) old.push(file.slice(ROOT.length));
   if (missing.length) old.push(`${PICTURES} (no picture of ${missing.join(", ")})`);
   if (old.length) {
     console.error(`Out of date: ${old.join(", ")}. Run: bun run docs`);
     process.exit(1);
   }
 } else {
-  await Bun.write(PAGE, page);
-  await Bun.write(CODE, code);
-  Bun.spawnSync(["bun", "fmt", PAGE, CODE]);
-  console.log("docs/reference/gallery.md\ndocs/how-it-works/architecture.md");
+  for (const [file, text] of pages) await Bun.write(file, text);
+  Bun.spawnSync(["bun", "fmt", ...pages.map(([file]) => file)]);
+  console.log(pages.map(([file]) => file.slice(ROOT.length)).join("\n"));
   await mkdir(ROOT + PICTURES, { recursive: true });
   // What changed since the last commit gets a new picture, also when only the helper it imports changed.
   const git = Bun.spawnSync(["git", "status", "--porcelain", "-uall"], { cwd: ROOT }).stdout.toString(),

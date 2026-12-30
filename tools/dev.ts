@@ -17,7 +17,13 @@ const inside: BunPlugin = {
 
 async function page(extra = ""): Promise<string> {
   const lib = await library(),
-    loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
+    loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const))),
+    pictures: Record<string, string> = {};
+  // The wall shows the gallery's pictures. A design that has none yet is drawn in the page.
+  for (const n of [...Object.keys(lib.mechs), ...Object.keys(loadouts)]) {
+    const file = Bun.file(`${ROOT}docs/assets/gallery/${n}.jpg`);
+    if (await file.exists()) pictures[n] = `data:image/jpeg;base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+  }
   // The welding engine (manifold-3d) needs a module script, and asks for "module" only when it runs in Node.
   const out = await Bun.build({
     entrypoints: [`${ROOT}viewer/main.ts`],
@@ -29,7 +35,7 @@ async function page(extra = ""): Promise<string> {
     plugins: [inside],
   });
   const js = (await out.outputs[0]!.text()).replace(/<\/(script)/gi, "<\\/$1"),
-    data = JSON.stringify({ ...lib, loadouts }).replace(/</g, "\\u003c");
+    data = JSON.stringify({ ...lib, loadouts, pictures }).replace(/</g, "\\u003c");
   return (await Bun.file(`${ROOT}viewer/index.html`).text()).replace(
     "<!--SCRIPT-->",
     () => `<script>window.FORGE=${data}</script>\n<script type="module">${js}</script>${extra}`,

@@ -1,4 +1,5 @@
-// The hangar page: pick a mech, fit it out, knock it apart, play the shared clips.
+// The hangar page: a wall of pictures, and behind each picture one live robot to fit out, knock apart and move.
+// Only one robot is ever alive, so the page costs the same with 20 designs or 200.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
@@ -10,11 +11,11 @@ import { REGIONS, SIZES, SLOTS, mountOf, regionNames, regionUnder, slotNames, sp
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
 import { validate } from "../src/validate.ts";
-import { GROUND } from "./colors.ts";
+import { wallOf } from "./colors.ts";
 
 declare global {
   interface Window {
-    FORGE: Library & { loadouts: Record<string, Loadout> };
+    FORGE: Library & { loadouts: Record<string, Loadout>; pictures: Record<string, string> };
     claude?: {
       use?: (name: "downloads") => Promise<{ save(o: { filename: string; data: Uint8Array }): Promise<unknown> } | null>;
       hot?: { data?: Partial<State>; snapshot?: (fn: () => State) => void; ready?: (fn: (old: Partial<State>) => void) => void };
@@ -23,6 +24,7 @@ declare global {
 }
 type Kit = { regions: Partial<Record<RegionName, string>>; slots: Partial<Record<SlotName, string>> };
 interface State {
+  /** The robot on the stage, or "all" for the wall. */
   pick: string;
   clip: string;
   ink: boolean;
@@ -69,7 +71,7 @@ const state: State = {
   spin: false,
   hammer: false,
   pair: true,
-  tab: "robots",
+  tab: "gear",
   at: null,
   text: {},
   kits: {},
@@ -78,13 +80,15 @@ const stage = makeStage($<HTMLCanvasElement>("view")),
   cam = new THREE.PerspectiveCamera(24, 1, 0.1, 100),
   orbit = new OrbitControls(cam, $("view"));
 Object.assign(orbit, { enableDamping: true, enablePan: false, maxPolarAngle: 1.62, minDistance: 3 });
-let shown: Shown[] = [],
+let shown: Shown | null = null,
   bits: Bit[] = [],
   restAt = 0,
   exported = "";
 
 // --- what is on show ------------------------------------------------------------------------------
-const one = () => state.pick !== "all",
+/** The robot on the stage. */
+const s0 = () => shown!,
+  wall = (n: string) => wallOf(n, LIB, LIB.loadouts[n]),
   baseName = (n = state.pick) => LIB.loadouts[n]?.base ?? n;
 const stockText = (n: string) =>
   JSON.stringify(LIB.mechs[baseName(n)], null, 1).replace(/\[\s+([-\d.,\s]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, " ")}]`);
@@ -111,67 +115,56 @@ const loadoutOf = (n: string): Partial<Loadout> => {
   return { ...(l && { name: l.name, title: l.title, concept: l.concept, base: l.base }), regions: k.regions, slots: { ...bare, ...k.slots } };
 };
 
-/** How many stand in the front row: a long line-up, or a narrow window, gets a second one. */
-const rowOf = (n: number) => (n <= 2 || (cam.aspect > 1 && n <= 6) ? n : Math.ceil(n / 2));
-function show(aim = true) {
-  for (const s of shown) {
-    stage.scene.remove(s.mech.object);
-    s.mixer.stopAllAction();
-    for (const p of Object.values(s.mech.pieces)) {
-      p.mesh.geometry.dispose();
-      p.lines?.forEach((l) => l.geometry.dispose());
-    }
-  }
+/** Takes the robot off the stage. */
+function clear() {
   sweep();
-  const list = one() ? [state.pick] : mechNames,
-    row = rowOf(list.length);
-  shown = list.map((n, i) => {
-    const a: Assembly = assemble(definition(n), loadoutOf(n), LIB),
-      mech = buildMech(a, { onlyFrame: state.bare }),
-      lines = inkLines(mech);
-    for (const l of lines) l.visible = state.ink;
-    if (state.clay)
-      for (const p of Object.values(mech.pieces))
-        p.mesh.material = p.mesh.material.map(
-          () =>
-            new THREE.MeshStandardMaterial({ color: "#d6d2c9", roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
-        );
-    const back = i >= row ? 1 : 0,
-      inRow = back ? list.length - row : row,
-      x = (i % row) - (inRow - 1) / 2;
-    mech.object.position.set(x * 2.05 + back * 0.7, 0, back * -3);
-    mech.object.rotation.y = 0.12 - x * 0.16;
-    stage.scene.add(mech.object);
-    return {
-      mech,
-      holds: a.holds,
-      assembly: a,
-      mixer: new THREE.AnimationMixer(mech.object),
-      clips: clipsOf(a.mech, a.holds),
-      acts: Object.fromEntries(makeClips(a.mech, a.holds).map((c) => [c.name, c])),
-    };
-  });
-  const g = GROUND[state.pick] ?? "#9db7c9";
+  if (!shown) return;
+  stage.scene.remove(shown.mech.object);
+  shown.mixer.stopAllAction();
+  shown.mech.skeleton.dispose();
+  for (const p of Object.values(shown.mech.pieces)) {
+    p.mesh.geometry.dispose();
+    p.lines?.forEach((l) => l.geometry.dispose());
+  }
+  shown = null;
+}
+function show(aim = true) {
+  clear();
+  const a: Assembly = assemble(definition(state.pick), loadoutOf(state.pick), LIB),
+    mech = buildMech(a, { onlyFrame: state.bare }),
+    lines = inkLines(mech);
+  for (const l of lines) l.visible = state.ink;
+  if (state.clay)
+    for (const p of Object.values(mech.pieces))
+      p.mesh.material = p.mesh.material.map(
+        () =>
+          new THREE.MeshStandardMaterial({ color: "#d6d2c9", roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+      );
+  mech.object.rotation.y = 0.12;
+  stage.scene.add(mech.object);
+  shown = {
+    mech,
+    holds: a.holds,
+    assembly: a,
+    mixer: new THREE.AnimationMixer(mech.object),
+    clips: clipsOf(a.mech, a.holds),
+    acts: Object.fromEntries(makeClips(a.mech, a.holds).map((c) => [c.name, c])),
+  };
+  const g = wall(state.pick);
   stage.setGround(g);
   $("stage").style.background = g;
   if (aim) frame();
-  act(shown[0]!.clips[state.clip] ? state.clip : "idle", 0);
+  act(shown.clips[state.clip] ? state.clip : "idle", 0);
   dock();
 }
 function frame() {
-  const n = one() ? 1 : mechNames.length,
-    row = rowOf(n),
-    deep = row < n,
-    ship = one() && !CLIPS[state.clip],
-    w = one() ? (ship ? 3.4 : 2.4) : row * 2.05 + (cam.aspect > 1 ? 1.1 : 0.2),
-    h = one() ? 3 : deep ? 5 : 3.2,
+  const ship = !CLIPS[state.clip],
     t = Math.tan((cam.fov * Math.PI) / 360),
-    d = Math.max(h / 2 / t, w / 2 / t / cam.aspect);
-  const y = deep ? 1.5 : 1.25,
-    up = deep ? 0.36 : 0.16;
-  stage.shade(one() ? 2.6 : row * 1.1 + 1.6);
-  orbit.target.set(0, y, deep ? -1 : 0);
-  cam.position.set(-d * 0.3, y + d * up, d * 0.94);
+    d = Math.max(1.5 / t, (ship ? 1.7 : 1.2) / t / cam.aspect),
+    y = cam.aspect < 1 ? 1.42 : 1.25; // on a phone the words stand over its head
+  stage.shade(2.6);
+  orbit.target.set(0, y, 0);
+  cam.position.set(-d * 0.3, y + d * 0.16, d * 0.94);
   orbit.maxDistance = d * 2.2;
   orbit.update();
 }
@@ -179,21 +172,17 @@ function act(name: string, fade = 0.18) {
   const wasMode = !CLIPS[state.clip];
   state.clip = name;
   restAt = 0;
-  for (const s of shown) {
-    const c = s.clips[name] ?? s.clips.idle!,
-      a = s.mixer.clipAction(s.acts[s.clips[name] ? name : "idle"]!);
-    a.reset();
-    a.setLoop(c.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-    a.clampWhenFinished = true;
-    if (s.action && s.action !== a) {
-      a.play();
-      s.action.crossFadeTo(a, fade || 0.001, false);
-    } else a.play();
-    s.action = a;
-    s.mixer.update(0);
-  }
-  const isMode = !CLIPS[name];
-  if (wasMode !== isMode && one()) frame();
+  const s = s0(),
+    c = s.clips[name] ?? s.clips.idle!,
+    a = s.mixer.clipAction(s.acts[s.clips[name] ? name : "idle"]!);
+  a.reset();
+  a.setLoop(c.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+  a.clampWhenFinished = true;
+  a.play();
+  if (s.action && s.action !== a) s.action.crossFadeTo(a, fade || 0.001, false);
+  s.action = a;
+  s.mixer.update(0);
+  if (wasMode !== !CLIPS[name]) frame();
   press();
 }
 
@@ -255,37 +244,22 @@ function fall(dt: number) {
 }
 // --- the pointer: point at a part to see its name, click it to change it, or knock it off with the hammer ----------
 const ray = new THREE.Raycaster();
-/** The piece under the pointer; in the line-up, the whole robot. */
-function under(e: PointerEvent): { s: Shown; slot: string } | null {
+/** The piece under the pointer. */
+function under(e: PointerEvent): string | null {
   const r = $("view").getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
   let best = Infinity,
-    out: { s: Shown; slot: string } | null = null;
-  const take = (distance: number, found: typeof out) => {
-    if (distance < best) {
-      best = distance;
-      out = found;
-    }
-  };
-  if (!one() && !state.hammer) {
-    const box = new THREE.Box3(),
-      hit = new THREE.Vector3();
-    for (const s of shown) {
-      const p = s.mech.object.position;
-      box.min.set(p.x - 0.65, 0, p.z - 0.5);
-      box.max.set(p.x + 0.65, 2, p.z + 0.5);
-      if (ray.ray.intersectBox(box, hit)) take(hit.distanceTo(cam.position), { s, slot: "" });
-    }
-    return out;
-  }
-  for (const s of shown)
-    for (const [slot, p] of Object.entries(s.mech.pieces))
-      if (p.mesh.visible) {
-        p.mesh.computeBoundingSphere(); // the pose moved since the last look
-        p.mesh.computeBoundingBox();
-        const hit = ray.intersectObject(p.mesh, false)[0];
-        if (hit) take(hit.distance, p.kind === "frame" ? null : { s, slot });
+    out: string | null = null;
+  for (const [slot, p] of Object.entries(s0().mech.pieces))
+    if (p.mesh.visible) {
+      p.mesh.computeBoundingSphere(); // the pose moved since the last look
+      p.mesh.computeBoundingBox();
+      const hit = ray.intersectObject(p.mesh, false)[0];
+      if (hit && hit.distance < best) {
+        best = hit.distance;
+        out = p.kind === "frame" ? null : slot;
       }
+    }
   return out;
 }
 const glowPaint = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.38, depthWrite: false });
@@ -293,8 +267,8 @@ let glow: THREE.SkinnedMesh | null = null,
   lit = "";
 /** Lights one piece up: the one under the pointer, or the one whose choices are open. */
 function light(slot: string | null) {
-  const s = shown[0]!,
-    piece = slot && one() ? s.mech.pieces[slot as SlotName] : undefined,
+  const s = s0(),
+    piece = slot ? s.mech.pieces[slot as SlotName] : undefined,
     key = piece?.mesh.visible ? piece.mesh.uuid : "";
   if (key === lit) return;
   lit = key;
@@ -313,12 +287,12 @@ function point(e: PointerEvent | null) {
   tag.hidden = !hit;
   $("view").style.cursor = hit ? "pointer" : "grab";
   if (hit) {
-    tag.textContent = one() ? `${state.hammer ? "Knock off: " : ""}${wearing(hit.slot)}` : hit.s.assembly.title;
+    tag.textContent = `${state.hammer ? "Knock off: " : ""}${wearing(hit)}`;
     const x = Math.min(e.clientX - r.left + 16, r.width - tag.offsetWidth - 8),
       y = Math.max(8, e.clientY - r.top - 44);
     tag.style.transform = `translate(${x}px, ${y}px)`;
   }
-  light(hit?.slot || (state.tab === "gear" ? state.at : null));
+  light(hit || (state.tab === "gear" ? state.at : null));
 }
 let down: [number, number] | null = null,
   waiting = false;
@@ -331,7 +305,7 @@ $("view").addEventListener("pointermove", (e) => {
   waiting = true;
   setTimeout(() => {
     waiting = false;
-    if (!down) point(e);
+    if (!down && shown) point(e);
   }, 60);
 });
 $("view").addEventListener("pointerleave", () => point(null));
@@ -340,10 +314,9 @@ $("view").addEventListener("pointerup", (e) => {
   down = null;
   if (!still) return;
   const hit = under(e);
-  if (hit && state.hammer) knock(hit.s, hit.slot);
-  else if (hit && !one()) go(hit.s.assembly.name);
-  else if (one()) {
-    state.at = hit?.slot ?? null;
+  if (hit && state.hammer) knock(s0(), hit);
+  else {
+    state.at = hit;
     if (hit) open("gear");
     else dock();
   }
@@ -363,7 +336,7 @@ $("view").addEventListener("keydown", (e) => {
 
 // --- small pictures for the cards -------------------------------------------------------------------
 const pictures = new Map<string, string>(),
-  queue: (() => void)[] = [];
+  queue: Element[] = [];
 let booth: { stage: ReturnType<typeof makeStage>; cam: THREE.PerspectiveCamera } | null = null;
 /** Fills an <img> when there is a quiet moment. `make` returns the thing to photograph. */
 function picture(img: HTMLImageElement, key: string, make: () => THREE.Object3D, from: [number, number, number]) {
@@ -372,7 +345,7 @@ function picture(img: HTMLImageElement, key: string, make: () => THREE.Object3D,
     img.src = have;
     return;
   }
-  queue.push(() => {
+  drawWhenSeen(img, () => {
     if (!pictures.has(key)) {
       if (!booth) {
         const canvas = Object.assign(document.createElement("canvas"), { width: 248, height: 184 });
@@ -402,10 +375,25 @@ function picture(img: HTMLImageElement, key: string, make: () => THREE.Object3D,
     }
     img.src = pictures.get(key)!;
   });
-  if (queue.length === 1) setTimeout(develop, 60);
+}
+/** Only what is on the screen gets drawn, one picture at a time. */
+const jobs = new WeakMap<Element, () => void>(),
+  seen = new IntersectionObserver((entries) => {
+    for (const e of entries)
+      if (e.isIntersecting) {
+        seen.unobserve(e.target);
+        queue.push(e.target);
+        if (queue.length === 1) setTimeout(develop, 60);
+      }
+  });
+function drawWhenSeen(img: Element, job: () => void) {
+  jobs.set(img, job);
+  seen.observe(img);
 }
 function develop() {
-  queue.shift()?.();
+  const img = queue[0]!;
+  if (img.isConnected) jobs.get(img)!();
+  queue.shift();
   if (queue.length) setTimeout(develop, 16);
 }
 const robotOf = (n: string) => () => {
@@ -414,20 +402,9 @@ const robotOf = (n: string) => () => {
   return built.object;
 };
 
-/** Three of them side by side, for the "all" card. */
-const crew = () => {
-  const g = new THREE.Group();
-  for (const [i, n] of mechNames.slice(3, 6).entries()) {
-    const o = robotOf(n)();
-    o.position.set((i - 1) * 1.3, 0, i === 1 ? 0.7 : 0);
-    g.add(o);
-  }
-  return g;
-};
-
-// --- the dock: five tabs, one row of choices -------------------------------------------------------
-type Tab = "robots" | "gear" | "moves" | "look" | "export";
-const TABS: Tab[] = ["robots", "gear", "moves", "look", "export"];
+// --- the dock: four tabs, one row of choices -------------------------------------------------------
+type Tab = "gear" | "moves" | "look" | "export";
+const TABS: Tab[] = ["gear", "moves", "look", "export"];
 const nice = (s: string) => {
   const [a = "", side] = s.replace(/-/g, " ").split(".");
   return side ? `${side === "L" ? "Left" : "Right"} ${a}` : a[0]!.toUpperCase() + a.slice(1);
@@ -491,48 +468,35 @@ const button = (label: string, on: boolean | null, click: () => void) => {
 
 /** What lies in the tray of the open tab. Rebuilt from the state each time: it is one row. */
 function dock() {
-  const bp = one() ? definition(state.pick) : null,
-    s = shown[0]!;
+  const bp = definition(state.pick),
+    s = s0();
   for (const t of TABS) {
     const on = t === state.tab;
     $(`t-${t}`).setAttribute("aria-selected", `${on}`);
     $(`t-${t}`).tabIndex = on ? 0 : -1;
     $(`p-${t}`).hidden = !on;
   }
-  $("name").textContent = bp ? titleOf(state.pick) : `One skeleton, ${mechNames.length} robots`;
-  $("concept").textContent = bp ? (LIB.loadouts[state.pick]?.concept ?? bp.concept) : "Click a robot to step closer.";
-  $("prev").hidden = $("next").hidden = !bp;
-  for (const b of $("robots").children) b.setAttribute("aria-pressed", `${(b as HTMLElement).dataset.m === state.pick}`);
+  $("name").textContent = titleOf(state.pick);
+  $("concept").textContent = LIB.loadouts[state.pick]?.concept ?? bp.concept;
   if (state.tab === "gear") gear(bp);
   if (state.tab === "moves") moves(s);
   if (state.tab === "look")
     $("facts").textContent =
-      `${shown.reduce((a, x) => a + x.mech.stats.triangles, 0).toLocaleString("en")} triangles on screen. Every robot has the same ${s.mech.skeleton.bones.length} bones and ${Object.keys(CLIPS).length} moves.`;
-  $("one").disabled = $("parts").disabled = !bp;
-  if (!bp) list("exported", [["", "Pick a robot first, in the Robots tab."]]);
-  else if (exported !== state.pick)
+      `${s.mech.stats.triangles.toLocaleString("en")} triangles. Every robot has the same ${s.mech.skeleton.bones.length} bones and ${Object.keys(CLIPS).length} moves.`;
+  if (exported !== state.pick)
     list("exported", [
       ["", "You get a zip with three GLB files: near, middle and far. Closed surfaces, one material, every move. Your refit is included."],
     ]);
-  $("open").disabled = !bp;
   light(state.tab === "gear" ? state.at : null);
   press();
   requestAnimationFrame(edges);
 }
-function gear(bp: Mech | null) {
+function gear(bp: Mech) {
   const bar = $("gearbar"),
     strip = $("gear"),
-    kit = kitOf(one() ? state.pick : mechNames[0]!),
+    kit = kitOf(state.pick),
     k = state.at,
     keep = strip.scrollLeft;
-  if (!bp) {
-    bar.replaceChildren(
-      el("strong", { textContent: "Gear" }),
-      el("span", { textContent: "Pick a robot first. Then swap its armour and weapons here." }),
-    );
-    strip.replaceChildren(...mechNames.slice(0, 6).map((n) => button(titleOf(n), null, () => go(n))));
-    return;
-  }
   if (!k) {
     bar.replaceChildren(el("strong", { textContent: "Gear" }), el("span", { textContent: "Click a part of the robot, or choose a place here." }));
     if (state.kits[state.pick]) {
@@ -600,7 +564,7 @@ function gear(bp: Mech | null) {
   none.querySelector("img")!.replaceWith(el("i"));
   if (isRegion(k))
     for (const m of mechNames) {
-      const c = card(LIB.mechs[m]!.title, now === m, () => wear(k, m), GROUND[m]);
+      const c = card(LIB.mechs[m]!.title, now === m, () => wear(k, m), wall(m));
       picture(c.querySelector("img")!, `${m}/${k}`, () => armourOf(m, k), [k.endsWith("R") ? -0.5 : 0.5, 0.25, k === "pack" ? -1 : 1]);
       options.push(c);
     }
@@ -621,7 +585,6 @@ function gear(bp: Mech | null) {
   gearFor = k;
 }
 let gearFor = "";
-const s0 = () => shown[0]!;
 /** From where each kind of module looks best. */
 const SIDE: Record<string, [number, number, number]> = { hand: [1, 0.35, 0.45], arm: [0.35, 0.2, 1], back: [0.6, 1, -0.5], drone: [0.7, 0.35, 1] };
 /** One region of a robot, alone. */
@@ -653,21 +616,20 @@ function press() {
   for (const b of document.querySelectorAll<HTMLElement>("[data-c]")) b.setAttribute("aria-pressed", `${b.dataset.c === state.clip}`);
   for (const k of ["ink", "clay", "bare", "spin", "hammer"] as const) $(k).setAttribute("aria-pressed", `${state[k]}`);
   $("play").textContent = state.play ? "Pause" : "Play";
-  $("repair").hidden = !shown.some((s) => Object.values(s.mech.pieces).some((p) => !p.mesh.visible));
+  $("repair").hidden = Object.values(s0().mech.pieces).every((p) => p.mesh.visible);
 }
 function mend(only?: string) {
   if (!only) sweep();
-  for (const s of shown) {
-    for (const k of Object.keys(s.mech.pieces))
-      if (k !== "frame" && (!only || k === only)) {
-        s.mech.attach(k as SlotName);
-        if (!state.ink)
-          s.mech.pieces[k as SlotName]?.lines?.forEach((l) => {
-            l.visible = false;
-          });
-      }
-    rearm(s);
-  }
+  const s = s0();
+  for (const k of Object.keys(s.mech.pieces))
+    if (k !== "frame" && (!only || k === only)) {
+      s.mech.attach(k as SlotName);
+      if (!state.ink)
+        s.mech.pieces[k as SlotName]?.lines?.forEach((l) => {
+          l.visible = false;
+        });
+    }
+  rearm(s);
   dock();
 }
 
@@ -683,7 +645,7 @@ $("tabs").addEventListener("keydown", (e) => {
   $(`t-${state.tab}`).focus();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.at && !$<HTMLDialogElement>("edit").open) {
+  if (e.key === "Escape" && shown && state.at && !$<HTMLDialogElement>("edit").open) {
     state.at = null;
     dock();
   }
@@ -716,44 +678,85 @@ for (const [b, way] of [
 ] as const)
   b.onclick = () => row()?.scrollBy({ left: way * row()!.clientWidth * 0.8, behavior: calm ? "auto" : "smooth" });
 
-const everyone = ["all", ...mechNames, ...Object.keys(LIB.loadouts)];
-const go = (n: string) => {
-  state.pick = n;
-  state.at = null;
+// --- the wall: every design as a picture. No 3D runs here ----------------------------------------------
+const everyone = [...mechNames, ...Object.keys(LIB.loadouts)],
+  KINDS: Record<string, (n: string) => boolean> = {
+    All: () => true,
+    Robots: (n) => n in LIB.mechs,
+    "Become a ship": (n) => !!LIB.mechs[baseName(n)]!.modes && n in LIB.mechs,
+    Refits: (n) => n in LIB.loadouts,
+  };
+const tile = (n: string) => {
+  const l = LIB.loadouts[n],
+    img = el("img", { alt: "", width: 400, height: 400 }),
+    b = el("button", { className: "tile", onclick: () => go(n) }, img, el("strong", { textContent: titleOf(n) }));
+  if (l) b.append(el("small", { textContent: `${LIB.mechs[l.base]!.title}, refitted` }));
+  else if (KINDS["Become a ship"]!(n)) b.append(el("small", { textContent: `becomes a ${Object.keys(LIB.mechs[n]!.modes!)[0]}` }));
+  b.dataset.m = n;
+  b.style.background = wall(n);
+  if (LIB.pictures[n]) img.src = LIB.pictures[n]!;
+  else picture(img, n, robotOf(n), [-0.35, 0.2, 1]);
+  return b;
+};
+$("tiles").append(...everyone.map(tile));
+$("count").textContent = `One skeleton, ${mechNames.length} robots`;
+$("kinds").append(
+  ...Object.entries(KINDS).map(([kind, has]) =>
+    button(`${kind} ${everyone.filter(has).length}`, kind === "All", () => {
+      for (const b of $("kinds").children) b.setAttribute("aria-pressed", `${b.textContent!.startsWith(kind)}`);
+      for (const b of $("tiles").children) (b as HTMLElement).hidden = !has((b as HTMLElement).dataset.m!);
+    }),
+  ),
+);
+
+/** Shows what `state.pick` says: the wall, or one robot. */
+function arrive(from = "all") {
+  const all = state.pick === "all";
+  $("wall").hidden = !all;
   exported = "";
-  show();
+  clearTimeout(wait);
+  $<HTMLDialogElement>("edit").close();
+  $("stage").hidden = $("dock").hidden = all;
+  stage.renderer.setAnimationLoop(null);
+  if (all) clear();
+  else {
+    fit();
+    show();
+    stage.renderer.setAnimationLoop(tick);
+  }
   tag.hidden = true;
-  if (location.hash.slice(1) !== n) history.replaceState(null, "", n === "all" ? "#all" : `#${n}`);
-  document.querySelector(`[data-m="${n}"]`)?.scrollIntoView({ block: "nearest", inline: "center" });
+  if (all) document.querySelector<HTMLElement>(`[data-m="${from}"]`)?.focus();
+  else if (from === "all") $("home").focus();
+}
+/** To a robot, or to "all". The browser's Back button leads back, except from robot to robot with the arrows. */
+const go = (n: string, how: "pushState" | "replaceState" = "pushState") => {
+  const from = state.pick;
+  Object.assign(state, { pick: n, at: null });
+  history[how](null, "", `#${n}`);
+  arrive(from);
 };
-const step = (by: number) => {
-  const list = everyone.slice(1);
-  go(list[(list.indexOf(state.pick) + by + list.length) % list.length]!);
-};
+const step = (by: number) => go(everyone[(everyone.indexOf(state.pick) + by + everyone.length) % everyone.length]!, "replaceState");
+$("home").onclick = () => go("all");
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 addEventListener("hashchange", () => {
-  const n = location.hash.slice(1);
-  if (everyone.includes(n) && n !== state.pick) go(n);
+  const n = location.hash.slice(1) || "all";
+  if (n === state.pick || (n !== "all" && !everyone.includes(n))) return;
+  const from = state.pick;
+  Object.assign(state, { pick: n, at: null });
+  arrive(from);
 });
-$("robots").append(
-  ...everyone.map((n) => {
-    const c = card(n === "all" ? "All of them" : titleOf(n), false, () => go(n), GROUND[n] ?? "#9db7c9");
-    c.dataset.m = n;
-    return c;
-  }),
-);
 
 $<HTMLInputElement>("scrub").oninput = () => {
   state.play = false;
   const v = Number($<HTMLInputElement>("scrub").value);
-  for (const s of shown)
-    if (s.action) {
-      s.mixer.stopAllAction();
-      s.action.reset().play();
-      s.action.time = v * s.action.getClip().duration * 0.9999;
-      s.mixer.update(0);
-    }
+  const { mixer, action } = s0();
+  if (action) {
+    mixer.stopAllAction();
+    action.reset().play();
+    action.time = v * action.getClip().duration * 0.9999;
+    mixer.update(0);
+  }
   press();
 };
 for (const k of ["ink", "clay", "bare"] as const)
@@ -872,33 +875,32 @@ for (const style of ["one", "parts"] as Style[])
     try {
       const made = await gameFiles(assemble(definition(n), loadoutOf(n), LIB), style, `${n}-${style}`),
         lines = summary(made);
-      list("exported", [["ok", await save(`${n}-${style}.zip`, zip(made.files))], ...lines.map((l): [string, string] => ["", l])]);
+      const saved = await save(`${n}-${style}.zip`, zip(made.files));
+      if (exported === n) list("exported", [["ok", saved], ...lines.map((l): [string, string] => ["", l])]);
     } catch (e) {
-      list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);
+      if (exported === n) list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);
     }
     for (const b of both) b.disabled = false;
   };
 
 const fit = () => {
-  const { clientWidth: w, clientHeight: h } = $("stage"),
-    was = cam.aspect > 1;
+  const { clientWidth: w, clientHeight: h } = $("stage");
+  if (!w || !h) return;
   stage.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   stage.renderer.setSize(w, h, false);
   cam.aspect = w / h;
   cam.updateProjectionMatrix();
-  if (!one() && was !== cam.aspect > 1) show();
-  else frame();
+  if (shown) frame();
 };
-const watcher = new ResizeObserver(fit),
-  clock = new THREE.Clock();
+const clock = new THREE.Clock();
 function tick() {
   const dt = Math.min(0.05, clock.getDelta()),
-    s = shown[0];
-  if (state.play) for (const x of shown) x.mixer.update(dt);
+    s = s0();
+  if (state.play) s.mixer.update(dt);
   fall(dt);
-  if (state.play && s?.action) $<HTMLInputElement>("scrub").value = `${s.action.time / s.action.getClip().duration}`;
+  if (state.play && s.action) $<HTMLInputElement>("scrub").value = `${s.action.time / s.action.getClip().duration}`;
   // A one-shot rests a moment and plays again so it can be studied; a transform carries on into what it leads to.
-  if (state.play && s?.action?.paused && !s.clips[state.clip]?.loop) {
+  if (state.play && s.action?.paused && !s.clips[state.clip]?.loop) {
     restAt += dt;
     const mode = state.clip.match(/^(?:to-)?([a-z]+?)(?:-roll)?$/)?.[1];
     if (state.clip.startsWith("from-")) act("idle");
@@ -910,20 +912,13 @@ function tick() {
 }
 const start = (old: Partial<State> = {}) => {
   Object.assign(state, old);
-  if (everyone.includes(location.hash.slice(1))) state.pick = location.hash.slice(1);
-  if (state.pick !== "all" && !LIB.mechs[baseName()]) state.pick = "all";
-  const { clientWidth: w, clientHeight: h } = $("stage");
-  cam.aspect = w / h;
+  const asked = location.hash.slice(1);
+  if (everyone.includes(asked)) state.pick = asked;
+  if (!everyone.includes(state.pick)) state.pick = "all";
+  if (!TABS.includes(state.tab)) state.tab = "gear";
   orbit.autoRotate = state.spin;
-  show();
-  watcher.observe($("stage"));
-  fit();
-  stage.renderer.setAnimationLoop(tick);
-  for (const c of $("robots").children) {
-    const n = (c as HTMLElement).dataset.m!;
-    if (n !== "all") picture(c.querySelector("img")!, n, robotOf(n), [-0.35, 0.2, 1]);
-    else picture(c.querySelector("img")!, n, crew, [-0.2, 0.3, 1]);
-  }
+  arrive();
+  new ResizeObserver(fit).observe($("stage"));
 };
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => state);

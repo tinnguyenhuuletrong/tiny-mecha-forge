@@ -16,7 +16,7 @@ Paste this into your agent, with your idea at the end:
 
 ```text
 Clone https://github.com/tinnguyenhuuletrong/tiny-mecha-forge and go into the folder.
-Read AGENTS.md and CONTRIBUTING.md and follow them. Run `bun install` and `bun run setup`.
+Read CONTRIBUTING.md and follow it. Run `bun install` and `bun run setup`.
 Then: add a check that finds a weapon which touches the floor.
 ```
 
@@ -61,8 +61,8 @@ Short sentences, common words. This goes for errors and commits too. If a drawin
 
 ```text
    mechs/ modules/ loadouts/  ---+
-                                 +--> bun run docs --> gallery, file list
-   first sentence of src/*.ts ---+
+                                 +--> bun run docs --> gallery, file list, limits
+   comments in src/*.ts       ---+
                                         `bun run verify` fails if they are old
 ```
 
@@ -81,18 +81,19 @@ Nothing from an existing film, game or model kit: no names, no look-alikes, also
 
 ## Find your way
 
-| You want to know             | Read                                                 |
-| ---------------------------- | ---------------------------------------------------- |
-| which file does what         | [Inside the code](docs/how-it-works/architecture.md) |
-| why the harness is like this | [The harness](docs/how-it-works/harness.md)          |
-| what the checker measures    | [The checker](docs/how-it-works/checker.md)          |
-| what went wrong before       | [What the tests showed](docs/how-it-works/trials.md) |
-| bones, units, shapes, slots  | [The blueprint](docs/reference/blueprint.md)         |
-| what we do next              | [The roadmap](docs/next.md)                          |
+| You want to know              | Read                                                        |
+| ----------------------------- | ----------------------------------------------------------- |
+| which file does what          | [Inside the code](docs/how-it-works/architecture.md)        |
+| why the harness is like this  | [The harness](docs/how-it-works/harness.md)                 |
+| what it gives, limits, checks | [The loop](docs/how-it-works/loop.md)                       |
+| how an agent works with it    | [One robot, minute by minute](docs/how-it-works/journey.md) |
+| what went wrong before        | [What the tests showed](docs/how-it-works/trials.md)        |
+| bones, units, shapes, slots   | [The blueprint](docs/reference/blueprint.md)                |
+| what we do next               | [The roadmap](docs/next.md)                                 |
 
 ## Work on it
 
-Set up as in [AGENTS.md](AGENTS.md#set-up-once). Then `bun run help` lists all commands. Only the films need more: `ffmpeg`.
+Set up as in the [README](README.md#set-up). Then `bun run help` lists all commands. Only the films need more: `ffmpeg`.
 
 Before you commit (about 2 minutes, GitHub runs the same):
 

@@ -7,7 +7,7 @@ This project is about robots, but really it is about this question:
 
 > **What do you put around an AI model, so that it does good work by itself?**
 
-That thing around the model is the **harness**.
+That thing around the model is the **harness**. This page says **why** it is like this. [The loop](loop.md) lists all that is in it, and [one robot, minute by minute](journey.md) shows it at work.
 
 ## The whole picture
 
@@ -17,7 +17,7 @@ That thing around the model is the **harness**.
                        into a boat"
                              |
    +-------------------------v--------------------------+
-   |  AGENTS.md          the door: which job is it      |
+   |  README.md          the door: which job is it      |
    |  SKILL.md           how to work                    |
    |  docs/reference     the words it may use           |
    |  mechs/*.ts         good examples to read          |

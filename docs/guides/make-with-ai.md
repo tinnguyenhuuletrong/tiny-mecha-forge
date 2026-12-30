@@ -35,14 +35,14 @@ Open your agent in an empty folder and paste this. Change the last line to your 
 
 ```text
 Clone https://github.com/tinnguyenhuuletrong/tiny-mecha-forge and go into the folder.
-Read AGENTS.md and follow it. Install what it needs.
+Read README.md and follow the part for AI agents. Install what it needs.
 Then make me a new robot: a lighthouse that turns into a boat.
 ```
 
 Already have the folder? Open the agent **in** it and say only what you want:
 
 ```text
-Read AGENTS.md. Then make a scythe for Rampart. It should look like it belongs in a castle.
+Read README.md. Then make a scythe for Rampart. It should look like it belongs in a castle.
 ```
 
 ## 3. Look and talk
@@ -89,14 +89,14 @@ If you show a picture of a famous robot, the agent takes what is good about it i
 
 | You see                              | Say                                                                     |
 | ------------------------------------ | ----------------------------------------------------------------------- |
-| It writes a robot without the tools  | "Read AGENTS.md and the skill first. Use `bun run inspect`."            |
+| It writes a robot without the tools  | "Read README.md and the skill first. Use `bun run inspect`."            |
 | It says "done", but shows no picture | "Run `bun run shot`, open the picture, and tell me the 3 worst things." |
 | Pictures do not work                 | "Run `bun run setup` and tell me what it says."                         |
 
 ## For the curious: what it reads
 
 ```text
-   AGENTS.md                      the door: which job is it, how to set up
+   README.md                      the door: which job is it, how to set up
       |
       +--> skills/chibi-mecha/SKILL.md      how to work
               |
@@ -105,3 +105,5 @@ If you show a picture of a famous robot, the agent takes what is good about it i
 ```
 
 All plain text, not made for one AI. If your agent has its own skill folder, copy or link `skills/chibi-mecha` into it. But you do not need to.
+
+What happens inside? Read [one robot, minute by minute](../how-it-works/journey.md).

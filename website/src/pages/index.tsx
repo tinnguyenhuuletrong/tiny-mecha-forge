@@ -90,7 +90,7 @@ const TRIALS = [
 export default function Home(): ReactNode {
   const { organizationName, projectName, tagline } = useDocusaurusContext().siteConfig,
     play = useBaseUrl("/play/index.html"),
-    prompt = `Clone https://github.com/${organizationName}/${projectName} and go into the folder. Read AGENTS.md and follow it. Install what it needs. Then make me a new robot: a lighthouse that turns into a boat.`;
+    prompt = `Clone https://github.com/${organizationName}/${projectName} and go into the folder. Read README.md and follow the part for AI agents. Install what it needs. Then make me a new robot: a lighthouse that turns into a boat.`;
   return (
     <Layout description={tagline}>
       <main className={styles.page}>

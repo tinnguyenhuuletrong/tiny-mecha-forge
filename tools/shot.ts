@@ -19,6 +19,7 @@ import { assemble } from "../src/build.ts";
 import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
 import type { GameShot, Shot, Sheet } from "../viewer/studio.ts";
+import { wallOf } from "../viewer/colors.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, find, library, load, names, values } from "./lib.ts";
 
@@ -85,7 +86,7 @@ try {
           clay: [four("rest"), { cols: 4, cell: 420, look: "clay" }],
         }
       : {
-          hero: [[{ view: "hero", pose: "ready", label: "" }], { cols: 1, cell: 640 }],
+          hero: [[{ view: "hero", pose: "ready", ground: wallOf(id, lib, f.loadout), label: "" }], { cols: 1, cell: 640 }],
           review: [
             [
               f.kind === "loadout"
