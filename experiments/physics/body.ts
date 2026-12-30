@@ -41,16 +41,18 @@ function moments(f: ArrayLike<number>) {
   return { v, c, S };
 }
 export const STEEL = 2.5; // a weapon is solid, armour is a shell
-export function lumps(a: any, weigh = 1): Lump[] {
+/** `form`: with the parts that only a ship or a tank has. Its guns are solid steel too. */
+export function lumps(a: any, weigh = 1, form?: string): Lump[] {
   const by = new Map<string, { v: number; c: number[]; S: number[]; held: boolean; bone: string }>();
   for (const s of expand(a)) {
-    if (/^(ship|tank|drone)/.test(s.bone)) continue;
-    const held = !!s.slot?.startsWith("hand");
+    if (/^(ship|tank|drone)/.test(s.bone) && !(form && s.bone.startsWith(form))) continue;
+    const held = !!s.slot?.startsWith("hand"),
+      gun = held || /gun/.test(s.bone);
     const k = s.bone + (held ? "!" : "");
     const o = by.get(k) ?? { v: 0, c: [0, 0, 0], S: [0, 0, 0, 0, 0, 0], held, bone: s.bone };
     for (const { geometry } of solidGeometry(s)) {
       const m = moments(floats(geometry));
-      const w = ((m.v < 0 ? -1 : 1) * (held ? STEEL * weigh : 1)) / 1000;
+      const w = ((m.v < 0 ? -1 : 1) * (gun ? STEEL * weigh : 1)) / 1000;
       o.v += m.v * w;
       m.c.forEach((x, i) => (o.c[i]! += x * w));
       m.S.forEach((x, i) => (o.S[i]! += x * w));

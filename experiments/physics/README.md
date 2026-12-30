@@ -53,6 +53,20 @@ bun experiments/physics/loose.ts rampart lantern
 - Somebody chooses only the seconds (`PLAN`). Time in the air gives the height, through gravity.
 - 8 of 9 robots pass the fold check. On Lantern the head goes through a wing on the way.
 
+## The kick of a gun
+
+`kick.ts` writes only one thing: a shot throws the barrel back. The rest follows.
+
+```
+ shot -> barrel back -> its spring pushes the hull -> TANK: rocks on its springs, slides if the tracks slip
+         frame 0        frame 1, by itself           SHIP: pushed back, turns, its engines bring it home
+```
+
+- A heavy gun on a light body kicks more. Shots that come fast add up.
+- A gun above the middle lifts the nose, one below the middle pushes it down.
+- A turret turned to the side rocks the tank to the side.
+- `KICK.punch` is the dial for taste. A move is 0.2 s (tank) or 0.6 s (ship) longer, to come home slowly.
+
 ## What we know
 
 - Heavier weapon: longer lift, a little longer fall. Nobody typed that.
@@ -62,4 +76,4 @@ bun experiments/physics/loose.ts rampart lantern
 - Of the nine robots that have these moves, five pass the clash check. On the other four a loose part swings into the body (before `swing.ts` had limits).
 - How strong a joint is (`STRENGTH`, `TUNE` in clock.ts) is a guess, set once for all robots.
 
-Not done: feet and balance forces, the way back to the robot, the kick of a gun.
+Not done: feet and balance forces, the way back to the robot, the kick of a gun in the hand.
