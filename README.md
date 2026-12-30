@@ -108,9 +108,9 @@ bun run setup
                       picture  +-----------+
 ```
 
-A real agent at work. It got a photo and one sentence:
+A real agent at work. It got a photo, one sentence and a short brief:
 
-<img src="docs/assets/journey/rounds.jpg" alt="The same fire captain robot three times, better each time" width="100%">
+[<img src="docs/assets/journey/rounds.jpg" alt="The same fire captain robot three times, better each time. Click for the film" width="100%">](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs/how-it-works/journey)
 
 ```text
    minute 4                      minute 7                      minute 15
@@ -118,7 +118,15 @@ A real agent at work. It got a photo and one sentence:
                                  parts that cut each other     at 28 pictures
 ```
 
-What it wrote, what the harness said, what it changed: **[one robot, minute by minute](docs/how-it-works/journey.md)**.
+The same photo, the same model, an empty folder and a long prompt? It works too, and costs more:
+
+|                | With the harness |    Without |
+| -------------- | ---------------: | ---------: |
+| Time           |       21 minutes | 65 minutes |
+| Tokens written |           50,000 |    231,000 |
+| Game file      |           0.9 MB |     8.7 MB |
+
+**[Watch the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs/how-it-works/journey)** (78 seconds). In words, with a fair look at both robots: [one robot, minute by minute](docs/how-it-works/journey.md).
 
 We give jobs to AI agents that never saw the project, read their logs, and fix the harness. Then again, with new agents.
 

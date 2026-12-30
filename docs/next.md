@@ -14,7 +14,7 @@ For whom do we build? For people with an AI subscription who want a tiny mecha i
                       |
                  4. tests with other AI agents
                       |
-  LATER          5. body types       6. damage steps
+  LATER          5. body types       6. damage steps       7. paint
 ```
 
 One step at a time. Each step ends the same way: new agents that never saw the project try it, we read their logs, and we fix the **harness**.
@@ -79,6 +79,15 @@ Three skeletons and not one: normal, tall, heavy. The same bone names, so all mo
 Today a part is there, or it is gone. Between the two: scratched, then cracked, then off.
 
 **Done when** the agent has to do nothing for it. The harness makes the cracks.
+
+## 7. Paint
+
+A robot made [without our harness](how-it-works/journey.md#what-it-cost-and-what-it-costs-without-a-harness) had one thing that ours do not: small painted marks, warning stripes, darker corners. Our colours are flat.
+
+- A number, a stripe, a sign on a plate, with one line for each.
+- Darker corners, painted in at the export, so the game file stays small.
+
+**Done when** you put the two fire captains side by side and like ours more.
 
 ## Not planned
 

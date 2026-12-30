@@ -171,14 +171,14 @@ const bit = axe({ length: 25, neck: 14,
     wrote: 50,
   },
 ];
-const STATS: [string, string][] = [
-  ["Time", "21 minutes"],
-  ["Steps", "57"],
-  ["Pictures opened", "28"],
-  ["Tokens written", "50,000"],
-  ["Tokens read, new", "215,000"],
-  ["Read again, from the cache", "4,100,000"],
-  ["Triangles", "28,400"],
+/** The same photo and the same model. The second agent had an empty folder and a long prompt. */
+const STATS: [what: string, withHarness: string, without: string][] = [
+  ["Time", "21 minutes", "65 minutes"],
+  ["Tokens written", "50,000", "231,000"],
+  ["Tokens read, new", "215,000", "468,000"],
+  ["Read again, from the cache", "4,100,000", "13,000,000"],
+  ["Game file, one mesh", "0.9 MB", "8.7 MB"],
+  ["Holes in the mesh", "0", "0"],
 ];
 /** Seconds that the cards cover the robot. */
 export const CARDS = SCENES.reduce((n, s) => n + s.time, 0);
@@ -205,19 +205,30 @@ export function drawCards(c: CanvasRenderingContext2D, t: number, end: number, p
     say("One robot,", LEFT, 290, sans(76, 800));
     say("minute by minute", LEFT, 366, sans(56, 800));
     say("The real log of an AI agent.", LEFT, 430, sans(26, 500));
-    say("21 minutes of work in one minute.", LEFT, 464, sans(26, 500));
+    say("21 minutes of work, made short.", LEFT, 464, sans(26, 500));
     return;
   }
   if (t >= end) {
-    box(LEFT, 96, 560, 528, PAPER);
-    say("What it cost", LEFT + 32, 160, sans(38, 800));
-    STATS.forEach(([what, n], i) => {
-      const y = 220 + i * 56;
-      c.fillStyle = SOFT;
-      c.fillRect(LEFT + 32, y - 36, 496, 2);
-      say(what, LEFT + 32, y, sans(22, 500), QUIET);
-      say(n, LEFT + 528, y, sans(26), INK, "right");
+    c.fillStyle = PAPER;
+    c.fillRect(0, 0, 1280, 720);
+    say("What it cost", LEFT, 84, sans(40, 800));
+    say("The same photo and model.", LEFT, 130, sans(20, 500), QUIET);
+    say("One run each.", LEFT, 158, sans(20, 500), QUIET);
+    ["With the harness", "Without"].forEach((name, i) => {
+      const x = 440 + i * 404;
+      say(name, x, 60, sans(24));
+      box(x, 78, 380, 280, "#7fb2e0");
+      c.drawImage(pictures["pair"]!, i * 648, 0, 640, 640, x + 50, 78, 280, 280);
     });
+    STATS.forEach(([what, ours, plain], i) => {
+      const y = 402 + i * 44;
+      c.fillStyle = SOFT;
+      c.fillRect(LEFT, y + 13, RIGHT - LEFT, 2);
+      say(what, LEFT, y, sans(20, 500), QUIET);
+      say(ours, 440, y, sans(26));
+      say(plain, 844, y, sans(26));
+    });
+    say("The one without has more small details and paint. It also had to build its own skeleton, moves and checker.", LEFT, 688, sans(20, 500));
     return;
   }
   if (t >= TITLE + CARDS) {

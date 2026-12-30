@@ -31,7 +31,7 @@ interface Film {
   /** Where the camera stands, in radians from the front (minus is the gun side), and how far it swings. */
   yaw?: number;
   swing?: number;
-  /** Words and pictures on top. The robot moves to the right, and the numbers come at the last beat. */
+  /** Words and pictures on top. The robot moves to the right, and the last beat is the table of costs. */
   cards?: true;
 }
 const CHANGE = 0.6;
@@ -82,7 +82,7 @@ export const FILMS: Record<string, Film> = {
       { who: "tocsin", clip: "shoot", time: 0 },
       { who: "tocsin", clip: "slash", time: 0 },
       { who: "tocsin", clip: "victory", time: 0 },
-      { who: "tocsin", clip: "idle", time: 7 },
+      { who: "tocsin", clip: "idle", time: 10, covered: true },
     ],
   },
 };

@@ -5,7 +5,7 @@ description: The real log of an agent that made Tocsin, a fire captain. What it 
 
 <video src="../../journey.mp4" poster="../../journey.jpg" width="100%" controls muted playsinline></video>
 
-One minute, no sound. It does not play here? Open [the film](../assets/journey.mp4).
+78 seconds, no sound. It does not play here? Open [the film](../assets/journey.mp4).
 
 This is a real log, from our seventh round of tests. The agent never saw the project before. It got a photo of a toy robot and one sentence:
 
@@ -131,14 +131,48 @@ It made them smaller and lower. If it had stopped at "clean", you would see this
 
 That was half our fault too. Now the export welds such halves by itself.
 
-## What it cost
+## What it cost, and what it costs without a harness
 
-|                 |                                                                           |
-| --------------- | ------------------------------------------------------------------------- |
-| Time            | 21 minutes, about 5 of them waiting for the full `verify`, twice          |
-| Steps           | 57                                                                        |
-| Pictures opened | 28                                                                        |
-| Tokens          | 50 thousand written, 215 thousand read (4.1 million again from the cache) |
+"A strong model can do this alone." Can it? We tried. A second agent got the same photo and the same model, but an **empty folder** and a long, friendly prompt:
+
+> Do me a 3D robot inspired by this picture! I love these small chibi mecha: big head, short legs, big hands, super cute but also super cool. The theme I want is a FIRE CAPTAIN...
+
+It asked for the same things: a robot, a gun, a shield, 12 moves, parts that break off, files for a game, and a page to look at it.
+
+![Left: Tocsin, made with the harness. Right: the robot made without it, with more small details](../assets/journey/pair.jpg)
+
+|                                          | With the harness |    Without |           |
+| ---------------------------------------- | ---------------: | ---------: | --------: |
+| Time                                     |       21 minutes | 65 minutes |   3 times |
+| Tokens written                           |           50,000 |    231,000 | 4.6 times |
+| Tokens read, new                         |          215,000 |    468,000 | 2.2 times |
+| Tokens read again, from the cache        |        4,100,000 | 13,000,000 | 3.1 times |
+| Steps                                    |               57 |         82 |           |
+| Pictures opened                          |               28 |         19 |           |
+| Holes in the game files                  |                0 |          0 |           |
+| Pieces that cut deep into others, moving |                1 |          0 |           |
+| Game file, one mesh, near                |           0.9 MB |     8.7 MB |  10 times |
+| Triangles in it                          |            9,000 |     29,100 |           |
+
+We measured both robots with one ruler, not with our checker. "Deep" is more than 4.5% of the height, compared to standing still. Ours has one: the hand and the shoulder, 4.8%, in `run`.
+
+**Yes, it can.** The second robot is clean too, and it has more: painted numbers and stripes, darker corners, and a slash made for its own weapon. If you want one robot and you have an hour, you do not need us.
+
+But look at where its tokens went. Next to the robot it built a skeleton, 12 moves, a kit of shapes, an exporter, a checker for holes, a checker for clashes, and a page to look at it all:
+
+```text
+   WITHOUT    [ skeleton, moves, shapes, export, checkers, viewer ][ robot ]    231k
+   WITH                                                      given [ robot ]     50k
+```
+
+It built a small harness. Keep it, and the second robot gets cheaper. That is how ours began.
+
+**To be fair:**
+
+- One run each is an example, not a proof.
+- The second agent got the theme "fire captain" for free. Ours had to find it.
+- Our harness was not free. All its code, tests and robots took about 2 million written tokens. It pays back after about 12 robots.
+- What the second robot does better is now on our list: paint, and [own moves](../next.md).
 
 ## What we learned from it
 
