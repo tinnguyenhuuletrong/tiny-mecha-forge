@@ -101,6 +101,7 @@ export const FILMS: Record<string, Film> = {
     })),
   },
   transform: { tall: 2.9, yaw: -0.85, swing: 0.3, beats: [...both("lantern", "ship"), ...both("testudo", "tank")] },
+  tako: { tall: 2.9, yaw: -0.85, swing: 0.3, beats: [...both("tako", "ship"), ...both("tako", "tank")] },
   ship: {
     tall: 3.2,
     yaw: -0.6,

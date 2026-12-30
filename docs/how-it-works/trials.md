@@ -100,6 +100,31 @@ What these rounds taught us:
 
 The skill got shorter each time, and the checker got smarter. That is the right direction: a rule in a text is forgotten, a message at the right moment is not.
 
+## An octopus for both shapes
+
+The slots for ships and tanks were new. So a small model got this job: "an octopus mecha that becomes a ship **and** a tank". It had the repository and nothing else, and nobody helped.
+
+![First row: round 1. Second row: round 2](../assets/octopus.jpg)
+
+|                    | Round 1      | Round 2                                        |
+| ------------------ | ------------ | ---------------------------------------------- |
+| Time               | 7 min        | 6 min                                          |
+| Tokens written     | 42,000       | 24,000                                         |
+| Calls of `inspect` | 5            | 10                                             |
+| Checker at the end | clean        | clean                                          |
+| Our eyes           | **3 faults** | nothing floats. The back is still a plain ball |
+
+Look at the first row again. The barrel floats in front of the gun, a ring floats behind the engine, the head floats over the body. And the checker said "clean".
+
+| We saw                                                                                  | It was            | So we                                                                                               |
+| --------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
+| The gun was checked only when you asked for the gun. The agent asked only for the robot | **our** hole      | the check of a robot now says the faults of all parts it wears                                      |
+| Nothing looked at the air under a head                                                  | a missing check   | "The head floats: there are 10u of air". The finished designs have 2.2u or less, so 4u is the limit |
+| The full check said "All good." with warnings in it                                     | an unclear answer | it ends with a list: `Not clean: tako, ink-cannon, ink-jet`                                         |
+| The first command of all failed                                                         | **our bug**       | `setup` now installs everything first                                                               |
+
+Then the same agent got the better checker, and a few words about what we saw: the three faults, a friendlier face, a lower head. So round 2 is not the checker alone. A person who looks at the picture and says what is wrong still helps a lot.
+
 ## Be careful with these results
 
 - One run for each job. Another run can be better or worse. The upgrade set got more lines in round 4, because the claws are bigger.

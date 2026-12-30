@@ -31,6 +31,7 @@ console.log(`
 
   sheets: review turn clay silhouette head motion mode break sockets game close:<bone> strip:<clip>
           on:<mech> paints a module in a mech's colours; without:<slot> leaves a slot empty
-  slots:  gun blade arm shoulder back hip shin crest drone
+  slots:  gun blade staff (all three go in the hand) arm shoulder back hip shin crest drone
+          for a ship: ship-gun ship-side-gun ship-wing ship-engine   for a tank: tank-gun tank-wheel tank-top-gun tank-plate
   shapes: box loft plate cyl lathe ball ring tube, and free: any mesh you make
 `);

@@ -46,7 +46,7 @@ A form has its own slots, like the hand is a slot for a sword. A robot can chang
    SHIP, from its left
 
                     ship-engine
-                         \\   ______
+                         \    ______
      feet = engines   ____[>]_/ head \______
         >>===========|____ hull ____________>   front
                        /     |          |
@@ -71,21 +71,21 @@ A form has its own slots, like the hand is a slot for a sword. A robot can chang
 
 **Ship**
 
-| Slot                               |          | What goes there                                   | Try one of these                                           |                                                               |                                                                     |
-| ---------------------------------- | -------- | ------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `ship-gun`                         | **must** | gun 1, under the nose                             | ![Undertow](../assets/gallery/undertow.jpg)<br/>`undertow` | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe` | ![Lead runner](../assets/gallery/lead-runner.jpg)<br/>`lead-runner` |
-| `ship-side-gun`<br/>left and right | extra    | guns 2 and 3, under each side                     | ![Sidecar](../assets/gallery/sidecar.jpg)<br/>`sidecar`    |                                                               |                                                                     |
-| `ship-wing`<br/>left and right     | extra    | wings, sails, fins                                | ![Fan wing](../assets/gallery/fan-wing.jpg)<br/>`fan-wing` |                                                               |                                                                     |
-| `ship-engine`                      | extra    | a booster above the legs, at the back of the deck | ![Samovar](../assets/gallery/samovar.jpg)<br/>`samovar`    |                                                               |                                                                     |
+| Slot                               |          | What goes there                                   | Try one of these                                           |                                                                        |                                                                     |
+| ---------------------------------- | -------- | ------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `ship-gun`                         | **must** | gun 1, under the nose                             | ![Undertow](../assets/gallery/undertow.jpg)<br/>`undertow` | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`          | ![Lead runner](../assets/gallery/lead-runner.jpg)<br/>`lead-runner` |
+| `ship-side-gun`<br/>left and right | extra    | guns 2 and 3, under each side                     | ![Sidecar](../assets/gallery/sidecar.jpg)<br/>`sidecar`    |                                                                        |                                                                     |
+| `ship-wing`<br/>left and right     | extra    | wings, sails, fins                                | ![Fan wing](../assets/gallery/fan-wing.jpg)<br/>`fan-wing` | ![Tentacle fin](../assets/gallery/tentacle-fin.jpg)<br/>`tentacle-fin` |                                                                     |
+| `ship-engine`                      | extra    | a booster above the legs, at the back of the deck | ![Ink jet](../assets/gallery/ink-jet.jpg)<br/>`ink-jet`    | ![Samovar](../assets/gallery/samovar.jpg)<br/>`samovar`                |                                                                     |
 
 **Tank**
 
-| Slot                            |          | What goes there                                | Try one of these                                                    |                                                                  |                                                                        |
-| ------------------------------- | -------- | ---------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `tank-gun`                      | **must** | the cannon, on the deck in front of the turret | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`       | ![Bassoon long gun](../assets/gallery/bassoon.jpg)<br/>`bassoon` | ![Conch cannon](../assets/gallery/conch-cannon.jpg)<br/>`conch-cannon` |
-| `tank-wheel`<br/>left and right | **must** | tracks or wheels, on both sides                | ![Doughnuts](../assets/gallery/doughnuts.jpg)<br/>`doughnuts`       | ![Zip track](../assets/gallery/zip-track.jpg)<br/>`zip-track`    |                                                                        |
-| `tank-top-gun`                  | extra    | a small gun, a lamp or a hatch on the turret   | ![Pepper mill](../assets/gallery/pepper-mill.jpg)<br/>`pepper-mill` |                                                                  |                                                                        |
-| `tank-plate`                    | extra    | a front plate, a plow, a bumper                | ![Snow shovel](../assets/gallery/snow-shovel.jpg)<br/>`snow-shovel` |                                                                  |                                                                        |
+| Slot                            |          | What goes there                                | Try one of these                                                    |                                                                           |                                                                        |
+| ------------------------------- | -------- | ---------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `tank-gun`                      | **must** | the cannon, on the deck in front of the turret | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`       | ![Bassoon long gun](../assets/gallery/bassoon.jpg)<br/>`bassoon`          | ![Conch cannon](../assets/gallery/conch-cannon.jpg)<br/>`conch-cannon` |
+| `tank-wheel`<br/>left and right | **must** | tracks or wheels, on both sides                | ![Doughnuts](../assets/gallery/doughnuts.jpg)<br/>`doughnuts`       | ![Sucker track](../assets/gallery/sucker-track.jpg)<br/>`sucker-track`    | ![Zip track](../assets/gallery/zip-track.jpg)<br/>`zip-track`          |
+| `tank-top-gun`                  | extra    | a small gun, a lamp or a hatch on the turret   | ![Pepper mill](../assets/gallery/pepper-mill.jpg)<br/>`pepper-mill` | ![Siphon gun](../assets/gallery/siphon-gun.jpg)<br/>`siphon-gun`          |                                                                        |
+| `tank-plate`                    | extra    | a front plate, a plow, a bumper                | ![Snow shovel](../assets/gallery/snow-shovel.jpg)<br/>`snow-shovel` | ![Tentacle plow](../assets/gallery/tentacle-plow.jpg)<br/>`tentacle-plow` |                                                                        |
 
 <!-- /slots -->
 
@@ -123,6 +123,26 @@ slots: {
   "tank-wheel": "doughnuts",
 },
 ```
+
+**Tako**, an octopus with every slot but the side guns. A small model made him and all his parts. [How that went](../how-it-works/trials.md#an-octopus-for-both-shapes):
+
+![Tako, the octopus, becomes a ship and then a tank](../assets/tako.gif)
+
+```ts
+modes: { ship: { nose: "head" }, tank: {} },   // his file also moves a few bones by hand
+slots: {
+  "hand.R": "ink-cannon",              // one gun, three places
+  "ship-gun": "ink-cannon",
+  "ship-wing": "tentacle-fin",
+  "ship-engine": "ink-jet",
+  "tank-gun": "ink-cannon",
+  "tank-wheel": "sucker-track",
+  "tank-top-gun": "siphon-gun",
+  "tank-plate": "tentacle-plow",
+},
+```
+
+One part can fit many slots. The gun says so in its own file: `fits: ["hand", "ship-gun", "tank-gun"]`.
 
 A part of your own, for example a tentacle for a wing:
 

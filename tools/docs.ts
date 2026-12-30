@@ -98,7 +98,7 @@ async function fill(file: string, mark: string, text: string) {
 }
 const forms = Object.keys(FORMS) as FormName[],
   formSlots = table(
-    ["Slot", "What goes there", "", "Feels for the hull at", "In the repository"],
+    ["Slot", "What goes there", "", "Moves in from here until it touches the body", "In the repository"],
     (Object.keys(SLOT_TYPES) as SlotType[])
       .filter((type) => SLOT_TYPES[type].form)
       .map((type) => {

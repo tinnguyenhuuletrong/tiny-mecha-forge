@@ -7,7 +7,7 @@ import type { Loadout } from "../src/types.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
-const ALL = ["one-skeleton", "transform", "ship", "tank", "break-and-refit", "two-hands", "journey", "tet"],
+const ALL = ["one-skeleton", "transform", "tako", "ship", "tank", "break-and-refit", "two-hands", "journey", "tet"],
   FPS = 30,
   [W, H] = [1280, 720],
   lib = await library(),
