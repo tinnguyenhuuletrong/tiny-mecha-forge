@@ -230,14 +230,14 @@ A module is drawn once in its own space with its plug at the origin. The mount t
 
 The slots of a [form](transform.md#the-slots-of-a-form) work the same way. They exist on robots with that form in `modes`, and show only in the form:
 
-| Slot                            | Directions in the module's space                         |
-| ------------------------------- | -------------------------------------------------------- |
-| `ship-gun`, `ship-side-gun.L/R` | +Y out of the hull, which is **down**, +Z ahead          |
-| `ship-wing.L/R`                 | +Y out to the side, +Z ahead                             |
-| `ship-engine`                   | +Y out, which is **back**, +Z up                         |
-| `tank-gun`, `tank-top-gun`      | +Y up, +Z ahead                                          |
-| `tank-wheel.L/R`                | +X out to the side, +Y up with 0 on the ground, +Z ahead |
-| `tank-plate`                    | +Y out, which is **ahead**, +Z up                        |
+| Slot                            | Directions in the module's space                          |
+| ------------------------------- | --------------------------------------------------------- |
+| `ship-gun`, `ship-side-gun.L/R` | +Y out of the hull, which is **down**, +Z ahead           |
+| `ship-wing.L/R`                 | +Y out to the side, +Z ahead                              |
+| `ship-engine`                   | +Y out, which is **back**, +Z up                          |
+| `tank-gun`, `tank-top-gun`      | +Y up, +Z ahead                                           |
+| `tank-wheel.L/R`                | +X out to the side, +Y up with 0 on the ground, +Z ahead  |
+| `tank-plate`                    | +Y out, which is **ahead**, +Z up, so +X is his **right** |
 
 Width × height × depth, x × y × z. A **gun** ends at z = 38 in every size, a little earlier with a wide mouth, because in one hand it hangs down beside the leg: a big gun is a thick one with a big muzzle. Only blades use the rest of L. The room is not centred on the plug; `bun run new module <name> <slot> <size>` writes the exact limits into the file with a block that fills them. `inspect` refuses a module that sticks out of its size and says when a smaller size would do. Sizes also set hp: 20, 40, 70.
 
@@ -328,7 +328,7 @@ An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`.
 
 ## Limits
 
-The head share counts head solids thicker than 5u and wider than 40% of the widest one. 30,000 triangles with the frame and the gear (42,000 with a loadout), 260 solids, armour within 75u of the middle.
+The head share counts head solids thicker than 5u and wider than 40% of the widest one. 30,000 triangles with the frame and the gear (42,000 with a loadout). The parts of a ship or a tank do not count here: they are hidden while he is a robot. At most 260 solids. Armour stays within 75u of the middle.
 
 `inspect` samples every shared clip and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine. A gun is not judged in `slash` nor a blade in `shoot`.
 

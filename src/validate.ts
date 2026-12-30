@@ -794,7 +794,7 @@ function checkMuzzles(m: Module, solids: (Shaped & { box: Box })[], warn: Say) {
         .map((n) => +n.toFixed(1))
         .join(", ")}]`;
   if (!m.muzzles?.length) {
-    if (m.hold !== "gun" && !m.fits.some((f) => f.endsWith("-gun"))) return;
+    if (m.hold !== "gun" && !m.fits.some((f) => f.endsWith("-gun") && f !== "tank-top-gun")) return; // a lamp or a hatch may sit on the turret
     const tip = new THREE.Box3().setFromPoints(solids.flatMap((s) => s.pts.filter((p) => p.z > all.max.z - 1)));
     warn(
       `A gun without a muzzle: a game cannot know where its shots start. Its front end is at ${say(tip.getCenter(new THREE.Vector3()))}: muzzles: [${say(tip.getCenter(new THREE.Vector3()).setZ(all.max.z))}].`,
@@ -1772,11 +1772,12 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
   } else {
     // The top gun and a horn may stick out; the body has to lie low and wide.
     const hull = body.reduce((b, p) => b.union(p.box), new THREE.Box3()),
+      lowest = body.reduce((a, b) => (b.box.min.y < a.box.min.y ? b : a)).s,
       low = hull.min.y,
       { pos } = modeBones(form, mode).hips!;
     if (low < 1)
       say(
-        `the body drags on the ground (its lowest point is y = ${low.toFixed(1)}). Raise it: hips: { pos: [${pos[0]}, ${Math.ceil(pos[1] + 3 - low)}, ${pos[2]}] }.`,
+        `the body drags on the ground: "${plainId(lowest)}" on ${lowest.bone} is at y = ${low.toFixed(1)}. If only this part hangs low, fold ${lowest.bone} up. If the whole body does, raise it: hips: { pos: [${pos[0]}, ${Math.ceil(pos[1] + 3 - low)}, ${pos[2]}] }.`,
       );
     if (hull.max.y > Math.max(wide, long))
       say(
@@ -1998,7 +1999,7 @@ function checkChange(form: FormName, mode: Mode, solids: Measured[], say: Say) {
           const now = filmOf(form, { ...mode, bones: { ...mode.bones, [bone]: { ...mode.bones?.[bone as ArmourBone], ...edit } } }, solids);
           if (now.through.length + now.thrown.length >= before || now.through.some((t) => t.key === w.key || !through.some((o) => o.key === t.key)))
             continue;
-          fix = `Give "${bone}" ${edit.via ? `via: { pos: [${edit.via.pos!.join(", ")}] }` : `when: [${edit.when!.join(", ")}]`}: tried, and it clears this.`;
+          fix = `Give "${bone}" ${edit.via ? `via: { pos: [${edit.via.pos!.join(", ")}] }` : `when: [${edit.when!.join(", ")}]`}: tried, and it clears this.${edit.when && typeof value !== "number" ? " It then moves alone, so look at the film. If that looks odd, change where it ends (pos) instead." : ""}`;
           break search;
         }
     say(

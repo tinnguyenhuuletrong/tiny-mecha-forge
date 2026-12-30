@@ -98,7 +98,9 @@ test("a tank stands on its wheels, and its parts sit on the body and show", () =
   const m = mech("testudo"),
     says = (change: Partial<Mech>) => validate({ ...m, ...change }, { motion: false, library: lib }).warnings.join("\n");
   expect(says({})).toBe("");
-  expect(says({ modes: { tank: { bones: { hips: { pos: [0, -30, 2] } } } } })).toMatch(/drags on the ground .* hips: \{ pos: \[0, -1\d, 2\] \}/);
+  expect(says({ modes: { tank: { bones: { hips: { pos: [0, -30, 2] } } } } })).toMatch(
+    /drags on the ground: "\w+" on \w+(\.L)? is .* hips: \{ pos: \[0, -1\d, 2\] \}/,
+  );
   expect(says({ mounts: { ...m.mounts, "tank-top-gun": { pos: [60, 4, 0] } } })).toContain('"pepper-mill" on tank-top-gun hangs in the air');
   // A hull that hangs high still has its wheels at its sides, and with none in reach the checker says so.
   const wheel = (y: number) => {

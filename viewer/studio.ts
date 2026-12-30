@@ -57,7 +57,8 @@ declare global {
 }
 
 const stage = makeStage(document.querySelector("canvas")!, { ground: "#7d8b99", preserve: true }),
-  cam = new THREE.PerspectiveCamera(12, 1, 0.5, 200);
+  cam = new THREE.PerspectiveCamera(12, 1, 0.5, 200),
+  NARROW = Math.tan((6 * Math.PI) / 180);
 const VIEWS = {
   front: [0, 6],
   left: [90, 4],
@@ -189,7 +190,8 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     } else
       for (let c = 0; c < 8; c++) {
         const v = new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).sub(at);
-        half = Math.max(half, Math.abs(v.dot(right)), Math.abs(v.dot(above)));
+        const near = module ? Math.max(0, v.dot(eye)) * NARROW : 0; // the mouth of a long gun is close to the camera, so it looks bigger
+        half = Math.max(half, Math.abs(v.dot(right)) + near, Math.abs(v.dot(above)) + near);
       }
     return { object, at, eye, half };
   };
@@ -197,7 +199,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
   shots.forEach((s, i) => {
     const { object, at, eye, half: own } = place(s),
       half = Math.max(own, reach);
-    const dist = (s.focus ? 0.575 : half * 1.08) / Math.tan((6 * Math.PI) / 180);
+    const dist = (s.focus ? 0.575 : half * 1.08) / NARROW;
     cam.position.copy(eye).multiplyScalar(dist).add(at);
     cam.near = dist * 0.3;
     cam.far = dist * 3;

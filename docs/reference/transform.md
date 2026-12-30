@@ -52,7 +52,7 @@ slots: {
 - Empty "must" slot: he stays a robot, all else works, and `inspect` says which slot to fill and with what.
 - Draw your own: `bun run new module <name> tank-gun M` writes a block with the room and the directions.
 - Many hand weapons also fit `ship-gun` or `tank-gun`: add the slot to their `fits`. The handle sinks into the hull.
-- The part finds the hull by itself, as the hull lies in the finished form. `mounts: { "ship-gun": { pos: [0, 0, -10] } }` moves the place where it feels: x to his left, y up, z ahead, from the chest (ship), the head (tank guns) or the hips (wheels, plate). It replaces the usual place in the table. How far out it sits always comes from the armour.
+- The part finds the hull by itself, as the hull lies in the finished form. `mounts: { "ship-gun": { pos: [0, 0, -10] } }` moves the place where it feels: x to his left, y up, z ahead, from the chest (ship), the head (tank guns) or the hips (wheels, plate). It replaces the usual place in the table. How far out it sits always comes from the armour. So for a gun that sits on top, a smaller y does nothing: to lower it, move it along z to a lower piece of armour.
 - A part of a form breaks off with the armour that carries it (head, chest or waist), also while it is hidden.
 - The right side is mirrored. The directions of each slot are in the [blueprint](blueprint.md#slots-where-modules-plug-in).
 
