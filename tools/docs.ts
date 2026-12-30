@@ -1,14 +1,18 @@
-// bun run docs             Writes docs/reference/gallery.md from the designs, and the tables in architecture.md, loop.md and
-//                          both transform.md from the code. Takes a picture of all that is new or changed.
+// bun run docs             Writes docs/reference/gallery.md from the designs, and the tables in the pages that have a
+//                          "written by" mark, from the code. Takes a picture of all that is new or changed.
 // bun run docs <name ...>  Also takes these pictures again.
 // bun run docs --check     Fails if a page is out of date. `bun run verify` runs this.
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { FORMS } from "../src/modes.ts";
+import { assemble } from "../src/build.ts";
+import { CLIPS, GROUPS } from "../src/clips.ts";
+import { strikeOf } from "../src/facts.ts";
+import { FORMS, FORM_CLIPS, TIME, clipsOf } from "../src/modes.ts";
 import { BONES } from "../src/skeleton.ts";
 import { SLOT_TYPES } from "../src/slots.ts";
 import type { Fold, FormName, Loadout, SlotType } from "../src/types.ts";
 import { LIMITS } from "../src/validate.ts";
+import { COMMANDS, SHEETS } from "./help.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
 
 const PAGE = `${ROOT}docs/reference/gallery.md`,
@@ -168,6 +172,113 @@ await fill("how-it-works/loop.md", "limits", table(["Limit", "Of what"], limits)
 await fill("guides/transform.md", "slots", examples);
 await fill("reference/transform.md", "slots", formSlots);
 await fill("reference/transform.md", "bases", bases);
+
+// The moves, and what a game is told about them.
+type Told = {
+  what: string;
+  time: number;
+  loop?: boolean;
+  needs?: readonly string[];
+  hit?: number;
+  danger?: readonly number[];
+  shots?: number[];
+  free?: number;
+};
+const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1),
+  need = (slot: string) => `something in \`${slot}\``,
+  formMoves = (form: FormName): [string, Told][] => [
+    [`to-${form}`, { what: `The robot becomes a ${form}.`, time: TIME }],
+    ...Object.entries(FORM_CLIPS[form]).map(([name, { fire, ...c }]): [string, Told] => [
+      name,
+      {
+        ...c,
+        ...(fire && {
+          shots: [...new Set(Object.values(fire).flat())].sort(),
+          needs: Object.keys(fire).slice(0, 1).map((s) => need(s.replace(/\.[LR]$/, ""))), // prettier-ignore
+        }),
+      },
+    ]),
+    [`from-${form}`, { what: "And back to the robot.", time: TIME }],
+  ],
+  told: [string, [string, Told][]][] = [
+    ...GROUPS.map((g): [string, [string, Told][]] => [
+      g,
+      Object.entries(CLIPS)
+        .filter(([, c]) => c.group === g)
+        .map(([name, { shots, ...c }]) => [name, { ...c, ...(shots && { shots: [...shots] }) }]),
+    ]),
+    ...forms.map((f): [string, [string, Told][]] => [capital(f), formMoves(f)]),
+  ];
+await fill(
+  "guides/moves.md",
+  "moves",
+  told
+    .map(([group, list]) => {
+      const needy = list.some(([, c]) => c.needs);
+      return `**${group}**\n\n${table(
+        ["Move", "What he does", "Seconds", ...(needy ? ["He needs"] : [])],
+        list.map(([name, c]) => [`\`${name}\``, c.what, `${c.time}${c.loop ? ", loop" : ""}`, ...(needy ? [c.needs?.join(" or ") ?? ""] : [])]),
+      )}`;
+    })
+    .join("\n\n"),
+);
+await fill(
+  "guides/moves.md",
+  "times",
+  table(
+    ["Move", "`danger`", "`hit`", "`shots`", "`free`"],
+    told
+      .flatMap(([, list]) => list)
+      .filter(([, c]) => c.free)
+      .map(([name, c]) => [
+        `\`${name}\``,
+        c.danger?.join(" to ") ?? "",
+        String(c.hit ?? c.shots?.[0] ?? ""),
+        c.shots?.join(", ") ?? "",
+        String(c.free),
+      ]),
+  ),
+);
+const BLOWS = ["slash", "sweep", "thrust", "chop"],
+  FENCERS: [string, string][] = [
+    ["caboose", "in one hand"],
+    ["lantern", "a pole, both hands"],
+    ["sastruga", "a long hilt, both hands"],
+  ];
+await fill(
+  "guides/moves.md",
+  "reach",
+  table(
+    ["Robot", "Weapon", ...BLOWS.map((b) => `\`${b}\``)],
+    FENCERS.map(([name, how]) => {
+      const a = assemble(mechs[name]!, {}, { mechs, modules }),
+        clips = clipsOf(a);
+      return [
+        mechs[name]!.title,
+        `\`${a.chunks.find((c) => c.slot === "hand.R")!.from}\`, ${how}`,
+        ...BLOWS.map((b) => {
+          const { reach, arc } = strikeOf(a, clips[b]!)!;
+          return `${reach.toFixed(1)} m, ${arc.join("° to ")}°`;
+        }),
+      ];
+    }),
+  ),
+);
+const code = (s: string) => `\`${s}\``;
+await fill(
+  "how-it-works/tools.md",
+  "commands",
+  Object.entries(COMMANDS)
+    .map(
+      ([group, { why, list }]) =>
+        `## ${group}\n\n${why}\n\n${table(
+          ["Command", "What you get"],
+          list.map(([c, what]) => [code(c), what]),
+        )}`,
+    ) // prettier-ignore
+    .join("\n\n"),
+);
+await fill("how-it-works/tools.md", "sheets", table(["Sheet", "What it shows"], SHEETS.map(([s, what]) => [code(s), what]))); // prettier-ignore
 if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/validate.ts needs a comment on its line that says what it is.");
 
 const args = process.argv.slice(2),

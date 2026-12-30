@@ -1,7 +1,8 @@
 // Runs inside headless Chromium for tools/film.ts. Each film is a list of beats; the same frame always gives the same picture.
 import * as THREE from "three";
 import { type BuiltMech, assemble, buildMech } from "../src/build.ts";
-import { type Clip, START, TIME as CHANGE_TIME, clipsOf, sample, sizeOf } from "../src/modes.ts";
+import { CLIPS } from "../src/clips.ts";
+import { type Clip, FORM_CLIPS, START, TIME as CHANGE_TIME, clipsOf, sample, sizeOf } from "../src/modes.ts";
 import { BONES, U } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
@@ -90,6 +91,15 @@ function lesson(who: string, form: FormName, parts: [SlotType, string][], moves:
     { who, clip: "idle", time: 1 },
   ];
 }
+/** One move after the other, each with its name and what it is. A little slower than in a game, so that the eye can follow. */
+const show = (who: string, ...clips: string[]): Beat[] =>
+  clips.map((clip) => ({
+    who,
+    clip,
+    time: 0,
+    speed: 0.7,
+    say: [{ at: 0, title: clip, text: (CLIPS[clip] ?? { ...FORM_CLIPS.ship, ...FORM_CLIPS.tank }[clip])!.what }],
+  }));
 const ARMOUR: Slot[] = ["pauldron.R", "head", "sleeve.L", "pack", "leg.R", "chest", "pauldron.L", "waist", "sleeve.R", "leg.L"];
 export const FILMS: Record<string, Film> = {
   "one-skeleton": {
@@ -118,6 +128,9 @@ export const FILMS: Record<string, Film> = {
       ],
       [
         ["ship", "It hovers. A loop."],
+        ["ship-fire", "The bow gun."],
+        ["ship-fire-side", "Left and right in turn."],
+        ["ship-boost", "It leaps ahead."],
         ["ship-roll", "One full roll."],
       ],
     ),
@@ -138,9 +151,25 @@ export const FILMS: Record<string, Film> = {
       [
         ["tank-drive", "It drives. A loop."],
         ["tank-turn", "The turret looks left and right."],
-        ["tank-fire", "One shot. The cannon jumps back."],
+        ["tank-fire", "One shot. The hull rocks."],
+        ["tank-fire-top", "Three quick shots."],
+        ["tank-ram", "The plate has a job too."],
       ],
     ),
+  },
+  moves: {
+    tall: 3.4,
+    yaw: -0.65,
+    swing: 0.15,
+    beats: [
+      ...show("caboose", "slash", "sweep", "thrust"),
+      ...show("field-marshal", "sweep", "thrust", "chop"),
+      ...show("lantern", "chop"),
+      ...show("kestrel", "shoot", "burst", "dodge-left", "dodge-right"),
+      ...show("stoop-kestrel", "launch"),
+      ...show("regatta-lantern", "ship-boost", "ship-fire", "ship-fire-side"),
+      ...show("testudo", "tank-fire", "tank-fire-top", "tank-ram", "tank-hit"),
+    ],
   },
   "break-and-refit": {
     tall: 2.9,

@@ -428,7 +428,7 @@ test("clash advice works when it is followed", () => {
         .map(Number);
       if (!add) continue;
       tried++;
-      const other = line.match(/into "(.+?)[#'"]/)![1]!,
+      const other = [...line.matchAll(/"([^"]+?)(#[^"]*)?"(?= cuts|\.)/g)].map((m) => m[1]!).find((n) => n !== "cuff")!,
         left = say(big([x + add[0]!, -7 + add[1]!, add[2]!])).filter((w) => w.includes(`"${other}`));
       expect(left).toEqual([]);
     }

@@ -21,7 +21,7 @@ One step at a time. Each step ends the same way: new agents that never saw the p
 
 ## 1. Own moves for each robot
 
-Today all robots share 12 moves. That is why they work at once, but a hare and a castle also **move** the same.
+Today all robots share [one set of moves](guides/moves.md). That is why they work at once, but a hare and a castle also **move** the same.
 
 ```text
    today                              next
@@ -34,7 +34,6 @@ Today all robots share 12 moves. That is why they work at once, but a hare and a
 - The agent may write **one idle** and **one attack** for a robot. The shared moves stay as they are.
 - It writes a few key poses. The harness fills in the rest.
 - The checker looks for: feet in the floor, a fist through the chest, a jump in the loop, a second hand that lets go of its weapon.
-- This also ends an old fault: a robot with a gun swings it like a sword.
 
 **Done when** you can tell two robots apart in the dark, only from how they move.
 

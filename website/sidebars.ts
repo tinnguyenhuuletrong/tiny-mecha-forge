@@ -17,20 +17,21 @@ const sidebars: SidebarsConfig = {
       "getting-started/quickstart",
       "getting-started/concepts",
     ]),
-    group("Guides", "guides", "One page for each thing you may want to do.", [
+    group("Make", "make", "A robot, a weapon, a mix of both, or a robot that becomes a ship or a tank.", [
       "guides/make-a-mech",
       "guides/make-a-weapon",
       "guides/refit",
       "guides/transform",
-      "guides/use-in-a-game",
     ]),
-    group("How it works", "how-it-works", "What we put around the model, why, and what the tests showed.", [
+    group("Moves and games", "moves-and-games", "Every animation, and how a game or a video uses them.", ["guides/moves", "guides/use-in-a-game"]),
+    group("The harness", "the-harness", "What we put around the model: the tools, the reasons, and what the tests showed.", [
       "how-it-works/loop",
-      "how-it-works/journey",
+      "how-it-works/tools",
       "how-it-works/harness",
+      "how-it-works/journey",
       "how-it-works/trials",
-      "how-it-works/architecture",
       "how-it-works/limits",
+      "how-it-works/architecture",
     ]),
     group("Reference", "reference", "Every bone, shape, slot, key and design. The AI reads these pages too.", [
       "reference/blueprint",

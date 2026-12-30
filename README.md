@@ -145,6 +145,8 @@ The docs are a [website](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/
 - [The quickstart](docs/getting-started/quickstart.md): do it by hand once, to see what your agent does
 - [The loop](docs/how-it-works/loop.md): all that the harness gives, limits, checks and answers
 - [The harness](docs/how-it-works/harness.md): why it is like this
+- [The tools](docs/how-it-works/tools.md): every command, and what it says
+- [The moves](docs/guides/moves.md): every animation, which robot gets which, and what a game AI is told
 - [Use it in a game or a video](docs/guides/use-in-a-game.md): Unity, Godot, Unreal, three.js, Blender
 - [What comes next](docs/next.md): the roadmap. First: own moves for each robot
 - [CONTRIBUTING.md](CONTRIBUTING.md): help us, yourself or with your agent. Our principles, and a map of the code

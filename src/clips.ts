@@ -450,7 +450,7 @@ export const CLIPS: Record<string, SharedClip> = {
     needs: ["blade"],
     time: 0.8,
     hit: 0.32,
-    danger: [0.28, 0.44],
+    danger: [0.31, 0.44],
     free: 0.5,
     pose: thrust(
       [-40, { armR: { fwd: -22, out: 26, bend: 92, wrist: 64 }, armL: { fwd: 40, out: 20, bend: 50 } }],

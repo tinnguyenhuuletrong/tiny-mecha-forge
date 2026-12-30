@@ -45,7 +45,7 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 6. **Everything is held.** A part sits in its body with its whole back, not on one corner: sink it, `weld` it, or cut it from the body's own skin with `inlay`.
 7. **Let the frame show** at elbows, knees and waist. That dark gap says "machine".
 8. **Finish the back.** A game shows it most.
-9. **It moves.** Look at `motion` before you are done: what is fine at rest can cut, hide or look stiff in a run.
+9. **It moves.** Look at `motion` before you are done: what is fine at rest can cut, hide or look stiff in a run. His moves follow from [what he carries](../../docs/guides/moves.md): a blade cuts and stabs, a gun shoots.
 10. **An upgrade changes the outline.** As black shapes side by side, the new one is clearly wider or taller, and every new part shows in it. New parts repeat a shape the base already has.
 11. **A transformer is two machines.** The ship has an outline of its own: long and pointed if it is fast, no limbs as lumps. The robot's biggest shapes become its nose, wings and tail. The tank is low and wide, and the head is its turret, so draw a head that looks good as one.
 

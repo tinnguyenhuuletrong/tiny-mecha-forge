@@ -124,12 +124,15 @@ test("what a ship or a tank does starts and ends on its own pose, and its wheels
 test("the file tells a game all of it", async () => {
   const a = robots.find((r) => r.name === "regatta-lantern")!,
     { scene, animations } = await new GLTFLoader().parseAsync(await glb(buildMech(a).object, a), "");
-  let facts: Record<string, { hit?: number; free?: number; reach?: number; arc?: number[]; danger?: number[]; shots?: { from: string }[] }> = {};
+  let facts: Record<
+    string,
+    { form?: string; hit?: number; free?: number; reach?: number; arc?: number[]; danger?: number[]; shots?: { from: string }[] }
+  > = {};
   scene.traverse((o) => {
     if (o.userData.clips) facts = o.userData.clips;
   });
   expect(Object.keys(facts).sort()).toEqual(animations.map((c) => c.name).sort());
-  expect(facts.thrust).toMatchObject({ hit: 0.32, free: 0.5, danger: [0.28, 0.44] });
+  expect(facts.thrust).toMatchObject({ hit: 0.32, free: 0.5, danger: [0.31, 0.44] });
   expect(facts.thrust!.reach).toBeGreaterThan(1);
   expect(facts.thrust!.arc).toHaveLength(2);
   expect(facts["ship-fire-side"]!.shots!.map((s) => s.from)).toEqual([
@@ -139,4 +142,10 @@ test("the file tells a game all of it", async () => {
     "muzzle_ship-side-gun_R_1",
   ]);
   for (const { from } of Object.values(facts).flatMap((f) => f.shots ?? [])) expect(scene.getObjectByName(from), from).toBeDefined();
+  // The recipe of docs/guides/use-in-a-game.md
+  const choices = (metres: number, form?: string) =>
+    Object.keys(facts).filter((n) => facts[n]!.form === form && (facts[n]!.shots || facts[n]!.reach! > metres));
+  expect(choices(1.7)).toEqual(["thrust"]);
+  expect(choices(1)).toEqual(["slash", "sweep", "thrust", "chop"]);
+  expect(choices(20, "ship")).toEqual(["ship-fire", "ship-fire-side"]);
 });

@@ -344,7 +344,7 @@ const SIDE_FIRE = { L: [0.1, 0.4], R: [0.25, 0.55] },
   /** The kick of a gun that fires more than once. */
   kicks = (t: number, times: readonly number[], long: number) => Math.max(...times.map((x) => recoil(t - x, long)));
 /** What a form does once it is complete. Every one-shot starts and ends on the resting pose. */
-const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
+export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
   ship: {
     ship: { what: "It hovers.", time: 2.4, loop: true, doing: (t) => ({ bob: wave(t / 1.2) * 1.4, bank: wave(t / 2.4) * 5 }) },
     // Up, or a wing goes through the ground.
@@ -515,6 +515,7 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
       ...(c.shots && { shots: c.shots }),
       ...(c.free && { free: c.free }),
       ...(c.needs && { needs: c.needs }),
+      ...(c.group in FORM_CLIPS && { form: c.group }),
     };
     return clip;
   });

@@ -90,5 +90,5 @@ A **mode** is a second shape of the same robot: a **ship** or a **tank**. The bo
                                                    |       that moves,
    modules/gatling.ts --- plugs into hand.R -------+       breaks,
                                                    |       exports
-   32 bones + 12 moves -- the same for all --------+
+   32 bones + the moves - the same for all --------+
 ```

@@ -12,7 +12,7 @@ export interface Strike {
   /** Degrees it sweeps over. 0 is straight ahead, + is to its left. */
   arc: [right: number, left: number];
 }
-const FPS = 60;
+const FPS = 120; // a cut turns 160 degrees in a twentieth of a second
 /** Follows what strikes, seen from above, for as long as it hurts. Null for a move that is no blow. */
 export function strikeOf(a: Assembly, clip: Clip): Strike | null {
   const { danger, strikes } = clip;

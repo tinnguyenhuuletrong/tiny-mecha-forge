@@ -16,7 +16,7 @@ description: From a TypeScript file to a robot on the screen, and which file doe
   the checker       the screen     the GLB file
         ^              ^               ^
         |              |               |
-        +---- src/clips.ts, modes.ts, both.ts            the moves, the same for all
+        +---- src/clips.ts, modes.ts, both.ts            the moves: who gets which
                        |
                 src/skeleton.ts                          32 bones. Never changes
 ```
@@ -29,7 +29,8 @@ The folder `src/`, file by file:
 | ----------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `src/both.ts`     | Two hands on one weapon                                                                                             |
 | `src/build.ts`    | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                        |
-| `src/clips.ts`    | The default animation set                                                                                           |
+| `src/clips.ts`    | The moves every mech shares                                                                                         |
+| `src/facts.ts`    | What a game AI must know about a blow: how far it reaches, and how wide                                             |
 | `src/forge.ts`    | The authoring API                                                                                                   |
 | `src/frame.ts`    | The inner frame under every mech: joints, core, skull and fists                                                     |
 | `src/free.ts`     | Free shapes: any mesh an author can make, in code or in a modelling program, baked into plain numbers               |
@@ -38,6 +39,7 @@ The folder `src/`, file by file:
 | `src/leaks.ts`    | Is a mesh a closed solid?                                                                                           |
 | `src/modes.ts`    | Transforming mechs                                                                                                  |
 | `src/pack.ts`     | Finishes a game model as one .glb: three small pictures hold every colour, and nothing is stored twice              |
+| `src/pose.ts`     | The pose language: how a move is written down, and how a pose becomes angles of bones                               |
 | `src/seam.ts`     | Where one solid meets another: pulls a loose edge onto the body, and measures the air that is left                  |
 | `src/shapes.ts`   | The shape vocabulary                                                                                                |
 | `src/skeleton.ts` | The one skeleton every mech shares                                                                                  |

@@ -7,7 +7,7 @@ import type { Loadout } from "../src/types.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
-const ALL = ["one-skeleton", "transform", "tako", "giao-thua", "ship", "tank", "break-and-refit", "two-hands", "journey", "tet"],
+const ALL = ["one-skeleton", "transform", "tako", "giao-thua", "ship", "tank", "moves", "break-and-refit", "two-hands", "journey", "tet"],
   FPS = 30,
   [W, H] = [1280, 720],
   lib = await library(),
@@ -15,7 +15,7 @@ const ALL = ["one-skeleton", "transform", "tako", "giao-thua", "ship", "tank", "
 /** These also play where a video does not, such as on GitHub. Not the long ones: a GIF of them would be 5 MB. */
 const GIFS = ["one-skeleton", "transform", "tako", "break-and-refit", "two-hands"];
 /** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name> if there are any. */
-const WORDS = ["ship", "tank", "journey", "tet"];
+const WORDS = ["ship", "tank", "moves", "journey", "tet"];
 const FONTS = `${ROOT}website/node_modules/@fontsource-variable/`,
   files: Record<string, string> = {};
 async function words(name: string) {
