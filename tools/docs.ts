@@ -1,5 +1,5 @@
 // bun run docs             Writes docs/reference/gallery.md from the designs, and the tables in architecture.md, loop.md and
-//                          transform.md from the code. Takes a picture of all that is new or changed.
+//                          both transform.md from the code. Takes a picture of all that is new or changed.
 // bun run docs <name ...>  Also takes these pictures again.
 // bun run docs --check     Fails if a page is out of date. `bun run verify` runs this.
 import { existsSync, readdirSync } from "node:fs";
@@ -112,6 +112,27 @@ const forms = Object.keys(FORMS) as FormName[],
         ];
       }),
   ),
+  // The guide shows each slot with a few parts one can put there: those drawn for it first.
+  examples = forms
+    .map(
+      (form) =>
+        `**${form[0]!.toUpperCase()}${form.slice(1)}**\n\n${table(
+          ["Slot", "", "What goes there", "Try one of these"],
+          (Object.keys(SLOT_TYPES) as SlotType[])
+            .filter((type) => SLOT_TYPES[type].form === form)
+            .map((type) => {
+              const { sides, what, must } = SLOT_TYPES[type],
+                fit = values(modules).filter((m) => m.fits.includes(type)).sort((a, b) => a.fits.length - b.fits.length || +b.fits[0]!.startsWith(form) - +a.fits[0]!.startsWith(form)); // prettier-ignore
+              return [
+                `\`${type}\`${sides ? "<br/>left and right" : ""}`,
+                must ? "**must**" : "extra",
+                what,
+                fit.slice(0, 3).map((m) => `${picture(m.name, m.title)}<br/>\`${m.name}\``).join("<br/>"), // prettier-ignore
+              ];
+            }),
+        )}`,
+    )
+    .join("\n\n"),
   turn = ({ pos, rot, via }: Fold) => [
     pos?.join(", ") ?? "",
     rot?.join(", ") ?? "",
@@ -144,6 +165,7 @@ await fill(
   table(["File", "Its job"], await Promise.all(sources.map(async (f) => [`\`${f}\``, await purpose(f)]))),
 );
 await fill("how-it-works/loop.md", "limits", table(["Limit", "Of what"], limits));
+await fill("guides/transform.md", "slots", examples);
 await fill("reference/transform.md", "slots", formSlots);
 await fill("reference/transform.md", "bases", bases);
 if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/validate.ts needs a comment on its line that says what it is.");

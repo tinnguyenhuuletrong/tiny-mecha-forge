@@ -1,10 +1,11 @@
 // Runs inside headless Chromium for tools/film.ts. Each film is a list of beats; the same frame always gives the same picture.
 import * as THREE from "three";
 import { type BuiltMech, assemble, buildMech } from "../src/build.ts";
-import { type Clip, clipsOf, sample, sizeOf } from "../src/modes.ts";
+import { type Clip, START, TIME as CHANGE_TIME, clipsOf, sample, sizeOf } from "../src/modes.ts";
 import { BONES, U } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
-import type { Library, Loadout } from "../src/types.ts";
+import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
+import type { FormName, Library, Loadout, SlotType } from "../src/types.ts";
 import { wallOf } from "./colors.ts";
 import { type Story, TITLE, cardTime, drawCards } from "./cards.ts";
 import { type Chat, TET, chatTime, drawChat } from "./chat.ts";
@@ -23,8 +24,19 @@ interface Beat {
   knock?: [number, Slot][];
   /** Pieces that are gone from the start of this beat, and when each comes back. */
   grow?: [number, Slot][];
+  /** 1 is real time, 0.5 is half as fast. */
+  speed?: number;
+  /** Words beside the robot, and when they come. */
+  say?: Words[];
   /** The cards cover the robot, so there is no need to draw it. */
   covered?: true;
+}
+interface Words {
+  at: number;
+  title: string;
+  text: string;
+  /** A slot of a form: must it be filled? */
+  tag?: "must" | "extra";
 }
 interface Film {
   beats: Beat[];
@@ -46,6 +58,38 @@ const both = (who: string, mode: string): Beat[] => [
   { who, clip: `from-${mode}`, time: 0 },
   { who, clip: "idle", time: CHANGE },
 ];
+/** One form from start to end: the four beats in slow motion, its slots one by one, its moves. */
+function lesson(who: string, form: FormName, parts: [SlotType, string][], moves: [string, string][]): Beat[] {
+  const SLOW = 0.3,
+    EACH = 1.5,
+    of = (share: number) => (share * CHANGE_TIME) / SLOW;
+  return [
+    { who, clip: "idle", time: 1.4, say: [{ at: 0, title: "Robot", text: `Its design says: this body can be a ${form}.` }] },
+    {
+      who,
+      clip: `to-${form}`,
+      time: 0,
+      speed: SLOW,
+      say: [
+        { at: 0, title: "1 Hide", text: "He crouches. What he carries goes away." },
+        { at: of(START), title: "2 Leap", text: "A jump gives the change its speed." },
+        { at: of(0.36), title: "3 Fold", text: "Part after part turns on its own joint." },
+        { at: of(0.7), title: "4 Come out", text: "The parts of the form come out, and snap." },
+      ],
+    },
+    { who, clip: form, time: 1, say: [{ at: 0, title: `A ${form}!`, text: "Now look at its slots." }] },
+    {
+      who,
+      clip: form,
+      time: EACH * parts.length + 1,
+      grow: parts.flatMap(([type], i) => slotNames.filter((s) => SLOTS[s].type === type).map((slot): [number, Slot] => [0.4 + EACH * i, slot])),
+      say: parts.map(([type, text], i) => ({ at: 0.4 + EACH * i, title: type, text, tag: SLOT_TYPES[type].must ? "must" : "extra" })),
+    },
+    ...moves.map(([clip, text]) => ({ who, clip, time: 0, say: [{ at: 0, title: clip, text }] })),
+    { who, clip: `from-${form}`, time: 0, say: [{ at: 0, title: `from-${form}`, text: "And back. The weapon is in his hands again." }] },
+    { who, clip: "idle", time: 1 },
+  ];
+}
 const ARMOUR: Slot[] = ["pauldron.R", "head", "sleeve.L", "pack", "leg.R", "chest", "pauldron.L", "waist", "sleeve.R", "leg.L"];
 export const FILMS: Record<string, Film> = {
   "one-skeleton": {
@@ -57,6 +101,45 @@ export const FILMS: Record<string, Film> = {
     })),
   },
   transform: { tall: 2.9, yaw: -0.85, swing: 0.3, beats: [...both("lantern", "ship"), ...both("testudo", "tank")] },
+  ship: {
+    tall: 3.2,
+    yaw: -0.6,
+    swing: 0.2,
+    beats: lesson(
+      "regatta-lantern",
+      "ship",
+      [
+        ["ship-gun", "Gun 1. Here: a bow gun with a lamp."],
+        ["ship-side-gun", "Guns 2 and 3, one on each side."],
+        ["ship-wing", "Wings, sails or fins. Here: paper fans."],
+        ["ship-engine", "A booster on the deck. Here: a tea boiler."],
+      ],
+      [
+        ["ship", "It hovers. A loop."],
+        ["ship-roll", "One full roll."],
+      ],
+    ),
+  },
+  tank: {
+    tall: 2.9,
+    yaw: -0.7,
+    swing: 0.25,
+    beats: lesson(
+      "testudo",
+      "tank",
+      [
+        ["tank-gun", "The cannon."],
+        ["tank-wheel", "Wheels or tracks, on both sides."],
+        ["tank-top-gun", "A small gun or a lamp on the turret."],
+        ["tank-plate", "A front plate or a plow."],
+      ],
+      [
+        ["tank-drive", "It drives. A loop."],
+        ["tank-turn", "The turret looks left and right."],
+        ["tank-fire", "One shot. The cannon jumps back."],
+      ],
+    ),
+  },
   "break-and-refit": {
     tall: 2.9,
     beats: [
@@ -149,7 +232,7 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
   film = FILMS[name]!;
   stage.renderer.setSize(W, H, true);
   cam.aspect = W / H;
-  if (film.cards || film.chat) cam.setViewOffset(W, H, -W * 0.25, 0, W, H);
+  if (film.cards || film.chat || speaks()) cam.setViewOffset(W, H, -W * (speaks() ? 0.19 : 0.25), 0, W, H);
   cam.updateProjectionMatrix();
   Object.assign(paper, { width: W, height: H });
   // Fonts and pictures for the cards, each as a data address under its file name.
@@ -172,7 +255,7 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
   }
   for (const b of film.beats) {
     if (!actors[b.who]!.clips[b.clip]) throw new Error(`${b.who} has no clip "${b.clip}"`);
-    b.time ||= actors[b.who]!.clips[b.clip]!.time;
+    b.time ||= actors[b.who]!.clips[b.clip]!.time / (b.speed ?? 1);
   }
   return Math.round(film.beats.reduce((n, b) => n + b.time, 0) * FPS);
 };
@@ -222,9 +305,9 @@ window.drawFrame = (i) => {
   }
   // The run keeps one clock across all mechs, so a change of armour lands in the middle of a stride.
   const loops = a.clips[b.clip]!.loop && film.beats.every((x) => x.clip === b.clip);
-  pose(a, b.clip, (b.from ?? 0) + (loops ? i / FPS : t));
+  pose(a, b.clip, (b.from ?? 0) + (loops ? i / FPS : t * (b.speed ?? 1)));
   if (b.grow) for (const [at, s] of b.grow) (t >= at ? a.mech.attach : a.mech.detach)(s);
-  if (b.grow && t > 1.8) for (const s of Object.keys(a.mech.pieces) as Slot[]) a.mech.attach(s); // the add-ons come last
+  if (b.grow && t > Math.max(...b.grow.map(([at]) => at)) + 0.33) for (const s of Object.keys(a.mech.pieces) as Slot[]) a.mech.attach(s); // the add-ons come last
   for (const [at, s] of b.knock ?? [])
     if (t >= at && t < at + 1 / FPS)
       for (const mesh of a.mech.detach(s)) {
@@ -243,10 +326,46 @@ window.drawFrame = (i) => {
   cam.position.set(Math.sin(yaw) * Math.cos(up) * d, 1.12 + Math.sin(up) * d, Math.cos(yaw) * Math.cos(up) * d);
   cam.lookAt(0, 1.12, 0);
   stage.renderer.render(stage.scene, cam);
-  if (!film.cards && !film.chat) return stage.renderer.domElement.toDataURL("image/jpeg", 0.95);
+  if (!film.cards && !film.chat && !speaks()) return stage.renderer.domElement.toDataURL("image/jpeg", 0.95);
   pen.drawImage(stage.renderer.domElement, 0, 0);
+  if (speaks()) {
+    const now = b.say?.findLast((w) => t >= w.at);
+    if (now) drawWords(now);
+    return paper.toDataURL("image/jpeg", 0.95);
+  }
   return withCards(i / FPS);
 };
+const speaks = () => film.beats.some((b) => b.say);
+/** Red for a slot that must be filled, blue for an extra: the same colours as the words say. */
+const TAGS = { must: "#c62f2f", extra: "#2b5fc4" };
+function drawWords({ title, text, tag }: Words) {
+  const x = 64,
+    wide = 400;
+  let y = 250;
+  pen.textBaseline = "alphabetic";
+  if (tag) {
+    pen.font = '700 24px "Archivo"';
+    const w = pen.measureText(tag).width + 28;
+    pen.fillStyle = TAGS[tag];
+    pen.beginPath();
+    pen.roundRect(x, y - 92, w, 38, 8);
+    pen.fill();
+    pen.fillStyle = "#fff";
+    pen.fillText(tag, x + 14, y - 65);
+  }
+  pen.fillStyle = "#1b1d22";
+  pen.font = '800 60px "Archivo"';
+  pen.fillText(title, x, y);
+  pen.font = '500 30px "Archivo"';
+  let line = "";
+  for (const word of [...text.split(" "), ""]) {
+    if (word && pen.measureText(`${line} ${word}`).width < wide) line += ` ${word}`;
+    else {
+      pen.fillText(line.trim(), x, (y += 42));
+      line = word;
+    }
+  }
+}
 function withCards(t: number) {
   if (film.chat) {
     pen.setTransform(paper.width / 1280, 0, 0, paper.height / 720, 0, 0);

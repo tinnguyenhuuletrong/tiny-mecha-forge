@@ -5,36 +5,17 @@ description: Four beats, taken from how film animators do it. You design one of 
 
 ![Lantern becomes a boat, Testudo becomes a tank](../assets/transform.gif)
 
-## What you need
+## Watch it
 
-A robot can change when **its design says so** and **the must parts are there**:
+**Robot to tank.** First the fold in slow motion, then each slot, then the moves:
 
-```text
-   SHIP   must    a gun
-          extra   guns 2 and 3, wings, an engine
+<video src="../../tank.mp4" poster="../../tank.jpg" width="100%" controls autoplay loop muted playsinline></video>
 
-   TANK   must    a cannon, wheels or tracks
-          extra   a top gun, a front plate
-```
+**Robot to ship:**
 
-These are slots, like the hand is a slot for a sword. So you can swap a cannon the way you swap a sword.
+<video src="../../ship.mp4" poster="../../ship.jpg" width="100%" controls autoplay loop muted playsinline></video>
 
-```ts
-modes: { tank: {} },
-slots: {
-  "tank-gun": "drainpipe",
-  "tank-wheel": "zip-track",
-},
-```
-
-That is all. This robot can become a tank.
-
-Take the wheels away, and he stays a robot. Nothing breaks. The checker tells your agent what is missing:
-
-```text
-Mode "tank" is off: slot "tank-wheel" is empty (tracks or wheels ...).
-Fill it with doughnuts, zip-track, or draw one: bun run new module <name> tank-wheel M.
-```
+They do not play here? Open [the tank](../assets/tank.mp4) and [the ship](../assets/ship.mp4).
 
 ## Four beats
 
@@ -56,6 +37,107 @@ Why these beats?
 - A change on the spot looks like a toy in a hand. A jump gives it speed.
 - If everything moves together, it looks like melting. If one part follows another, the eye can follow it.
 - The last snap makes it feel heavy.
+
+## The slot list
+
+A form has its own slots, like the hand is a slot for a sword. A robot can change when **its design says so** and **every "must" slot is filled**. The extras are up to you.
+
+```text
+   SHIP, from its left
+
+                    ship-engine
+                         \\   ______
+     feet = engines   ____[>]_/ head \______
+        >>===========|____ hull ____________>   front
+                       /     |          |
+               ship-wing  ship-side-gun  ship-gun
+                L and R   L and R         (must)
+
+
+   TANK, from its left
+
+                    tank-top-gun
+                        [=]==
+                      __/___\__
+                     |  head   |=========O      tank-gun (must)
+                  ___|_________|_____
+                 |_______ hull ______|\
+                  (O)     (O)     (O)  \        tank-plate
+                     tank-wheel
+                     L and R (must)
+```
+
+<!-- slots: written by `bun run docs` from src/slots.ts and modules/. Do not edit. -->
+
+**Ship**
+
+| Slot                               |          | What goes there                                   | Try one of these                                                                                                                                                                                     |
+| ---------------------------------- | -------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ship-gun`                         | **must** | gun 1, under the nose                             | ![Undertow](../assets/gallery/undertow.jpg)<br/>`undertow`<br/>![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`<br/>![Lead runner](../assets/gallery/lead-runner.jpg)<br/>`lead-runner` |
+| `ship-side-gun`<br/>left and right | extra    | guns 2 and 3, under each side                     | ![Sidecar](../assets/gallery/sidecar.jpg)<br/>`sidecar`                                                                                                                                              |
+| `ship-wing`<br/>left and right     | extra    | wings, sails, fins                                | ![Fan wing](../assets/gallery/fan-wing.jpg)<br/>`fan-wing`                                                                                                                                           |
+| `ship-engine`                      | extra    | a booster above the legs, at the back of the deck | ![Samovar](../assets/gallery/samovar.jpg)<br/>`samovar`                                                                                                                                              |
+
+**Tank**
+
+| Slot                            |          | What goes there                                | Try one of these                                                                                                                                                                                              |
+| ------------------------------- | -------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tank-gun`                      | **must** | the cannon, on the deck in front of the turret | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`<br/>![Bassoon long gun](../assets/gallery/bassoon.jpg)<br/>`bassoon`<br/>![Conch cannon](../assets/gallery/conch-cannon.jpg)<br/>`conch-cannon` |
+| `tank-wheel`<br/>left and right | **must** | tracks or wheels, on both sides                | ![Doughnuts](../assets/gallery/doughnuts.jpg)<br/>`doughnuts`<br/>![Zip track](../assets/gallery/zip-track.jpg)<br/>`zip-track`                                                                               |
+| `tank-top-gun`                  | extra    | a small gun, a lamp or a hatch on the turret   | ![Pepper mill](../assets/gallery/pepper-mill.jpg)<br/>`pepper-mill`                                                                                                                                           |
+| `tank-plate`                    | extra    | a front plate, a plow, a bumper                | ![Snow shovel](../assets/gallery/snow-shovel.jpg)<br/>`snow-shovel`                                                                                                                                           |
+
+<!-- /slots -->
+
+A name without a side fills both sides: `"tank-wheel"` is the left **and** the right one.
+
+### Examples
+
+A tank with only what it must have:
+
+```ts
+modes: { tank: {} },
+slots: { "tank-gun": "drainpipe", "tank-wheel": "zip-track" },
+```
+
+A ship with every slot filled. This is the one in the film, [Regatta Lantern](../reference/gallery.md):
+
+```ts
+modes: { ship: {} },
+slots: {
+  "ship-gun": "mooring-gun",
+  "ship-side-gun": "sidecar",
+  "ship-wing": "fan-wing",
+  "ship-engine": "samovar",
+},
+```
+
+One robot for both:
+
+```ts
+modes: { ship: {}, tank: {} },
+slots: {
+  "hand.R": "gatling",                 // his weapon as a robot. It hides in both forms
+  "ship-gun": "undertow",
+  "tank-gun": "drainpipe",
+  "tank-wheel": "doughnuts",
+},
+```
+
+A part of your own, for example a tentacle for a wing:
+
+```bash
+bun run new module tentacle-wing ship-wing M
+```
+
+### A slot is empty?
+
+He stays a robot, and nothing breaks. The checker tells your agent what is missing:
+
+```text
+Mode "tank" is off: slot "tank-wheel" is empty (tracks or wheels, on both sides).
+Fill it with doughnuts, zip-track, or draw one: bun run new module <name> tank-wheel M.
+```
 
 ## Make the fold your own
 
@@ -90,6 +172,19 @@ What you do not write comes from a ready-made ship or tank:
 1. **Draw both ends first.** A good robot and a good ship. Then the way between.
 2. **One idea for both.** Mantle's hood _is_ the ray's nose. Testudo's helmet _is_ the shell of a tortoise, and the turret of the tank.
 3. **The body never cheats.** Its parts only move. If you cannot tell where a part went, the design is wrong.
+
+## The moves
+
+| Ship        |                   | Tank         |                                 |
+| ----------- | ----------------- | ------------ | ------------------------------- |
+| `to-ship`   | robot to ship     | `to-tank`    | robot to tank                   |
+| `ship`      | it hovers, a loop | `tank`       | the engine runs, a loop         |
+| `ship-roll` | one full roll     | `tank-drive` | it drives, a loop               |
+|             |                   | `tank-turn`  | the turret looks left and right |
+|             |                   | `tank-fire`  | one shot                        |
+| `from-ship` | back to robot     | `from-tank`  | back to robot                   |
+
+You write none of them. Every robot with the form gets them, also in the [game file](use-in-a-game.md).
 
 ## Look at it
 

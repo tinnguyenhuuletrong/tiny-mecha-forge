@@ -173,7 +173,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
       above = new THREE.Vector3().crossVectors(eye, right);
     let half = s.sockets ? 1.6 : mech ? 1.1 : 0.05;
-    if (mech && typeof s.pose === "object") {
+    if (mech && typeof s.pose === "object" && !s.focus) {
       // A folded ship is much smaller than its box, so in a clip the real points count.
       const v = new THREE.Vector3(),
         fit = new THREE.Box2();

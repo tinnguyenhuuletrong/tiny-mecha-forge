@@ -20,6 +20,8 @@ So you never design how a sword fits a ship. Any robot with any weapon can fold.
 
 ## The slots of a form
 
+Pictures of each slot, and films: [the guide](../guides/transform.md#the-slot-list).
+
 A body can become a form when two things are true: **its design says so** (`modes`), and **every "must" slot is filled**.
 
 ```ts

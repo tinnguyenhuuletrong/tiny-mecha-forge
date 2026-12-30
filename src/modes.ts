@@ -17,7 +17,7 @@ const DEG = Math.PI / 180,
 /** The share of the whole change in which he crouches and the weapon goes away. */
 export const START = 0.14;
 /** Seconds. The fold itself is 1.4 s, in the 25 to 40 frames film shots use. */
-const TIME = +(1.4 / (1 - START)).toFixed(2);
+export const TIME = +(1.4 / (1 - START)).toFixed(2);
 
 /**
  * "ship" lies the mech face down: its back becomes the deck, the top of its head points forward, its soles are the engines.
