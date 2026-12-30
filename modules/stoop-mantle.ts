@@ -20,7 +20,7 @@ export default defineModule({
   concept: "A hooded falcon riding on each shoulder: armour above, and in its throat a short gun that fires when it screams.",
   fits: ["shoulder"],
   size: "L",
-  muzzles: [[0, 1.4, 27]],
+  muzzles: [[0, 1.4, 31.7]],
   palette: {
     hood: "@main",
     down: "@second",

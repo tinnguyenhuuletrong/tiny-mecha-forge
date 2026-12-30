@@ -121,25 +121,25 @@ Four gates, from quick to slow. Each one finds what the one before cannot:
    touches nothing      in "jump" at 0.6s                          see it
 ```
 
-| Check                 | What it finds                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| **Values**            | a wrong number, a missing key, a colour that is not in the palette                   |
-| **Free shapes**       | outside the room of the bone, not closed, too heavy                                  |
-| **Floats**            | a part that touches nothing: how far, and what it could touch                        |
-| **Seams**             | a part that touches its body with one corner only                                    |
-| **Flicker**           | two colours in one plane, where a camera can see them in some move                   |
-| **Shoulder**          | an arm that comes out through a thin shoulder plate, with two hands on a weapon      |
-| **Inner head**        | a helmet with no room to hide the head under it                                      |
-| **Hidden**            | a part that is nearly all inside others                                              |
-| **Proportions**       | the head is too small or too big, the feet hover or sink                             |
-| **Size**              | a module that does not fit its slot, or has nothing at its plug                      |
-| **Second hand**       | a weapon where the other fist cannot reach                                           |
-| **As it stands**      | a shield cut in two or off the arm, a weapon over the eyes                           |
-| **Clashes in motion** | which move, which second, how deep                                                   |
-| **The floor**         | anything held or worn that cuts into the ground: a sword, a cape, a pole             |
-| **The fold**          | what goes through what and when, armour that looks thrown, guns that point backward  |
-| **The ship**          | too tall to look like a ship, touches the floor, the robot's head looks out in front |
-| **Weight**            | too many triangles or solids, and which parts are the heaviest                       |
+| Check                 | What it finds                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Values**            | a wrong number, a missing key, a colour that is not in the palette                                   |
+| **Free shapes**       | outside the room of the bone, not closed, too heavy                                                  |
+| **Floats**            | a part that touches nothing: how far, and what it could touch                                        |
+| **Seams**             | a part that touches its body with one corner only                                                    |
+| **Flicker**           | two colours in one plane, where a camera can see them in some move                                   |
+| **Shoulder**          | an arm that comes out through a thin shoulder plate, with two hands on a weapon                      |
+| **Inner head**        | a helmet with no room to hide the head under it                                                      |
+| **Hidden**            | a part that is nearly all inside others                                                              |
+| **Proportions**       | the head is too small or too big, the feet hover or sink                                             |
+| **Size**              | a module that does not fit its slot, or has nothing at its plug                                      |
+| **Second hand**       | a weapon where the other fist cannot reach                                                           |
+| **As it stands**      | a shield cut in two or off the arm, a weapon over the eyes                                           |
+| **Clashes in motion** | which move, which second, how deep                                                                   |
+| **The floor**         | anything held or worn that cuts into the ground: a sword, a cape, a pole                             |
+| **The fold**          | what goes through what and when, armour that looks thrown, guns that point backward                  |
+| **The ship**          | too tall to look like a ship, goes through the ground in a move, the robot's head looks out in front |
+| **Weight**            | too many triangles or solids, and which parts are the heaviest                                       |
 
 **It cannot see** a boring face, ugly colours, or an idea that is not clear. No number says "beautiful". For this there is `shot`: one sheet with the black shape, the face, the back, and **your round before**, side by side.
 

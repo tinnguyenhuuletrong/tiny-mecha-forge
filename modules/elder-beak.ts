@@ -24,7 +24,7 @@ export default defineModule({
   concept: "The skull of the giant eagle, worn on the shoulder like a helmet for the arm; it still screams, only now it is a gun.",
   fits: ["shoulder"],
   size: "L",
-  muzzles: [[0, 3.5, 20]],
+  muzzles: [[0, 3.5, 29.2]],
   palette: {
     scale: "@main",
     horn: "@second",

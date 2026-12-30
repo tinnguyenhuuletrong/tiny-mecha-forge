@@ -80,7 +80,7 @@ A command that makes a short film of your robot by itself is [on the roadmap](..
    |-- piece_head, piece_chest ...   one mesh for each breakable part
    |-- piece_hand_R                  the gun is a piece too
    |-- socket_hand_R, socket_back    empty points: hang a module here
-   |-- muzzle_hand_R_0               empty point: shots start here
+   |-- muzzle_hand_R_0               empty point: shots start here and fly along its +z
    '-- idle, walk, run, slash ...    12 moves (more if it transforms)
 ```
 

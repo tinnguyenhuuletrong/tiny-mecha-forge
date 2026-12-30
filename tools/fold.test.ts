@@ -61,6 +61,25 @@ test("a form needs its body and its gun", () => {
   expect(said("rampart", { "ship-gun": "long-cannon" }).errors.join()).toMatch(/cannot become a ship/);
 });
 
+test("a ship that flies too low is told how high to fly", () => {
+  const { ship } = mech("lantern").modes!,
+    low = { ...mech("lantern"), modes: { ship: { ...ship, bones: { ...ship!.bones, hips: { pos: [0, -22, 0] as const } } } } };
+  expect(validate(low, { library: lib, motion: false }).warnings.join()).toMatch(
+    /through the ground\. Let him fly higher: hips: \{ pos: \[0, -?\d+, 0\] \}/,
+  );
+});
+
+test("only a part that shoots must face forward", () => {
+  const said = (muzzles: [number, number, number][]) =>
+    validate(mech("lantern"), {
+      loadout: { slots: { "ship-engine": "samovar" } },
+      library: { ...lib, modules: { ...lib.modules, samovar: { ...lib.modules.samovar!, muzzles } } },
+      motion: false,
+    }).warnings.join();
+  expect(said([])).not.toMatch(/guns should face forward/); // `bun run new` writes an empty list
+  expect(said([[0, 10, 0]])).toMatch(/guns should face forward/);
+});
+
 test("a part that swings through another on the way is reported", () => {
   const bp = JSON.parse(JSON.stringify(mech("mantle")));
   bp.modes.ship.bones["wing.L"] = { pos: [5, 4, -6], rot: [0, 0, 76], when: [0.85, 1] };
@@ -87,7 +106,9 @@ test("a tank stands on its wheels, and its parts sit on the body and show", () =
   const m = mech("testudo"),
     says = (change: Partial<Mech>) => validate({ ...m, ...change }, { motion: false, library: lib }).warnings.join("\n");
   expect(says({})).toBe("");
-  expect(says({ modes: { tank: { bones: { hips: { pos: [0, -30, 2] } } } } })).toMatch(/drags on the ground .* hips: \{ pos: \[0, -1\d, 2\] \}/);
+  expect(says({ modes: { tank: { bones: { hips: { pos: [0, -30, 2] } } } } })).toMatch(
+    /drags on the ground: "\w+" on \w+(\.L)? is .* hips: \{ pos: \[0, -1\d, 2\] \}/,
+  );
   expect(says({ mounts: { ...m.mounts, "tank-top-gun": { pos: [60, 4, 0] } } })).toContain('"pepper-mill" on tank-top-gun hangs in the air');
   // A hull that hangs high still has its wheels at its sides, and with none in reach the checker says so.
   const wheel = (y: number) => {

@@ -288,7 +288,7 @@ export function modeClips({ modes, holds }: Mover): Record<string, Clip> {
       form === "ship"
         ? {
             ship: { time: 2.4, loop: true, sample: (t: number) => at({ bob: wave(t / 2.4) * 1.8, bank: wave(t / 2.4 - 0.2) * 5 }) },
-            "ship-roll": { time: 0.8, sample: (t: number) => at({ bank: -360 * smooth(t / 0.8), bob: Math.sin((Math.PI * t) / 0.8) * 14 }) },
+            "ship-roll": { time: 0.8, sample: (t: number) => at({ bank: -360 * smooth(t / 0.8), bob: Math.sin((Math.PI * t) / 0.8) * 26 }) }, // up, or a wing goes through the ground
           }
         : {
             tank: { time: 1.2, loop: true, sample: (t: number) => at({ bob: Math.abs(wave(t / 1.2)) * 0.35 }) },
