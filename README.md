@@ -29,7 +29,7 @@ One run animation, nine robots. Nobody animated them one by one.
 
 ```text
 Clone https://github.com/tinnguyenhuuletrong/tiny-mecha-forge and go into the folder.
-Read AGENTS.md and follow it. Install what it needs.
+Read README.md and follow the part for AI agents. Install what it needs.
 Then make me a new robot: a lighthouse that turns into a boat.
 ```
 
@@ -53,6 +53,30 @@ Then ask for more:
 More: [Make it with an AI](docs/guides/make-with-ai.md), with what to say when it goes wrong. No agent yet? Play in the [live hangar](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html), nothing to install.
 
 We tested with Claude models only. The guide for the agent is plain text and should work with others. If it does not, [tell us](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/issues).
+
+## For AI agents
+
+You are the agent? This is your part. The person wants:
+
+| Job                                                                                    | Do this                                                                                 |
+| :------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
+| a robot, a weapon, an upgrade, a robot that becomes a ship, a file for a game or video | [Set up](#set-up), then read [the skill](skills/chibi-mecha/SKILL.md) and follow it     |
+| to look at the robots and play with them                                               | `bun install`, then `bun run dev`. Leave it running and give them http://localhost:5173 |
+| a change in this project itself: a check, a shape, a tool, the docs                    | [Set up](#set-up), then read [CONTRIBUTING.md](CONTRIBUTING.md) and follow it           |
+
+### Set up
+
+Once. You need [Bun](https://bun.sh) 1.4 or later.
+
+```bash
+bun install
+```
+
+```bash
+bun run setup
+```
+
+`setup` makes the pictures work. You **must** be able to open a PNG file and look at it. If you cannot, tell the person before you design anything: the checks can say that a robot is correct, not that it is good.
 
 ## What it can do
 
@@ -84,6 +108,18 @@ We tested with Claude models only. The guide for the agent is plain text and sho
                       picture  +-----------+
 ```
 
+A real agent at work. It got a photo and one sentence:
+
+<img src="docs/assets/journey/rounds.jpg" alt="The same fire captain robot three times, better each time" width="100%">
+
+```text
+   minute 4                      minute 7                      minute 15
+   3 shapes have holes           6 parts cut each other        clean, and it looked
+                                 when it moves                 at 28 pictures
+```
+
+What it wrote, what the harness said, what it changed: **[one robot, minute by minute](docs/how-it-works/journey.md)**.
+
 We give jobs to AI agents that never saw the project, read their logs, and fix the harness. Then again, with new agents.
 
 ```text
@@ -99,7 +135,8 @@ Most problems we found were in our harness, not in the models. The best lesson: 
 The docs are a [website](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs). Simple English, many drawings.
 
 - [The quickstart](docs/getting-started/quickstart.md): do it by hand once, to see what your agent does
-- [The harness](docs/how-it-works/harness.md): what we put around the model, and why
+- [The loop](docs/how-it-works/loop.md): all that the harness gives, limits, checks and answers
+- [The harness](docs/how-it-works/harness.md): why it is like this
 - [Use it in a game or a video](docs/guides/use-in-a-game.md): Unity, Godot, Unreal, three.js, Blender
 - [What comes next](docs/next.md): the roadmap. First: own moves for each robot
 - [CONTRIBUTING.md](CONTRIBUTING.md): help us, yourself or with your agent. Our principles, and a map of the code

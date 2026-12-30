@@ -37,18 +37,19 @@ import { REGIONS, REGION_OF, ROOMS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNam
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "tuck", "weld"]);
 const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts"]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "palette", "parts"]);
+// The comments become the table in docs/how-it-works/loop.md, by `bun run docs`.
 export const LIMITS = {
-  triangles: 30000,
-  solids: 260,
-  headShare: [0.28, 0.45],
-  reach: 75,
-  clip: 4.5,
-  pass: 7,
-  stuck: 0.05,
-  mask: 0.35,
-  loose: 1.5,
-  slack: 1,
-  mesh: 4000,
+  triangles: 30000, // triangles in a mech, with its gear. A refit may have 12000 more
+  solids: 260, // solids in a mech
+  mesh: 4000, // triangles in one free shape
+  headShare: [0.28, 0.45], // share of the height that is head: this is what makes it chibi
+  reach: 75, // u from the middle, for armour. Past it, it leaves the camera
+  slack: 1, // u that a part may stick out of its room before anybody complains
+  clip: 4.5, // u that two parts may cut into each other in a move. Real model robots rub a little too
+  pass: 7, // u that two parts may pass through each other in the middle of a fold
+  loose: 1.5, // u that armour may be away from everything else in a fold. More looks thrown, not hinged
+  stuck: 0.05, // share of a shield or pack that may sit inside other parts when the robot stands still
+  mask: 0.35, // share of the eyes that a weapon may hide
 };
 
 type Say = (text: string) => void;

@@ -5,7 +5,7 @@ import { type Clip, clipsOf, sample } from "../src/modes.ts";
 import { BONES, U } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout } from "../src/types.ts";
-import { GROUND } from "./colors.ts";
+import { wallOf } from "./colors.ts";
 
 export const FPS = 30;
 type Slot = Parameters<BuiltMech["detach"]>[0];
@@ -109,7 +109,7 @@ window.openFilm = ({ name, library, loadouts, W, H }) => {
       a = assemble(library.mechs[l?.base ?? who]!, l ?? {}, library),
       mech = buildMech(a);
     inkLines(mech);
-    actors[who] = { ground: GROUND[who] ?? GROUND[l?.base ?? who] ?? "#9db7c9", mech, clips: clipsOf(a.mech, a.holds) };
+    actors[who] = { ground: wallOf(who, library, l), mech, clips: clipsOf(a.mech, a.holds) };
   }
   for (const b of film.beats) {
     if (!actors[b.who]!.clips[b.clip]) throw new Error(`${b.who} has no clip "${b.clip}"`);

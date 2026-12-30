@@ -19,6 +19,8 @@ export interface Shot {
   look?: Look;
   /** The mech without its refit. */
   plain?: boolean;
+  /** The colour behind it; grey if left out. */
+  ground?: string;
   /** A finished picture to put here instead (a data URL). */
   picture?: string;
   label: string;
@@ -146,7 +148,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       flat = as === "clay" ? clay : as === "silhouette" ? black : null;
     for (const [o, own] of paint) o.material = flat ? (Array.isArray(own) ? own.map(() => flat) : flat) : own;
     for (const l of lines) if (as === "silhouette") l.visible = false;
-    stage.setGround(as === "silhouette" ? "#f2f2ee" : "#7d8b99");
+    stage.setGround(as === "silhouette" ? "#f2f2ee" : (s.ground ?? "#7d8b99"));
     stage.floor.visible = !module && as !== "silhouette";
     r.toneMapping = as === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
     const box = new THREE.Box3();

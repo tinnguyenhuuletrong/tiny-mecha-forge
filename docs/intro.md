@@ -75,5 +75,7 @@ This is a fan's learning project, not for sale. Every robot here is an original 
 - [Make it with an AI](guides/make-with-ai.md): **start here.** Which AI, and what to type.
 - [The six words](getting-started/concepts.md): bone, region, slot, module, refit, mode.
 - [Quickstart](getting-started/quickstart.md): the same by hand, to see what your AI does.
-- [How the harness works](how-it-works/harness.md): the reason this project exists.
+- [One robot, minute by minute](how-it-works/journey.md): a real agent at work, from its log.
+- [The loop](how-it-works/loop.md): all that the harness gives, limits, checks and answers.
+- [Why the harness is like this](how-it-works/harness.md): the reason this project exists.
 - [What comes next](next.md): the roadmap.

@@ -25,9 +25,10 @@ const sidebars: SidebarsConfig = {
       "guides/use-in-a-game",
     ]),
     group("How it works", "how-it-works", "What we put around the model, why, and what the tests showed.", [
+      "how-it-works/loop",
+      "how-it-works/journey",
       "how-it-works/harness",
       "how-it-works/trials",
-      "how-it-works/checker",
       "how-it-works/architecture",
       "how-it-works/limits",
     ]),
