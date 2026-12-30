@@ -78,6 +78,14 @@ A move is not a list of angles for 32 bones. It says what the body does:
 { armR: { fwd: 84, bend: 3 }, hips: { lean: 6 } }
 ```
 
+A blow says even less: four poses and a pace. `blow()` in `src/clips.ts` adds the rest: the body goes first, the weapon hangs, falls and springs back.
+
+```text
+   poses    up -> hit -> sunk -> home
+   pace     light: a short lift, a fast fall       (CHOP)
+            heavy: a long lift, a fast fall        (BIG_CHOP)
+```
+
 Feet are solved onto the floor, so they do not slide or sink. For a weapon in two hands the move says where the **weapon** goes, and both arms are solved onto it.
 
 ## Rules for the code

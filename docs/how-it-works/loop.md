@@ -109,7 +109,7 @@ Four gates, from quick to slow ([all commands](tools.md)). Each one finds what t
    verify          2 min     EVERYTHING    all robots, all moves, all game files
 ```
 
-`inspect` builds the robot, plays **every move he has**, and measures:
+`inspect` builds the robot, plays **every move he has**, looks for clashes 20 times a second, and measures:
 
 ```text
   FLOATS                CLASHES               TOO BIG              HIDDEN

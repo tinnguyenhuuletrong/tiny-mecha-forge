@@ -349,23 +349,35 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
   ship: {
     ship: { what: "It hovers.", time: 2.4, loop: true, doing: (t) => ({ bob: wave(t / 1.2) * 1.4, bank: wave(t / 2.4) * 5 }) },
     // Up, or a wing goes through the ground.
-    "ship-roll": { what: "One full roll.", time: 0.8, doing: (t) => ({ bank: -360 * smooth(t / 0.8), bob: Math.sin((Math.PI * t) / 0.8) * 26 }) },
+    "ship-roll": {
+      what: "One full roll.",
+      time: 1.1,
+      free: 0.85,
+      doing: (t) => ({
+        bank: 14 * bump(t, 0, 0.16, 0.16, 0.36) - 360 * smooth((t - 0.16) / 0.6) - 9 * bump(t, 0.6, 0.78, 0.78, 1.1), // the other way first, and a little too far
+        bob: 28 * bump(t, 0.12, 0.42, 0.5, 0.95),
+      }),
+    },
     "ship-boost": {
       what: "It gathers, then leaps ahead.",
       time: 1.2,
       free: 0.7,
       doing: (t) => {
-        const back = bump(t, 0, 0.2, 0.2, 0.33),
-          go = bump(t, 0.2, 0.33, 0.6, 1.2);
-        return { push: 12 * go - 5 * back, pitch: 5 * back - 6 * go, bob: -1.5 * back, bank: 1.2 * go * wave(t * 7.5) };
+        const back = bump(t, 0, 0.27, 0.3, 0.37),
+          go = bump(t, 0.3, 0.4, 0.62, 1.2);
+        return { push: 22 * go - 9 * back, pitch: 9 * back - 9 * go, bob: 2 * go - 2 * back, bank: 2 * go * wave(t * 7.5) };
       },
     },
     "ship-fire": {
-      what: "The bow gun, once.",
-      time: 0.6,
-      free: 0.35,
+      what: "The bow gun, once. Nothing holds a ship, so it is pushed far back.",
+      time: 0.9,
+      free: 0.5,
       fire: { "ship-gun": [0.1] },
-      doing: (t) => ({ kick: { "ship-gun": 4 * recoil(t - 0.1, 0.5) }, pitch: 3 * ring(t - 0.1, 0.5, 0.5), push: -3 * recoil(t - 0.1, 0.5) }),
+      doing: (t) => ({
+        kick: { "ship-gun": 6 * recoil(t - 0.1, 0.5) },
+        pitch: 9 * ring(t - 0.1 - 1 / FPS, 0.6, 0.75),
+        push: -15 * recoil((t - 0.1) * 0.6, 0.45),
+      }),
     },
     "ship-fire-side": {
       what: "The side guns, left and right in turn.",
@@ -373,9 +385,16 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
       free: 0.7,
       fire: { "ship-side-gun.L": SIDE_FIRE.L, "ship-side-gun.R": SIDE_FIRE.R },
       doing: (t) => {
-        const L = kicks(t, SIDE_FIRE.L, 0.35),
-          R = kicks(t, SIDE_FIRE.R, 0.35);
-        return { kick: { "ship-side-gun.L": 4 * L, "ship-side-gun.R": 4 * R }, yaw: 3 * (L - R), bank: 2 * (R - L) };
+        const L = (at: number) => kicks(at, SIDE_FIRE.L, 0.35),
+          R = (at: number) => kicks(at, SIDE_FIRE.R, 0.35),
+          late = t - 1 / FPS, // the hull goes after the barrels: a shot leaves straight
+          turn = L(late) - R(late);
+        return {
+          kick: { "ship-side-gun.L": 4 * L(t), "ship-side-gun.R": 4 * R(t) },
+          yaw: 5 * turn,
+          bank: -9 * turn,
+          push: -4 * Math.max(L(late), R(late)),
+        };
       },
     },
   },
@@ -394,32 +413,32 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
       time: 1.1,
       free: 0.6,
       fire: { "tank-gun": [0.1] },
-      doing: (t) => ({ kick: { "tank-gun": 5 * recoil(t - 0.1, 0.75) }, pitch: 3 * ring(t - 0.1), push: -2.5 * recoil(t - 0.1, 0.65) }),
+      doing: (t) => ({ kick: { "tank-gun": 6 * recoil(t - 0.1, 0.75) }, pitch: 5 * ring(t - 0.1 - 1 / FPS), push: -6 * recoil(t - 0.1, 0.8) }),
     },
     "tank-fire-top": {
       what: "The small gun on the turret, three quick shots.",
       time: 0.6,
       free: 0.45,
       fire: { "tank-top-gun": TOP_FIRE },
-      doing: (t) => ({ kick: { "tank-top-gun": 2.5 * kicks(t, TOP_FIRE, 0.2) } }),
+      doing: (t) => ({ kick: { "tank-top-gun": 2.5 * kicks(t, TOP_FIRE, 0.2) }, pitch: 0.8 * kicks(t - 1 / FPS, TOP_FIRE, 0.25) }),
     },
     "tank-ram": {
       what: "Backs up and runs into the enemy.",
-      time: 1.2,
-      hit: 0.4,
-      danger: [0.33, 0.5],
-      free: 0.8,
+      time: 1.4,
+      hit: 0.567,
+      danger: [0.5, 0.667],
+      free: 1,
       strikes: ["tank-plate", "tank-wheel.L", "tank-wheel.R"],
       doing: (t) => {
-        const back = bump(t, 0, 0.27, 0.27, 0.4),
-          go = bump(t, 0.27, 0.4, 0.5, 1.1);
-        return { push: 9 * go - 4 * back, pitch: 2.5 * back - 1.5 * go - 2 * ring(t - 0.4, 0.6, 0.8) };
+        const back = bump(t, 0, 0.4, 0.45, 0.6),
+          go = smooth((t - 0.47) / 0.1) ** 2 * (1 - smooth((t - 0.75) / 0.6));
+        return { push: 17 * go - 9 * back, pitch: 4 * back - 4 * ring(t - 0.567, 0.5, 0.7) };
       },
     },
     "tank-hit": {
       what: "Takes a blow.",
       time: 0.7,
-      doing: (t) => ({ bank: 3 * ring(t, 0.5, 0.7), pitch: 2 * ring(t, 0.5, 0.7), push: -2 * recoil(t - 1 / FPS, 0.55) }),
+      doing: (t) => ({ bank: 4.5 * ring(t, 0.5, 0.7), pitch: 3 * ring(t, 0.5, 0.7), push: -6 * recoil(t - 1 / FPS, 0.6) }),
     },
   },
 };
@@ -453,12 +472,13 @@ export function clipsOf(mover: Mover = {}): Record<string, Clip> {
     both = bothOf(holds),
     launchers = (Object.keys(guns ?? {}) as SlotName[]).filter((slot) => SLOTS[slot].type !== "hand" && !SLOT_TYPES[SLOTS[slot].type].form),
     out: Record<string, Clip> = {};
-  for (const [name, { pose, both: own, shots: times, sideways, ...clip }] of Object.entries(CLIPS)) {
+  for (const [name, { both: own, sideways, ...shared }] of Object.entries(CLIPS)) {
     // The hand that does it: the right one, if what it holds will do.
-    const hand = clip.needs && (["hand.R", "hand.L"] as const).find((slot) => holds[slot] && suits(clip, holds[slot].hold)),
-      launch = !!launchers.length && clip.needs?.includes("launcher");
-    if (guns && clip.needs && !hand && !launch) continue;
-    const drawn = (both && own?.[kindOf(both)]) ?? pose,
+    const { needs } = shared,
+      hand = needs && (["hand.R", "hand.L"] as const).find((slot) => holds[slot] && suits(shared, holds[slot].hold)),
+      launch = !!launchers.length && needs?.includes("launcher");
+    if (guns && needs && !hand && !launch) continue;
+    const { pose, shots: times, ...clip } = { ...shared, ...(both && own?.[kindOf(both)]) }, // two hands have their own clock
       flip = sideways ? both?.main === "L" : !both && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
       shots = times && guns && shotsOf(Object.fromEntries((hand ? [hand] : launchers).map((slot) => [slot, times])), guns),
       hit = clip.hit ?? times?.[0];
@@ -467,7 +487,7 @@ export function clipsOf(mover: Mover = {}): Record<string, Clip> {
       ...(hit && { hit }),
       ...(shots?.length && { shots }),
       ...(clip.danger && hand && { strikes: [hand] }),
-      sample: (t) => posed(flip ? mirrored(drawn(t)) : drawn(t), holds),
+      sample: (t) => posed(flip ? mirrored(pose(t)) : pose(t), holds),
     };
   }
   return { ...out, ...modeClips(mover) };

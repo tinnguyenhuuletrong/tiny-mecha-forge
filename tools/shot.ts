@@ -15,6 +15,7 @@ import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
 import type { Bone, Loadout, SlotName } from "../src/types.ts";
 import { START } from "../src/modes.ts";
+import { FPS } from "../src/pose.ts";
 import { assemble } from "../src/build.ts";
 import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
@@ -224,7 +225,10 @@ try {
     const [shots, opt]: [Shot[], Sheet] = sheet ?? [
       (["hero", "rear"] as const).flatMap((view) =>
         [...Array(8).keys()].map((i): Shot => {
-          const time = (c!.time * i) / (c!.loop ? 8 : 7);
+          const step = c!.time / (c!.loop ? 8 : 7),
+            // A blow falls in three frames, and evenly spaced moments miss it. So the two around it show the fall and the hit.
+            early = i * step - (c!.hit ?? NaN), // seconds after the hit
+            time = early < 0 && early >= -step ? c!.hit! - 2 / FPS : early >= 0 && early < step ? c!.hit! : i * step;
           return { view, pose: { clip, time }, label: `${time.toFixed(2)}s${view === "rear" ? ", from behind" : ""}` };
         }),
       ),

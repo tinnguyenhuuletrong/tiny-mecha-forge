@@ -2,10 +2,12 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { AnimationMixer, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { type Assembly, assemble, buildMech } from "../src/build.ts";
+import { type Assembly, assemble, buildMech, expand, solidGeometry } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
 import { strikeOf } from "../src/facts.ts";
 import { clipsOf, makeClips, sample } from "../src/modes.ts";
+import { FPS } from "../src/pose.ts";
+import { floats } from "../src/shapes.ts";
 import { SLOTS, SLOT_TYPES } from "../src/slots.ts";
 import type { Bone, Loadout, SlotName } from "../src/types.ts";
 import { worldMatrices } from "../src/validate.ts";
@@ -18,6 +20,7 @@ const lib = await library(),
   robots = [...Object.values(lib.mechs).map((m) => assemble(m, {}, lib)), ...refits.map((l) => assemble(lib.mechs[l.base]!, l, lib))],
   kestrel = (slots: Loadout["slots"]) => assemble(lib.mechs.kestrel!, { slots: { arm: "none", hand: "none", ...slots } }, lib),
   attacks = (a: Assembly) => Object.entries(clipsOf(a)).filter(([, c]) => c.group === "Attack").map(([n]) => n); // prettier-ignore
+const triples = (n: ArrayLike<number>) => Array.from({ length: n.length / 3 }, (_, i) => new Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]));
 /** Plays the baked move as a game does, and returns which way a barrel points at each time. */
 function barrel(a: Assembly, name: string, times: number[], from: string) {
   const { object } = buildMech(a),
@@ -95,10 +98,38 @@ test("a thrust reaches farther than a cut, and a blow lands while it hurts", () 
     expect(strikeOf(a, c.thrust)!.reach, a.name).toBeGreaterThan(strikeOf(a, c.slash!)!.reach);
     expect(Math.abs(strikeOf(a, c.thrust)!.arc[0]), a.name).toBeLessThan(35); // straight ahead
   }
-  for (const [name, { hit, danger, free, time, needs, shots }] of Object.entries(CLIPS)) {
-    if (!needs) continue;
-    expect(danger ? danger[0] < hit! && hit! < danger[1] : shots!.length > 0, name).toBe(true);
-    expect(free! > (danger?.[1] ?? shots!.at(-1)!) && free! < time, name).toBe(true);
+  for (const [name, c] of Object.entries(CLIPS)) {
+    if (!c.needs) continue;
+    for (const { hit, danger, free, time, shots } of [c, ...Object.values(c.both ?? {})]) {
+      expect(danger ? danger[0] < hit! && hit! < danger[1] : shots!.length > 0, name).toBe(true);
+      expect(free! > (danger?.[1] ?? shots!.at(-1)!) && free! < time, name).toBe(true);
+    }
+  }
+});
+test("a heavy weapon goes up slowly and comes down fast", () => {
+  /** How fast the far end moves, in u for each frame, on the way up and in the fall. */
+  const speeds = (name: string, move: string) => {
+    const a = robots.find((r) => r.name === name)!,
+      c = clipsOf(a)[move]!,
+      blade = expand(a)
+        .filter((s) => s.slot === "hand.R")
+        .flatMap((s) => solidGeometry(s).flatMap(({ geometry }) => triples(floats(geometry)).map((p) => ({ p, bone: s.bone })))),
+      place = ({ p, bone }: (typeof blade)[number], t: number) => p.clone().applyMatrix4(worldMatrices(sample(c, t))[bone]),
+      at = worldMatrices(sample(c, c.hit!)),
+      tip = blade.reduce((x, y) => (far(y, at) > far(x, at) ? y : x)),
+      steps = Array.from({ length: Math.round(c.hit! * FPS) }, (_, i) => place(tip, i / FPS).distanceTo(place(tip, (i + 1) / FPS)));
+    return { lift: Math.max(...steps.slice(0, -5)), fall: Math.max(...steps.slice(-4)), hit: c.hit! };
+  };
+  const far = ({ p, bone }: { p: Vector3; bone: Bone }, m: ReturnType<typeof worldMatrices>) => {
+    const { x, z } = p.clone().applyMatrix4(m[bone]);
+    return Math.hypot(x, z);
+  };
+  const light = speeds("caboose", "chop");
+  for (const name of ["lantern", "sastruga"]) {
+    const heavy = speeds(name, "chop");
+    expect(heavy.fall / heavy.lift, name).toBeGreaterThan(4);
+    expect(heavy.lift, name).toBeLessThan(light.lift);
+    expect(heavy.hit, name).toBeGreaterThan(light.hit * 1.5);
   }
 });
 test("what a ship or a tank does starts and ends on its own pose, and its wheels stay on the ground", () => {
@@ -134,7 +165,7 @@ test("the file tells a game all of it", async () => {
     if (o.userData.clips) facts = o.userData.clips;
   });
   expect(Object.keys(facts).sort()).toEqual(animations.map((c) => c.name).sort());
-  expect(facts.thrust).toMatchObject({ hit: 0.32, free: 0.5, danger: [0.31, 0.44] });
+  expect(facts.thrust).toMatchObject({ hit: 0.633, free: 1.033, danger: [0.6, 0.9] });
   expect(facts.thrust!.reach).toBeGreaterThan(1);
   expect(facts.thrust!.arc).toHaveLength(2);
   expect(facts["ship-fire-side"]!.shots!.map((s) => s.from)).toEqual([
@@ -147,7 +178,7 @@ test("the file tells a game all of it", async () => {
   // The recipe of docs/guides/use-in-a-game.md
   const choices = (metres: number, form?: string) =>
     Object.keys(facts).filter((n) => facts[n]!.form === form && (facts[n]!.shots || facts[n]!.reach! > metres));
-  expect(choices(1.7)).toEqual(["thrust"]);
+  expect(choices(1.8)).toEqual(["thrust"]);
   expect(choices(1)).toEqual(["slash", "sweep", "thrust", "chop"]);
   expect(choices(20, "ship")).toEqual(["ship-fire", "ship-fire-side"]);
 });
