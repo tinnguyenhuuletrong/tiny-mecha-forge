@@ -9,6 +9,8 @@ Tiny mecha forge helps an AI agent build **small robots with big heads**. The ag
 
 ![The same run, nine robots](./assets/one-skeleton.gif)
 
+**For whom?** For people who have an AI subscription and want a tiny mecha for a game, a video or just for fun. You bring the idea, your AI agent does the work. You do not need to know 3D modelling.
+
 That is one run animation on nine robots. Nobody animated them one by one.
 
 ## The problem
@@ -70,7 +72,8 @@ This is a fan's learning project, not for sale. Every robot here is an original 
 
 ## Where to go next
 
-- [Quickstart](getting-started/quickstart.md): see it run in 2 minutes.
+- [Make it with an AI](guides/make-with-ai.md): **start here.** Which AI, and what to type.
 - [The six words](getting-started/concepts.md): bone, region, slot, module, refit, mode.
-- [Make it with an AI](guides/make-with-ai.md): what to type.
+- [Quickstart](getting-started/quickstart.md): the same by hand, to see what your AI does.
 - [How the harness works](how-it-works/harness.md): the reason this project exists.
+- [What comes next](next.md): the roadmap.

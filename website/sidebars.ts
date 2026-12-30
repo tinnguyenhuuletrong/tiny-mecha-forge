@@ -11,13 +11,13 @@ const group = (label: string, slug: string, description: string, items: string[]
 
 const sidebars: SidebarsConfig = {
   docs: [
-    group("Get started", "get-started", "See it, break it, make your first gun.", [
+    group("Get started", "get-started", "Tell your AI what to build. Or see it and break it first.", [
       "intro",
+      "guides/make-with-ai",
       "getting-started/quickstart",
       "getting-started/concepts",
     ]),
     group("Guides", "guides", "One page for each thing you may want to do.", [
-      "guides/make-with-ai",
       "guides/make-a-mech",
       "guides/make-a-weapon",
       "guides/refit",
@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
       "reference/genre",
       "reference/gallery",
     ]),
+    "next",
   ],
 };
 

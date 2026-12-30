@@ -1,7 +1,9 @@
 ---
-title: Use it in a game
+title: Use it in a game or a video
 description: Export a GLB, play the moves, break parts off, swap weapons.
 ---
+
+Your agent can do this for you: "Export Kestrel for my game." This page says what you get.
 
 Press one of the two **Export** buttons in the hangar, or use the command line:
 
@@ -59,6 +61,16 @@ All colours sit in one tiny picture, so a mech needs one material. To paint a te
 Without `--one` or `--parts`, `bun run export kestrel` writes the full model with named materials: the right one to open in Blender.
 
 `out/kestrel/kestrel.glb` works in Unity, Godot, Unreal, Blender and three.js. The robot is about 2 m tall and looks toward +Z.
+
+## In a video
+
+```text
+   bun run export kestrel  -->  kestrel.glb  -->  Blender  -->  your scene, light, camera  -->  video
+```
+
+Open the GLB in Blender. Each move is an action there: pick one, put the next after it. The full model has the most detail, and each colour is its own material.
+
+A command that makes a short film of your robot by itself is [on the roadmap](../next.md).
 
 ## What is inside
 

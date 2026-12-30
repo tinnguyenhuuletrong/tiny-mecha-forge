@@ -1,3 +1,4 @@
+// Is a mesh a closed solid? Shoots lines through it and counts how often they go in and out.
 import * as THREE from "three";
 import type { Vec3 } from "./types.ts";
 

@@ -1,51 +1,77 @@
 ---
 title: Make it with an AI
-description: What to type, what the agent does, and how to help it.
+description: Which AI you need, what to type, and how to help it.
 ---
 
-## With Claude Code
-
-Open this folder in Claude Code and say what you want:
+You have an AI subscription and want a tiny mecha for your game or your video. You do not write code here. **You talk, your AI agent works.**
 
 ```text
-Make a new mech: a lighthouse that turns into a boat.
+   YOU                      YOUR AI AGENT                     YOU
+   "a lighthouse that  -->  reads the skill, writes,    -->   look at the picture:
+    turns into a boat"      checks, looks, fixes              "bigger lamp, please"
+                                   ^                                  |
+                                   +----------------------------------+
+```
+
+## 1. Which AI
+
+It must be an **agent on your computer or in the cloud**. It needs three things:
+
+|                        |                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| **Run commands**       | It uses `bun` to check and build                                             |
+| **Edit files**         | A robot is a TypeScript file                                                 |
+| **Open picture files** | It must see what it made. Without this, robots are correct but not beautiful |
+
+| Yes                                                                                 | No                                         |
+| ----------------------------------------------------------------------------------- | ------------------------------------------ |
+| Claude Code, OpenAI Codex, Gemini CLI, Cursor, GitHub Copilot in agent mode, others | A chat page that can only answer with text |
+
+We tested with Claude models only. Other agents should work, because the guide is plain text. [We want to test them](../next.md#4-tests-with-other-ai-agents).
+
+## 2. Start
+
+Open your agent in an empty folder and paste this. Change the last line to your idea:
+
+```text
+Clone https://github.com/tinnguyenhuuletrong/tiny-mecha-forge and go into the folder.
+Read AGENTS.md and follow it. Install what it needs.
+Then make me a new robot: a lighthouse that turns into a boat.
+```
+
+Already have the folder? Open the agent **in** it and say only what you want:
+
+```text
+Read AGENTS.md. Then make a scythe for Rampart. It should look like it belongs in a castle.
+```
+
+## 3. Look and talk
+
+After 10 to 15 minutes you get a picture. Then say what you see:
+
+```text
+The head is too small, and I cannot see the eyes.
 ```
 
 ```text
-Make a scythe for Rampart. It should look like it belongs in a castle.
+Start the hangar so I can play with it.
 ```
 
 ```text
-Kestrel looks too thin. Bigger shoulders and heavier feet.
+Export it as one GLB file for my game.
 ```
 
-The file `.claude/skills/chibi-mecha/SKILL.md` teaches the agent the rest. You do not need to explain bones or slots.
+## What to ask for
 
-## With another AI
-
-Give it these files, in this order:
-
-1. `.claude/skills/chibi-mecha/SKILL.md`: the way of working
-2. `docs/reference/blueprint.md`: the language
-3. `docs/reference/genre.md`: what makes the style
-4. `mechs/kestrel.ts`: a good example
-
-It must be able to **run commands** and **open pictures**. An AI that cannot see the pictures can still build something correct, but not something beautiful.
-
-## What the agent does
-
-```text
-        +--------------------------------------------+
-        |                                            |
-        v                                            |
-   write / edit --> bun check --> inspect --> shot --+
-                       |             |          |
-                    "no bone      "cuts 4u     it LOOKS
-                     called        into the    at the
-                     haed"         chest"      picture
-```
-
-Three to six rounds is normal. In [our tests](../how-it-works/trials.md) a robot took 3 to 6 minutes.
+| You want         | Say                                                          |
+| ---------------- | ------------------------------------------------------------ |
+| A robot          | "Make a robot from a kettle. It is a guard."                 |
+| A weapon         | "Make a big two-handed hammer for Kestrel."                  |
+| A shield, a pack | "Make a rocket backpack, size L, that every robot can wear." |
+| A mix            | "Give Kestrel the shoulders and legs of Rampart."            |
+| A ship           | "Let Fathom turn into a submarine."                          |
+| A change         | "Kestrel looks too thin. Bigger shoulders and heavier feet." |
+| A file           | "Export Tocsin for Unity, with parts that can break off."    |
 
 ## How to help it
 
@@ -57,4 +83,25 @@ Three to six rounds is normal. In [our tests](../how-it-works/trials.md) a robot
 | Send a picture of what you do not like                                | "The face is flat" is good. A picture is better |
 | Ask for a second pass on the **head**                                 | The head is what people remember                |
 
-If you show a picture of a famous robot, the agent will ask what you like about it, and then use that in a new design. It will not rebuild the famous one.
+If you show a picture of a famous robot, the agent takes what is good about it into a **new** design. It will not rebuild the famous one.
+
+## If something goes wrong
+
+| You see                              | Say                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| It writes a robot without the tools  | "Read AGENTS.md and the skill first. Use `bun run inspect`."            |
+| It says "done", but shows no picture | "Run `bun run shot`, open the picture, and tell me the 3 worst things." |
+| Pictures do not work                 | "Run `bun run setup` and tell me what it says."                         |
+
+## For the curious: what it reads
+
+```text
+   AGENTS.md                      the door: which job is it, how to set up
+      |
+      +--> skills/chibi-mecha/SKILL.md      how to work
+              |
+              +--> docs/reference/          the words: bones, shapes, slots
+              +--> mechs/  modules/         good examples
+```
+
+All plain text, not made for one AI. If your agent has its own skill folder, copy or link `skills/chibi-mecha` into it. But you do not need to.

@@ -1,7 +1,7 @@
-import type { Part } from "./types.ts";
-
 // The inner frame under every mech: joints, core, skull and fists. Armour goes on top; this is what shows when armour breaks off.
 // Drop a piece with `omitFrame: ["name"]`.
+import type { Part } from "./types.ts";
+
 export const FRAME: readonly Part[] = [
   { name: "pelvis", bone: "hips", shape: "box", size: [13, 7, 10], pos: [0, 0, 0], color: "frame" },
   { name: "waist", bone: "chest", shape: "cyl", r: 5.5, h: 8, pos: [0, -2, 0], color: "frame" },

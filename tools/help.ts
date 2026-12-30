@@ -1,5 +1,8 @@
 // bun run help
 console.log(`
+  FIRST
+    bun run setup                             once: makes the pictures work
+
   SEE
     bun run dev                               the hangar at http://localhost:5173, reloads when you save
 
