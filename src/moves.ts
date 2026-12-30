@@ -3,6 +3,7 @@ import { AnimationClip, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } 
 import { kindOf } from "./both.ts";
 import { CLIPS, type Need, type SharedClip } from "./clips.ts";
 import { fromForm, toForm } from "./flight.ts";
+import { type Looseness, swinging } from "./loose.ts";
 import type { Lump } from "./mass.ts";
 import { type Doing, type Holds, type Modes, type Sample, bothOf, modeAt, posed, sizeOf, smooth } from "./modes.ts";
 import { FPS, mirrored } from "./pose.ts";
@@ -18,8 +19,10 @@ export interface Mover {
   holds?: Holds;
   guns?: Guns;
   modes?: Modes;
-  /** What each bone carries, with the parts of that form. The moves of a form take their time and their force from it. */
-  body?: (form: FormName) => Lump[];
+  /** What each bone carries, on the robot or in a form. The moves of a form take their time and their force from it, and loose plates swing by it. */
+  body?: (form?: FormName) => Lump[];
+  /** How loose each plate hangs. */
+  loose?: Looseness;
 }
 
 /** One shot: when, and from which empty point it flies along +z. */
@@ -179,7 +182,7 @@ export function modeClips({ modes, holds = {}, guns, body }: Mover): Record<stri
 export const suits = ({ needs }: Pick<SharedClip, "needs">, hold: Need) => !needs || needs.includes(hold);
 /** Everything it can play: the shared moves that fit what it carries, and what its forms add. */
 export function clipsOf(mover: Mover = {}): Record<string, Clip> {
-  const { holds = {}, guns } = mover,
+  const { holds = {}, guns, body, loose } = mover,
     both = bothOf(holds),
     launchers = (Object.keys(guns ?? {}) as SlotName[]).filter((slot) => SLOTS[slot].type !== "hand" && !SLOT_TYPES[SLOTS[slot].type].form),
     out: Record<string, Clip> = {};
@@ -193,13 +196,14 @@ export function clipsOf(mover: Mover = {}): Record<string, Clip> {
       flip = sideways ? both?.main === "L" : !both && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
       shots = times && guns && shotsOf(Object.fromEntries((hand ? [hand] : launchers).map((slot) => [slot, times])), guns),
       hit = clip.hit ?? times?.[0];
-    out[name] = {
+    const move: Clip = {
       ...clip,
       ...(hit && { hit }),
       ...(shots?.length && { shots }),
       ...(clip.danger && hand && { strikes: [hand] }),
       sample: (t) => posed(flip ? mirrored(pose(t)) : pose(t), holds),
     };
+    out[name] = body ? swinging(move, () => body(), loose) : move;
   }
   return { ...out, ...modeClips(mover) };
 }

@@ -20,11 +20,13 @@ export interface Lump {
   /** How wide the mass lies around that middle on each axis: the mean of x2, y2, z2. */
   spread: Vector3;
 }
-/** What each bone carries when he takes this form. A weapon and a shield are gone by then, and a drone flies by itself. */
-export function lumpsOf(solids: Pick<Placed, "part" | "matrix" | "bone" | "gear">[], form: FormName): Lump[] {
+/** What each bone carries, on the robot or in a form. In a form the weapon and the shield are gone. A drone flies by itself. */
+export function lumpsOf(solids: Pick<Placed, "part" | "matrix" | "bone" | "gear">[], form?: FormName): Lump[] {
   const all = new Map<Bone, { mass: number; first: Vector3; second: Vector3 }>();
   for (const s of solids) {
-    if (/^(drone|grip)/.test(s.bone) || (s.bone.startsWith("shield") && s.gear) || (isFormBone(s.bone) && !s.bone.startsWith(form))) continue;
+    const stowed = !!form && (s.bone.startsWith("grip") || (s.bone.startsWith("shield") && !!s.gear)),
+      otherForm = isFormBone(s.bone) && !(form && s.bone.startsWith(form));
+    if (s.bone.startsWith("drone") || stowed || otherForm) continue;
     if (!all.has(s.bone)) all.set(s.bone, { mass: 0, first: new Vector3(), second: new Vector3() });
     const sum = all.get(s.bone)!;
     for (const { geometry } of solidGeometry(s)) {

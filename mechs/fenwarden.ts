@@ -285,6 +285,7 @@ export default defineMech({
     // shoulders
     {
       name: "wingleaf",
+      pos: [1, 0, 0],
       bone: "shoulder.L",
       shape: "free",
       color: "leaf",
@@ -372,13 +373,13 @@ export default defineMech({
       rot: [-14, 10, 5],
       mesh: free(plate(frontLeaf, { u: [-0.12, 0.12], v: [0, 0.9], off: [0.6, -0.6], nu: 3, nv: 9 })),
     },
-    { name: "sideleaf", bone: "skirtS.L", shape: "free", color: "leaf", pos: [1.4, 3, 0], rot: [0, 90, 14], mesh: free(plate(sideLeaf, whole)) },
+    { name: "sideleaf", bone: "skirtS.L", shape: "free", color: "leaf", pos: [2.1, 3, 0], rot: [0, 90, 14], mesh: free(plate(sideLeaf, whole)) },
     {
       name: "siderib",
       bone: "skirtS.L",
       shape: "free",
       color: "vein",
-      pos: [1.4, 3, 0],
+      pos: [2.1, 3, 0],
       rot: [0, 90, 14],
       mesh: free(plate(sideLeaf, { u: [-0.12, 0.12], v: [0, 0.9], off: [0.6, -0.6], nu: 3, nv: 9 })),
     },

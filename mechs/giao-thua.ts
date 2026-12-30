@@ -189,6 +189,7 @@ export default defineMech({
     "tank-wheel": { pos: [0, 0, -18] },
     "tank-top-gun": { pos: [0, 0, -7] },
   },
+  loose: { wing: 0.3 },
   parts: [
     // head
     { name: "skull", bone: "head", shape: "free", color: "son", mesh: free(skull) },

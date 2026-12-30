@@ -9,6 +9,7 @@ import { CLIPS, GROUPS } from "../src/clips.ts";
 import { FPS } from "../src/pose.ts";
 import { strikeOf } from "../src/facts.ts";
 import { FORMS } from "../src/modes.ts";
+import { LOOSE } from "../src/loose.ts";
 import { FORM_CLIPS, clipsOf } from "../src/moves.ts";
 import { BONES } from "../src/skeleton.ts";
 import { SLOT_TYPES } from "../src/slots.ts";
@@ -249,6 +250,14 @@ await fill(
       .flatMap(([name, c]): [string, Told][] => [[`\`${name}\``, c], ...(c.both ? [[`\`${name}\`, two hands`, c.both] as [string, Told]] : [])])
       .filter(([, c]) => c.free)
       .map(([name, c]) => [name, c.danger?.join(" to ") ?? "", String(c.hit ?? c.shots?.[0] ?? ""), c.shots?.join(", ") ?? "", String(c.free)]),
+  ),
+);
+await fill(
+  "guides/moves.md",
+  "loose",
+  table(
+    ["Plate", "What it is", "Opens up to", "Swings a second"],
+    Object.entries(LOOSE).map(([name, { what, open, hz }]) => [`\`${name}\``, what, `${open}°`, `${hz} times`]),
   ),
 );
 /** One letter for each frame of a blow. */
