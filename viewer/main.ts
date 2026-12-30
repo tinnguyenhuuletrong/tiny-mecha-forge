@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
-import { type Clip, type Holds, bothOf, clipsOf, makeClips } from "../src/modes.ts";
+import { type Clip, type Holds, clipsOf, makeClips } from "../src/modes.ts";
 import { type Style, gameFiles, summary } from "../src/game.ts";
 import { zip } from "../src/pack.ts";
 import { REGIONS, SIZES, SLOTS, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
@@ -138,7 +138,7 @@ function show(aim = true) {
     for (const p of Object.values(mech.pieces))
       p.mesh.material = p.mesh.material.map(
         () =>
-          new THREE.MeshStandardMaterial({ color: "#d6d2c9", roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+          new THREE.MeshStandardMaterial({ color: "#d6d2c9", roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 1 }),
       );
   mech.object.rotation.y = 0.12;
   stage.scene.add(mech.object);
@@ -194,12 +194,12 @@ function sweep() {
   }
   bits = [];
 }
-/** Without the weapon there is nothing for two hands to hold: back to the plain clips, and to the others once it is repaired. */
+/** A weapon for two hands and a staff have their own clips. When it is knocked off: back to the plain ones, until it is repaired. */
 function rearm(s: Shown) {
-  const both = bothOf(s.assembly.holds);
-  if (!both) return;
-  const holds: Holds = s.mech.pieces[`hand.${both.main}`]?.mesh.visible ? s.assembly.holds : {};
-  if (holds === s.holds) return;
+  const holds: Holds = Object.fromEntries(
+    Object.entries(s.assembly.holds).filter(([slot, h]) => !(h.second || h.hold === "staff") || s.mech.pieces[slot as SlotName]?.mesh.visible),
+  );
+  if (Object.keys(holds).join() === Object.keys(s.holds).join()) return;
   s.holds = holds;
   s.clips = clipsOf(s.assembly.mech, holds);
   s.mixer.stopAllAction();

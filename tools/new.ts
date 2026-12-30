@@ -1,9 +1,9 @@
 // bun run new mech <name>                     a plain block on every bone, ready to reshape
 // bun run new module <name> <slot> <S|M|L>    a block that fills the slot's room, with its plug in the right place.
-//                                             For the hand, say "gun" or "blade" as the slot
+//                                             For the hand, say "gun", "blade" or "staff" as the slot
 // bun run new loadout <name> <mech>           a mech with every region and slot written out
 import { existsSync } from "node:fs";
-import { SIZES, SLOT_TYPES, regionNames } from "../src/slots.ts";
+import { SIZES, SLOT_TYPES, roomOf, regionNames } from "../src/slots.ts";
 import type { Size, SlotType } from "../src/types.ts";
 import { ROOT, fail, names } from "./lib.ts";
 
@@ -23,19 +23,19 @@ if (kind === "mech") {
     .replace(/title: "[^"]*"/, `title: "${title}"`)
     .replace(/concept: "[^"]*"/, 'concept: "One sentence: what is it, what is its job, what shape does it repeat?"');
 } else if (kind === "module") {
-  const hold = a === "gun" || a === "blade" ? a : null,
+  const hold = a === "gun" || a === "blade" || a === "staff" ? a : null,
     type = (hold ? "hand" : a) as SlotType,
     size = b as Size,
     t = SLOT_TYPES[type];
-  if (type === "hand" && !hold) fail(`Say what the hand holds: bun run new module ${name} gun ${size}, or blade.`);
+  if (type === "hand" && !hold) fail(`Say what the hand holds: bun run new module ${name} gun ${size}, or blade, or staff.`);
   if (!t)
     fail(
-      `Slot must be gun, blade, or one of ${Object.keys(SLOT_TYPES)
+      `Slot must be gun, blade, staff, or one of ${Object.keys(SLOT_TYPES)
         .filter((k) => k !== "hand")
         .join(", ")}.`,
     );
   if (!SIZES.includes(size)) fail("Size must be S, M or L.");
-  const [lo, top] = t.box[size],
+  const [lo, top] = roomOf(type, size, hold ?? undefined),
     hi = hold === "gun" ? [top[0], top[1], Math.min(top[2], 35)] : top, // further, and it cuts the floor when the arm hangs
     mid = [0, 1, 2].map((i) => (i === 0 ? 0 : +((lo[i]! + hi[i]!) / 2).toFixed(1))),
     room = [Math.min(-lo[0], hi[0]) * 1.7, (hi[1] - lo[1]) * 0.86, (hi[2]! - lo[2]) * 0.86].map((v) => +v.toFixed(1));
@@ -56,8 +56,7 @@ export default defineModule({
   title: "${title}",
   concept: "One sentence: what everyday thing is it made from, and what does it do?",
   fits: ["${type}"],
-  size: "${size}",${type === "hand" ? `\n  hold: "${hold}",${hold === "gun" ? " // it ends by z = 35, or it cuts the floor" : ""}\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick` : ""}
-  muzzles: [], // where shots leave, if it shoots
+  size: "${size}",${type === "hand" ? `\n  hold: "${hold}",${hold === "gun" ? " // it ends by z = 35, or it cuts the floor" : ""}${hold === "staff" ? "" : "\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick"}` : ""}${hold === "staff" ? "" : "\n  muzzles: [], // where shots leave, if it shoots"}
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
   parts: [
     ${plug},

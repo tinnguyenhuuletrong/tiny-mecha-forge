@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { CLIPS, READY } from "../src/clips.ts";
-import { type Holds, type Sample, bothOf, clipsOf, posed, sample } from "../src/modes.ts";
+import { type Holds, type Sample, clipsOf, posed, sample } from "../src/modes.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { BONES, U } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
@@ -139,7 +139,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     const { object, mech, clips, holds, lines, paint } = s.plain ? plain : full;
     stage.scene.remove(full.object, plain.object).add(object);
     if (mech) {
-      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? posed(READY, bothOf(holds)) : sample(clips[s.pose.clip]!, s.pose.time));
+      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? posed(READY, holds) : sample(clips[s.pose.clip]!, s.pose.time));
       const pieces = (Object.keys(mech.pieces) as (keyof BuiltMech["pieces"])[]).filter((k) => k !== "frame");
       for (const k of pieces) mech.attach(k);
       for (const k of pieces) if (s.broken?.includes(k)) mech.detach(k); // after the rest: a leg takes its shin module along

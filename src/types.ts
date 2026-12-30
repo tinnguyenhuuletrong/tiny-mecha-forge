@@ -109,7 +109,7 @@ export interface Mode {
   base?: "ship" | "none";
   /** What leads the way. Say "head" only if the face is meant to be a figurehead. */
   nose?: RegionName;
-  /** Where the grip of the docked weapon sits, from the chest joint: [left, forward, down], in u. Under the keel if left out. */
+  /** Where the grip of the docked weapon sits, from the chest joint: [left, forward, down], in u. For the weapon in `slots` only; any other lies along the keel. */
   dock?: Vec3;
   bones?: Partial<Record<ArmourBone, Fold>>;
 }
@@ -122,6 +122,7 @@ export interface Mech<C extends string = string> {
   palette: Readonly<Record<C, Paint>>;
   /** Which colours modules borrow as "@main", "@second", "@accent". The first three if left out. */
   theme?: { main?: NoInfer<C>; second?: NoInfer<C>; accent?: NoInfer<C> };
+  /** Pieces of the inner frame to leave out. The head always stays: it is made to fit under the helmet. */
   omitFrame?: readonly FramePart[];
   slots?: SlotMap;
   mounts?: Partial<Record<SlotKey, Mount>>;
@@ -129,14 +130,15 @@ export interface Mech<C extends string = string> {
   modes?: Readonly<Record<string, Mode>>;
   parts: readonly Part<NoInfer<C> | "frame">[];
 }
+/** In a hand: a gun runs along the forearm, a blade stands across the fist, a staff too, and it stays upright in every clip. */
+export type Hold = "gun" | "blade" | "staff";
 export interface Module<C extends string = string> {
   name: string;
   title: string;
   concept: string;
   fits: readonly SlotType[];
   size: Size;
-  /** For the hand: "gun" runs along the forearm, "blade" stands across the fist. */
-  hold?: "gun" | "blade";
+  hold?: Hold;
   /**
    * For a two-handed weapon: where the other fist closes, 7 to 20u from the grip, and which way the bar it closes on runs
    * ("z" if left out). Used when the other hand is empty and its arm carries nothing; otherwise the weapon is held in one.
@@ -165,9 +167,6 @@ export type FramePart =
   | "waist"
   | "core"
   | "neck"
-  | "skull"
-  | "skulljaw"
-  | "skulleye"
   | "backplate"
   | "wingmount"
   | "shoulderball"

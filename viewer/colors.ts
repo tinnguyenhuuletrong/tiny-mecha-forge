@@ -32,6 +32,8 @@ const GROUND: Record<string, string> = {
   mantling: "#f2a07a",
   aerogram: "#9ed0e6",
   papercut: "#9ed0e6",
+  "giao-thua": "#8fc9c4",
+  "banh-chung": "#8fc9c4",
   "harbour-guard": "#f08f73",
   "siege-kestrel": "#e9c46a",
 };

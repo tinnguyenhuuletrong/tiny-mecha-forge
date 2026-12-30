@@ -84,6 +84,7 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 | 1            | u that a part may stick out of its room before anybody complains                        |
 | 4.5          | u that two parts may cut into each other in a move. Real model robots rub a little too  |
 | 7            | u that two parts may pass through each other in the middle of a fold                    |
+| 5            | u that a weapon nobody holds may be away from the robot while it is stowed              |
 | 1.5          | u that armour may be away from everything else in a fold. More looks thrown, not hinged |
 | 0.05         | share of a shield that may sit inside other parts when the robot stands still           |
 | 0.35         | share of the eyes that a weapon may hide                                                |
@@ -124,14 +125,16 @@ Four gates, from quick to slow. Each one finds what the one before cannot:
 | **Free shapes**       | outside the room of the bone, not closed, too heavy                                  |
 | **Floats**            | a part that touches nothing: how far, and what it could touch                        |
 | **Seams**             | a part that touches its body with one corner only                                    |
-| **Flicker**           | two colours in exactly one plane                                                     |
+| **Flicker**           | two colours in one plane, where a camera can see them in some move                   |
+| **Shoulder**          | an arm that comes out through a thin shoulder plate, with two hands on a weapon      |
+| **Inner head**        | a helmet with no room to hide the head under it                                      |
 | **Hidden**            | a part that is nearly all inside others                                              |
 | **Proportions**       | the head is too small or too big, the feet hover or sink                             |
 | **Size**              | a module that does not fit its slot, or has nothing at its plug                      |
 | **Second hand**       | a weapon where the other fist cannot reach                                           |
 | **As it stands**      | a shield cut in two or off the arm, a weapon over the eyes                           |
 | **Clashes in motion** | which move, which second, how deep                                                   |
-| **The floor**         | a gun or a blade that cuts into the ground                                           |
+| **The floor**         | anything held or worn that cuts into the ground: a sword, a cape, a pole             |
 | **The fold**          | what goes through what and when, armour that looks thrown, guns that point backward  |
 | **The ship**          | too tall to look like a ship, touches the floor, the robot's head looks out in front |
 | **Weight**            | too many triangles or solids, and which parts are the heaviest                       |
