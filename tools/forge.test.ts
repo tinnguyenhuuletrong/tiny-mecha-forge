@@ -120,7 +120,7 @@ test("weapons are put away before anything folds: across the chest, then along t
         const w = worldMatrices(sample(c, t));
         return w.chest.clone().invert().multiply(w["grip.R"]);
       },
-      far = (t: number) => new Vector3(0, m.hold === "blade" ? 0 : -1, m.hold === "blade" ? 1 : 0).transformDirection(on(t)); // where the far end points
+      far = (t: number) => new Vector3(0, m.hold === "gun" ? -1 : 0, m.hold === "gun" ? 0 : 1).transformDirection(on(t)); // where the far end points
     expect(c.stowed, m.name).toBeGreaterThan(0);
     const still = sample(c, c.stowed!),
       legs = sample(c, c.stowed! * 0.8);
