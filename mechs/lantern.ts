@@ -23,19 +23,20 @@ export default defineMech({
       nose: "pack",
       bones: {
         // The oilskin sleeves close first; the fists stay beside the hull.
-        "skirtS.L": { when: [0, 0.16] },
-        "shoulder.L": { pos: [-4, -8, 0], rot: [0, 0, 0], when: [0, 0.3] },
-        "upperArm.L": { pos: [-3, -5, 1], rot: [0, 0, 0], when: [0, 0.32] },
+        "skirtS.L": { when: 0 },
+        "shoulder.L": { pos: [-4, -8, 0], rot: [0, 0, 0], when: 0 },
+        "upperArm.L": { pos: [-3, -5, 1], rot: [0, 0, 0], when: 0 },
         // The lifebuoy goes aft and clears the deck.
-        back: { pos: [0, -13, 10], rot: [0, 0, 0], when: [0.04, 0.34] },
+        back: { pos: [0, -13, 10], rot: [0, 0, 0], when: 0 },
         // The lamp room tips back while the body tips forward, so the light stays upright.
-        head: { pos: [0, 0, -6], rot: [-90, 0, 0], when: [0.2, 0.5] },
-        "upperLeg.L": { pos: [-1, 1, 0], rot: [0, 0, 0], when: [0.34, 0.66] },
+        // On its way it dips behind the coat tails.
+        head: { pos: [0, 0, -6], rot: [-90, 0, 0], via: { pos: [0, 0, -18] } },
+        "upperLeg.L": { pos: [-1, 1, 0], rot: [0, 0, 0], when: 0.2 },
         // The coat tails swing out and up and close into the bow. The wing hangs from the back, so its
         // own slide also undoes the slide of the back: y 17 = 13 + 4.
-        "wing.L": { pos: [10.5, 17, -7], rot: [180, 90, 0], when: [0.1, 0.94], via: { pos: [30, 16, 6] } },
-        "foot.L": { pos: [0, 0, -5], rot: [0, 0, 0], when: [0.6, 0.94] },
-        skirtB: { pos: [0, 0, 0], rot: [0, 0, 0], when: [0.6, 0.96] },
+        "wing.L": { pos: [10.5, 17, -7], rot: [180, 90, 0], when: 0.12, via: { pos: [26, 16, 6] } },
+        "foot.L": { pos: [0, 0, -5], rot: [0, 0, 0], when: 0.4 },
+        skirtB: { pos: [0, 0, 0], rot: [0, 0, 0], when: 0.4 },
       },
     },
   },

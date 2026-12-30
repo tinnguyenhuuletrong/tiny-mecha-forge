@@ -4,7 +4,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
 import { READY } from "../src/pose.ts";
-import { type Holds, type Sample, clipsOf, posed, sample, sizeOf } from "../src/modes.ts";
+import { type Holds, type Sample, posed, sizeOf } from "../src/modes.ts";
+import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { BONES, U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
@@ -53,7 +54,7 @@ declare global {
     levels: (files: GameShot[], cell: number) => Promise<{ W: number; H: number }>;
     /** What is on the canvas now, as a small JPEG (a data URL). */
     small: (size: number) => string;
-    clipsFor: (subject: Subject) => Record<string, { time: number; hit?: number; loop?: boolean; mode: boolean }>;
+    clipsFor: (subject: Subject) => Record<string, { time: number; hit?: number; loop?: boolean; fold?: readonly [number, number]; mode: boolean }>;
   }
 }
 
@@ -296,5 +297,8 @@ window.levels = async (files, cell) => {
 };
 window.clipsFor = ({ mech, loadout, library }) =>
   Object.fromEntries(
-    Object.entries(clipsOf(assemble(mech!, loadout, library))).map(([k, c]) => [k, { time: c.time, hit: c.hit, loop: c.loop, mode: !(k in CLIPS) }]),
+    Object.entries(clipsOf(assemble(mech!, loadout, library))).map(([k, c]) => [
+      k,
+      { time: c.time, hit: c.hit, loop: c.loop, fold: c.fold, mode: !(k in CLIPS) },
+    ]),
   );

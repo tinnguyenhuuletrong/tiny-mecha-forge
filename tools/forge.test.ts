@@ -20,7 +20,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
 import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge.ts";
-import { bothOf, clipsOf, makeClips, sample } from "../src/modes.ts";
+import { bothOf } from "../src/modes.ts";
+import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { leaks } from "../src/leaks.ts";
 import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";

@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { type BuiltMech, assemble, buildMech } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
-import { type Clip, FORM_CLIPS, START, TIME as CHANGE_TIME, clipsOf, sample, sizeOf } from "../src/modes.ts";
+import { sizeOf } from "../src/modes.ts";
+import { type Clip, FORM_CLIPS, clipsOf, sample } from "../src/moves.ts";
 import { BONES, U } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
@@ -33,7 +34,8 @@ interface Beat {
   covered?: true;
 }
 interface Words {
-  at: number;
+  /** Seconds on screen, or how far the fold is: his mass says when that comes. */
+  at: number | { fold: number };
   title: string;
   text: string;
   /** A slot of a form: must it be filled? */
@@ -43,6 +45,8 @@ interface Film {
   beats: Beat[];
   /** Metres of height the camera must see. */
   tall: number;
+  /** Metres above the ground where it looks. Higher when he jumps. */
+  look?: number;
   /** Where the camera stands, in radians from the front (minus is the gun side), and how far it swings. */
   yaw?: number;
   swing?: number;
@@ -59,11 +63,10 @@ const both = (who: string, mode: string): Beat[] => [
   { who, clip: `from-${mode}`, time: 0 },
   { who, clip: "idle", time: CHANGE },
 ];
-/** One form from start to end: the four beats in slow motion, its slots one by one, its moves. */
+/** One form from start to end: the five beats in slow motion, its slots one by one, its moves. */
 function lesson(who: string, form: FormName, parts: [SlotType, string][], moves: [string, string][]): Beat[] {
   const SLOW = 0.3,
-    EACH = 1.5,
-    of = (share: number) => (share * CHANGE_TIME) / SLOW;
+    EACH = 1.5;
   return [
     { who, clip: "idle", time: 1.4, say: [{ at: 0, title: "Robot", text: `Its design says: this body can be a ${form}.` }] },
     {
@@ -73,9 +76,12 @@ function lesson(who: string, form: FormName, parts: [SlotType, string][], moves:
       speed: SLOW,
       say: [
         { at: 0, title: "1 Hide", text: "He crouches. What he carries goes away." },
-        { at: of(START), title: "2 Leap", text: "A jump gives the change its speed." },
-        { at: of(0.36), title: "3 Fold", text: "Part after part turns on its own joint." },
-        { at: of(0.7), title: "4 Come out", text: "The parts of the form come out, and snap." },
+        { at: { fold: 0 }, title: "2 Leap", text: "His legs throw him up. Gravity does the rest." },
+        { at: { fold: 0.2 }, title: "3 Fold", text: "Small parts turn fast, heavy ones slowly." },
+        { at: { fold: 0.6 }, title: "4 Come out", text: "The parts of the form come out, and snap." },
+        form === "tank"
+          ? { at: { fold: 1 }, title: "5 Land", text: "The springs take the blow. The hull rocks." }
+          : { at: { fold: 0.85 }, title: "5 Hold", text: "The engines stop the fall." },
       ],
     },
     { who, clip: form, time: 1, say: [{ at: 0, title: `A ${form}!`, text: "Now look at its slots." }] },
@@ -107,11 +113,12 @@ export const FILMS: Record<string, Film> = {
       time: 0.7,
     })),
   },
-  transform: { tall: 2.9, yaw: -0.85, swing: 0.3, beats: [...both("lantern", "ship"), ...both("testudo", "tank")] },
-  tako: { tall: 2.9, yaw: -0.85, swing: 0.3, beats: [...both("tako", "ship"), ...both("tako", "tank")] },
-  "giao-thua": { tall: 3.3, yaw: -0.85, swing: 0.3, beats: [...both("giao-thua", "ship"), ...both("giao-thua", "tank")] },
+  transform: { tall: 3.6, look: 1.45, yaw: -0.85, swing: 0.3, beats: [...both("lantern", "ship"), ...both("testudo", "tank")] },
+  tako: { tall: 3.6, look: 1.45, yaw: -0.85, swing: 0.3, beats: [...both("tako", "ship"), ...both("tako", "tank")] },
+  "giao-thua": { tall: 4, look: 1.65, yaw: -0.85, swing: 0.3, beats: [...both("giao-thua", "ship"), ...both("giao-thua", "tank")] },
   ship: {
-    tall: 3.2,
+    tall: 3.7,
+    look: 1.45,
     yaw: -0.6,
     swing: 0.2,
     beats: lesson(
@@ -283,7 +290,9 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
   }
   for (const b of film.beats) {
     if (!actors[b.who]!.clips[b.clip]) throw new Error(`${b.who} has no clip "${b.clip}"`);
-    b.time ||= actors[b.who]!.clips[b.clip]!.time / (b.speed ?? 1);
+    const { time, fold: [leap, land] = [0, 0] } = actors[b.who]!.clips[b.clip]!;
+    b.time ||= time / (b.speed ?? 1);
+    for (const w of b.say ?? []) if (typeof w.at !== "number") w.at = (leap + (land - leap) * w.at.fold) / (b.speed ?? 1);
   }
   return Math.round(film.beats.reduce((n, b) => n + b.time, 0) * FPS);
 };
@@ -350,14 +359,15 @@ window.drawFrame = (i) => {
   fly(1 / FPS);
   const yaw = (film.yaw ?? -0.5) + (film.swing ?? 0) * Math.sin((i / FPS) * 0.7),
     d = film.tall / 2 / Math.tan((cam.fov * Math.PI) / 360),
-    up = 0.16;
-  cam.position.set(Math.sin(yaw) * Math.cos(up) * d, 1.12 + Math.sin(up) * d, Math.cos(yaw) * Math.cos(up) * d);
-  cam.lookAt(0, 1.12, 0);
+    up = 0.16,
+    look = film.look ?? 1.12;
+  cam.position.set(Math.sin(yaw) * Math.cos(up) * d, look + Math.sin(up) * d, Math.cos(yaw) * Math.cos(up) * d);
+  cam.lookAt(0, look, 0);
   stage.renderer.render(stage.scene, cam);
   if (!film.cards && !film.chat && !speaks()) return stage.renderer.domElement.toDataURL("image/jpeg", 0.95);
   pen.drawImage(stage.renderer.domElement, 0, 0);
   if (speaks()) {
-    const now = b.say?.findLast((w) => t >= w.at);
+    const now = b.say?.findLast((w) => t >= (w.at as number));
     if (now) drawWords(now);
     return paper.toDataURL("image/jpeg", 0.95);
   }

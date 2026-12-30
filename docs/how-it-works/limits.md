@@ -17,7 +17,7 @@ description: What does not work yet, said plainly.
 
 - Tracks and wheels do not turn. Add dust in your game.
 - Rockets on a shin or a hip do not point straight ahead when they fire. Let them turn to the enemy by themselves.
-- Lantern: in the middle of the fold, one half of the coat looks loose for a moment.
+- The kick of a tank gun is made for a gun that points ahead. With the turret turned to the side, the hull still rocks backward.
 - In the hangar you can mix any shoulder with any shield. Some mixes cut each other. The looks that designs come with are checked.
 
 What we do about it: [What comes next](../next.md).

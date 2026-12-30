@@ -13,8 +13,10 @@ Two things do hide, and both at a moment when the eye is elsewhere: what the han
    sword, shield    he crouches,      the body folds,      gun, wheels,      the gun of the
    in his hands     they shrink away  part after part      wings grow out    form shoots
 
-   0                0.14                                   0.7 .. 1      of the whole move
+   on the ground    legs push          in the air, 0 .. 1  from 0.55     lands, or is caught
 ```
+
+You say **where** each part goes and in which **order**. His mass says how long it all takes: see [the clock](#the-clock-comes-from-his-mass).
 
 So you never design how a sword fits a ship. Any robot with any weapon can fold.
 
@@ -63,21 +65,21 @@ modes: {
   ship: {
     nose: "pack",                       // the region that leads the way
     bones: {
-      back: { pos: [0, 0, 20], when: [0.4, 0.74] },
-      "wing.L": { pos: [5, 4, -6], rot: [0, 0, 76], when: [0.36, 0.94], via: { pos: [7, 6, -22] } },
+      back: { pos: [0, 0, 20], when: 0.24 },
+      "wing.L": { pos: [5, 4, -6], rot: [0, 0, 76], when: 0.21, via: { pos: [7, 6, -22] } },
     },
   },
 },
 ```
 
-| Key    | Meaning                                                                     |
-| ------ | --------------------------------------------------------------------------- |
-| `pos`  | How far the joint slides from its rest place, u, along its parent's axes    |
-| `rot`  | How the bone is turned from rest, degrees. `[0, 0, 0]` = as at rest         |
-| `when` | `[start, end]` of its move as shares of the fold, 0 to 1, at least 0.1 long |
-| `via`  | `{ pos?, rot? }` the route bends towards, so a part can swing round another |
+| Key    | Meaning                                                                                  |
+| ------ | ---------------------------------------------------------------------------------------- |
+| `pos`  | How far the joint slides from its rest place, u, along its parent's axes                 |
+| `rot`  | How the bone is turned from rest, degrees. `[0, 0, 0]` = as at rest                      |
+| `when` | When it starts: a share of the time in the air, 0 to 1. Left out: it turns with the body |
+| `via`  | `{ pos?, rot? }` the route bends towards, so a part can swing round another              |
 
-`.L` entries mirror to `.R`. What you leave out comes from the ready-made form, and your entry replaces only the keys you give.
+`.L` entries mirror to `.R`. What you leave out comes from the ready-made form, and your entry replaces only the keys you give. There is no end to write: a heavy part takes longer. The hips have no `when`, the jump turns them.
 
 `nose` changes no geometry: it names what you mean to lead, is printed in the report, and `nose: "head"` switches off the warning about a visible face in a ship.
 
@@ -100,46 +102,46 @@ A joint carries everything that hangs from it: slide `back` and the wings go alo
 
 **The ready-made ship**
 
-| Bone         | Hangs from | `pos`     | `rot`     | `via`        | `when`      |
-| ------------ | ---------- | --------- | --------- | ------------ | ----------- |
-| `hips`       | root       | 0, 2, -4  | 90, 0, 0  |              | 0.08 - 0.56 |
-| `upperArm.L` | chest      |           |           | rot 0, 0, 56 | 0 - 0.3     |
-| `foreArm.L`  | upperArm.L |           |           |              | 0.04 - 0.34 |
-| `hand.L`     | foreArm.L  | 0, 7.5, 0 |           |              | 0.16 - 0.42 |
-| `shoulder.L` | chest      |           |           |              | 0 - 0.3     |
-| `shield.L`   | foreArm.L  |           |           |              | 0.06 - 0.4  |
-| `chest`      | hips       |           |           |              | 0.08 - 0.4  |
-| `head`       | chest      |           | -90, 0, 0 |              | 0.14 - 0.44 |
-| `upperLeg.L` | hips       |           |           |              | 0.2 - 0.54  |
-| `lowerLeg.L` | upperLeg.L |           |           |              | 0.24 - 0.6  |
-| `skirtF.L`   | hips       |           |           |              | 0.24 - 0.56 |
-| `skirtS.L`   | hips       |           |           |              | 0.24 - 0.56 |
-| `skirtB`     | hips       |           |           |              | 0.3 - 0.6   |
-| `back`       | chest      |           |           |              | 0.38 - 0.72 |
-| `wing.L`     | back       |           | 0, 0, 48  |              | 0.62 - 0.92 |
-| `foot.L`     | lowerLeg.L |           | 62, 0, 0  |              | 0.7 - 0.96  |
-| `drone.L`    | root       | 8, -46, 4 |           |              | 0.3 - 0.9   |
+| Bone         | Hangs from | `pos`     | `rot`     | `via`        | `when`        |
+| ------------ | ---------- | --------- | --------- | ------------ | ------------- |
+| `hips`       | root       | 0, 2, -4  | 90, 0, 0  |              | with the body |
+| `upperArm.L` | chest      |           |           | rot 0, 0, 56 | 0             |
+| `foreArm.L`  | upperArm.L |           |           |              | 0             |
+| `hand.L`     | foreArm.L  | 0, 7.5, 0 |           |              | 0.06          |
+| `shoulder.L` | chest      |           |           |              | 0             |
+| `shield.L`   | foreArm.L  |           |           |              | 0             |
+| `chest`      | hips       |           |           |              | 0             |
+| `head`       | chest      |           | -90, 0, 0 |              | with the body |
+| `upperLeg.L` | hips       |           |           |              | 0.09          |
+| `lowerLeg.L` | upperLeg.L |           |           |              | 0.12          |
+| `skirtF.L`   | hips       |           |           |              | 0.12          |
+| `skirtS.L`   | hips       |           |           |              | 0.12          |
+| `skirtB`     | hips       |           |           |              | 0.17          |
+| `back`       | chest      |           |           |              | 0.23          |
+| `wing.L`     | back       |           | 0, 0, 48  |              | 0.41          |
+| `foot.L`     | lowerLeg.L |           | 62, 0, 0  |              | 0.47          |
+| `drone.L`    | root       | 8, -46, 4 |           |              | 0.17          |
 
 **The ready-made tank**
 
-| Bone         | Hangs from | `pos`      | `rot`     | `via`        | `when`      |
-| ------------ | ---------- | ---------- | --------- | ------------ | ----------- |
-| `hips`       | root       | 0, -17, 2  | -90, 0, 0 |              | 0.12 - 0.56 |
-| `upperArm.L` | chest      | 3, 2, 7    |           | rot 0, 0, 40 | 0 - 0.3     |
-| `foreArm.L`  | upperArm.L |            |           |              | 0.04 - 0.34 |
-| `hand.L`     | foreArm.L  | 0, 7.5, 0  |           |              | 0.16 - 0.42 |
-| `shoulder.L` | chest      | 2, 1, 7    |           |              | 0 - 0.3     |
-| `shield.L`   | foreArm.L  |            |           |              | 0.06 - 0.4  |
-| `chest`      | hips       |            |           |              | 0.12 - 0.44 |
-| `head`       | chest      | 0, 3, 6    | 90, 0, 0  |              | 0.06 - 0.5  |
-| `back`       | chest      | 0, 19, 9   | 90, 0, 0  |              | 0.12 - 0.56 |
-| `upperLeg.L` | hips       | 10, 24, -6 |           |              | 0.3 - 0.7   |
-| `lowerLeg.L` | upperLeg.L |            |           |              | 0.3 - 0.7   |
-| `foot.L`     | lowerLeg.L |            | 90, 0, 0  |              | 0.12 - 0.56 |
-| `skirtF.L`   | hips       |            |           |              | 0.24 - 0.56 |
-| `skirtS.L`   | hips       |            |           |              | 0.24 - 0.56 |
-| `skirtB`     | hips       | 0, 4, 5    |           |              | 0.3 - 0.6   |
-| `drone.L`    | root       | 8, -30, 4  |           |              | 0.3 - 0.9   |
+| Bone         | Hangs from | `pos`      | `rot`     | `via`        | `when`        |
+| ------------ | ---------- | ---------- | --------- | ------------ | ------------- |
+| `hips`       | root       | 0, -17, 2  | -90, 0, 0 |              | with the body |
+| `upperArm.L` | chest      | 3, 2, 7    |           | rot 0, 0, 40 | 0             |
+| `foreArm.L`  | upperArm.L |            |           |              | 0             |
+| `hand.L`     | foreArm.L  | 0, 7.5, 0  |           |              | 0.06          |
+| `shoulder.L` | chest      | 2, 1, 7    |           |              | 0             |
+| `shield.L`   | foreArm.L  |            |           |              | 0             |
+| `chest`      | hips       |            |           |              | 0.03          |
+| `head`       | chest      | 0, 3, 6    | 90, 0, 0  |              | with the body |
+| `back`       | chest      | 0, 19, 9   | 90, 0, 0  |              | with the body |
+| `upperLeg.L` | hips       | 10, 24, -6 |           |              | 0.17          |
+| `lowerLeg.L` | upperLeg.L |            |           |              | 0.17          |
+| `foot.L`     | lowerLeg.L |            | 90, 0, 0  |              | with the body |
+| `skirtF.L`   | hips       |            |           |              | 0.12          |
+| `skirtS.L`   | hips       |            |           |              | 0.12          |
+| `skirtB`     | hips       | 0, 4, 5    |           |              | 0.17          |
+| `drone.L`    | root       | 8, -30, 4  |           |              | 0.17          |
 
 <!-- /bases -->
 
@@ -147,7 +149,7 @@ A joint carries everything that hangs from it: slide `back` and the wings go alo
 
 | To                                                                     | `rot`                                                                                                 |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Ship: keep a part upright while the body tips over (a cabin, a funnel) | `[-90, 0, 0]`, with the same `when` as `hips`                                                         |
+| Ship: keep a part upright while the body tips over (a cabin, a funnel) | `[-90, 0, 0]`, and no `when`: then it turns with the body                                             |
 | Ship: lay it along the hull (the default for anything on the body)     | `[0, 0, 0]`                                                                                           |
 | Open a wing sideways                                                   | `[0, 0, 76]`                                                                                          |
 | Turn a tail plate round to point forward, its face outward             | `[180, 90, 0]`                                                                                        |
@@ -159,7 +161,7 @@ Turns happen about x, then y, then z of the part's own axes. A turn is counted f
 
 ### The clips you get
 
-All of them are written for you: [the moves](../guides/moves.md#the-list). Each gun slot you fill brings its own firing move, and every shot starts at the `muzzles` of that module. The hull rocks when it fires, so leave 3u of air under a tank and do not let a wing hang to the ground.
+All of them are written for you: [the moves](../guides/moves.md#the-list). Each gun slot you fill brings its own firing move, and every shot starts at the `muzzles` of that module. The gun kicks as hard as it is heavy, and the hull rocks, so leave 3u of air under a tank and do not let a wing hang to the ground.
 
 ## How the change is staged
 
@@ -168,18 +170,47 @@ Taken from how film, TV and game animators describe their transformations.
 | Beat       | What happens                                                                               | Why                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | 1 Hide     | Feet planted, sinking into a crouch. What he carries shrinks away                          | A weapon waving about hides the change. The crouch warns the eye that something is coming |
-| 2 Leap     | The crouch goes off and the body tips over: high for a ship, a short hop for a tank        | Momentum carries it. A change on the spot looks like a toy being handled                  |
+| 2 Leap     | His legs throw him up and the body tips over                                               | Momentum carries it. A change on the spot looks like a toy being handled                  |
 | 3 Fold     | Part after part turns on its own joint                                                     | The eye can follow one thing to the next. All at once looks like melting                  |
 | 4 Come out | The parts of the form grow out of the hull one by one, a little too big, then snap to size | The snap is what sells the weight                                                         |
+| 5 Land     | A tank falls on its springs and rocks. The engines of a ship stop the fall                 | Without it the jump had no weight                                                         |
 
-Beats 1, 2 and 4 are done for you. You design beat 3.
+Beats 1, 2, 4 and 5 are done for you. You design beat 3.
+
+### The clock comes from his mass
+
+Every solid has a volume, and the volume is its mass. Nobody types a time in seconds.
+
+```text
+   height of the middle of his mass
+
+              ____
+            _/    \_            gravity draws this curve, nobody else
+           /        \
+          /          \   ____
+   ______/            \_/        the springs give way
+         \/
+   gather  in the air     land
+```
+
+| What                  | Comes from                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| How long he gathers   | his whole mass. Heavy = slower                                                     |
+| How long a part turns | how much hangs on that joint and how far out, how wide it turns, how far it slides |
+| Time in the air       | half a second, and as long again as the slowest part needs                         |
+| How high he jumps     | the time in the air. Gravity decides                                               |
+| How fast he tips over | what is near his middle. Arms and legs tucked in = faster, like a skater           |
+
+The way back is the same flight, the other way round: a tank jumps off its springs, a ship gets a last push from its engines and falls. He lands on his feet and his knees give way.
+
+A heavy head on a long neck makes the whole change slow. Is it too slow? Make that part smaller, or let it move less.
 
 ## Rules
 
 1. **Both ends first.** Design the robot and the machine as two good silhouettes, then the way between. Do not start folding and see where it lands.
 2. **One idea links the two.** Mantle's hood is the ray's snout, its cape the wings. Testudo's helmet is the tortoise's shell and the turret. Give each big part a job in both, and write that in `concept`.
 3. **Three to five landmarks.** Big, bright parts that stay visible all the way through (Mantle: white snout lobes, mint wing edges, the tail). Everything small hides behind them.
-4. **A chain.** Something starts while the last thing is still moving. No more than three groups moving at once.
+4. **A chain.** Something starts while the last thing is still moving. No more than three groups moving at once. You make the chain with `when`.
 5. **Hinge or slide, not both at once over a long way.** A part that must do both needs a `via`. If the route has to go wide, give the part a visible arm or hinge block that still points at the body, or it looks thrown.
 6. **Ship: hide the head, and lie flat.** Slide a cowl over it (`back` is best), keep it upright as a cabin (Lantern's lamp room), or say `nose: "head"` if the face is a figurehead. At least 1.6 times as long as it is tall.
 7. **Tank: the head is the turret.** Make it wide and low, like a helmet or a shell. It is the first thing one sees. Keep the feet narrower than the tracks.

@@ -3,7 +3,9 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { Vector3 } from "three";
 import { assemble, expand } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
-import { START, clipsOf, modeAt, sample } from "../src/modes.ts";
+import { modeAt, posed } from "../src/modes.ts";
+import { clipsOf, sample } from "../src/moves.ts";
+import { READY } from "../src/pose.ts";
 import { BONES, isFormBone } from "../src/skeleton.ts";
 import type { Bone, Loadout, Mech } from "../src/types.ts";
 import { validate, worldMatrices } from "../src/validate.ts";
@@ -15,14 +17,17 @@ const mech = (n: string): Mech => lib.mechs[n]!;
 
 test("a transform starts and ends exactly on the clips either side of it", () => {
   const ship = mech("mantle").modes!.ship!,
-    clips = clipsOf(assemble(mech("mantle"), {}, lib)),
+    a = assemble(mech("mantle"), {}, lib),
+    clips = clipsOf(a),
+    robot = posed(READY, a.holds),
     near = (a: ReturnType<typeof modeAt>, b: ReturnType<typeof modeAt>) => {
       for (const x of BONES) expect(a.q[x.name].angleTo(b.q[x.name]), x.name).toBeLessThan(0.01);
     };
-  near(sample(clips["to-ship"]!, clips["to-ship"]!.time), modeAt("ship", ship, 1));
-  near(sample(clips["from-ship"]!, 0), modeAt("ship", ship, 1));
-  near(sample(clips["ship-roll"]!, 0), modeAt("ship", ship, 1));
+  near(sample(clips["to-ship"]!, clips["to-ship"]!.time), modeAt("ship", ship));
+  near(sample(clips["from-ship"]!, 0), modeAt("ship", ship));
+  near(sample(clips["ship-roll"]!, 0), modeAt("ship", ship));
   near(sample(clips["from-ship"]!, clips["from-ship"]!.time), sample(clips["to-ship"]!, 0));
+  for (const { name } of BONES) if (!isFormBone(name)) expect(sample(clips["to-ship"]!, 0).q[name].angleTo(robot.q[name]), name).toBeLessThan(0.01);
 });
 
 test("what he carries hides before anything folds, and the parts of the form come out after it", () => {
@@ -31,10 +36,10 @@ test("what he carries hides before anything folds, and the parts of the form com
       size = (t: number, b: Bone) => sample(c, t).size![b]!.length();
     for (const b of ["grip.L", "grip.R", "shield.L", "shield.R"] as Bone[]) {
       expect(size(0, b), b).toBeGreaterThan(1);
-      expect(size(c.time * START, b), b).toBeLessThan(0.01);
+      expect(size(c.fold![0], b), b).toBeLessThan(0.01);
       expect(size(c.time, b), b).toBeLessThan(0.01);
     }
-    expect(size(c.time * 0.6, "ship-gun")).toBeLessThan(0.01);
+    expect(size((c.fold![0] + c.fold![1]) / 2, "ship-gun")).toBeLessThan(0.01);
     expect(size(c.time, "ship-gun")).toBeCloseTo(Math.sqrt(3));
   }
 });
@@ -82,7 +87,7 @@ test("only a part that shoots must face forward", () => {
 
 test("a part that swings through another on the way is reported", () => {
   const bp = JSON.parse(JSON.stringify(mech("mantle")));
-  bp.modes.ship.bones["wing.L"] = { pos: [5, 4, -6], rot: [0, 0, 76], when: [0.85, 1] };
+  bp.modes.ship.bones["wing.L"] = { pos: [5, 4, -6], rot: [0, 0, 76], when: 0.6 };
   expect(validate(bp, { motion: false, library: lib }).warnings.join()).toMatch(/on the way .*wing/);
 });
 
@@ -96,9 +101,9 @@ test("a part thrown clear of the mech on the way is reported, a hinged one is no
 test("the advice about a fold works when it is followed", () => {
   const m = structuredClone(mech("lantern")),
     head = m.modes!.ship!.bones!.head!;
-  head.when = [0.6, 1];
+  head.when = 0.4;
   const line = validate(m, { library: lib }).warnings.find((w) => w.includes("tried"))!;
-  head.when = JSON.parse(/Give "head" when: (\[.*?\])/.exec(line)![1]!);
+  head.when = JSON.parse(/Give "head" when: ([\d.]+)/.exec(line)![1]!);
   expect(validate(m, { library: lib }).warnings).toEqual([]);
 });
 

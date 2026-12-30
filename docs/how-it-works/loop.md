@@ -47,7 +47,8 @@ The agent never has to make these:
 | Free shapes, with makers | `skin`, `cut`, `inlay`, `hull`... for any form the eight cannot say             |
 | Slots with sizes         | Weapons find the armour and sit on it by themselves                             |
 | Two-hand holds           | "The second fist closes here." Both arms are solved                             |
-| The staging of a fold    | Hide the gun, leap, fold, come out. The agent only says how the form looks      |
+| The staging of a fold    | Hide the gun, leap, fold, come out, land. The agent only says where parts go    |
+| The time of a fold       | From the mass of the robot and of each part. The same for the kick of a big gun |
 | Start files              | `bun run new` writes a block in the right place, with the limits next to it     |
 | Good examples            | Robots in `mechs/` to read, a [gallery](../reference/gallery.md) of what exists |
 | Export                   | Closed skins, one material, three levels of detail                              |

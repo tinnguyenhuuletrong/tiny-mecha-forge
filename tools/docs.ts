@@ -8,10 +8,11 @@ import { assemble } from "../src/build.ts";
 import { CLIPS, GROUPS } from "../src/clips.ts";
 import { FPS } from "../src/pose.ts";
 import { strikeOf } from "../src/facts.ts";
-import { FORMS, FORM_CLIPS, TIME, clipsOf } from "../src/modes.ts";
+import { FORMS } from "../src/modes.ts";
+import { FORM_CLIPS, clipsOf } from "../src/moves.ts";
 import { BONES } from "../src/skeleton.ts";
 import { SLOT_TYPES } from "../src/slots.ts";
-import type { Fold, FormName, Loadout, SlotType } from "../src/types.ts";
+import type { Bone, Fold, FormName, Loadout, SlotType } from "../src/types.ts";
 import { LIMITS } from "../src/validate.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
@@ -148,11 +149,11 @@ const forms = Object.keys(FORMS) as FormName[],
       (form) =>
         `**The ready-made ${form}**\n\n${table(
           ["Bone", "Hangs from", "`pos`", "`rot`", "`via`", "`when`"],
-          Object.entries(FORMS[form].bones).map(([bone, fold]) => [
+          (Object.entries(FORMS[form]) as [Bone, Fold][]).map(([bone, fold]) => [
             `\`${bone}\``,
             BONES.find((b) => b.name === bone)!.parent ?? "",
             ...turn(fold),
-            fold.when?.join(" - ") ?? "",
+            String(fold.when ?? "with the body"),
           ]),
         )}`,
     )
@@ -177,7 +178,8 @@ await fill("reference/transform.md", "bases", bases);
 // The moves, and what a game is told about them.
 type Told = {
   what: string;
-  time: number;
+  /** [from, to] if it is not the same for every robot. */
+  time: number | [number, number];
   loop?: boolean;
   needs?: readonly string[];
   hit?: number;
@@ -189,8 +191,14 @@ type Told = {
 };
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1),
   need = (slot: string) => `a gun in \`${slot}\``,
+  /** The shortest and the longest among our robots: the mass decides. */
+  among = (clip: string): [number, number] => {
+    const all = values(mechs).flatMap((m) => clipsOf(assemble(m, {}, { mechs, modules }))[clip]?.time ?? []);
+    return [Math.min(...all), Math.max(...all)];
+  },
+  short = (n: Told["time"]) => [n].flat().map((x) => +x.toFixed(2)).join(" to "), // prettier-ignore
   formMoves = (form: FormName): [string, Told][] => [
-    [`to-${form}`, { what: `The robot becomes a ${form}.`, time: TIME }],
+    [`to-${form}`, { what: `The robot becomes a ${form}.`, time: among(`to-${form}`) }],
     ...Object.entries(FORM_CLIPS[form]).map(([name, { fire, ...c }]): [string, Told] => [
       name,
       {
@@ -201,7 +209,7 @@ const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1),
         }),
       },
     ]),
-    [`from-${form}`, { what: "And back to the robot.", time: TIME }],
+    [`from-${form}`, { what: "And back to the robot.", time: among(`from-${form}`) }],
   ],
   beat = <T extends { shots?: readonly number[] }>({ shots, ...c }: T) => ({ ...c, ...(shots && { shots: [...shots] }) }),
   told: [string, [string, Told][]][] = [
@@ -224,7 +232,7 @@ await fill(
         list.map(([name, c]) => [
           `\`${name}\``,
           c.what,
-          `${+c.time.toFixed(2)}${c.loop ? ", loop" : ""}${c.both ? `, in two hands ${+c.both.time.toFixed(2)}` : ""}`,
+          `${short(c.time)}${c.loop ? ", loop" : ""}${c.both ? `, in two hands ${short(c.both.time)}` : ""}`,
           ...(needy ? [c.needs?.join(" or ") ?? ""] : []),
         ]),
       )}`;
@@ -245,7 +253,7 @@ await fill(
 );
 /** One letter for each frame of a blow. */
 const bar = ({ time, hit, danger, free }: Told) =>
-  Array.from({ length: Math.round(time * FPS) }, (_, i) => {
+  Array.from({ length: Math.round((time as number) * FPS) }, (_, i) => {
     const t = i / FPS + 0.001;
     return Math.round(hit! * FPS) === i ? "H" : t > danger![0] && t < danger![1] + 0.002 ? "#" : t > free! ? ">" : "-";
   }).join("");

@@ -3,7 +3,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildShape, floats } from "./shapes.ts";
 import { BONES, BONE, HOLDS, U, hideForms, makeBones, muzzleName, runtimeName } from "./skeleton.ts";
-import { type Guns, type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
+import { type Lump, lumpsOf } from "./mass.ts";
+import { type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
+import type { Guns } from "./moves.ts";
 import { inside, pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
@@ -57,6 +59,8 @@ export interface Assembly {
   guns: Guns;
   /** The forms it can take: those its design has, if every slot that such a form needs is filled. */
   modes?: Modes;
+  /** What each bone carries in a form. Worked out once, when a move of that form needs it. */
+  body: (form: FormName) => Lump[];
 }
 export interface Placed {
   id: string;
@@ -152,7 +156,7 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
   const able = (Object.entries(mech.modes ?? {}) as [FormName, Mode][]).filter(([form]) =>
     slotsOf(form, true).every((slot) => chunks.some((c) => c.slot === slot)),
   );
-  return {
+  const assembly: Assembly = {
     name: loadout.name ?? mech.name,
     title: loadout.title ?? mech.title,
     concept: loadout.concept ?? mech.concept,
@@ -161,8 +165,14 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     holds,
     guns,
     ...(able.length && { modes: Object.fromEntries(able) }),
+    body: perForm((form) => lumpsOf(expand(assembly), form)),
   };
+  return assembly;
 }
+const perForm = <T>(make: (form: FormName) => T) => {
+  const made: Partial<Record<FormName, T>> = {};
+  return (form: FormName) => (made[form] ??= make(form));
+};
 /** Where the shots of a chunk start. */
 const muzzlesOf = ({ slot, module: m }: Chunk) => (SLOTS[slot as SlotName]?.type === "hand" && m?.hold !== "gun" ? [] : (m?.muzzles ?? []));
 const modeOf = (mech: Mech, slot: SlotName) => {
@@ -190,9 +200,14 @@ export function modulePalette(module: Pick<Module, "palette">, mech: Pick<Mech, 
   return out;
 }
 
+/** The build, the mass and the facts all ask for them, and they take a while. */
+const SOLIDS = new WeakMap<Pick<Assembly, "chunks">, Placed[]>();
 /** Every solid after mirroring and copying: {id, name, bone, part, matrix, slot, frame, gear, hold, chunk}. Matrices are in the bone's space, in u. */
 export function expand(assembly: Pick<Assembly, "chunks">): Placed[] {
+  const known = SOLIDS.get(assembly);
+  if (known) return known;
   const out: Placed[] = [];
+  SOLIDS.set(assembly, out);
   for (const c of assembly.chunks) if (c.kind !== "module") out.push(...solidsOf(c));
   fitSkull(out);
   const armour = [...out];
@@ -312,7 +327,7 @@ const LYING = new WeakMap<Placed[], Partial<Record<FormName, Lying>>>();
 function lying(form: FormName, mode: Mode, solids: Placed[]): Lying {
   if (!LYING.has(solids)) LYING.set(solids, {});
   return (LYING.get(solids)![form] ??= (() => {
-    const world = worldMatrices(modeAt(form, mode, 1)),
+    const world = worldMatrices(modeAt(form, mode)),
       hull = solids
         .filter((s) => !/^(hand|shield|drone)/.test(s.bone))
         .flatMap((s) => solidGeometry(s).map(({ geometry }) => geometry.applyMatrix4(world[s.bone])));

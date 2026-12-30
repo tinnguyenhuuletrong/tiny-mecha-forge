@@ -80,12 +80,11 @@ export default defineMech({
     ship: {
       nose: "head",
       bones: {
-        "foreArm.L": { when: [0.2, 0.5], pos: [4, 0, 0] },
-        "skirtS.L": { when: [0.16, 0.48] },
-        head: { when: [0.8, 1] },
+        "foreArm.L": { when: 0.09, pos: [4, 0, 0] },
+        "skirtS.L": { when: 0.06 },
       },
     },
-    tank: { bones: { head: { when: [0, 0.12] } } },
+    tank: {},
   },
   parts: [
     {

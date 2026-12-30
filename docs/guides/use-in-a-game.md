@@ -181,14 +181,16 @@ function fire(shot) {
 
 Play `to-tank`, then loop `tank`. Drive with `tank-drive`, shoot with `tank-fire`, and go back with `from-tank`. A ship has `to-ship`, `ship`, `ship-fire`, `from-ship` and more: [the list](moves.md#the-list). A gun has its move only if there is something with a muzzle in its slot.
 
+Each robot changes in his own time, because it comes from his mass. So read the length of the clip, and `fold` for the moment he lands: `clips["to-tank"].fold[1]`.
+
 These moves also make the weapons small and the cannon big (scale tracks), so keep the scale tracks when you import.
 
 ## Good to know
 
 The top node carries extra data for each move, under `clips.<name>`:
 
-| Key                                                               | Meaning                                                                                        |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `loop`                                                            | play it again and again                                                                        |
-| `speed`                                                           | metres per second for `walk`, `run` and `tank-drive`. Move this fast and the feet do not slide |
-| `hit`, `danger`, `reach`, `arc`, `shots`, `free`, `needs`, `form` | for a fight: [what a game is told](moves.md#what-a-game-is-told)                               |
+| Key                                                                       | Meaning                                                                                        |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `loop`                                                                    | play it again and again                                                                        |
+| `speed`                                                                   | metres per second for `walk`, `run` and `tank-drive`. Move this fast and the feet do not slide |
+| `hit`, `danger`, `reach`, `arc`, `shots`, `free`, `needs`, `form`, `fold` | for a fight: [what a game is told](moves.md#what-a-game-is-told)                               |

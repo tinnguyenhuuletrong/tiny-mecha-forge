@@ -4,7 +4,7 @@ import { Box3, BoxGeometry, type BufferAttribute, type Object3D, SkinnedMesh } f
 import { assemble, buildMech } from "../src/build.ts";
 import { put } from "../src/forge.ts";
 import { gameFiles, gameModel } from "../src/game.ts";
-import { clipsOf } from "../src/modes.ts";
+import { clipsOf } from "../src/moves.ts";
 import { floats } from "../src/shapes.ts";
 import type { Mech } from "../src/types.ts";
 import { union } from "../src/union.ts";

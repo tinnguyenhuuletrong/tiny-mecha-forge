@@ -150,32 +150,32 @@ export default defineMech({
         // He flies high enough to roll without the branches touching the ground.
         hips: { pos: [0, 13, -4] },
         // The head slides out in front, stays upright and looks ahead, like the eyes on a river boat.
-        head: { pos: [0, 13, 1], rot: [-90, 0, 0], when: [0.14, 0.44] },
+        head: { pos: [0, 13, 1], rot: [-90, 0, 0] },
         // The cloth slides aft and is the deck.
-        back: { pos: [0, -17, 0], when: [0.2, 0.5] },
+        back: { pos: [0, -17, 0], when: 0.09 },
         // The branches stay upright while he tips over, and lean out: two masts in blossom.
-        "wing.L": { pos: [1, 0, -5], rot: aim([0.32, 0.5, -0.8], [-0.19, 0.86, 0.48]), when: [0.08, 0.56] },
-        "upperLeg.L": { pos: [-2, -13, 0], when: [0.2, 0.54] },
+        "wing.L": { pos: [1, 0, -5], rot: aim([0.32, 0.5, -0.8], [-0.19, 0.86, 0.48]), when: 0 },
+        "upperLeg.L": { pos: [-2, -13, 0], when: 0.09 },
         // The shoulder shells are the floats; they rise a little, so the guns fit under them.
-        "shoulder.L": { pos: [0, 0, -5], when: [0, 0.3] },
-        "upperArm.L": { pos: [0, 0, -4], when: [0, 0.3] },
-        "skirtS.L": { when: [0.16, 0.48] },
-        skirtB: { pos: [0, -12, 0], when: [0.36, 0.66] },
+        "shoulder.L": { pos: [0, 0, -5], when: 0 },
+        "upperArm.L": { pos: [0, 0, -4], when: 0 },
+        "skirtS.L": { when: 0.06 },
+        skirtB: { pos: [0, -12, 0], when: 0.21 },
         // The paws turn over and close the stern, toes last.
-        "foot.L": { pos: [0, 5.6, -3.6], rot: [90, 0, 180], when: [0.5, 0.9], via: { rot: aim([0.71, 0.5, -0.5], [0.71, -0.5, 0.5]) } },
+        "foot.L": { pos: [0, 5.6, -3.6], rot: [90, 0, 180], when: 0.24, via: { rot: aim([0.71, 0.5, -0.5], [0.71, -0.5, 0.5]) } },
       },
     },
     tank: {
       bones: {
         hips: { pos: [0, -20, 2] },
         chest: { pos: [0, 0, -2] },
-        head: { pos: [0, 8, 19], when: [0.06, 0.5] },
+        head: { pos: [0, 8, 19] },
         back: { pos: [0, 27, 22] },
-        "shoulder.L": { pos: [3, 2, 15], rot: [90, 0, 0], when: [0.12, 0.5] },
-        "upperArm.L": { pos: [3, 20, 5], when: [0.12, 0.5] },
+        "shoulder.L": { pos: [3, 2, 15], rot: [90, 0, 0], when: 0.03 },
+        "upperArm.L": { pos: [3, 20, 5], when: 0.03 },
         "hand.L": { pos: [0, 10.5, 0] },
         "upperLeg.L": { pos: [6, 22, -5] },
-        skirtB: { pos: [0, 50, 10], rot: [90, 0, 0] },
+        skirtB: { pos: [0, 50, 12], rot: [90, 0, 0] },
       },
     },
   },

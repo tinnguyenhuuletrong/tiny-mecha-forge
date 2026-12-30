@@ -17,7 +17,7 @@ description: Four beats, taken from how film animators do it. You design one of 
 
 They do not play here? Open [the tank](../assets/tank.mp4) and [the ship](../assets/ship.mp4).
 
-## Four beats
+## Five beats
 
 ```text
    1 HIDE            2 LEAP           3 FOLD             4 COME OUT
@@ -27,9 +27,11 @@ They do not play here? Open [the tank](../assets/tank.mp4) and [the ship](../ass
     / \               / \  ^            \_/           <___________>--gun
    crouch, the       jump, tip       part after       wings, wheels and guns
    weapon hides      over            part turns       come out: click!
+
+   5 LAND    a tank falls on its springs and rocks. The engines of a ship stop the fall
 ```
 
-Beats 1, 2 and 4 happen by themselves, for every robot and every weapon. **You design beat 3.**
+Beats 1, 2, 4 and 5 happen by themselves, for every robot and every weapon. **You design beat 3.**
 
 Why these beats?
 
@@ -37,6 +39,19 @@ Why these beats?
 - A change on the spot looks like a toy in a hand. A jump gives it speed.
 - If everything moves together, it looks like melting. If one part follows another, the eye can follow it.
 - The last snap makes it feel heavy.
+
+### Nobody types the seconds
+
+Every robot has a volume, so he has a mass. The mass gives the time:
+
+```text
+   small, light part    ->  flips over in 0.2 s
+   big, heavy head      ->  needs 0.4 s
+   heavy robot          ->  gathers longer, lands harder, rocks slower
+   long time in the air ->  he must jump higher: gravity says how high
+```
+
+So two robots never change in the same way, and you did nothing for it.
 
 ## The slot list
 
@@ -172,14 +187,14 @@ modes: {
   ship: {
     nose: "pack",
     bones: {
-      back: { pos: [0, 0, 20], when: [0.4, 0.74] },
-      "wing.L": { pos: [5, 4, -6], rot: [0, 0, 76], when: [0.36, 0.94] },
+      back: { pos: [0, 0, 20], when: 0.24 },
+      "wing.L": { pos: [5, 4, -6], rot: [0, 0, 76], when: 0.21 },
     },
   },
 },
 ```
 
-`pos`: how far the part slides. `rot`: how it turns. `when`: start and end, from 0 to 1.
+`pos`: how far the part slides. `rot`: how it turns. `when`: when it starts, from 0 (he leaves the ground) to 1 (he lands). How long it takes comes from its mass.
 
 What you do not write comes from a ready-made ship or tank:
 

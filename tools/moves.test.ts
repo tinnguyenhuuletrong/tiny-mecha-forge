@@ -5,7 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type Assembly, assemble, buildMech, expand, solidGeometry } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
 import { strikeOf } from "../src/facts.ts";
-import { clipsOf, makeClips, sample } from "../src/modes.ts";
+import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import { floats } from "../src/shapes.ts";
 import { SLOTS, SLOT_TYPES } from "../src/slots.ts";

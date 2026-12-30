@@ -7,7 +7,7 @@
 import { Group, type Object3D } from "three";
 import { type Assembly, assemble, buildMech, buildModule } from "../src/build.ts";
 import { gameClips } from "../src/facts.ts";
-import { type Mover, makeClips } from "../src/modes.ts";
+import { type Mover, makeClips } from "../src/moves.ts";
 import { type Style, gameFiles, summary } from "../src/game.ts";
 import { writeGlb } from "../src/pack.ts";
 import { hideForms, makeBones } from "../src/skeleton.ts";

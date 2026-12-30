@@ -1,7 +1,8 @@
 // What a game AI must know about a blow: how far it reaches, and how wide. Measured on this robot with this weapon.
 import { type AnimationClip, Vector3 } from "three";
 import { type Assembly, expand, solidGeometry } from "./build.ts";
-import { type Clip, clipsOf, makeClips, sample, worldMatrices } from "./modes.ts";
+import { worldMatrices } from "./modes.ts";
+import { type Clip, clipsOf, makeClips, sample } from "./moves.ts";
 import { floats } from "./shapes.ts";
 import { U } from "./skeleton.ts";
 import type { SlotName } from "./types.ts";
