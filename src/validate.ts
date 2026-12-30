@@ -751,6 +751,14 @@ function shown(s: Placed, others: Skin[]): number {
   return all ? open / all : 1;
 }
 
+/** A free shape in the middle of the body that is nearly, but not quite, the same on both sides: where it is not. Mostly one wrong point. */
+function lopsided(s: Measured): number[] | null {
+  if (s.part.shape !== "free" || s.gear || s.part.note || /\.[LR]$/.test(s.bone)) return null;
+  const skin = bvhOf(s),
+    off = s.pts.map((p) => ({ p, d: skin.closestPointToPoint(p.clone().multiply(new THREE.Vector3(-1, 1, 1)))!.distance })),
+    worst = off.reduce((a, b) => (b.d > a.d ? b : a));
+  return worst.d > 1.5 && off.filter((o) => o.d < 0.3).length > off.length * 0.8 ? worst.p.toArray().map(Math.round) : null;
+}
 /** Is there a bar to hold where the second fist closes, is it thin enough, and do both arms reach in every clip? */
 function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: string; box: Box }[], warn: Say) {
   const p = new THREE.Vector3(...at),
@@ -1206,6 +1214,13 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
           `The ${region} is plain next to the finished mechs. Open docs/assets/gallery/kestrel.jpg beside your sheet: which of these is missing or unclear: ${what}?`,
         );
     }
+    for (const s of own) {
+      const at = lopsided(s);
+      if (at)
+        hints.push(
+          `"${s.id}" is the same left and right, but not near [${at.join(", ")}], so it looks torn there. Mend its points; if it is meant, say why in its "note".`,
+        );
+    }
     const flat = worth(own.filter((s) => !s.gear && !s.bone.endsWith(".R")));
     const plain = (["head", "chest", "shoulder.L", "foreArm.L", "lowerLeg.L", "foot.L"] as Bone[]).filter(
       (b) => body.filter((s) => s.bone === b && !s.mirrored).length === 1 && body.find((s) => s.bone === b)!.part.shape !== "free",
@@ -1480,7 +1495,14 @@ function clashIn(
     const shield = s.gear && SLOTS[s.slot as SlotName]?.type === "arm";
     if (s.hold || s.part.weld || (refit && !s.gear) || (s.part.copies?.orbit && !shield)) return null;
     const held = shield ? new THREE.Matrix4().extractRotation(seatOf({ slot: s.slot as SlotName })) : null,
-      moves = (o: Measured) => (shield ? o.slot === s.slot : o.gear === s.gear && o.part.name === s.part.name),
+      // Free parts drawn in the same space, such as a cloth and its inlay, are one thing: they go together.
+      kin = (o: Measured) =>
+        o.part === s.part ||
+        (o.bone === s.bone &&
+          [o, s].every((x) => x.part.shape === "free") &&
+          [o, s].map((x) => JSON.stringify([x.part.pos, x.part.rot])).every((x, _, all) => x === all[0])),
+      names = [...new Set(solids.filter((o) => o.gear === s.gear && !o.frame && kin(o)).map((o) => o.part.name))],
+      moves = (o: Measured) => (shield ? o.slot === s.slot : o.gear === s.gear && names.includes(o.part.name)),
       // A module's parts are written in the module's own directions, and a pair sits mirrored on the two sides.
       turned = (o: Measured, v: V) => (o.gear && !shield ? v.applyMatrix4(new THREE.Matrix4().extractRotation(strap(o.slot)!.at!)) : v);
     return {
@@ -1496,7 +1518,8 @@ function clashIn(
           : (!v[1] || !s.bone.startsWith("foot")) && // the sole stays on the ground
             stillHeld(s, (o) => (moves(o) ? turned(o, new THREE.Vector3(o.mirrored ? -v[0] : v[0], v[1], v[2])) : null)),
       say: (v: Vec3) => {
-        if (!shield) return `Add [${v.join(", ")}] to the "pos" of "${s.part.name}"${s.gear ? ` in modules/${s.gear}.ts` : ""}`;
+        if (!shield)
+          return `Add [${v.join(", ")}] to the "pos" of ${names.map((n) => `"${n}"`).join(" and ")}${s.gear ? ` in modules/${s.gear}.ts` : ""}`;
         const mount = strap(s.slot)?.mount || undefined,
           p = (mount?.pos ?? [0, 0, 0]).map((n, i) => +(n + v[i]!).toFixed(1));
         return `Set mounts: { "${s.slot}": { pos: [${p.join(", ")}]${mount?.rot ? `, rot: [${mount.rot.join(", ")}]` : ""} } }`;

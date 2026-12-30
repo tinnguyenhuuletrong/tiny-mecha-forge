@@ -670,3 +670,27 @@ test("armour that is off the body before the fold begins: the advice is its plac
       .join();
   expect(said).toMatch(/u off before the fold begins, so no route can help: change the "pos"/);
 });
+test("a free shape with one wrong point on one side is reported as torn, and the even one is not", () => {
+  const ball = (dent: boolean) => {
+    const g = new SphereGeometry(8, 16, 12),
+      at = g.getAttribute("position");
+    if (dent) for (let i = 0; i < at.count; i++) if (at.getX(i) > 5 && Math.abs(at.getY(i)) < 1) at.setX(i, 2);
+    const bp = starter();
+    bp.parts.push({ name: "orb", bone: "head", shape: "free", pos: [0, 30, 0], color: "second", mesh: free(g) });
+    return validate(bp, { motion: false }).hints!.join();
+  };
+  expect(ball(true)).toMatch(/"orb" is the same left and right, but not near \[/);
+  expect(ball(false)).not.toMatch(/torn/);
+});
+test("a cloth and the inlay on it move together", () => {
+  const cloth = new BoxGeometry(12, 14, 4),
+    bp = starter();
+  bp.parts.push(
+    { name: "cloth", bone: "chest", shape: "free", pos: [0, 9, 12], color: "second", mesh: free(cloth) },
+    { name: "hem", bone: "chest", shape: "free", pos: [0, 9, 12], color: "eye", mesh: free(inlay(cloth, new BoxGeometry(40, 3, 40))) },
+    { name: "beard", bone: "head", shape: "box", size: [4, 14, 4], pos: [0, -4, 15], color: "second" },
+  );
+  const advice = validate(bp).warnings.filter((w) => /tried/.test(w) && /to the "pos" of "(cloth|hem)/.test(w));
+  for (const w of advice) expect(w).toContain('"cloth" and "hem"');
+  expect(advice.length).toBeGreaterThan(0);
+});

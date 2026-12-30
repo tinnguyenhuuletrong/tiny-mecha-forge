@@ -125,6 +125,37 @@ Look at the first row again. The barrel floats in front of the gun, a ring float
 
 Then the same agent got the better checker, and a few words about what we saw: the three faults, a friendlier face, a lower head. So round 2 is not the checker alone. A person who looks at the picture and says what is wrong still helps a lot.
 
+## A champion from Egypt
+
+The harness had learned a lot: slots, moves for each weapon, armour that swings. So small agents got two new jobs: "a duelist called him onto the field, from ancient Egypt, with his own sword and shield", and "a guardian beast that sleeps in a card and turns into a ship". Two rounds, a fresh agent and a fresh copy each time.
+
+![The duelist. From left to right: old harness, mended harness, our notes, a strong agent](../assets/egypt.jpg)
+
+|                    | Round 1: Senet | Round 1: Sekhemka | Round 2: Sekhem             | Round 2: Sahet      |
+| ------------------ | -------------- | ----------------- | --------------------------- | ------------------- |
+| Job                | duelist        | beast and ship    | duelist                     | beast and ship      |
+| Time               | 18 min         | 14 min            | 14 min                      | 11 min              |
+| Tokens written     | 63,000         | 61,000            | 65,000                      | 59,000              |
+| Checker at the end | clean          | 3 warnings        | **10 warnings**             | 3 warnings          |
+| Our eyes           | a plain box    | a weak face       | **the sun behind his head** | a hero, small wings |
+
+**Clean is not good, and good is not clean.** Senet had no warnings and no idea in his shape. Sekhem had the best shape of all, and his own sword went through his sun.
+
+| We saw                                                                              | It was            | So we                                                                        |
+| ----------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------- |
+| "Clean", and the file for a game had holes                                          | **our bug**       | corners closer than a hair are one before the file gets fewer triangles      |
+| A gold sign was hidden inside the chest, and nobody said so                         | **our bug**       | the check for hidden parts also understands a solid made of several          |
+| "Move the beard 3u." It helped, and then the beard floated                          | bad advice        | advice never takes a part off its body                                       |
+| "Keep its route closer in." Five tries, no luck: the part hung off the body already | bad advice        | the message says the real reason: its place, not its route                   |
+| "Make the backplate longer": that is our inner frame, and no agent can change it    | bad advice        | the message says what is the frame                                           |
+| "Move the headband": the cloth under it would stay behind                           | bad advice        | a shape and the inlay on it move together                                    |
+| The cloth was torn on one side. The agent did not see it, and we said nothing       | a missing check   | a shape that is even on both sides, but not in one place, gets a `look` line |
+| The agent read "clean" and stopped, with three `look` lines under it                | an unclear answer | it says "clean, but not good yet"                                            |
+
+Then Sekhem's agent got five notes from us, like a person gives them: the sword must miss the sun, make the headcloth one shape, a thicker sword, a better back, a shield like a card. 11 minutes later 10 warnings were 4, and the shield was right. But the cloth looked like an egg. There a strong agent took over, drew the head, the collar and the sword again, and he went into the [gallery](../reference/gallery.md).
+
+So a small agent brings an idea and a first shape for little. For the face, use a strong one.
+
 ## Two agents, one robot
 
 Giao Thừa was made before there were slots for ships and tanks. Two strong agents gave him both forms at the same time, each in its own copy: 18 minutes for the ship, 13 for the tank. We put the two files together, and it was clean at once: the slots do not touch each other.
