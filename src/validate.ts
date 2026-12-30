@@ -362,7 +362,7 @@ function airBetween(a: Shaped, b: Shaped): number {
 }
 const touch = (a: Shaped, b: Shaped, box: Box, other: Box) => box.clone().expandByScalar(0.3).intersectsBox(other) && airBetween(a, b) < 0.6;
 /** Groups of solids that no chain of touching solids ties to `seeds`. One line per group: its nearest solid, and what hangs on it. */
-function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box): { solid: T; gap: number; from: string; all: T[] }[] {
+function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box): { solid: T; gap: number; from: T; all: T[] }[] {
   const grow = (from: T[]) => {
     const seen = new Set(from);
     for (const o of seen) for (const s of solids) if (!seen.has(s) && touch(o, s, box(o), box(s))) seen.add(s); // a Set also walks what is added on the way
@@ -370,7 +370,7 @@ function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box)
   };
   const held = grow(seeds),
     left = new Set(solids.filter((s) => !held.has(s))),
-    out: { solid: T; gap: number; from: string; all: T[] }[] = [];
+    out: { solid: T; gap: number; from: T; all: T[] }[] = [];
   for (const first of left) {
     const all = [...grow([first])];
     for (const s of all) left.delete(s);
@@ -379,7 +379,7 @@ function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box)
         [...held]
           .sort((p, q) => gapOf(box(p), box(s)) - gapOf(box(q), box(s)))
           .slice(0, 8)
-          .map((o) => ({ solid: s, gap: airBetween(o, s), from: o.id, all })),
+          .map((o) => ({ solid: s, gap: airBetween(o, s), from: o, all })),
       )
       .sort((p, q) => p.gap - q.gap)[0]!;
     out.push(best);
@@ -387,9 +387,9 @@ function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box)
   return out;
 }
 /** "x floats 3.0u from y": what to do about it. */
-const hanging = ({ solid, gap, from, all }: { solid: Placed; gap: number; from: string; all: Placed[] }) => {
+const hanging = ({ solid, gap, from, all }: { solid: Placed; gap: number; from: Placed; all: Placed[] }) => {
   const rest = [...new Set(all.filter((s) => !s.mirrored).map(plainId))].filter((n) => n !== plainId(solid));
-  return `"${solid.id}" floats ${gap.toFixed(1)}u from "${from}", the nearest solid that is held${rest.length ? `, and carries "${rest.join('", "')}"` : ""}. Move it ${(gap + 1).toFixed(0)}u closer, or make "${from}" long enough to reach it.`;
+  return `"${solid.id}" floats ${gap.toFixed(1)}u from "${from.id}", the nearest solid that is held${rest.length ? `, and carries "${rest.join('", "')}"` : ""}. Move it ${(gap + 1).toFixed(0)}u closer, or make ${from.frame ? `it deep enough to reach "${from.id}", which is the inner frame` : `"${from.id}" long enough to reach it`}.`;
 };
 /**
  * Seams between solids of one bone. A part can touch in one point and still stand off its body like a loose sticker:
