@@ -141,7 +141,7 @@ interface Whole {
   bone: number[];
   paint: number[];
 }
-/** Two corners closer than a hair are one. Rounding later on could move them to different places, and tear the skin. */
+/** Two corners closer than a hair are one. Kept apart, the thin face between them falls away and leaves a hole. */
 const snapped = (x: number) => Math.round(x * 1000) / 1000;
 /** All of it in one list, corners shared where place, bone and colour agree. */
 function joined(bits: Bit[], onBones: boolean): Whole {

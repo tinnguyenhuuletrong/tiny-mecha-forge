@@ -97,7 +97,7 @@ Nothing from an existing film, game or model kit: no names, no look-alikes, also
 
 Set up as in the [README](README.md#set-up). Then `bun run help` lists all commands. Only the films need more: `ffmpeg`.
 
-Before you commit (about 2 minutes, GitHub runs the same):
+Before you commit (2 to 5 minutes, GitHub runs the same):
 
 ```bash
 bun fmt && bun run verify

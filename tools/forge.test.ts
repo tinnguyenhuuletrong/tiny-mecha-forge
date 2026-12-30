@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import {
   Box3,
   BoxGeometry,
+  type BufferAttribute,
   Euler,
   LineCurve3,
   TubeGeometry,
@@ -18,7 +19,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { assemble, buildMech, buildModule, seat } from "../src/build.ts";
+import { assemble, buildMech, buildModule, expand, seat, solidGeometry } from "../src/build.ts";
 import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge.ts";
 import { bothOf } from "../src/modes.ts";
 import { clipsOf, makeClips, sample } from "../src/moves.ts";
@@ -623,29 +624,46 @@ test("a sign that sinks into a welded card is reported, though the card is made 
   );
   expect(validate(bp, { motion: false }).warnings.join()).toMatch(/"sign" is \d+% inside other solids/);
 });
-test("the advice for a clash never takes a part off its body, and never moves a welded part, which would only stretch", () => {
-  const bp = (weld?: string): Mech => {
-      const m = starter();
-      m.parts.push(
-        { name: "beard", bone: "head", shape: "box", size: [4, 14, 4], pos: [0, -4, 15], color: "second" },
-        { name: "card", bone: "chest", shape: "box", size: [12, 14, 4], pos: [0, 9, 12], ...(weld && { weld }), color: "second" },
-      );
-      return m;
-    },
-    advice = (m: Mech) =>
-      validate(m, { library: lib }).warnings.flatMap((w) => {
-        const [, x, y, z, name] = /Add \[([-\d.]+), ([-\d.]+), ([-\d.]+)\] to the "pos" of "(\w+)": tried/.exec(w) ?? [];
-        return name ? [{ name, by: [+x!, +y!, +z!] }] : [];
-      });
-  for (const { name, by } of advice(bp())) {
-    const m = bp(),
-      part = m.parts.find((p) => p.name === name)! as unknown as { pos: number[] };
-    part.pos = part.pos.map((v, i) => v + by[i]!);
-    expect(validate(m, { motion: false }).warnings.join(), `${name} by ${by}`).not.toMatch(new RegExp(`"${name}" floats`));
+test("the advice for a clash is true: followed, the clash is gone and nothing floats, also for a welded part", () => {
+  const bearded = starter(),
+    sealed = JSON.parse(JSON.stringify(lib.mechs.aerogram));
+  bearded.parts.push(
+    { name: "beard", bone: "head", shape: "box", size: [4, 16, 8], pos: [0, -2, 13.9], color: "second" },
+    { name: "card", bone: "chest", shape: "box", size: [12, 18, 5], pos: [0, 9, 10.8], color: "second" },
+  );
+  sealed.parts.find((p: { name: string }) => p.name === "seal").pos[0] += 6;
+  for (const [name, bp] of [
+    ["beard", bearded],
+    ["seal", sealed],
+  ] as [string, Mech][]) {
+    const cut = (w: string) => w.includes(" cuts ") && w.includes(`"${name}"`),
+      before = validate(bp, { library: lib }).warnings;
+    expect(before.join()).not.toMatch(/floats/);
+    // Of more than one clash, the deepest comes first, and only its own is promised.
+    const line = before.find(cut)!,
+      by = new RegExp(`Add \\[(.+?)\\] to the "pos" of "${name}": tried`).exec(line)![1]!.split(", ").map(Number),
+      moved = { ...bp, parts: bp.parts.map((p) => (p.name === name ? { ...p, pos: p.pos!.map((v, i) => v + by[i]!) as unknown as Vec3 } : p)) },
+      pair = line.replace(/^In "[-\w]+" at [\d.]+s, | cuts [\d.]+u|\. Add .*/g, "");
+    const after = validate(moved, { library: lib }).warnings;
+    expect(after.map((w) => w.replace(/^In "[-\w]+" at [\d.]+s, | cuts [\d.]+u|\. (Add|No|Set) .*/g, ""))).not.toContain(pair);
+    expect(after.join()).not.toMatch(/floats/);
   }
-  expect(advice(bp("breastplate")).filter((a) => a.name === "card")).toEqual([]);
 });
-test("a refit is not blamed for a clash of its base", () => {
+test("a welded part made again further along keeps its back on the body", () => {
+  const bp = starter();
+  bp.parts.push({ name: "card", bone: "chest", shape: "box", size: [12, 14, 3], pos: [0, 9, 11], weld: "breastplate", color: "second" });
+  const card = expand(assemble(bp)).find((s) => s.id === "card")!,
+    reach = (s: typeof card) => {
+      const box = new Box3();
+      for (const { geometry } of solidGeometry(s)) box.union(new Box3().setFromBufferAttribute(geometry.getAttribute("position") as BufferAttribute));
+      return [box.min.z, box.max.z];
+    },
+    [back, front] = reach(card),
+    [newBack, newFront] = reach(card.remade!(new Vector3(0, 0, 2)));
+  expect(Math.abs(newBack! - back!)).toBeLessThan(0.5);
+  expect(newFront! - front!).toBeCloseTo(2, 1);
+});
+test("a refit cannot move the armour of its base, so the message names the file of the base", () => {
   const base = starter();
   base.name = "base";
   base.parts.push(
@@ -654,7 +672,7 @@ test("a refit is not blamed for a clash of its base", () => {
   );
   const refit = { name: "refit", title: "Refit", concept: "", base: "base", slots: {} } as unknown as Loadout;
   expect(validate(base, { loadout: refit, library: { ...lib, mechs: { ...lib.mechs, base } } }).warnings.join("\n")).toMatch(
-    /Both belong to base: run inspect base/,
+    /Both are armour of base, and a refit cannot move it: mend it in mechs\/base\.ts/,
   );
 });
 test("armour that is off the body before the fold begins: the advice is its place, not its route", () => {
@@ -668,7 +686,7 @@ test("armour that is off the body before the fold begins: the advice is its plac
     said = validate(off, { library: lib })
       .warnings.filter((w) => w.includes("armour on skirtB"))
       .join();
-  expect(said).toMatch(/u off before the fold begins, so no route can help: change the "pos"/);
+  expect(said).toMatch(/u off when he stands, so no route can help: change the "pos"/);
 });
 test("a free shape with one wrong point on one side is reported as torn, and the even one is not", () => {
   const ball = (dent: boolean) => {
