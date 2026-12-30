@@ -41,7 +41,7 @@ Then make me a new robot: a lighthouse that turns into a boat.
                              +---------------------------------------------+
 ```
 
-Then ask for more:
+Then ask for more. In a new chat, start with "Read README.md":
 
 | You want             | Say                                                 |
 | :------------------- | :-------------------------------------------------- |
@@ -114,8 +114,8 @@ A real agent at work. It got a photo and one sentence:
 
 ```text
    minute 4                      minute 7                      minute 15
-   3 shapes have holes           6 parts cut each other        clean, and it looked
-                                 when it moves                 at 28 pictures
+   3 shapes have holes           6 warnings, most from         clean, and it looked
+                                 parts that cut each other     at 28 pictures
 ```
 
 What it wrote, what the harness said, what it changed: **[one robot, minute by minute](docs/how-it-works/journey.md)**.

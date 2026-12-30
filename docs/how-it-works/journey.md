@@ -3,9 +3,15 @@ title: One robot, minute by minute
 description: The real log of an agent that made Tocsin, a fire captain. What it wrote, what the harness said, and how the robot got better.
 ---
 
-This is a real log, from our seventh round of tests. The agent never saw the project before. It got one sentence and a photo of a toy robot:
+<video src="../../journey.mp4" poster="../../journey.jpg" width="100%" controls muted playsinline></video>
+
+One minute, no sound. It does not play here? Open [the film](../assets/journey.mp4).
+
+This is a real log, from our seventh round of tests. The agent never saw the project before. It got a photo of a toy robot and one sentence:
 
 > create a model inspired by this picture
+
+And a short brief for the test: your own invention, not a copy, and please with a big gun and a tall shield.
 
 21 minutes later there was **Tocsin**, a fire captain. It is in the [gallery](../reference/gallery.md).
 
@@ -23,7 +29,8 @@ The first draft is good already. The model is strong. But look at the shield, an
             7   ######          6
             9   ######          6             all new: from parts it just made
            10   ###             3
-           12   #               1
+           11   #               1 error       its own repair made a hole in the shield
+           12   #               1 warning
            13                   clean
 ```
 

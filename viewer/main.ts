@@ -121,6 +121,7 @@ function clear() {
   if (!shown) return;
   stage.scene.remove(shown.mech.object);
   shown.mixer.stopAllAction();
+  shown.mech.skeleton.dispose();
   for (const p of Object.values(shown.mech.pieces)) {
     p.mesh.geometry.dispose();
     p.lines?.forEach((l) => l.geometry.dispose());
@@ -304,7 +305,7 @@ $("view").addEventListener("pointermove", (e) => {
   waiting = true;
   setTimeout(() => {
     waiting = false;
-    if (!down) point(e);
+    if (!down && shown) point(e);
   }, 60);
 });
 $("view").addEventListener("pointerleave", () => point(null));
@@ -709,9 +710,12 @@ $("kinds").append(
 );
 
 /** Shows what `state.pick` says: the wall, or one robot. */
-function arrive() {
+function arrive(from = "all") {
   const all = state.pick === "all";
   $("wall").hidden = !all;
+  exported = "";
+  clearTimeout(wait);
+  $<HTMLDialogElement>("edit").close();
   $("stage").hidden = $("dock").hidden = all;
   stage.renderer.setAnimationLoop(null);
   if (all) clear();
@@ -721,16 +725,15 @@ function arrive() {
     stage.renderer.setAnimationLoop(tick);
   }
   tag.hidden = true;
+  if (all) document.querySelector<HTMLElement>(`[data-m="${from}"]`)?.focus();
+  else if (from === "all") $("home").focus();
 }
 /** To a robot, or to "all". The browser's Back button leads back, except from robot to robot with the arrows. */
 const go = (n: string, how: "pushState" | "replaceState" = "pushState") => {
   const from = state.pick;
   Object.assign(state, { pick: n, at: null });
-  exported = "";
   history[how](null, "", `#${n}`);
-  arrive();
-  if (n === "all") document.querySelector<HTMLElement>(`[data-m="${from}"]`)?.focus();
-  else if (from === "all") $("home").focus();
+  arrive(from);
 };
 const step = (by: number) => go(everyone[(everyone.indexOf(state.pick) + by + everyone.length) % everyone.length]!, "replaceState");
 $("home").onclick = () => go("all");
@@ -739,8 +742,9 @@ $("next").onclick = () => step(1);
 addEventListener("hashchange", () => {
   const n = location.hash.slice(1) || "all";
   if (n === state.pick || (n !== "all" && !everyone.includes(n))) return;
+  const from = state.pick;
   Object.assign(state, { pick: n, at: null });
-  arrive();
+  arrive(from);
 });
 
 $<HTMLInputElement>("scrub").oninput = () => {
@@ -871,9 +875,10 @@ for (const style of ["one", "parts"] as Style[])
     try {
       const made = await gameFiles(assemble(definition(n), loadoutOf(n), LIB), style, `${n}-${style}`),
         lines = summary(made);
-      list("exported", [["ok", await save(`${n}-${style}.zip`, zip(made.files))], ...lines.map((l): [string, string] => ["", l])]);
+      const saved = await save(`${n}-${style}.zip`, zip(made.files));
+      if (exported === n) list("exported", [["ok", saved], ...lines.map((l): [string, string] => ["", l])]);
     } catch (e) {
-      list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);
+      if (exported === n) list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);
     }
     for (const b of both) b.disabled = false;
   };

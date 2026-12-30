@@ -6,6 +6,7 @@ import { BONES, U } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout } from "../src/types.ts";
 import { wallOf } from "./colors.ts";
+import { CARDS, TITLE, drawCards } from "./journey.ts";
 
 export const FPS = 30;
 type Slot = Parameters<BuiltMech["detach"]>[0];
@@ -20,6 +21,8 @@ interface Beat {
   knock?: [number, Slot][];
   /** Pieces that are gone from the start of this beat, and when each comes back. */
   grow?: [number, Slot][];
+  /** The cards cover the robot, so there is no need to draw it. */
+  covered?: true;
 }
 interface Film {
   beats: Beat[];
@@ -28,6 +31,8 @@ interface Film {
   /** Where the camera stands, in radians from the front (minus is the gun side), and how far it swings. */
   yaw?: number;
   swing?: number;
+  /** Words and pictures on top. The robot moves to the right, and the numbers come at the last beat. */
+  cards?: true;
 }
 const CHANGE = 0.6;
 const both = (who: string, mode: string): Beat[] => [
@@ -66,10 +71,31 @@ export const FILMS: Record<string, Film> = {
       { who: "pepper-stoker", clip: "shoot", time: 1.3 },
     ],
   },
+  journey: {
+    tall: 2.7,
+    yaw: -0.35,
+    cards: true,
+    beats: [
+      { who: "tocsin", clip: "idle", time: TITLE },
+      { who: "tocsin", clip: "idle", time: CARDS, covered: true },
+      { who: "tocsin", clip: "run", time: 1.6 },
+      { who: "tocsin", clip: "shoot", time: 0 },
+      { who: "tocsin", clip: "slash", time: 0 },
+      { who: "tocsin", clip: "victory", time: 0 },
+      { who: "tocsin", clip: "idle", time: 7 },
+    ],
+  },
 };
 declare global {
   interface Window {
-    openFilm: (a: { name: string; library: Library; loadouts: Record<string, Loadout>; W: number; H: number }) => number;
+    openFilm: (a: {
+      name: string;
+      library: Library;
+      loadouts: Record<string, Loadout>;
+      W: number;
+      H: number;
+      files: Record<string, string>;
+    }) => Promise<number>;
     drawFrame: (i: number) => string;
   }
 }
@@ -86,7 +112,10 @@ interface Loose {
   v: THREE.Vector3;
   spin: THREE.Vector3;
 }
+const paper = document.createElement("canvas"),
+  pen = paper.getContext("2d")!;
 let film: Film,
+  pictures: Record<string, ImageBitmap> = {},
   actors: Record<string, Actor> = {},
   loose: Loose[] = [],
   last = -1,
@@ -98,11 +127,20 @@ const rnd = () => {
   return seed / 2147483647;
 };
 
-window.openFilm = ({ name, library, loadouts, W, H }) => {
+window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
   film = FILMS[name]!;
   stage.renderer.setSize(W, H, true);
   cam.aspect = W / H;
+  if (film.cards) cam.setViewOffset(W, H, -W * 0.25, 0, W, H);
   cam.updateProjectionMatrix();
+  Object.assign(paper, { width: W, height: H });
+  // Fonts and pictures for the cards, each as a data address under its file name.
+  pictures = {};
+  for (const [file, url] of Object.entries(files)) {
+    const font = { "archivo-latin-wdth-normal.woff2": "Archivo", "geist-mono-latin-wght-normal.woff2": "Geist Mono" }[file];
+    if (font) document.fonts.add(await new FontFace(font, `url(${url})`, { weight: "100 900", stretch: "62% 125%" }).load());
+    else pictures[file.replace(".jpg", "")] = await createImageBitmap(await (await fetch(url)).blob());
+  }
   actors = {};
   for (const who of new Set(film.beats.map((b) => b.who))) {
     const l = loadouts[who],
@@ -152,6 +190,7 @@ window.drawFrame = (i) => {
   while (k < film.beats.length - 1 && t >= film.beats[k]!.time - 1e-6) t -= film.beats[k++]!.time;
   const b = film.beats[k]!,
     a = actors[b.who]!;
+  if (b.covered) return withCards(i / FPS);
   if (on !== a) {
     if (on) stage.scene.remove(on.mech.object);
     for (const l of loose) stage.scene.remove(l.mesh);
@@ -183,5 +222,16 @@ window.drawFrame = (i) => {
   cam.position.set(Math.sin(yaw) * Math.cos(up) * d, 1.12 + Math.sin(up) * d, Math.cos(yaw) * Math.cos(up) * d);
   cam.lookAt(0, 1.12, 0);
   stage.renderer.render(stage.scene, cam);
-  return stage.renderer.domElement.toDataURL("image/jpeg", 0.95);
+  if (!film.cards) return stage.renderer.domElement.toDataURL("image/jpeg", 0.95);
+  pen.drawImage(stage.renderer.domElement, 0, 0);
+  return withCards(i / FPS);
 };
+function withCards(t: number) {
+  drawCards(
+    pen,
+    t,
+    film.beats.slice(0, -1).reduce((n, b) => n + b.time, 0),
+    pictures,
+  );
+  return paper.toDataURL("image/jpeg", 0.95);
+}

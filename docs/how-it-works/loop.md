@@ -74,7 +74,9 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 
 | Limit        | Of what                                                                                 |
 | ------------ | --------------------------------------------------------------------------------------- |
-| 30000        | triangles in a mech, with its gear. A refit may have 12000 more                         |
+| 30000        | triangles in a mech, with its gear                                                      |
+| 42000        | triangles in a mech with parts of other mechs                                           |
+| 8000         | triangles in a weapon, a pack or another module                                         |
 | 260          | solids in a mech                                                                        |
 | 4000         | triangles in one free shape                                                             |
 | 0.28 to 0.45 | share of the height that is head: this is what makes it chibi                           |
@@ -83,7 +85,7 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 | 4.5          | u that two parts may cut into each other in a move. Real model robots rub a little too  |
 | 7            | u that two parts may pass through each other in the middle of a fold                    |
 | 1.5          | u that armour may be away from everything else in a fold. More looks thrown, not hinged |
-| 0.05         | share of a shield or pack that may sit inside other parts when the robot stands still   |
+| 0.05         | share of a shield that may sit inside other parts when the robot stands still           |
 | 0.35         | share of the eyes that a weapon may hide                                                |
 
 <!-- /limits -->
@@ -136,6 +138,8 @@ Four gates, from quick to slow. Each one finds what the one before cannot:
 
 **It cannot see** a boring face, ugly colours, or an idea that is not clear. No number says "beautiful". For this there is `shot`: one sheet with the black shape, the face, the back, and **your round before**, side by side.
 
+It lets some things pass. Two parts may rub up to 4.5u, as in a real model kit. Neighbours, for example a knee and a skirt, may overlap. A gun is not judged in `slash`: nobody slashes with a gun.
+
 It judges each design with the gear its author gave it. In the hangar you can put any shoulder with any shield. Some of these mixes cut each other, and that is fine.
 
 ## 4. What it answers
@@ -144,7 +148,7 @@ Each line has a kind, so the agent knows how serious it is:
 
 ```text
    error   it cannot work          fix it, there is no way around
-   warn    a measured fault        fix it, or say in "note" why it is meant
+   warn    a measured fault        fix it. A few can be meant: then say why in "note"
    look    it may look plain       open the picture and decide
    next    the next command        so nobody has to guess
 ```
