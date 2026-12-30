@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildShape, floats } from "./shapes.ts";
 import { BONES, BONE, HOLDS, U, hideForms, makeBones, muzzleName, runtimeName } from "./skeleton.ts";
+import { type Looseness, plateOf } from "./loose.ts";
 import { type Lump, lumpsOf } from "./mass.ts";
 import { type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
 import type { Guns } from "./moves.ts";
@@ -59,8 +60,10 @@ export interface Assembly {
   guns: Guns;
   /** The forms it can take: those its design has, if every slot that such a form needs is filled. */
   modes?: Modes;
-  /** What each bone carries in a form. Worked out once, when a move of that form needs it. */
-  body: (form: FormName) => Lump[];
+  /** What each bone carries, on the robot or in a form. Worked out once, when a move needs it. */
+  body: (form?: FormName) => Lump[];
+  /** How loose his plates hang, each as the design it comes from says. */
+  loose: Looseness;
 }
 export interface Placed {
   id: string;
@@ -166,12 +169,19 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     guns,
     ...(able.length && { modes: Object.fromEntries(able) }),
     body: perForm((form) => lumpsOf(expand(assembly), form)),
+    loose: Object.fromEntries(
+      BONES.flatMap(({ name }) => {
+        const from = regions[REGION_OF[name]!] ?? mech.name,
+          share = (from === mech.name ? mech : (library.mechs[from] ?? mech)).loose?.[plateOf(name)];
+        return share === undefined ? [] : [[name, share]];
+      }),
+    ),
   };
   return assembly;
 }
-const perForm = <T>(make: (form: FormName) => T) => {
-  const made: Partial<Record<FormName, T>> = {};
-  return (form: FormName) => (made[form] ??= make(form));
+const perForm = <T>(make: (form?: FormName) => T) => {
+  const made: Partial<Record<FormName | "robot", T>> = {};
+  return (form?: FormName) => (made[form ?? "robot"] ??= make(form));
 };
 /** Where the shots of a chunk start. */
 const muzzlesOf = ({ slot, module: m }: Chunk) => (SLOTS[slot as SlotName]?.type === "hand" && m?.hold !== "gun" ? [] : (m?.muzzles ?? []));

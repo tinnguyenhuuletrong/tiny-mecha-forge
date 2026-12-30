@@ -59,7 +59,8 @@ export default defineMech({
   theme: { main: "chrome", second: "coat", accent: "signal" },
   omitFrame: ["neck"],
   slots: { "hand.R": "firebranch", "arm.L": "double-bit" },
-  mounts: { "arm.L": { pos: [0, -3, 4], rot: [28, -34, 0] } },
+  mounts: { "arm.L": { pos: [0, -4, 4], rot: [28, -34, 0] } },
+  loose: { wing: 0.6 },
   parts: [
     // head
     {

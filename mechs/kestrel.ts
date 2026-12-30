@@ -14,6 +14,7 @@ export default defineMech({
   },
   omitFrame: ["neck"],
   slots: { "hand.R": "thermal" },
+  loose: { wing: 0.6 },
   parts: [
     {
       name: "cap",

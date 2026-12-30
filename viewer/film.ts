@@ -52,6 +52,8 @@ interface Film {
   swing?: number;
   /** Words and pictures on top. The robot moves to the right, and the last beat is the table of costs. */
   cards?: Story;
+  /** The same robot with all plates bolted on stands beside him. */
+  twin?: true;
   /** Or a chat. The robot comes before and after it. */
   chat?: Chat;
 }
@@ -175,6 +177,16 @@ export const FILMS: Record<string, Film> = {
       ...show("testudo", "tank-fire", "tank-fire-top", "tank-ram", "tank-hit"),
     ],
   },
+  loose: {
+    tall: 3.6,
+    look: 1.45,
+    yaw: -0.55,
+    swing: 0.15,
+    twin: true,
+    beats: ["run", "jump", "slash", "hit"].flatMap((clip) =>
+      ["rampart", "sastruga"].map((who) => ({ who, clip, time: clip === "run" ? 1.8 : 0, speed: clip === "run" ? 1 : 0.5 })),
+    ),
+  },
   "break-and-refit": {
     tall: 2.9,
     beats: [
@@ -242,6 +254,7 @@ interface Actor {
   ground: string;
   mech: BuiltMech;
   clips: Record<string, Clip>;
+  twin?: Actor;
 }
 interface Loose {
   mesh: THREE.Mesh;
@@ -287,6 +300,12 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
       mech = buildMech(a);
     inkLines(mech);
     actors[who] = { ground: wallOf(who, library, l), mech, clips: clipsOf(a) };
+    if (film.twin) {
+      const stiff = buildMech(a);
+      inkLines(stiff);
+      const bolted = Object.fromEntries(BONES.map((b) => [b.name, 0]));
+      actors[who].twin = { ...actors[who], mech: stiff, clips: clipsOf({ ...a, loose: bolted }) };
+    }
   }
   for (const b of film.beats) {
     if (!actors[b.who]!.clips[b.clip]) throw new Error(`${b.who} has no clip "${b.clip}"`);
@@ -333,16 +352,18 @@ window.drawFrame = (i) => {
     a = actors[b.who]!;
   if (b.covered) return withCards(i / FPS);
   if (on !== a) {
-    if (on) stage.scene.remove(on.mech.object);
+    if (on) stage.scene.remove(on.mech.object, ...(on.twin ? [on.twin.mech.object] : []));
     for (const l of loose) stage.scene.remove(l.mesh);
     loose = [];
-    stage.scene.add(a.mech.object);
+    stage.scene.add(a.mech.object, ...(a.twin ? [a.twin.mech.object] : []));
     stage.setGround(a.ground);
     on = a;
   }
   // The run keeps one clock across all mechs, so a change of armour lands in the middle of a stride.
   const loops = a.clips[b.clip]!.loop && film.beats.every((x) => x.clip === b.clip);
-  pose(a, b.clip, (b.from ?? 0) + (loops ? i / FPS : t * (b.speed ?? 1)));
+  const time = (b.from ?? 0) + (loops ? i / FPS : t * (b.speed ?? 1));
+  pose(a, b.clip, time);
+  if (a.twin) pose(a.twin, b.clip, time);
   if (b.grow) for (const [at, s] of b.grow) (t >= at ? a.mech.attach : a.mech.detach)(s);
   if (b.grow && t > Math.max(...b.grow.map(([at]) => at)) + 0.33) for (const s of Object.keys(a.mech.pieces) as Slot[]) a.mech.attach(s); // the add-ons come last
   for (const [at, s] of b.knock ?? [])
@@ -363,7 +384,24 @@ window.drawFrame = (i) => {
     look = film.look ?? 1.12;
   cam.position.set(Math.sin(yaw) * Math.cos(up) * d, look + Math.sin(up) * d, Math.cos(yaw) * Math.cos(up) * d);
   cam.lookAt(0, look, 0);
+  // Side by side, and each turned so that the camera sees both from the same angle.
+  for (const [who, x] of [
+    [a.twin, -1.15],
+    [a.twin && a, 1.15],
+  ] as const) {
+    who?.mech.object.position.set(x * Math.cos(yaw), 0, -x * Math.sin(yaw));
+    who?.mech.object.rotation.set(0, -Math.atan2(x, d), 0);
+  }
   stage.renderer.render(stage.scene, cam);
+  if (film.twin) {
+    pen.drawImage(stage.renderer.domElement, 0, 0);
+    pen.fillStyle = "#1b1d22";
+    pen.font = '800 40px "Archivo"';
+    pen.textAlign = "center";
+    pen.fillText("bolted on", paper.width * 0.33, 80);
+    pen.fillText("loose", paper.width * 0.68, 80);
+    return paper.toDataURL("image/jpeg", 0.95);
+  }
   if (!film.cards && !film.chat && !speaks()) return stage.renderer.domElement.toDataURL("image/jpeg", 0.95);
   pen.drawImage(stage.renderer.domElement, 0, 0);
   if (speaks()) {

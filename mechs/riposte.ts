@@ -458,7 +458,7 @@ export default defineMech({
         [-2, -8],
       ],
       depth: 2.6,
-      pos: [2, 0, -2],
+      pos: [2, 1, -2],
       rot: [0, 0, 14],
       inset: { color: "pearl", margin: 2.6, face: "both" },
     },

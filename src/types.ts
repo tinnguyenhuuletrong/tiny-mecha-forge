@@ -130,8 +130,12 @@ export interface Mech<C extends string = string> {
   hp?: Partial<Record<RegionName, number>>;
   /** What this body can become. It does so when the slots that the form needs are filled too, see SLOT_TYPES. */
   modes?: Readonly<Partial<Record<FormName, Mode>>>;
+  /** How loose the plates hang: 1 if left out, 0 is bolted on, 0.5 swings half as far. */
+  loose?: Partial<Record<LooseName, number>>;
   parts: readonly Part<NoInfer<C> | "frame">[];
 }
+/** What swings by itself when he moves. */
+export type LooseName = "skirtF" | "skirtS" | "skirtB" | "shoulder" | "wing" | "back" | "shield";
 /** In a hand: a gun runs along the forearm, a blade stands across the fist, a staff too, and it stays upright in every clip. */
 export type Hold = "gun" | "blade" | "staff";
 export interface Module<C extends string = string> {

@@ -40,6 +40,7 @@ export default defineMech({
       },
     },
   },
+  loose: { wing: 0.3 },
   parts: [
     // ---- lamp room (head / wheelhouse)
     { name: "gallery", bone: "head", shape: "cyl", color: "navy", r: 14, r2: 17, h: 4, sides: 24, pos: [0, 0.5, 0] },

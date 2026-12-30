@@ -41,6 +41,7 @@ import {
 } from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
 import { FORMS, type Holds, type Sample, bothOf, modeAt, modeBones, posed, worldMatrices } from "./modes.ts";
+import { LOOSE, plateOf } from "./loose.ts";
 import { latestStart, toForm } from "./flight.ts";
 import type { Lump } from "./mass.ts";
 import { type Mover, clipsOf, modeClips, sample, suits } from "./moves.ts";
@@ -66,7 +67,7 @@ import {
 } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "weld"]);
-const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts"]);
+const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "loose", "hp", "parts"]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "palette", "parts"]);
 // The comments become the table in docs/how-it-works/loop.md, by `bun run docs`.
 export const LIMITS = {
@@ -233,6 +234,9 @@ function mechSchema(bp: Mech, err: Say) {
   for (const k of Object.keys(bp.mounts ?? {})) if (!slotWords.includes(k)) err(`mounts: there is no slot "${k}".${near(k, slotWords)}`);
   for (const [k, v] of Object.entries(bp.theme ?? {}))
     if (!["main", "second", "accent"].includes(k) || !paletteOf(bp)[v]) err(`theme.${k}: use main, second and accent, each naming a palette colour.`);
+  for (const [k, v] of Object.entries(bp.loose ?? {}))
+    if (!(k in LOOSE)) err(`loose: there is no plate "${k}".${near(k, new Set(Object.keys(LOOSE)))}`);
+    else if (!isNum(v) || v < 0 || v > 1.5) err(`loose.${k} must be a number from 0 (bolted on) to 1.5; 1 is normal.`);
   const bones: string[] = BONES.map((b) => b.name).filter((b) => !b.startsWith("grip") && !isFormBone(b)); // these hide and come out by themselves
   for (const [name, m] of Object.entries(bp.modes ?? {})) {
     if (!(name in FORMS)) {
@@ -1140,15 +1144,17 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,
       big = Math.ceil(c.depth - LIMITS.clip + 0.5);
     const yours = [c.a, c.b].flatMap((s, i): [Measured, 0 | 1][] => (s && (s.gear || !loadout.base) ? [[s, i as 0 | 1]] : []));
-    if (!c.b) warn(`${at} the floor. Make it ${big}u shorter.`);
+    if (!c.b) warn(`${at} the floor. ${c.calm ? `${first(c.calm)}, or make` : "Make"} it ${big}u shorter.`);
     else
       warn(
         `${at} "${c.b.id}". ${
           c.fix
-            ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.${c.left ? ` Do it first: ${c.left} more may need another change after it.` : ""}`
-            : yours.length
-              ? `No small move helps: make ${yours.map(([s, i]) => `"${plainId(s)}" near [${c.spots![i].join(", ")}]`).join(" or ")} about ${big}u smaller.`
-              : `Neither is part of a module. ${bothOf(assembly.holds) ? 'The weapon leads both arms, so move its "second" a little along the bar' : "Take the armour of another mech for one of them"}.`
+            ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.${c.left ? ` Do it first: ${c.left} more may need another change after it.` : ""}${c.calm ? ` Or ${c.calm}: tried too.` : ""}`
+            : c.calm
+              ? `${first(c.calm)}: tried, and it clears this pair in every clip.`
+              : yours.length
+                ? `No small move helps: make ${yours.map(([s, i]) => `"${plainId(s)}" near [${c.spots![i].join(", ")}]`).join(" or ")} about ${big}u smaller.`
+                : `Neither is part of a module. ${bothOf(assembly.holds) ? 'The weapon leads both arms, so move its "second" a little along the bar' : "Take the armour of another mech for one of them"}.`
         }`,
       );
   }
@@ -1345,17 +1351,25 @@ interface Clash {
   b: Measured | null; // null is the floor
   depth: number;
   fix?: string;
+  /** Or let the plate swing less. */
+  calm?: string;
   /** How many other clashes of that module the same change ends, and how many it leaves. */
   more?: number;
   left?: number;
   /** Where they meet, in the numbers the two parts are written in. */
   spots?: [Vec3, Vec3];
 }
+const first = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const plainId = (s: Placed) => s.id.replace(/[#'].*/, "");
 /** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
 const LOOKS = 20;
 /** Samples every shared clip this robot has. A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
-function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "holds" | "guns" | "chunks">, refit: boolean, probe = false): Clash[] {
+function clashIn(
+  solids: Measured[],
+  { holds, guns, chunks, body, loose }: Pick<Assembly, "holds" | "guns" | "chunks" | "body" | "loose">,
+  refit: boolean,
+  probe = false,
+): Clash[] {
   const worst = new Map<string, Clash>(),
     groups: Record<string, Measured[]> = {};
   for (const s of solids) {
@@ -1378,7 +1392,7 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
       if (!atRest.has(k)) atRest.set(k, overlap(place(a, M0[a.bone]), place(b, M0[b.bone])).depth);
       return atRest.get(k)!;
     };
-  const frames = Object.entries(clipsOf({ holds, guns })).flatMap(([clip, c]) => {
+  const frames = Object.entries(clipsOf({ holds, guns, body, loose })).flatMap(([clip, c]) => {
     const steps = Math.round(c.time * LOOKS);
     return Array.from({ length: steps + 1 }, (_, i) => {
       const time = (c.time * i) / steps;
@@ -1397,19 +1411,27 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
     if (!w) f.live.set(s, (w = place(s, f.m[s.bone])));
     return w;
   };
+  /** The same solid, moved by `d` in the space of its bone. */
+  const shifted = (P: Posed, M: THREE.Matrix4, d?: V | null): Posed => {
+    if (!d) return P;
+    const w = d.clone().transformDirection(M).multiplyScalar(d.length());
+    return { pts: P.pts.map((p) => p.clone().add(w)), box: P.box.clone().translate(w), axes: P.axes };
+  };
   /** How deep a pair meets in a frame when `by` moves some of the solids; 0 if it is let pass. */
   const depthAt = (f: Frame, a: Measured, b: Measured, pass: number, by?: (s: Measured) => V | null): number => {
     const [A, B] = [a, b].map((s) => {
       const d = by?.(s),
         P = get(f, s);
       if (!d) return { P, M: f.m[s.bone] };
-      const w = d.clone().transformDirection(f.m[s.bone]).multiplyScalar(d.length()),
-        pts = P.pts.map((p) => p.clone().add(w));
-      return { P: { pts, box: P.box.clone().translate(w), axes: P.axes }, M: f.m[s.bone].clone().multiply(new THREE.Matrix4().makeTranslation(d)) };
+      return { P: shifted(P, f.m[s.bone], d), M: f.m[s.bone].clone().multiply(new THREE.Matrix4().makeTranslation(d)) };
     }) as [{ P: Posed; M: THREE.Matrix4 }, { P: Posed; M: THREE.Matrix4 }];
     if (!A.P.box.intersectsBox(B.P.box)) return 0;
     const { depth } = overlap(A.P, B.P);
-    return depth <= pass || depth - restDepth(a, b) <= pass * 0.7 || !meet(a, A.P, A.M, b, B.P, B.M) ? 0 : depth;
+    if (depth <= pass) return 0;
+    // What moves has moved at rest too.
+    const [ma, mb] = [a, b].map((s) => by?.(s)),
+      rest = ma || mb ? overlap(shifted(place(a, M0[a.bone]), M0[a.bone], ma), shifted(place(b, M0[b.bone]), M0[b.bone], mb)).depth : restDepth(a, b);
+    return depth - rest <= pass * 0.7 || !meet(a, A.P, A.M, b, B.P, B.M) ? 0 : depth;
   };
   const pairs = PAIRS.flatMap(([ga, gb]) => (groups[ga] ?? []).flatMap((a) => (groups[gb] ?? []).map((b): [Measured, Measured] => [a, b])));
   for (const f of frames) {
@@ -1460,11 +1482,12 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
       by: (v: Vec3) => (o: Measured) =>
         !moves(o) ? null : held ? new THREE.Vector3(...v).applyMatrix4(held) : turned(o, new THREE.Vector3(o.mirrored ? -v[0] : v[0], v[1], v[2])),
       holds: (v: Vec3) =>
-        !shield ||
-        strapped(
-          solids.map((o) => ({ s: o, pts: o.pts, by: moves(o) ? new THREE.Vector3(...v).applyMatrix4(held!) : null })),
-          s.slot,
-        ),
+        shield
+          ? strapped(
+              solids.map((o) => ({ s: o, pts: o.pts, by: moves(o) ? new THREE.Vector3(...v).applyMatrix4(held!) : null })),
+              s.slot,
+            )
+          : !v[1] || !s.bone.startsWith("foot"), // the sole stays on the ground
       say: (v: Vec3) => {
         if (!shield) return `Add [${v.join(", ")}] to the "pos" of "${s.part.name}"${s.gear ? ` in modules/${s.gear}.ts` : ""}`;
         const mount = strap(s.slot)?.mount || undefined,
@@ -1516,7 +1539,7 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
         ]),
       ),
     ];
-  const same = (p: [Measured, Measured], c: Clash) => plainId(p[0]) === plainId(c.a) && plainId(p[1]) === plainId(c.b!);
+  const same = (p: [Measured, Measured | null], c: Clash) => plainId(p[0]) === plainId(c.a) && (p[1] && plainId(p[1])) === (c.b && plainId(c.b));
   // A weapon in both hands leads the arms. If it cuts an arm, the other fist may sit in the wrong place on the bar.
   const led = Object.entries(holds).find(([, h]) => h.second),
     cutsArm = (c: Clash) => !!c.b && [c.a, c.b].some((s) => s.hold) && [c.a, c.b].some((s) => /^(foreArm|hand|upperArm)/.test(s.bone));
@@ -1526,7 +1549,7 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
     for (const d of [-1.5, 1.5, -3, 3]) {
       const at: Vec3 = [x, y, +(z + d).toFixed(1)];
       if (Math.abs(at[2]) < 7 || Math.abs(at[2]) > 20) continue;
-      const left = clashIn(solids, { chunks, guns, holds: { ...holds, [slot]: { ...h, second: { ...h.second!, at } } } }, refit, true);
+      const left = clashIn(solids, { chunks, guns, body, loose, holds: { ...holds, [slot]: { ...h, second: { ...h.second!, at } } } }, refit, true);
       if (left.some(cutsArm) || left.length >= found.length) continue;
       const mine = found.filter(cutsArm);
       Object.assign(mine[0]!, { fix: `Set second: { at: [${at.join(", ")}] } in modules/${strap(slot)!.from}.ts`, more: mine.length - 1 });
@@ -1577,7 +1600,21 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
       break;
     }
   }
-  for (const c of told.slice(0, 8)) if (c.b && !c.fix) c.spots = meeting(c, c.b);
+  // A plate that swings less may end it too.
+  for (const c of told.slice(0, 8)) {
+    const plate = [c.a, c.b].find((s) => s && !s.gear && plateOf(s.bone) in LOOSE);
+    if (!plate) continue;
+    const name = plateOf(plate.bone),
+      from = chunks.find((k) => k.slot === plate.slot)!.from;
+    for (const share of [0.6, 0.3, 0]) {
+      const both = Object.fromEntries(BONES.filter((b) => plateOf(b.name) === name).map((b) => [b.name, share * (loose[b.name] ?? 1)])),
+        left = clashIn(solids, { chunks, guns, holds, body, loose: { ...loose, ...both } }, refit, true);
+      if (left.length >= found.length || left.some((o) => same([o.a, o.b], c))) continue;
+      c.calm = `set loose: { ${name}: ${+(share * (loose[plate.bone] ?? 1)).toFixed(2)} } in mechs/${from}.ts, so that it swings less`;
+      break;
+    }
+  }
+  for (const c of told.slice(0, 8)) if (c.b && !c.fix && !c.calm) c.spots = meeting(c, c.b);
   return told;
 }
 const axesOf = (M: THREE.Matrix4): V[] => {

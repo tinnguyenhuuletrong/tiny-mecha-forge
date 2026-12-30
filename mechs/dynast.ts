@@ -107,6 +107,7 @@ export default defineMech({
   omitFrame: ["neck"],
   slots: { "hand.R": "longtongue", "arm.L": "wingcase" },
   mounts: { "arm.L": { pos: [-3, -2, 9], rot: [0, -28, 0] } },
+  loose: { shoulder: 0.3 },
   parts: [
     // ---- head ----
     { name: "helmet", bone: "head", shape: "free", color: "shell", mesh: free(dome) },
@@ -503,7 +504,7 @@ export default defineMech({
         [8, -24],
       ],
       depth: 1.4,
-      pos: [1, -4, -15.5],
+      pos: [1, -4, -16.5],
       rot: [8, 0, 6],
     },
 

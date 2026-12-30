@@ -17,6 +17,7 @@ export default defineMech({
   omitFrame: ["neck", "wingmount"],
   slots: { "hand.R": "spanner" },
   mounts: { crest: false },
+  loose: { shoulder: 0 },
   parts: [
     { name: "boiler", bone: "head", shape: "cyl", color: "olive", r: 15.5, h: 26, axis: "z", sides: 28, pos: [0, 15, -2], bevel: 2 },
     {

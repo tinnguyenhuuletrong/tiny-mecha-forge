@@ -198,6 +198,7 @@ export default defineMech({
       },
     },
   },
+  loose: { wing: 0.6 },
   parts: [
     // ---- head
     { name: "skull", bone: "head", shape: "free", color: "fur", mesh: free(open) },

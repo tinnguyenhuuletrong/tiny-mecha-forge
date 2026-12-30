@@ -213,6 +213,8 @@ Armour is cut into regions by bone. Each comes off in one piece, takes its hardp
 
 `hp: { chest: 200 }` changes one. Because regions swap, keep each one whole: a strap that starts on the chest and ends on the pack looks cut when either leaves.
 
+`loose: { shoulder: 0, wing: 0.5 }` says how far his plates swing when he moves: 0 is bolted on, 1 is normal. Leave it out until `inspect` or your eyes ask for it. [Which plates swing](../guides/moves.md#loose-armour).
+
 ## Slots: where modules plug in
 
 A module is drawn once in its own space with its plug at the origin. The mount turns it, the right side is mirrored, and on armour it feels for the surface and settles on it, so one module fits every mech.

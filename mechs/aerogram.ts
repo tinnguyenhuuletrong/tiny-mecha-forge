@@ -66,6 +66,7 @@ export default defineMech({
       },
     },
   },
+  loose: { wing: 0.3 },
   parts: [
     // ---- head
     { name: "hat", bone: "head", shape: "free", color: "rose", mesh: free(hat) },
@@ -157,7 +158,7 @@ export default defineMech({
     { name: "shin", bone: "lowerLeg.L", shape: "free", color: "rose", mesh: free(shin) },
     { name: "kneefold", bone: "lowerLeg.L", shape: "free", color: "paper", mesh: free(hull(both([[6, 3.4, 5.4], [6, 3, -1], [0, 4.2, 9], [0, 3.6, -1], [4.4, -1, 9], [0, -8, 11], [0, -8, 6]]))) }, // prettier-ignore
     { name: "boat", bone: "foot.L", shape: "free", color: "paper", mesh: free(boat) },
-    { name: "boathull", bone: "foot.L", shape: "free", color: "rose", mesh: free(inlay(boat, hull(both([[12, -7.9, -20], [12, -7.9, 24], [12, -4, -20], [12, -4, 24]])), 0.7)) }, // prettier-ignore
+    { name: "boathull", pos: [0, 0, 1], bone: "foot.L", shape: "free", color: "rose", mesh: free(inlay(boat, hull(both([[12, -7.9, -20], [12, -7.9, 24], [12, -4, -20], [12, -4, 24]])), 0.7)) }, // prettier-ignore
 
     // ---- pack: a glass canopy ahead, a paper cone for an engine
     { name: "spine", bone: "back", shape: "free", color: "rose", mesh: free(hull(both([[7, 8, 1], [7, -10, 1], [5, 6, -9], [5, -8, -10], [0, 12, -4]]))) }, // prettier-ignore

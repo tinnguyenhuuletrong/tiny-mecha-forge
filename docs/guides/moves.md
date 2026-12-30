@@ -229,6 +229,50 @@ These are the seconds:
 
 How to use all this in code: [Let an AI fight with it](use-in-a-game.md#let-an-ai-fight-with-it).
 
+## Loose armour
+
+Nobody animates the armour. A plate that hangs on a hinge swings by itself, because he moves:
+
+```text
+   he stops          the plate goes on      it comes back        it hangs still
+     _                    _                     _                    _
+    |_|                  |_|                   |_|                  |_|
+    / \\                 /   \\                /|                   / \\
+                              ^ it is late                swings less each time
+```
+
+The same robot, with all plates bolted on, and as he is:
+
+<video src="../../loose.mp4" poster="../../loose.jpg" width="100%" controls autoplay loop muted playsinline></video>
+
+It does not play here? Open [the film](../assets/loose.mp4).
+
+A long plate swings slower than a short one. It opens far and hardly closes: his leg is in the way.
+
+<!-- loose: written by `bun run docs` from src/loose.ts. Do not edit. -->
+
+| Plate      | What it is          | Opens up to | Swings a second |
+| ---------- | ------------------- | ----------- | --------------- |
+| `skirtF`   | front skirt         | 28°         | 3.2 times       |
+| `skirtS`   | side skirt          | 24°         | 3.2 times       |
+| `skirtB`   | rear skirt          | 28°         | 3 times         |
+| `shoulder` | shoulder armour     | 14°         | 4.5 times       |
+| `wing`     | wings, tanks, sails | 18°         | 2.6 times       |
+| `back`     | back pack           | 4°          | 6 times         |
+| `shield`   | shield              | 12°         | 4 times         |
+
+<!-- /loose -->
+
+- A weapon is held firm, so a blow lands where it always did.
+- A ship and a tank lock their plates.
+- `inspect` tests every move **with** the swing. If a plate hits something, it says how to move it, or how much less it should swing.
+
+Is a plate meant to be stiff, or very loose? Say it in the design:
+
+```ts
+loose: { shoulder: 0, wing: 0.5 }, // 0 = bolted on, 1 = normal, 1.5 = very loose
+```
+
 ## What there is not
 
 - **Combos.** Play `slash`, then `sweep`, then `thrust`, each from the `free` of the one before. They are drawn to fit.

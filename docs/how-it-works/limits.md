@@ -9,7 +9,7 @@ description: What does not work yet, said plainly.
 | ---------------------------------- | ---------------------------------------------------------------------------- |
 | Four legs, wheels for feet         | The skeleton has two arms and two legs. Wheels and tracks belong to the tank |
 | Many robots that join into one     | One skeleton for each robot                                                  |
-| Cloth and chains that swing        | All parts are hard                                                           |
+| Cloth and chains that swing        | All parts are hard. [Plates](../guides/moves.md#loose-armour) do swing       |
 | Open hands, fingers                | A fist is one solid                                                          |
 | Other shapes than a ship or a tank | Not yet: no car, no animal                                                   |
 

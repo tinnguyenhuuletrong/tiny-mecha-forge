@@ -38,6 +38,7 @@ The folder `src/`, file by file:
 | `src/game.ts`     | The model as a game wants it: few triangles, one material, three levels of detail                                   |
 | `src/glb.ts`      | Reads a .glb for a "free" part                                                                                      |
 | `src/leaks.ts`    | Is a mesh a closed solid?                                                                                           |
+| `src/loose.ts`    | Armour that hangs on a hinge does not move with the body: it comes late, swings past, and comes to rest             |
 | `src/mass.ts`     | What a robot weighs                                                                                                 |
 | `src/modes.ts`    | Transforming mechs                                                                                                  |
 | `src/moves.ts`    | The moves: every clip a robot can play, from what he carries, what he can become, and what he weighs                |

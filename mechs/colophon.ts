@@ -128,6 +128,7 @@ export default defineMech({
   omitFrame: ["neck", "wingmount"],
   mounts: { "arm.L": { pos: [2.5, -2, 2], rot: [0, -30, -8] } },
   slots: { "hand.R": "countersign", "arm.L": "broadnib" },
+  loose: { skirtS: 0.6 },
   parts: [
     // head
     { name: "cap", bone: "head", shape: "free", color: "ink", pos: UP, mesh: free(cap) },
