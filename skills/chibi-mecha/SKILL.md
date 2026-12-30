@@ -12,7 +12,7 @@ You write TypeScript data; the harness builds, checks, photographs and exports i
 | a mech                                            | `mechs/<name>.ts`: a palette and armour solids pinned to bones                     | `bun run new mech <name>`                                            |
 | a gun, blade, hammer, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot, or gun / blade / staff> <S\|M\|L>` |
 | a refit of what exists                            | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                  |
-| robot to ship                                     | a `modes` entry in the mech                                                        | [docs/reference/transform.md](../../docs/reference/transform.md)     |
+| robot to ship or tank                             | a `modes` entry in the mech, and its "must" slots filled                           | [docs/reference/transform.md](../../docs/reference/transform.md)     |
 
 Before you write, read [the blueprint](../../docs/reference/blueprint.md): bones, shapes, free shapes, seams, slots, which way things face. When you choose what to make, read [the genre page](../../docs/reference/genre.md). `mechs/kestrel.ts` is the short example, `mechs/barcarole.ts` the rich one with free shapes; `modules/thermal.ts` is a gun, `mechs/mantle.ts` a transformation.
 
@@ -47,7 +47,7 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 8. **Finish the back.** A game shows it most.
 9. **It moves.** Look at `motion` before you are done: what is fine at rest can cut, hide or look stiff in a run.
 10. **An upgrade changes the outline.** As black shapes side by side, the new one is clearly wider or taller, and every new part shows in it. New parts repeat a shape the base already has.
-11. **A transformer is two machines.** The ship has an outline of its own: long and pointed if it is fast, no limbs as lumps. The robot's biggest shapes become its nose, wings and tail.
+11. **A transformer is two machines.** The ship has an outline of its own: long and pointed if it is fast, no limbs as lumps. The robot's biggest shapes become its nose, wings and tail. The tank is low and wide, and the head is its turret, so draw a head that looks good as one.
 
 ## Done
 

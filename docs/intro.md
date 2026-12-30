@@ -5,7 +5,7 @@ sidebar_position: 1
 slug: /
 ---
 
-Tiny mecha forge helps an AI agent build **small robots with big heads**. The agent writes a TypeScript file. The forge turns it into a 3D robot that already walks, fights, breaks apart and, if you like, folds into a ship.
+Tiny mecha forge helps an AI agent build **small robots with big heads**. The agent writes a TypeScript file. The forge turns it into a 3D robot that already walks, fights, breaks apart and, if you like, folds into a ship or a tank.
 
 ![The same run, nine robots](./assets/one-skeleton.gif)
 
@@ -35,7 +35,7 @@ A **harness** is everything around the model that makes good work easy. We give 
 
 ```text
         1. A SMALL LANGUAGE          2. A SHARED BODY
-        "a box on the chest,         34 bones, 12 moves,
+        "a box on the chest,         32 bones, 12 moves,
          32 wide, colour teal"       done once, for all
                   \                    /
                    \                  /
@@ -59,7 +59,7 @@ The model keeps the fun part: the idea and the shapes.
 | **Modules**         | Guns, blades, shields, rockets, boosters, drones. Each has a slot and a size, so it fits every mech |
 | **Refits**          | Mix the armour of one mech with the legs of another                                                 |
 | **Breakable parts** | Every piece comes off. A bare frame is below                                                        |
-| **Ship mode**       | A robot can fold into a ship, part by part                                                          |
+| **Ship and tank**   | A robot can fold into a ship or a tank, part by part                                                |
 | **GLB files**       | For Unity, Godot, Unreal, Blender or three.js                                                       |
 
 ## Originals only

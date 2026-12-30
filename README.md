@@ -84,9 +84,9 @@ bun run setup
 
 <img src="docs/assets/break-and-refit.gif" alt="A falcon robot loses all its armour, then comes back with the shoulders and legs of a castle" width="100%">
 
-**Robots become ships.** Stow the gun, leap, fold part after part, lock. The way film animators do it.
+**Robots become ships and tanks.** Hide the weapon, leap, fold part after part, and the cannon and the tracks come out. The way film animators do it. Cannon, wheels and wings have slots of their own, so you can swap them too.
 
-<img src="docs/assets/transform.gif" alt="A lighthouse robot folds into a boat, a manta ray robot folds into a flying ship" width="100%">
+<img src="docs/assets/transform.gif" alt="A lighthouse robot folds into a boat, a tortoise robot folds into a tank" width="100%">
 
 **Big weapons take two hands.** You say where the second fist closes. The arms find their own way.
 

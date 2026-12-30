@@ -91,7 +91,7 @@ A robot made [without our harness](how-it-works/journey.md#what-it-cost-and-what
 
 ## Not planned
 
-Four legs, wheels, robots that join into one, cloth. See [Limits](how-it-works/limits.md).
+Four legs, robots with wheels for feet, robots that join into one, cloth. See [Limits](how-it-works/limits.md).
 
 ## You have a better idea?
 

@@ -228,6 +228,17 @@ A module is drawn once in its own space with its plug at the origin. The mount t
 | `crest`        | +Y up, +Z forward                      | 10 × 10 × 11 | 18 × 17 × 19 | 28 × 26 × 28 |
 | `drone.L/R`    | +Z forward, +Y up, origin = middle     | 12 × 12 × 18 | 18 × 18 × 29 | 24 × 24 × 40 |
 
+The slots of a [form](transform.md#the-slots-of-a-form) work the same way. They exist on robots with that form in `modes`, and show only in the form:
+
+| Slot                            | Directions in the module's space                         |
+| ------------------------------- | -------------------------------------------------------- |
+| `ship-gun`, `ship-side-gun.L/R` | +Y out of the hull, which is **down**, +Z ahead          |
+| `ship-wing.L/R`                 | +Y out to the side, +Z ahead                             |
+| `ship-engine`                   | +Y out, which is **back**, +Z up                         |
+| `tank-gun`, `tank-top-gun`      | +Y up, +Z ahead                                          |
+| `tank-wheel.L/R`                | +X out to the side, +Y up with 0 on the ground, +Z ahead |
+| `tank-plate`                    | +Y out, which is **ahead**, +Z up                        |
+
 Width × height × depth, x × y × z. A **gun** ends at z = 38 in every size, a little earlier with a wide mouth, because in one hand it hangs down beside the leg: a big gun is a thick one with a big muzzle. Only blades use the rest of L. The room is not centred on the plug; `bun run new module <name> <slot> <size>` writes the exact limits into the file with a block that fills them. `inspect` refuses a module that sticks out of its size and says when a smaller size would do. Sizes also set hp: 20, 40, 70.
 
 `bun run shot kestrel sockets` draws the room of size L around each slot, on a robot. Look at it before you plan a module: the room of `back` ends at the chin, so make a pack wide, not tall, or lift the plug: `mounts: { back: { pos: [0, 8, -8] } }`, on your robot or in a loadout. To show beside a normal head it goes up to about `[0, 19, -10]`; then give the pack a foot that reaches down to the armour. From the front a normal head hides the middle 34u of it, and the shoulders hide what is low: the boosters show if they stand out past 17u, beside the head.
@@ -258,7 +269,7 @@ export default defineModule({
 - Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
 - `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38 minus 0.6 of the muzzle's radius (a mouth 9u in radius ends at z = 32), because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
 - `staff`: like a blade, but it **stays upright** in every clip: a pole, a banner, a lantern, an umbrella. It leans 16° away from the face, tips forward in a strike, and may go up to 20u higher than a blade (z = 82 in size L). The end below the fist stops at z = -24, near the floor. Things that hang from the tip hang to -Z. -Y is the front, and in the right hand -X is away from the head. Example: `cay-neu`. Never draw a long pole as armour on `hand.R`: it swings with the arm and goes into the floor.
-- `tuck: true` on the blade or barrel lets it slide in when a transforming mech stows the weapon. See [transform.md](transform.md).
+- In a fold, whatever the hands and arms carry hides by itself. A hand weapon can also be the gun of a ship or a tank: `fits: ["hand", "tank-gun"]`.
 
 ### Weapons for two hands
 
@@ -297,6 +308,7 @@ A scythe from its side. The bar bends up before the blade, so the blade has room
 
 - On `back`, `shoulder`, `hip`, `shin` and `crest`, the plug finds the armour by itself. `pos` **replaces** that place, `rot` replaces its usual turn, which is `[-90, 0, 0]` on `back`, `[0, 0, -90]` on `hip` and `shin`, and none on `shoulder` and `crest`. Both are in the axes of the bone (+x the mech's left, +y up, +z ahead); the right side is mirrored. The advice of `inspect` prints a full `pos`.
 - On `arm`, `pos` is **added** to the usual strap, in the shield's own directions: `[0, 0, 3]` is 3u further from the arm, `[0, 4, 0]` is 4u towards its top. For a tall shield start with `rot: [25, -35, 0]`: it then shows its face in the main view, not its edge. At rest a shield leans with the bent arm, about 45 degrees, faces outward and a little forward, and shows its back from the other side, so finish both and put the emblem high. `"arm.L": { rot: [0, -40, 0] }` turns its face further to the front; `rot: [20, 0, 0]` stands it more upright. In `guard` it faces front.
+- On a slot of a form, `pos` is the place where the plug feels for the hull, in the directions of the finished machine (+x left, +y up, +z ahead). It replaces the usual one.
 - A `hand` cannot be moved.
 
 ## Loadouts
@@ -328,4 +340,4 @@ The head share counts head solids thicker than 5u and wider than 40% of the wide
 
 `bun run export <name>` writes the full model, good for Blender. For a game use `--one` or `--parts`: see [Use it in a game](../guides/use-in-a-game.md).
 
-Every piece is skinned to the same 34 joints. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), `hit`, the second an attack lands, and `stowed` for transformations. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.
+Every piece is skinned to the same 43 joints: 32 of the robot, and 11 that carry the parts of a ship or a tank. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), `hit`, the second an attack lands. In a robot that transforms, some bones also have scale tracks: that is how a sword hides and a cannon comes out. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.

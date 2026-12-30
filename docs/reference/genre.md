@@ -23,7 +23,7 @@ The checker's 28-45% head share is roughly 2.2 to 3.5 heads.
 | Machine gun, gatling        | drum or belt, many barrels                 | hand M              | `gatling`        |
 | Bazooka                     | fat tube, open at both ends                | hand M              | `kettle-bazooka` |
 | Harpoon, wire weapon        | visible reel and barb                      | hand M              | `gaff`           |
-| Energy blade                | small hilt, glowing edge, `tuck`           | hand L              | `ember-saber`    |
+| Energy blade                | small hilt, glowing edge                   | hand L              | `ember-saber`    |
 | Heated or solid blade, tool | thick back, bright edge                    | hand L              | `spanner`        |
 | Greatsword                  | a blade as broad as the mech, long hilt    | hand L, `second`    | `furrow`         |
 | Hammer, mace, axe           | mass far from the grip                     | hand L              | `keystone`       |
@@ -44,14 +44,14 @@ A role decides the silhouette before any detail. Scout: small shoulders, long gu
 
 ## Other forms
 
-Ships usually lead with the shield or the backpack, hide the head behind it, and turn the feet into engines. See [transform.md](transform.md).
+Ships usually lead with the shield or the backpack, hide the head behind it, and turn the feet into engines. Tanks turn the head into the turret and lie back on their legs. See [transform.md](transform.md).
 
 ## What the harness cannot do yet
 
 Say so instead of faking it:
 
-- Four legs, wheels instead of legs, tank tracks. The skeleton is a biped; tracks can only be armour on the legs.
+- Four legs, or a robot that has wheels instead of legs. The skeleton is a biped; wheels and tracks belong to the tank form.
 - Several mechs combining into one.
-- Forms other than the lying ship need `base: "none"` and every bone placed by hand.
+- Forms other than ship and tank.
 - Cloth and chains do not swing by themselves.
 - Fingers are one solid fist.

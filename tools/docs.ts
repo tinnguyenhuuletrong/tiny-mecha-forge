@@ -1,10 +1,13 @@
-// bun run docs             Writes docs/reference/gallery.md from the designs, and the tables in architecture.md and loop.md from
-//                          the code. Takes a picture of all that is new or changed.
+// bun run docs             Writes docs/reference/gallery.md from the designs, and the tables in architecture.md, loop.md and
+//                          transform.md from the code. Takes a picture of all that is new or changed.
 // bun run docs <name ...>  Also takes these pictures again.
 // bun run docs --check     Fails if a page is out of date. `bun run verify` runs this.
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import type { Loadout } from "../src/types.ts";
+import { FORMS } from "../src/modes.ts";
+import { BONES } from "../src/skeleton.ts";
+import { SLOT_TYPES } from "../src/slots.ts";
+import type { Fold, FormName, Loadout, SlotType } from "../src/types.ts";
 import { LIMITS } from "../src/validate.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
 
@@ -85,25 +88,63 @@ async function purpose(file: string) {
   if (!sentence) throw new Error(`${file} must start with a comment: one sentence that says what the file is for.`);
   return sentence;
 }
+const pages = new Map([[PAGE, page]]);
 /** Puts `text` between <!-- mark: ... --> and <!-- /mark --> in a page that is written by hand. */
-async function fill(file: string, mark: string, text: string): Promise<[string, string]> {
-  const path = `${ROOT}docs/how-it-works/${file}`,
-    [before, after] = (await Bun.file(path).text()).split(new RegExp(`(?<=<!-- ${mark}: .*-->)[^]*(?=<!-- /${mark} -->)`));
+async function fill(file: string, mark: string, text: string) {
+  const path = `${ROOT}docs/${file}`,
+    [before, after] = (pages.get(path) ?? (await Bun.file(path).text())).split(new RegExp(`(?<=<!-- ${mark}: .*-->)[^]*(?=<!-- /${mark} -->)`));
   if (!after) throw new Error(`${path} lost its two marks: <!-- ${mark}: ... --> and <!-- /${mark} -->. The table goes between them.`);
-  return [path, `${before}\n\n${text}\n\n${after}`];
+  pages.set(path, `${before}\n\n${text}\n\n${after}`);
 }
+const forms = Object.keys(FORMS) as FormName[],
+  formSlots = table(
+    ["Slot", "What goes there", "", "In the repository"],
+    (Object.keys(SLOT_TYPES) as SlotType[])
+      .filter((type) => SLOT_TYPES[type].form)
+      .map((type) => {
+        const { sides, what, must } = SLOT_TYPES[type];
+        return [
+          `\`${type}${sides ? ".L/R" : ""}\``,
+          what,
+          must ? "**must**" : "extra",
+          values(modules).filter((m) => m.fits.includes(type)).map((m) => `\`${m.name}\``).join(", "), // prettier-ignore
+        ];
+      }),
+  ),
+  turn = ({ pos, rot, via }: Fold) => [
+    pos?.join(", ") ?? "",
+    rot?.join(", ") ?? "",
+    via ? Object.entries(via).map(([k, v]) => `${k} ${v!.join(", ")}`).join("; ") : "", // prettier-ignore
+  ],
+  bases = forms
+    .map(
+      (form) =>
+        `**The ready-made ${form}**\n\n${table(
+          ["Bone", "Hangs from", "`pos`", "`rot`", "`via`", "`when`"],
+          Object.entries(FORMS[form].bones).map(([bone, fold]) => [
+            `\`${bone}\``,
+            BONES.find((b) => b.name === bone)!.parent ?? "",
+            ...turn(fold),
+            fold.when?.join(" - ") ?? "",
+          ]),
+        )}`,
+    )
+    .join("\n\n");
 const sources = readdirSync(`${ROOT}src`)
     .filter((f) => !f.endsWith(".d.ts"))
     .sort()
     .map((f) => `src/${f}`),
   limits = [...(await Bun.file(`${ROOT}src/validate.ts`).text()).matchAll(/^ {2}(\w+): .*, \/\/ (.+)$/gm)]
     .filter(([, key]) => key! in LIMITS)
-    .map(([, key, why]) => [String(LIMITS[key as keyof typeof LIMITS]).replace(",", " to "), why!]),
-  pages: [string, string][] = [
-    [PAGE, page],
-    await fill("architecture.md", "files", table(["File", "Its job"], await Promise.all(sources.map(async (f) => [`\`${f}\``, await purpose(f)])))),
-    await fill("loop.md", "limits", table(["Limit", "Of what"], limits)),
-  ];
+    .map(([, key, why]) => [String(LIMITS[key as keyof typeof LIMITS]).replace(",", " to "), why!]);
+await fill(
+  "how-it-works/architecture.md",
+  "files",
+  table(["File", "Its job"], await Promise.all(sources.map(async (f) => [`\`${f}\``, await purpose(f)]))),
+);
+await fill("how-it-works/loop.md", "limits", table(["Limit", "Of what"], limits));
+await fill("reference/transform.md", "slots", formSlots);
+await fill("reference/transform.md", "bases", bases);
 if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/validate.ts needs a comment on its line that says what it is.");
 
 const args = process.argv.slice(2),
@@ -121,8 +162,8 @@ if (args.includes("--check")) {
   }
 } else {
   for (const [file, text] of pages) await Bun.write(file, text);
-  Bun.spawnSync(["bun", "fmt", ...pages.map(([file]) => file)]);
-  console.log(pages.map(([file]) => file.slice(ROOT.length)).join("\n"));
+  Bun.spawnSync(["bun", "fmt", ...pages.keys()]);
+  console.log([...pages.keys()].map((file) => file.slice(ROOT.length)).join("\n"));
   await mkdir(ROOT + PICTURES, { recursive: true });
   // What changed since the last commit gets a new picture, also when only the helper it imports changed.
   const git = Bun.spawnSync(["git", "status", "--porcelain", "-uall"], { cwd: ROOT }).stdout.toString(),

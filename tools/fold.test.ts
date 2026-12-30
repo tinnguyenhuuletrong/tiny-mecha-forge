@@ -82,3 +82,15 @@ test("the advice about a fold works when it is followed", () => {
   head.when = JSON.parse(/Give "head" when: (\[.*?\])/.exec(line)![1]!);
   expect(validate(m, { library: lib }).warnings).toEqual([]);
 });
+
+test("a tank stands on its wheels, and its parts sit on the body and show", () => {
+  const m = mech("testudo"),
+    says = (change: Partial<Mech>) => validate({ ...m, ...change }, { motion: false, library: lib }).warnings.join("\n");
+  expect(says({})).toBe("");
+  expect(says({ modes: { tank: { bones: { hips: { pos: [0, -30, 2] } } } } })).toMatch(/drags on the ground .* hips: \{ pos: \[0, -1\d, 2\] \}/);
+  expect(says({ mounts: { ...m.mounts, "tank-top-gun": { pos: [60, 4, 0] } } })).toContain('"pepper-mill" on tank-top-gun hangs in the air');
+  const lantern = mech("lantern");
+  expect(validate({ ...lantern, mounts: { crest: false, back: false } }, { motion: false, library: lib }).warnings.join()).toMatch(
+    /on ship-gun is \d+% inside the body/,
+  );
+});

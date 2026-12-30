@@ -40,14 +40,14 @@ The agent never has to make these:
 
 | Given                    | What that saves                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------- |
-| A skeleton of 34 bones   | No rig to build. Every robot fits every move                                    |
+| A skeleton of 32 bones   | No rig to build. Every robot fits every move                                    |
 | 12 moves                 | Walk, run, jump, shoot... No animation to write                                 |
 | A frame under the armour | When a part breaks off, there is a robot under it                               |
 | 8 ready shapes           | Boxes, barrels, helmets, hoses, with one line each                              |
 | Free shapes, with makers | `skin`, `cut`, `inlay`, `hull`... for any form the eight cannot say             |
 | Slots with sizes         | Weapons find the armour and sit on it by themselves                             |
 | Two-hand holds           | "The second fist closes here." Both arms are solved                             |
-| The staging of a fold    | Stow the gun, leap, fold, lock. The agent only says how the ship looks          |
+| The staging of a fold    | Hide the gun, leap, fold, come out. The agent only says how the form looks      |
 | Start files              | `bun run new` writes a block in the right place, with the limits next to it     |
 | Good examples            | Robots in `mechs/` to read, a [gallery](../reference/gallery.md) of what exists |
 | Export                   | Closed skins, one material, three levels of detail                              |
@@ -65,7 +65,8 @@ A limit is good when it takes away a choice that has one right answer.
 | put a big gun in a small slot                        | each slot has a room for S, M and L                          |
 | let a free shape leave the room of its bone          | an arm that is wider than the robot cannot move              |
 | leave a shape open                                   | you could look into it, and a game shows holes               |
-| let a part appear or vanish in a fold                | then it is a trick, not a transformer                        |
+| let a part of the body appear or vanish in a fold    | then it is a trick, not a transformer                        |
+| become a tank without wheels                         | a form has slots that must be filled                         |
 | copy a machine from a film or a kit                  | it is not ours. This one is a rule in the skill, not a check |
 
 The numbers. A `u` is about 1/100 of the height of a robot:
@@ -84,7 +85,7 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 | 1            | u that a part may stick out of its room before anybody complains                        |
 | 4.5          | u that two parts may cut into each other in a move. Real model robots rub a little too  |
 | 7            | u that two parts may pass through each other in the middle of a fold                    |
-| 5            | u that a weapon nobody holds may be away from the robot while it is stowed              |
+| 0.2          | share of a part that must show outside the body in a form, such as the gun of a tank    |
 | 1.5          | u that armour may be away from everything else in a fold. More looks thrown, not hinged |
 | 0.05         | share of a shield that may sit inside other parts when the robot stands still           |
 | 0.35         | share of the eyes that a weapon may hide                                                |

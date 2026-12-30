@@ -5,13 +5,13 @@ description: What does not work yet, said plainly.
 
 ## Cannot do
 
-|                                             |                                            |
-| ------------------------------------------- | ------------------------------------------ |
-| Four legs, wheels, tank tracks              | The skeleton has two arms and two legs     |
-| Many robots that join into one              | One skeleton for each robot                |
-| Cloth and chains that swing                 | All parts are hard                         |
-| Open hands, fingers                         | A fist is one solid                        |
-| Other shapes than a flying or floating ship | Possible, but you place every bone by hand |
+|                                    |                                        |
+| ---------------------------------- | -------------------------------------- |
+| Four legs, wheels, tank tracks     | The skeleton has two arms and two legs |
+| Many robots that join into one     | One skeleton for each robot            |
+| Cloth and chains that swing        | All parts are hard                     |
+| Open hands, fingers                | A fist is one solid                    |
+| Other shapes than a ship or a tank | Not yet: no car, no animal             |
 
 ## Known small faults
 
