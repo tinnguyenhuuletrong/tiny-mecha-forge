@@ -38,7 +38,7 @@ Your entry replaces only the keys you give. `pos` and `rot` are zero where the t
 | `back`                 | chest      |            |              | 0.38-0.72 |
 | `wing.L`               | back       |            | 0, 0, 48     | 0.62-0.92 |
 | `shoulder.L`           | chest      |            |              | 0-0.3     |
-| `upperArm.L`           | chest      |            | via 0, 0, 26 | 0-0.3     |
+| `upperArm.L`           | chest      |            | via 0, 0, 56 | 0-0.3     |
 | `foreArm.L`            | upperArm   |            |              | 0.04-0.34 |
 | `hand.L`               | foreArm    | 0, 7.5, 0  |              | 0.16-0.42 |
 | `shield.L`             | foreArm    |            |              | 0.06-0.4  |
@@ -71,12 +71,12 @@ This gives the mech four clips: `to-ship`, `ship` (loop), `ship-roll`, `from-shi
 
 Taken from how film, TV and game animators describe their transformations.
 
-| Beat   | What happens                                                                                                             | Why                                                                                       |
-| ------ | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| 1 Stow | Feet planted, sinking into a crouch. The blade or barrel slides in, the fist brings the weapon to the chest, it locks on | A weapon waving about hides the change. The crouch warns the eye that something is coming |
-| 2 Leap | The crouch goes off and the body tips over in the air                                                                    | Momentum carries it. A change on the spot looks like a toy being handled                  |
-| 3 Fold | Part after part turns on its own joint                                                                                   | The eye can follow one thing to the next. All at once looks like melting                  |
-| 4 Lock | Wings, tail and soles snap home with a small overshoot; guns slide out again                                             | The snap is what sells the weight                                                         |
+| Beat   | What happens                                                                                                                                   | Why                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 1 Stow | Feet planted, sinking into a crouch. The blade or barrel slides in, the hands lay the weapon across the chest, under the chin, and it locks on | A weapon waving about hides the change. The crouch warns the eye that something is coming |
+| 2 Leap | The crouch goes off and the body tips over in the air                                                                                          | Momentum carries it. A change on the spot looks like a toy being handled                  |
+| 3 Fold | Part after part turns on its own joint. When the head is away, the weapon turns on its lock until it lies along the keel                       | The eye can follow one thing to the next. All at once looks like melting                  |
+| 4 Lock | Wings, tail and soles snap home with a small overshoot; guns slide out again                                                                   | The snap is what sells the weight                                                         |
 
 Beats 1, 2 and 4 and every weapon are done for you. You design beat 3.
 
@@ -93,9 +93,20 @@ Beats 1, 2 and 4 and every weapon are done for you. You design beat 3.
 
 ## Weapons
 
-A held weapon docks by itself: along the keel, muzzle ahead, its middle under the chest joint, sunk a little into the lowest armour there. Two weapons go side by side. So any module fits under any ship.
+A held weapon goes to the ship by itself. You design nothing for it, and any weapon fits any ship:
 
-If the weapon is a real part of the ship (the prow, the keel, a runner), say where its grip goes with `dock: [left, forward, down]`, in u from the chest joint, and shape the hull around it. `inspect` prints where it is now, and says when it hangs in the air:
+```text
+   STOW          FOLD
+   in the hands  -->  locked across the chest  -->  turns on its lock  -->  pressed home
+                      under the chin                when the head is        along the keel
+                                                    away: 0.44 to 0.8       0.82 to 0.94
+```
+
+- **Across, not upright.** An upright weapon would stand in front of the face and between the knees.
+- **It slides over the hull**, as the hull is at that moment: the harness feels for it all the way, so the path goes as wide as the weapon needs.
+- **In the ship** it lies along the keel, far end ahead, its middle near the chest joint, sunk 5u into the armour but never into the head. If it would hang from the chin, it slides back behind it. Two weapons go side by side.
+
+If the weapon is a real part of the ship (the prow, the keel, a runner), say where its grip goes with `dock: [left, forward, down]`, in u from the chest joint, and shape the hull around it. This counts only for the weapon in `slots` of the design; any other finds its own place. `inspect` prints where it is now, and says when it hangs in the air:
 
 ```ts
 modes: { ship: { dock: [0, 27, 10], bones: { ... } } },     // 27u ahead of the chest joint, 10u below it
@@ -114,7 +125,7 @@ Leave `tuck` off anything that could not slide in: a hammer head, a scythe.
 
 ## Checking it
 
-`bun run inspect <name>` films the fold and says, for example, `on the way (0.57 of the fold), "pauldron" passes 11.2u through "wing"`, and which `when` or `via` clears it, if one change can. It also says when a part hangs clear of the mech, and under `at` where the big parts end up in the finished ship. What nests at either end is your design, so there it says nothing: look at the ship for a head that shows through its cowl. Shares are of the fold, the same clock as `when` and as the labels on the `mode` sheet. Then:
+`bun run inspect <name>` films the fold and says, for example, `on the way (0.57 of the fold), "pauldron" passes 11.2u through "wing"`, and which `when` or `via` clears it, if one change can. It also films the weapon from the ready pose on, and says when it goes through the head, or hangs in the air while nobody holds it. It says when a part hangs clear of the mech, and under `at` where the big parts end up in the finished ship. What nests at either end is your design, so there it says nothing: look at the ship for a head that shows through its cowl. Shares are of the fold, the same clock as `when` and as the labels on the `mode` sheet. Then:
 
 ```
 bun run shot <name> mode              robot, the change step by step from both sides, and the ship all round

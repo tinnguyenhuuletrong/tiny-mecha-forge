@@ -25,9 +25,21 @@ import type {
   Vec3,
 } from "./types.ts";
 import { BONES, BONE } from "./skeleton.ts";
-import { type Assembly, type Chunk, FINISHES, type Placed, assemble, expand, paletteOf, seat as seatOf, solidGeometry, solidsOf } from "./build.ts";
+import {
+  type Assembly,
+  type Chunk,
+  FINISHES,
+  type Placed,
+  assemble,
+  dots,
+  expand,
+  paletteOf,
+  seat as seatOf,
+  solidGeometry,
+  solidsOf,
+} from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
-import { FORMS, type Holds, type Sample, bothOf, clipsOf, modeAt, sample, stowShare, worldMatrices, modeBones, posed } from "./modes.ts";
+import { FORMS, type Holds, SEAT, type Sample, bothOf, clipsOf, modeAt, sample, stowShare, worldMatrices, modeBones, posed } from "./modes.ts";
 export { worldMatrices } from "./modes.ts";
 import { LEAK, leaks } from "./leaks.ts";
 import { inside, seat, skinOf } from "./seam.ts";
@@ -49,6 +61,7 @@ export const LIMITS = {
   slack: 1, // u that a part may stick out of its room before anybody complains
   clip: 4.5, // u that two parts may cut into each other in a move. Real model robots rub a little too
   pass: 7, // u that two parts may pass through each other in the middle of a fold
+  adrift: 5, // u that a weapon nobody holds may be away from the robot while it is stowed
   loose: 1.5, // u that armour may be away from everything else in a fold. More looks thrown, not hinged
   stuck: 0.05, // share of a shield that may sit inside other parts when the robot stands still
   mask: 0.35, // share of the eyes that a weapon may hide
@@ -920,8 +933,10 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   }
   if (clashes.length > 8) warn(`...and ${clashes.length - 8} more pairs clash in motion.`);
 
-  const modes: Record<string, unknown> = {};
-  for (const [name, mode] of Object.entries(bp.modes ?? {})) modes[name] = checkMode(name, mode, solids, warn, assembly.holds);
+  const modes: Record<string, unknown> = {},
+    borrowed = assembly.chunks.some((c) => c.slot.startsWith("hand") && !Object.values(bp.slots ?? {}).includes(c.from));
+  for (const [name, mode] of Object.entries(bp.modes ?? {})) modes[name] = checkMode(name, mode, solids, warn, assembly.holds, borrowed);
+  checkStowing(bp, solids, assembly.holds, warn);
 
   const hints: string[] = [];
   if (!loadout.base) {
@@ -1430,9 +1445,9 @@ function meet(a: Measured, A: Posed, Ma: THREE.Matrix4, b: Measured, B: Posed, M
   // A lump of a thin shell is thicker than the shell, so with a free shape the two real bvhs must cross.
   return (a.part.shape !== "free" && b.part.shape !== "free") || bvhOf(a).intersectsGeometry(bvhOf(b).geometry, Ma.clone().invert().multiply(Mb));
 }
-const bvhs = new WeakMap<Shaped, MeshBVH>();
+const bvhs = new WeakMap<Placed, MeshBVH>();
 /** All triangles of a solid, in its bone's space, ready for an exact test. */
-function bvhOf(s: Shaped): MeshBVH {
+function bvhOf(s: Placed): MeshBVH {
   let out = bvhs.get(s);
   if (!out) {
     const g = new THREE.BufferGeometry();
@@ -1503,7 +1518,7 @@ function overlap(A: Posed, B: Posed): { depth: number; axis: V | null } {
 }
 // --- transforming ---------------------------------------------------------------------------------
 /** Does the folded mech read as the other thing? */
-function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, holds: Holds) {
+function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, holds: Holds, borrowed: boolean) {
   const m = worldMatrices(modeAt(mode, 1, { holds, name })),
     say: Say = (t) => warn(`Mode "${name}": ${t}`);
   const put = solids.map((s) => {
@@ -1512,7 +1527,8 @@ function checkMode(name: string, mode: Mode, solids: Measured[], warn: Say, hold
   });
   const all = put.reduce((b, p) => b.union(p.box), new THREE.Box3()),
     z = all.getSize(new THREE.Vector3());
-  if (z.z < z.y * 1.6)
+  // The armour was drawn round the weapon of its own design; another one hangs lower, and nobody can flatten that.
+  if (!borrowed && z.z < z.y * 1.6)
     say(
       `it is ${z.z.toFixed(0)}u long but ${z.y.toFixed(0)}u tall, so it still reads as a robot lying down. Flatten it: length should be 1.6 times the height or more.`,
     );
@@ -1635,7 +1651,7 @@ function filmOf(name: string, mode: Mode, solids: Measured[], holds: Holds): { t
     const g = group(s);
     if (g) (by[g] ??= []).push(s);
   }
-  const pairs = [...PAIRS, ...["head", "chest", "waist", "back", "legL", "legR"].map((g): [string, string] => ["held", g])];
+  const pairs = [...PAIRS, ...["chest", "waist", "back", "legL", "legR"].map((g): [string, string] => ["held", g])];
   const film = Array.from({ length: N + 1 }, (_, i) => {
     const k = first + ((1 - first) * i) / N,
       m = worldMatrices(modeAt(mode, k, { holds, name })),
@@ -1669,8 +1685,9 @@ function filmOf(name: string, mode: Mode, solids: Measured[], holds: Holds): { t
           return real > LIMITS.clip ? real : 0;
         });
         // Nesting at either end is the design; only what happens on the way counts.
+        // A held weapon lies across the chest at the start, and that is no nest.
         const top = Math.max(...deep),
-          over = top - Math.max(deep[0]!, deep[N]!);
+          over = top - Math.max(ga === "held" ? 0 : deep[0]!, deep[N]!);
         if (!top || over < 2) continue;
         const key = `${a.bone.slice(0, -2)}|${b.bone.slice(0, -2)}`;
         if (!worst.has(key) || worst.get(key)!.depth < top) {
@@ -1709,6 +1726,84 @@ function filmOf(name: string, mode: Mode, solids: Measured[], holds: Holds): { t
   }
   if (far.has("wing.L")) far.delete("wing.R");
   return { through: [...worst.values()].sort((x, y) => y.depth - x.depth), thrown: [...far.values()] };
+}
+/**
+ * Films each held weapon from the ready pose to the ship: how deep it goes into the head on the way, and how far it is from
+ * the robot when nobody holds it. The harness stows it, so this must be right for any weapon on any robot, not only for the pair that was drawn together.
+ */
+export function stowing(mech: Pick<Mech, "modes">, solids: Placed[], holds: Holds) {
+  const N = 24,
+    body = solids
+      .filter((s) => !s.gear && !s.bone.startsWith("drone"))
+      .map((s) => ({ s, skin: bvhOf(s), box: bvhOf(s).getBoundingBox(new THREE.Box3()) })),
+    heads = body.filter(({ s }) => s.bone === "head"),
+    way = new THREE.Vector3(0.31, 0.83, 0.46).normalize(), // any direction no face is likely to lie along
+    q = new THREE.Vector3(),
+    out: { mode: string; slot: SlotName; k: number; deep: number; into?: Placed; spot?: Vec3; gap: number; adrift: number }[] = [];
+  for (const [name, mode] of Object.entries(mech.modes ?? {}))
+    for (const slot of Object.keys(holds) as SlotName[]) {
+      const skin = dots(solids.filter((s) => s.slot === slot)),
+        most: (typeof out)[number] = { mode: name, slot, k: 0, deep: 0, gap: 0, adrift: 0 };
+      const inHead = (m: Record<Bone, THREE.Matrix4>) => {
+        let deep = 0,
+          into: Placed | undefined,
+          spot: Vec3 | undefined;
+        for (const { s, skin: head, box } of heads)
+          for (const [bone, list] of skin) {
+            const M = m[s.bone].clone().invert().multiply(m[bone]);
+            for (const p of list) {
+              if (!box.containsPoint(q.copy(p).applyMatrix4(M))) continue;
+              const d = head.closestPointToPoint(q)!.distance;
+              if (d > deep && head.raycast(new THREE.Ray(q, way), THREE.DoubleSide).length % 2)
+                [deep, into, spot] = [d, s, p.toArray().map(Math.round) as unknown as Vec3];
+            }
+          }
+        return { deep, into, spot };
+      };
+      const at = (k: number) => worldMatrices(modeAt(mode, k, { holds, name })),
+        first = stowShare(true),
+        // How it is held, and how it sits in the finished ship, is the design. So each excuses only its own end.
+        [held, seated] = [inHead(at(0)).deep, inHead(at(1)).deep];
+      for (let i = 1; i < N; i++) {
+        const k = i / N,
+          m = at(k),
+          { deep, ...where } = inHead(m),
+          over = deep - (k < first ? held : (k - first) / (1 - first) > SEAT[0] ? seated : 0);
+        if (over > most.deep) Object.assign(most, { k, deep: over, ...where });
+        if (k <= first) continue;
+        let gap = Infinity;
+        search: for (const { s, skin: hull, box } of body)
+          for (const [bone, list] of skin) {
+            const M = m[s.bone].clone().invert().multiply(m[bone]);
+            for (const p of list) {
+              if (box.distanceToPoint(q.copy(p).applyMatrix4(M)) >= gap) continue;
+              gap = Math.min(gap, hull.closestPointToPoint(q)!.distance);
+              if (gap < LIMITS.adrift) break search;
+            }
+          }
+        if (gap >= LIMITS.adrift && gap > most.gap) Object.assign(most, { gap, adrift: k });
+      }
+      out.push(most);
+    }
+  return out;
+}
+/** A share of the whole clip, on the clock that `when` and the pictures use. */
+const clock = (k: number) => {
+  const first = stowShare(true);
+  return k < first ? `while it is stowed` : `on the way (${((k - first) / (1 - first)).toFixed(2)} of the fold)`;
+};
+function checkStowing(mech: Pick<Mech, "modes">, solids: Measured[], holds: Holds, warn: Say) {
+  for (const w of stowing(mech, solids, holds)) {
+    const gear = solids.find((s) => s.slot === w.slot)!.gear;
+    if (w.deep > LIMITS.clip)
+      warn(
+        `Mode "${w.mode}": ${clock(w.k)}, "${gear}" goes ${w.deep.toFixed(1)}u through "${w.into!.id}". Make the weapon smaller near [${w.spot!.join(", ")}], or that part of the head where they meet.`,
+      );
+    if (w.gap)
+      warn(
+        `Mode "${w.mode}": ${clock(w.adrift)}, "${gear}" hangs ${w.gap.toFixed(1)}u from the robot and nobody holds it.${mech.modes![w.mode]!.dock ? " Bring dock nearer to the chest." : ""}`,
+      );
+  }
 }
 function checkChange(name: string, mode: Mode, solids: Measured[], say: Say, holds: Holds) {
   const { through, thrown } = filmOf(name, mode, solids, holds),

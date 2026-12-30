@@ -84,6 +84,7 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 | 1            | u that a part may stick out of its room before anybody complains                        |
 | 4.5          | u that two parts may cut into each other in a move. Real model robots rub a little too  |
 | 7            | u that two parts may pass through each other in the middle of a fold                    |
+| 5            | u that a weapon nobody holds may be away from the robot while it is stowed              |
 | 1.5          | u that armour may be away from everything else in a fold. More looks thrown, not hinged |
 | 0.05         | share of a shield that may sit inside other parts when the robot stands still           |
 | 0.35         | share of the eyes that a weapon may hide                                                |
