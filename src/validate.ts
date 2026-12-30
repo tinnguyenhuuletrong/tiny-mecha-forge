@@ -801,17 +801,15 @@ function checkMuzzles(m: Module, solids: (Shaped & { box: Box })[], warn: Say) {
           .raycast(new THREE.Ray(from, new THREE.Vector3(0, 0, 1)), THREE.DoubleSide)
           .map((h) => ({ far: h.distance, id: s.id })),
       ),
-    all = solids.reduce((b, s) => b.union(s.box), new THREE.Box3()),
-    say = (v: V) =>
-      `[${v
-        .toArray()
-        .map((n) => +n.toFixed(1))
-        .join(", ")}]`;
+    all = solids.reduce((b, s) => b.union(s.box), new THREE.Box3());
   if (!m.muzzles?.length) {
     if (m.hold !== "gun" && !m.fits.some((f) => f.endsWith("-gun") && f !== "tank-top-gun")) return; // a lamp or a hatch may sit on the turret
-    const tip = new THREE.Box3().setFromPoints(solids.flatMap((s) => s.pts.filter((p) => p.z > all.max.z - 1)));
+    const [x, y] = new THREE.Box3()
+      .setFromPoints(solids.flatMap((s) => s.pts.filter((p) => p.z > all.max.z - 1)))
+      .getCenter(new THREE.Vector3())
+      .toArray();
     warn(
-      `A gun without a muzzle: a game cannot know where its shots start. Its front end is at ${say(tip.getCenter(new THREE.Vector3()))}: muzzles: [${say(tip.getCenter(new THREE.Vector3()).setZ(all.max.z))}].`,
+      `A gun without a muzzle: a game cannot know where its shots start. Put one in the middle of the mouth of each barrel. The front end is near muzzles: [[${[x, y, all.max.z].map((n) => +n!.toFixed(1)).join(", ")}]].`,
     );
   }
   for (const p of m.muzzles ?? []) {
@@ -821,7 +819,7 @@ function checkMuzzles(m: Module, solids: (Shaped & { box: Box })[], warn: Say) {
     if (away > 4) warn(`Muzzle [${p}] is ${away.toFixed(1)}u away from the module.`);
     else if (last && last.far > 1)
       warn(
-        `The shot from muzzle [${p}] goes through "${last.id}". Shots leave along +z: put the muzzle in front of it, at z = ${(at.z + last.far).toFixed(1)}.`,
+        `The shot from muzzle [${p}] goes through "${last.id.replace(/[#'].*/, "")}". Shots leave along +z: put the muzzle in front of it, at z = ${(at.z + last.far).toFixed(1)}.`,
       );
   }
 }
@@ -1777,19 +1775,20 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
     all = put.reduce((b, p) => b.union(p.box), new THREE.Box3()),
     z = all.getSize(new THREE.Vector3());
   const [wide, tall, long] = z.toArray().map(Math.round) as [number, number, number];
+  let drags = false;
   if (form === "ship") {
     if (long < tall * 1.6)
       say(
         `it is ${long}u long but ${tall}u tall, so it still reads as a robot lying down. Flatten it: length should be 1.6 times the height or more.`,
       );
-    if (all.min.y < 1) say(`it touches the floor (lowest point ${all.min.y.toFixed(1)}u). Raise hips.pos y.`);
   } else {
     // The top gun and a horn may stick out; the body has to lie low and wide.
     const hull = body.reduce((b, p) => b.union(p.box), new THREE.Box3()),
       lowest = body.reduce((a, b) => (b.box.min.y < a.box.min.y ? b : a)).s,
       low = hull.min.y,
       { pos } = modeBones(form, mode).hips!;
-    if (low < 1)
+    drags = low < 1;
+    if (drags)
       say(
         `the body drags on the ground: "${plainId(lowest)}" on ${lowest.bone} is at y = ${low.toFixed(1)}. If only this part hangs low, fold ${lowest.bone} up. If the whole body does, raise it: hips: { pos: [${pos[0]}, ${Math.ceil(pos[1] + 3 - low)}, ${pos[2]}] }.`,
       );
@@ -1833,23 +1832,25 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
     );
 
   // Its own moves must not go through the ground.
-  let sunk = { by: 0, id: "", clip: "" };
+  let sunk: { by: number; s?: Measured; clip: string } = { by: 0, clip: "" };
   for (const [clip, c] of Object.entries(modeClips({ modes: { [form]: mode } })).filter(([k]) => !/^(to|from)-/.test(k)))
     for (let i = 0; i <= 12; i++) {
       const M = worldMatrices(sample(c, (c.time * i) / 12));
       for (const { s } of put) {
         const low = Math.min(...s.pts.map((p) => p.clone().applyMatrix4(M[s.bone]).y));
-        if (-low > sunk.by) sunk = { by: -low, id: s.id, clip };
+        if (-low > sunk.by) sunk = { by: -low, s, clip };
       }
     }
-  if (sunk.by > 1)
+  if (sunk.s && sunk.by > 1 && !drags)
     say(
-      `in "${sunk.clip}", "${sunk.id}" goes ${sunk.by.toFixed(1)}u through the ground. ${
+      `in "${sunk.clip}", "${plainId(sunk.s)}" on ${sunk.s.bone} goes ${sunk.by.toFixed(1)}u through the ground. ${
         form === "ship"
           ? `Let him fly higher: hips: { pos: [${modeBones(form, mode)
               .hips!.pos.map((v, i) => (i === 1 ? Math.ceil(v + sunk.by) : v))
-              .join(", ")}] }.`
-          : "Fold that part higher."
+              .join(", ")}] }${sunk.s.gear ? ", or give him a smaller part" : ""}.`
+          : sunk.s.gear
+            ? "Give him a smaller part, or move its place with mounts."
+            : `Fold ${sunk.s.bone} higher.`
       }`,
     );
 

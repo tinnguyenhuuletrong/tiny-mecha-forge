@@ -12,7 +12,7 @@ const ALL = ["one-skeleton", "transform", "tako", "giao-thua", "ship", "tank", "
   [W, H] = [1280, 720],
   lib = await library(),
   loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
-/** These also play where a video does not, such as on GitHub. */
+/** These also play where a video does not, such as on GitHub. Not the long ones: a GIF of them would be 5 MB. */
 const GIFS = ["one-skeleton", "transform", "tako", "break-and-refit", "two-hands"];
 /** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name> if there are any. */
 const WORDS = ["ship", "tank", "journey", "tet"];
@@ -54,7 +54,6 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
   await close();
   const from = ["-framerate", String(FPS), "-i", `${frames}/%04d.jpg`];
   run(...from, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart", `${to}.mp4`);
-  // A film with words is long: a GIF of it would be 5 MB, and the small words hard to read.
   if (GIFS.includes(name))
     run(...from, "-vf", "fps=15,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none", `${to}.gif`);
   run("-i", `${frames}/0000.jpg`, "-q:v", "4", `${to}.jpg`);
