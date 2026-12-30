@@ -29,7 +29,7 @@ export default defineModule({
   title: "Rostrum",
   concept:
     "A sailfish's bill drawn as a fencing sword for two hands: the basket is the lower jaw, the pommel is a small jet, and on the ship it is the bow.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun"],
   size: "L",
   hold: "blade",
   second: { at: [0, 0, -9] },

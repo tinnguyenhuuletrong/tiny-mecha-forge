@@ -13,7 +13,7 @@ export default defineModule({
   title: "Papercut",
   concept:
     "A sheet folded once more than it should be: the thinnest thing in the post office, and the only one that ever drew blood. Under the ship it is the keel of the dart.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun"],
   size: "L",
   hold: "blade",
   second: { at: [0, 0, -10] },

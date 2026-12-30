@@ -16,7 +16,7 @@ export default defineModule({
   title: "Organ rifle",
   concept:
     "A church organ's pipes, bundled into a rifle: five bronze tubes, the tallest in the middle, standing on one windchest. The centre pipe fires; the others make it look like an instrument.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun", "tank-gun"],
   size: "M",
   hold: "gun",
   second: { at: [0, -3, 16], along: "y" },

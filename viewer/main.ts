@@ -147,8 +147,8 @@ function show(aim = true) {
     holds: a.holds,
     assembly: a,
     mixer: new THREE.AnimationMixer(mech.object),
-    clips: clipsOf(a.mech, a.holds),
-    acts: Object.fromEntries(makeClips(a.mech, a.holds).map((c) => [c.name, c])),
+    clips: clipsOf(a),
+    acts: Object.fromEntries(makeClips(a).map((c) => [c.name, c])),
   };
   const g = wall(state.pick);
   stage.setGround(g);
@@ -201,9 +201,10 @@ function rearm(s: Shown) {
   );
   if (Object.keys(holds).join() === Object.keys(s.holds).join()) return;
   s.holds = holds;
-  s.clips = clipsOf(s.assembly.mech, holds);
+  const mover = { ...s.assembly, holds };
+  s.clips = clipsOf(mover);
   s.mixer.stopAllAction();
-  s.acts = Object.fromEntries(makeClips(s.assembly.mech, holds).map((c) => [c.name, c]));
+  s.acts = Object.fromEntries(makeClips(mover).map((c) => [c.name, c]));
   s.action = undefined;
   act(state.clip);
 }

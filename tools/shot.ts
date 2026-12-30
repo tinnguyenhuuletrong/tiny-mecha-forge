@@ -14,7 +14,7 @@ import { validate, validateModule } from "../src/validate.ts";
 import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
 import type { Bone, Loadout, SlotName } from "../src/types.ts";
-import { stowShare } from "../src/modes.ts";
+import { START } from "../src/modes.ts";
 import { assemble } from "../src/build.ts";
 import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
@@ -54,22 +54,16 @@ if (on && !wearer) {
 }
 
 /** The change step by step, labelled on the clock that `when` and the checker use. */
-function changeSteps({ time, stowed }: { time: number; stowed?: number }): [number, string][] {
-  const start = stowed ?? time * stowShare(false);
-  return [
-    ...(stowed ? [0.4, 0.95] : [0.95]).map((k): [number, string] => [start * k, stowed ? "stow" : "crouch"]),
-    ...(stowed ? [0.15, 0.3, 0.45, 0.6, 0.8] : [0.1, 0.2, 0.35, 0.5, 0.65, 0.8]).map((f): [number, string] => [
-      start + (time - start) * f,
-      `fold ${f.toFixed(2)}`,
-    ]),
-  ];
-}
+const changeSteps = ({ time }: { time: number }): [number, string][] => [
+  [time * START * 0.6, "hide"],
+  ...[0.05, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((f): [number, string] => [time * (START + (1 - START) * f), `fold ${f.toFixed(2)}`]),
+];
 const { page, close } = await openPage("viewer/studio.ts");
 try {
   const clips = f.mech
       ? await page.evaluate(([b]) => window.clipsFor(b), [{ mech: f.mech, loadout: f.loadout, library: lib }] as Parameters<typeof window.clipsFor>)
       : ({} as ReturnType<typeof window.clipsFor>),
-    modes = Object.keys(f.mech?.modes ?? {});
+    modes = (Object.keys(f.mech?.modes ?? {}) as string[]).filter((m) => m in clips); // a form with an empty slot is off
   const four = (pose: Shot["pose"], focus?: Shot["focus"]): Shot[] =>
     (["front", "left", "back", "hero"] as const).map((view) => ({ view, pose, focus, label: view }));
   const gear = Object.entries(SLOTS).map(([slot]) => slot),

@@ -43,7 +43,7 @@ export default defineModule({
   name: "conch-cannon",
   title: "Conch cannon",
   concept: "A sea shell you blow into, grown to cannon size. It fires one low note that knocks things over.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun", "tank-gun"],
   size: "M",
   hold: "gun",
   muzzles: [[0, 5, 37]],

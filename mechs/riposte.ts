@@ -80,12 +80,11 @@ export default defineMech({
     jet: { color: "#7fe9ff", finish: "glow" },
   },
   omitFrame: ["neck", "wingmount", "backplate"],
-  slots: { "hand.R": "rostrum" },
-  mounts: { crest: false, back: false },
+  slots: { "hand.R": "rostrum", "ship-gun": "rostrum" },
+  mounts: { crest: false, back: false, "ship-gun": { pos: [0, 0, 26.8] } },
   modes: {
     ship: {
       nose: "head",
-      dock: [0, 26.8, 10.5],
       bones: {
         head: { pos: [0, -3, 0], rot: [0, 0, 0], when: [0, 0.1] },
         "shoulder.L": { pos: [-3, -2, 0], rot: [0, 0, 0], when: [0, 0.3] },

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { CLIPS, READY } from "../src/clips.ts";
-import { type Holds, type Sample, clipsOf, posed, sample } from "../src/modes.ts";
+import { type Holds, type Sample, clipsOf, posed, sample, sizeOf } from "../src/modes.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { BONES, U } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
@@ -52,7 +52,7 @@ declare global {
     levels: (files: GameShot[], cell: number) => Promise<{ W: number; H: number }>;
     /** What is on the canvas now, as a small JPEG (a data URL). */
     small: (size: number) => string;
-    clipsFor: (subject: Subject) => Record<string, { time: number; hit?: number; loop?: boolean; stowed?: number; mode: boolean }>;
+    clipsFor: (subject: Subject) => Record<string, { time: number; hit?: number; loop?: boolean; mode: boolean }>;
   }
 }
 
@@ -74,7 +74,7 @@ function apply(mech: BuiltMech, s: Sample | null) {
     const o = mech.bones[b.name];
     o.quaternion.copy(s?.q[b.name] ?? new THREE.Quaternion());
     o.position.copy(s?.at[b.name] ?? new THREE.Vector3(...b.local)).multiplyScalar(U);
-    o.scale.copy(s?.size?.[b.name] ?? new THREE.Vector3(1, 1, 1));
+    o.scale.copy(s?.size?.[b.name] ?? sizeOf(b.name));
   }
   mech.object.updateMatrixWorld(true);
   mech.skeleton.update();
@@ -111,7 +111,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       const a = assemble(bp, loadout, library);
       mech = buildMech(a);
       inkLines(mech);
-      clips = clipsOf(bp, a.holds);
+      clips = clipsOf(a);
       holds = a.holds;
       object = mech.object;
     }
@@ -291,8 +291,5 @@ window.levels = async (files, cell) => {
 };
 window.clipsFor = ({ mech, loadout, library }) =>
   Object.fromEntries(
-    Object.entries(clipsOf(mech, assemble(mech!, loadout, library).holds)).map(([k, c]) => [
-      k,
-      { time: c.time, hit: c.hit, loop: c.loop, stowed: c.stowed, mode: !(k in CLIPS) },
-    ]),
+    Object.entries(clipsOf(assemble(mech!, loadout, library))).map(([k, c]) => [k, { time: c.time, hit: c.hit, loop: c.loop, mode: !(k in CLIPS) }]),
   );

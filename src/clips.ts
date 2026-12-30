@@ -79,8 +79,6 @@ export interface SharedClip {
   /** The second at which the attack lands. */
   hit?: number;
   use?: "hand" | "shoulder";
-  /** The second at which held weapons are locked away (to a mode) or let go again (from it). */
-  stowed?: number;
   pose: (t: number) => Pose;
   /** Its own version for a weapon in both hands, where swapping the arms is not enough. */
   both?: Partial<Record<Kind, (t: number) => Pose>>;

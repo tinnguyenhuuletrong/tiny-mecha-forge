@@ -78,7 +78,7 @@ test("no shared clip puts a foot through the floor, and standing clips keep one 
 });
 test("loops close, and clips drive only shared bones", () => {
   const known = new Set(BONES.map((b) => runtimeName(b.name)));
-  for (const clip of makeClips(mech("mantle")))
+  for (const clip of makeClips(assemble(mech("mantle"), {}, lib)))
     for (const t of clip.tracks) {
       expect(known.has(t.name.split(".")[0]!), t.name).toBe(true);
       if (!clip.userData.loop) continue;
@@ -99,7 +99,7 @@ test("a staff stands upright in every clip, in either hand, on any mech", () => 
       { base: "kestrel", slots: { "hand.R": "none", "arm.L": "none", [`hand.${S}`]: "cay-neu" } } as unknown as Loadout,
       lib,
     );
-    for (const [name, c] of Object.entries(clipsOf(null, a.holds)))
+    for (const [name, c] of Object.entries(clipsOf({ holds: a.holds })))
       for (let i = 0; i <= 10; i++) {
         const pole = new Vector3(0, 0, 1).transformDirection(worldMatrices(sample(c, (c.time * i) / 10))[`grip.${S}`]);
         expect(pole.y, `${S}, ${name} at ${i}/10`).toBeGreaterThan(name === "slash" ? 0.8 : 0.95);
@@ -119,7 +119,7 @@ test("two hands stay on a two-handed weapon in every clip, on any mech", () => {
       const T = S === "R" ? "L" : "R",
         a = assemble(mech("kestrel"), { base: "kestrel", slots: { "hand.R": "none", [`hand.${S}`]: w.name } } as unknown as Loadout, lib);
       expect(bothOf(a.holds)?.main).toBe(S);
-      for (const [name, c] of Object.entries(clipsOf(null, a.holds))) {
+      for (const [name, c] of Object.entries(clipsOf({ holds: a.holds }))) {
         if (["shutdown", "victory", w.hold === "gun" ? "slash" : "shoot"].includes(name)) continue;
         for (let i = 0; i <= 10; i++) {
           const m = worldMatrices(sample(c, (c.time * i) / 10)),
@@ -240,10 +240,10 @@ test("pieces break off with what they carry, and go back on", () => {
 test("the GLB opens again with pieces, sockets, bones and clips", async () => {
   const bp = mech("mantle"),
     a = assemble(bp, {}, lib),
-    g = await new GLTFLoader().parseAsync(await exported(buildMech(a).object, bp, a.holds), ""),
+    g = await new GLTFLoader().parseAsync(await exported(buildMech(a).object, a), ""),
     all = nodes(g.scene),
     called = (n: string) => all.some((o) => o.name === n);
-  expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(bp)).sort());
+  expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(a)).sort());
   const info = all.find((o) => o.userData.clips)!.userData.clips;
   expect(info.walk.speed).toBeGreaterThan(0);
   expect(info.slash.hit).toBeGreaterThan(0);

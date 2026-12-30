@@ -13,7 +13,7 @@ export default defineMech({
     lure: { color: "#ffd98a", finish: "glow" },
   },
   omitFrame: ["neck", "wingmount", "backplate"],
-  slots: { "hand.R": "ember-saber" },
+  slots: { "hand.R": "ember-saber", "ship-gun": "undertow" },
   mounts: { crest: false, back: false },
   modes: {
     ship: {

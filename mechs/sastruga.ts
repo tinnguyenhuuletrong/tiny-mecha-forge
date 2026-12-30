@@ -127,8 +127,8 @@ export default defineMech({
     ice: { color: "#7fe9ff", finish: "glow" },
   },
   omitFrame: ["neck", "wingmount"],
-  slots: { "hand.R": "lead-runner" },
-  mounts: { crest: false, back: false, arm: false },
+  slots: { "hand.R": "lead-runner", "ship-gun": "lead-runner" },
+  mounts: { crest: false, back: false, arm: false, "ship-gun": { pos: [0, 0, -8] } },
   modes: {
     ship: {
       nose: "head",

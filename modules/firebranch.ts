@@ -10,7 +10,7 @@ export default defineModule({
   title: "Firebranch",
   concept:
     "The nozzle of a fire hose, grown to cannon size, with its own bottle of pressure on top and an axe under the barrel for doors that will not open.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun", "tank-gun"],
   size: "L",
   hold: "gun",
   muzzles: [[0, AXIS, 32.8]],
@@ -76,7 +76,6 @@ export default defineModule({
     // barrel
     {
       name: "jacket",
-      tuck: true,
       shape: "lathe",
       color: "shell",
       axis: "z",
@@ -92,7 +91,6 @@ export default defineModule({
     },
     {
       name: "nozzle",
-      tuck: true,
       shape: "lathe",
       color: "steel",
       axis: "z",
@@ -112,11 +110,11 @@ export default defineModule({
       ],
       pos: [0, AXIS, 0],
     },
-    { name: "collar", tuck: true, shape: "ring", color: "signal", r: 6.6, thick: 2.2, axis: "z", pos: [0, AXIS, 20] },
-    { name: "water", tuck: true, shape: "ball", color: "water", size: [10, 10, 3.6], pos: [0, AXIS, 29.4] },
+    { name: "collar", shape: "ring", color: "signal", r: 6.6, thick: 2.2, axis: "z", pos: [0, AXIS, 20] },
+    { name: "water", shape: "ball", color: "water", size: [10, 10, 3.6], pos: [0, AXIS, 29.4] },
     // the axe under the barrel
-    { name: "axehead", tuck: true, shape: "free", color: "signal", mesh: free(DOWN(blade.body(0.8))) },
-    { name: "axeedge", tuck: true, shape: "free", color: "steel", mesh: free(DOWN(blade.edge(0.76))) },
+    { name: "axehead", shape: "free", color: "signal", mesh: free(DOWN(blade.body(0.8))) },
+    { name: "axeedge", shape: "free", color: "steel", mesh: free(DOWN(blade.edge(0.76))) },
     // pressure gauge, on the outside
     { name: "gauge", shape: "cyl", color: "steel", r: 4, h: 3, axis: "x", sides: 20, pos: [7.6, AXIS + 1, 4], mirror: true },
     { name: "dialface", shape: "cyl", color: "dial", r: 3.1, h: 1, axis: "x", sides: 20, pos: [8.9, AXIS + 1, 4], mirror: true },

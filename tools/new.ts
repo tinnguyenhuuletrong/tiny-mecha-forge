@@ -17,6 +17,16 @@ const file = `${ROOT}${dir}/${name}.ts`;
 if (existsSync(file)) fail(`${file} is already there.`);
 
 let text = "";
+/** The slots whose space is not the usual one. */
+const WAYS: Partial<Record<SlotType, string>> = {
+  hand: "+z is the muzzle or blade tip, +y up, the origin is the grip.",
+  arm: "+z is the face, +y up, the origin is the strap on the forearm.",
+  drone: "+z is forward, +y up, the origin is its middle.",
+  back: "+y points out of the socket, +z is up, the origin is the plug.",
+  "ship-engine": "+y points out of the socket, to the back, +z is up, the origin is the plug.",
+  "tank-plate": "+y points out of the socket, to the front, +z is up, the origin is the plug.",
+  "tank-wheel": "+x points away from the tank, +z is forward, y = 0 is the ground. The inner side is at x = 0.",
+};
 if (kind === "mech") {
   text = (await Bun.file(`${ROOT}templates/mech.ts`).text())
     .replace('name: "starter"', `name: "${name}"`)
@@ -46,11 +56,13 @@ if (kind === "mech") {
         ? '{ name: "core", shape: "ball", color: "dark", size: [6, 6, 6] }'
         : type === "arm"
           ? '{ name: "strap", shape: "box", color: "dark", size: [6, 8, 5], pos: [0, 0, -0.5] }'
-          : '{ name: "foot", shape: "cyl", color: "dark", r: 3, h: 4, pos: [0, 0.4, 0] }';
+          : type === "tank-wheel"
+            ? '{ name: "tyre", shape: "box", color: "dark", size: [8, 3, 30], pos: [4, 1.5, 0] }'
+            : '{ name: "foot", shape: "cyl", color: "dark", r: 3, h: 4, pos: [0, 0.4, 0] }';
   text = `import { defineModule } from "../src/forge.ts";
 
 // Room for size ${size} on "${type}" (${t.what}): x ${lo[0]} to ${hi[0]}, y ${lo[1]} to ${hi[1]}, z ${lo[2]} to ${hi[2]}.
-// ${type === "hand" ? "+z is the muzzle or blade tip, +y up, the origin is the grip." : type === "arm" ? "+z is the face, +y up, the origin is the strap on the forearm." : type === "drone" ? "+z is forward, +y up, the origin is its middle." : "+y points out of the socket, +z is forward (up, on the back), the origin is the plug."}
+// ${WAYS[type] ?? "+y points out of the socket, +z is forward, the origin is the plug."}
 export default defineModule({
   name: "${name}",
   title: "${title}",

@@ -1,0 +1,46 @@
+import { defineModule } from "../src/forge.ts";
+
+export default defineModule({
+  name: "pepper-mill",
+  title: "Pepper mill",
+  concept: "A pepper mill on a swivel, for guests who do not leave: turn the handle, and it seasons everything ahead.",
+  fits: ["tank-top-gun"],
+  size: "M",
+  muzzles: [[0, 7, 23]],
+  palette: { mill: "@main", ring: "@accent", steel: { color: "#59606b", finish: "metal" }, dark: { color: "#1d2027", finish: "matte" } },
+  parts: [
+    { name: "swivel", shape: "cyl", color: "steel", r: 4.4, h: 3.6, pos: [0, 0.4, 0], sides: 18, bevel: 0.6 },
+    { name: "fork", shape: "box", color: "steel", size: [2, 8, 4], pos: [4, 4.6, 0], chamfer: 0.5, mirror: true },
+    {
+      name: "mill",
+      shape: "lathe",
+      color: "mill",
+      axis: "z",
+      sides: 20,
+      pos: [0, 7, 0],
+      profile: [
+        [0, -9],
+        [1.6, -9],
+        [3.4, -7],
+        [2.2, -4],
+        [4, 0],
+        [4, 5],
+        [2.6, 8],
+        [0, 8],
+      ],
+    },
+    {
+      name: "barrel",
+      shape: "cyl",
+      color: "steel",
+      axis: "z",
+      r: 0.9,
+      h: 16,
+      pos: [0, 8.6, 14],
+      sides: 8,
+      copies: { n: 5, orbit: [0, 0, 72], orbitAt: [0, 7, 14] },
+    },
+    { name: "band", shape: "cyl", color: "ring", axis: "z", r: 3, h: 2, pos: [0, 7, 18], sides: 18, bevel: 0.4 },
+    { name: "crank", shape: "box", color: "ring", size: [1.6, 1.6, 6], pos: [6, 7, -2.6], chamfer: 0.4 },
+  ],
+});

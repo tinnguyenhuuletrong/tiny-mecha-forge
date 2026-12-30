@@ -71,11 +71,10 @@ export default defineModule({
     { name: "foregrip-post", shape: "box", color: "night", size: [3, 6, 2.6], pos: [0, 2, 11] },
     { name: "foregrip", shape: "box", color: "ink", size: [3, 3, 10], chamfer: 0.8, pos: [0, -1, 15] },
     { name: "foregrip-end", shape: "box", color: "gold", size: [3.6, 6, 2.4], chamfer: 0.6, pos: [0, 1.4, 20] },
-    { name: "barrel", tuck: true, shape: "cyl", color: "night", r: 2.3, h: 22, axis: "z", sides: 12, pos: [0, 5.5, 24] },
-    { name: "coil", tuck: true, shape: "free", color: "gold", mesh: free([17, 22, 27, 31.5].map((z) => ({ geometry: coil(z) }))) },
+    { name: "barrel", shape: "cyl", color: "night", r: 2.3, h: 22, axis: "z", sides: 12, pos: [0, 5.5, 24] },
+    { name: "coil", shape: "free", color: "gold", mesh: free([17, 22, 27, 31.5].map((z) => ({ geometry: coil(z) }))) },
     {
       name: "tongue-tip",
-      tuck: true,
       shape: "lathe",
       color: "gold",
       axis: "z",

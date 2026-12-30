@@ -49,7 +49,7 @@ export default defineModule({
   title: "Moon pestle",
   concept:
     "The pestle with which the hare in the moon pounds the medicine of long life: a pole for two hands, a club like a closed bud, and a jet in the butt that drives the blow. Under the ship it is the bulb of the bow.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun"],
   size: "L",
   hold: "blade",
   second: { at: [0, 0, 13] },

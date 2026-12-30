@@ -4,7 +4,7 @@ export default defineModule({
   name: "kettle-bazooka",
   title: "Stovepipe",
   concept: "Plumbing with a grudge: a length of stovepipe that throws hot coals.",
-  fits: ["hand"],
+  fits: ["hand", "ship-gun", "tank-gun"],
   size: "M",
   hold: "gun",
   second: { at: [0, -1.5, 16], along: "y" },

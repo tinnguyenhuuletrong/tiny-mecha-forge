@@ -1,7 +1,7 @@
 // Runs inside headless Chromium for tools/film.ts. Each film is a list of beats; the same frame always gives the same picture.
 import * as THREE from "three";
 import { type BuiltMech, assemble, buildMech } from "../src/build.ts";
-import { type Clip, clipsOf, sample } from "../src/modes.ts";
+import { type Clip, clipsOf, sample, sizeOf } from "../src/modes.ts";
 import { BONES, U } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout } from "../src/types.ts";
@@ -168,7 +168,7 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
       a = assemble(library.mechs[l?.base ?? who]!, l ?? {}, library),
       mech = buildMech(a);
     inkLines(mech);
-    actors[who] = { ground: wallOf(who, library, l), mech, clips: clipsOf(a.mech, a.holds) };
+    actors[who] = { ground: wallOf(who, library, l), mech, clips: clipsOf(a) };
   }
   for (const b of film.beats) {
     if (!actors[b.who]!.clips[b.clip]) throw new Error(`${b.who} has no clip "${b.clip}"`);
@@ -184,7 +184,7 @@ function pose({ mech, clips }: Actor, clip: string, time: number) {
     const o = mech.bones[b.name];
     o.quaternion.copy(s.q[b.name] ?? new THREE.Quaternion());
     o.position.copy(s.at[b.name] ?? new THREE.Vector3(...b.local)).multiplyScalar(U);
-    o.scale.copy(s.size?.[b.name] ?? new THREE.Vector3(1, 1, 1));
+    o.scale.copy(s.size?.[b.name] ?? sizeOf(b.name));
   }
   mech.object.updateMatrixWorld(true);
   mech.skeleton.update();
