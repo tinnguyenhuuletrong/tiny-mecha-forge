@@ -156,7 +156,7 @@ He stays a robot, and nothing breaks. The checker tells your agent what is missi
 
 ```text
 Mode "tank" is off: slot "tank-wheel" is empty (tracks or wheels, on both sides).
-Fill it with doughnuts, zip-track, or draw one: bun run new module <name> tank-wheel M.
+Fill it with doughnuts, sucker-track, zip-track, or draw one: bun run new module <name> tank-wheel M.
 ```
 
 ## Make the fold your own

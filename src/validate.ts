@@ -779,13 +779,14 @@ function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: strin
       `In "${worst.clip}" a hand falls ${worst.miss.toFixed(1)}u short of the weapon. Bring "second" nearer to the grip and to the weapon's middle line.`,
     );
 }
-/** How much air is there between the head and what is under it, round the neck? Less than 0: the one sits in the other. */
+/** How much air is there between the helmet and the chest or neck under it? Less than 0: the one sits in the other. */
 function headGap(solids: Placed[]): number {
-  const skins = (head: boolean) =>
+  const skins = (which: (s: Placed) => boolean) =>
       solids
-        .filter((s) => (s.bone === "head") === head)
+        .filter((s) => !s.gear && which(s))
         .flatMap((s) => solidGeometry(s).map(({ geometry }) => floats(geometry.translate(...(BONE[s.bone].world as [number, number, number]))))),
-    [head, body] = [skins(true), skins(false)],
+    helmet = skins((s) => s.bone === "head" && !s.frame),
+    chest = skins((s) => s.bone === "chest" || (!!s.frame && plainId(s) === "neck")),
     [a, b, c, hit] = [0, 0, 0, 0].map(() => new THREE.Vector3()) as [V, V, V, V];
   const heights = (skins: ArrayLike<number>[], x: number, z: number) => {
     const ray = new THREE.Ray(new THREE.Vector3(x, -10, z), new THREE.Vector3(0, 1, 0)),
@@ -795,7 +796,8 @@ function headGap(solids: Placed[]): number {
         if (ray.intersectTriangle(a.fromArray(t, i), b.fromArray(t, i + 3), c.fromArray(t, i + 6), false, hit)) out.push(hit.y);
     return out;
   };
-  const gaps = [-4, 0.1, 4].flatMap((x) => [-6, -3, 0.1, 3, 6].map((z) => Math.min(...heights(head, x, z)) - Math.max(...heights(body, x, z))));
+  const across = [-12, -8, -4, 0.1, 4, 8, 12],
+    gaps = across.flatMap((x) => across.map((z) => Math.min(...heights(helmet, x, z)) - Math.max(...heights(chest, x, z))));
   return Math.min(...gaps.filter(Number.isFinite), Infinity);
 }
 const inHand = (f: SlotType) => ["hand", "ship-gun", "tank-gun"].includes(f);
@@ -963,7 +965,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       `The head is ${(share * 100).toFixed(1)}% of the height (parts thinner than 5u, or narrower than 40% of the widest one, do not count); above 45% it swallows the body. Its top is "${mass.reduce((a, b) => (b.rest.max.y > a.rest.max.y ? b : a)).id}".`,
     );
 
-  const air = headGap(solids.filter((s) => !s.gear));
+  const air = headGap(solids);
   if (heads.length && air > LIMITS.neck)
     warn(
       `The head floats: there are ${air.toFixed(0)}u of air between it and the body. Move the head's armour ${Math.round(air)}u down, let its chin or the collar of the chest fill the gap, or take "neck" out of omitFrame.`,

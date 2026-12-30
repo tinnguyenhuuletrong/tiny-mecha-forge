@@ -119,7 +119,7 @@ Look at the first row again. The barrel floats in front of the gun, a ring float
 | We saw                                                                                  | It was            | So we                                                                                               |
 | --------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
 | The gun was checked only when you asked for the gun. The agent asked only for the robot | **our** hole      | the check of a robot now says the faults of all parts it wears                                      |
-| Nothing looked at the air under a head                                                  | a missing check   | "The head floats: there are 10u of air". The finished designs have 2.2u or less, so 4u is the limit |
+| Nothing looked at the air under a head                                                  | a missing check   | "The head floats: there are 10u of air". The finished designs have 2.5u or less, so 4u is the limit |
 | The full check said "All good." with warnings in it                                     | an unclear answer | it ends with a list: `Not clean: tako, ink-cannon, ink-jet`                                         |
 | The first command of all failed                                                         | **our bug**       | `setup` now installs everything first                                                               |
 
