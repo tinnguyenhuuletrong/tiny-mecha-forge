@@ -1961,7 +1961,8 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], body: Lump[],
 
 /** Would the change work as a machine? Films it from the leap to the landing and looks for parts that pass through each other. */
 type Through = { key: string; a: Measured; b: Measured; depth: number; at: number };
-type Thrown = { bone: Bone; gap: number; at: number };
+/** `start` is how far off it is already when the fold begins. */
+type Thrown = { bone: Bone; gap: number; at: number; start: number };
 /** Films the fold: which parts pass through each other on the way, and which leave the machine. */
 function filmOf(form: FormName, mode: Mode, solids: Measured[], body: Lump[]): { through: Through[]; thrown: Thrown[] } {
   const N = 14,
@@ -2015,6 +2016,7 @@ function filmOf(form: FormName, mode: Mode, solids: Measured[], body: Lump[]): {
   for (const bone of ["head", "back", "wing.L", "wing.R", "skirtB", "shoulder.L", "foreArm.L", "lowerLeg.L", "foot.L"] as Bone[]) {
     const own = solids.filter((s) => s.bone === bone && !s.gear),
       rest = solids.filter((s) => s.bone !== bone && !hides(s) && !s.bone.startsWith("drone"));
+    let start = 0;
     if (own.length)
       film.forEach(({ get, m }, i) => {
         const bits = new Map<Measured, Posed[]>(),
@@ -2037,7 +2039,8 @@ function filmOf(form: FormName, mode: Mode, solids: Measured[], body: Lump[]): {
             gap = Math.min(gap, d);
             if (gap <= LIMITS.loose) break search;
           }
-        if (gap > LIMITS.loose && gap > (far.get(bone)?.gap ?? 0)) far.set(bone, { bone, gap, at: i / N });
+        if (!i) start = gap;
+        if (gap > LIMITS.loose && gap > (far.get(bone)?.gap ?? 0)) far.set(bone, { bone, gap, at: i / N, start });
       });
   }
   if (far.has("wing.L")) far.delete("wing.R");
@@ -2053,35 +2056,42 @@ function checkChange(form: FormName, mode: Mode, solids: Measured[], body: Lump[
       say(
         `${bone} cannot start at ${when}: it is so heavy, or goes so far, that it would not be home when he lands. It starts at ${latest(bone)}, so write when: ${latest(bone)}, or start other parts earlier.`,
       );
+  /** Tries one change on one of the bones, before anybody is told to make it. `good` looks at the new film. */
+  const mend = (bones: Bone[], good: (now: ReturnType<typeof filmOf>) => boolean): string => {
+    for (const [what, value] of TRIES)
+      for (const bone of bones) {
+        const own = all[bone];
+        if (!own) continue;
+        const edit: Partial<Fold> =
+          typeof value !== "number"
+            ? { via: { ...own.via, pos: value } }
+            : { when: Math.min(latest(bone), +((what === "later" ? (own.when ?? NaN) : 0) + value).toFixed(2)) };
+        if (edit.when !== undefined && (bone === "hips" || !(edit.when >= 0 && edit.when <= 1))) continue;
+        const now = filmOf(form, { ...mode, bones: { ...mode.bones, [bone]: { ...mode.bones?.[bone as ArmourBone], ...edit } } }, solids, body);
+        if (now.through.length + now.thrown.length < before && good(now))
+          return `Give "${bone}" ${edit.via ? `via: { pos: [${edit.via.pos!.join(", ")}] }` : `when: ${edit.when}`}: tried, and it clears this.${what === "when" ? " It then moves alone, so look at the film. If that looks odd, change where it ends (pos) instead." : ""}`;
+      }
+    return "";
+  };
   for (const [i, w] of through.slice(0, 4).entries()) {
-    // Try it before saying it: one change on one bone that ends this and starts nothing new.
-    let fix = "";
-    const bones = [...new Set([w.a, w.b].filter((s) => !s.gear).map((s) => s.bone.replace(/R$/, "L") as Bone))];
-    if (i < 2)
-      search: for (const [what, value] of TRIES)
-        for (const bone of bones) {
-          const own = all[bone];
-          if (!own) continue;
-          const edit: Partial<Fold> =
-            typeof value !== "number"
-              ? { via: { ...own.via, pos: value } }
-              : { when: Math.min(latest(bone), +((what === "later" ? (own.when ?? NaN) : 0) + value).toFixed(2)) };
-          if (edit.when !== undefined && (bone === "hips" || !(edit.when >= 0 && edit.when <= 1))) continue;
-          const now = filmOf(form, { ...mode, bones: { ...mode.bones, [bone]: { ...mode.bones?.[bone as ArmourBone], ...edit } } }, solids, body);
-          if (now.through.length + now.thrown.length >= before || now.through.some((t) => t.key === w.key || !through.some((o) => o.key === t.key)))
-            continue;
-          fix = `Give "${bone}" ${edit.via ? `via: { pos: [${edit.via.pos!.join(", ")}] }` : `when: ${edit.when}`}: tried, and it clears this.${what === "when" ? " It then moves alone, so look at the film. If that looks odd, change where it ends (pos) instead." : ""}`;
-          break search;
-        }
+    const bones = [...new Set([w.a, w.b].filter((s) => !s.gear).map((s) => s.bone.replace(/R$/, "L") as Bone))],
+      fix = i < 2 && mend(bones, (now) => now.through.every((t) => t.key !== w.key && through.some((o) => o.key === t.key)));
     say(
       `on the way (${w.at.toFixed(2)} of the fold), "${w.a.id}" passes ${w.depth.toFixed(1)}u through "${w.b.id}". ${fix || (i < 2 ? `No other "via" or "when" on ${bones.join(" or ")} clears it, so the shapes are in each other's way: make one smaller where they meet, or end it in another place.` : "Settle the lines above first.")}`,
     );
   }
   // A part on a wrong route is often far out too. One fault, one line: first the route.
-  for (const w of through.length ? [] : thrown)
+  for (const w of through.length ? [] : thrown) {
+    const off = w.start > LIMITS.loose,
+      fix = !off && mend([w.bone], (now) => !now.through.length && now.thrown.every((t) => t.bone !== w.bone));
     say(
-      `on the way (${w.at.toFixed(2)} of the fold), the armour on ${w.bone} hangs ${w.gap.toFixed(1)}u from anything else, so it looks thrown, not hinged. Keep its "via" closer in.`,
+      `on the way (${w.at.toFixed(2)} of the fold), the armour on ${w.bone} hangs ${w.gap.toFixed(1)}u from anything else, so it looks thrown, not hinged. ${
+        off
+          ? `It is ${w.start.toFixed(1)}u off before the fold begins, so no route can help: change the "pos" of its parts, or add one that reaches the body.`
+          : fix || `No other "via" or "when" clears it: make its armour reach closer to the body, or end it in another place (pos).`
+      }`,
     );
+  }
 }
 const TRIES: ["via" | "when" | "later", Vec3 | number][] = [
   ...[-0.08, 0.08, -0.16, 0.16].map((d): ["later", number] => ["later", d]),

@@ -53,7 +53,9 @@ if (kind === "mech") {
   const gun = hold === "gun" || type.endsWith("-gun");
   const plug =
     type === "hand"
-      ? '{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }'
+      ? hold === "gun"
+        ? '{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }'
+        : '{ name: "grip", shape: "cyl", color: "dark", axis: "z", r: 1.5, h: 12, pos: [0, 0, 0] }'
       : type === "drone"
         ? '{ name: "core", shape: "ball", color: "dark", size: [6, 6, 6] }'
         : type === "arm"

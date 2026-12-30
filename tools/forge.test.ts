@@ -657,3 +657,16 @@ test("a refit is not blamed for a clash of its base", () => {
     /Both belong to base: run inspect base/,
   );
 });
+test("armour that is off the body before the fold begins: the advice is its place, not its route", () => {
+  const mantle = lib.mechs.mantle!,
+    off = {
+      ...mantle,
+      parts: mantle.parts.map((p) =>
+        p.bone === "skirtB" ? { ...p, weld: undefined, pos: [p.pos?.[0] ?? 0, (p.pos?.[1] ?? 0) - 4, (p.pos?.[2] ?? 0) - 14] as const } : p,
+      ),
+    } as Mech,
+    said = validate(off, { library: lib })
+      .warnings.filter((w) => w.includes("armour on skirtB"))
+      .join();
+  expect(said).toMatch(/u off before the fold begins, so no route can help: change the "pos"/);
+});
