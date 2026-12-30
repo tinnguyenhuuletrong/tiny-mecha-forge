@@ -73,7 +73,7 @@ export interface Pose {
 }
 /** Changes from READY; anything left out stays as it is there. */
 export type PoseChange = { [K in keyof Pose]?: Pose[K] extends number ? number : Partial<Pose[K]> };
-export type Ease = "smooth" | "linear" | "in" | "out" | "back";
+export type Ease = "smooth" | "linear" | "in" | "out" | "back" | "lift";
 export type Key = [time: number, change: PoseChange, ease?: Ease];
 
 export const READY: Pose = {
@@ -111,6 +111,7 @@ export const EASE: Record<Ease, (t: number) => number> = {
   in: (t) => t * t * t,
   out: (t) => 1 - (1 - t) ** 3,
   back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, // overshoots, then settles: weight
+  lift: (t) => EASE.smooth(1 - (1 - t) ** 1.6), // slow to start, then it creeps the last bit
 };
 /** keys: [time, pose changes from READY, ease into this key]. */
 export const keyed =

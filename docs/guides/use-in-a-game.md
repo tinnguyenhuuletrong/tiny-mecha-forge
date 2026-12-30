@@ -172,6 +172,7 @@ function fire(shot) {
 ```
 
 - **Test a blow once, at `hit`.** A cut turns 160 degrees in one or two frames, so "does the blade touch him?" misses.
+- **A heavy weapon hits later.** With two hands, `chop` needs a whole second. So read `hit` and `free` from the file, and let the AI start a heavy blow early, or after a `hit`.
 - **Broken off before `hit`?** Then it does not count, and the bullet never leaves.
 - **Guns in the hands and on a ship or tank** shoot level and straight ahead. What sits on a shoulder, hip or shin points where the design put it, so let those rockets turn to the enemy by themselves.
 - **Fire while you drive:** play `tank-fire` on top of `tank-drive` as an additive clip (`THREE.AnimationUtils.makeClipAdditive`).

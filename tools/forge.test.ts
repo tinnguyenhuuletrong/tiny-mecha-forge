@@ -414,7 +414,7 @@ test("a tube closed by hand has no slit", () => {
 
 test("clash advice works when it is followed", () => {
   const big = (pos: Vec3): Mech => ({
-      ...solo([{ name: "cuff", bone: "foreArm.L", shape: "box", color: "cream", size: [18, 8, 18], pos }]),
+      ...solo([{ name: "cuff", bone: "foreArm.L", shape: "box", color: "cream", size: [15, 8, 15], pos }]),
       slots: { "hand.R": "papercut" },
     }),
     say = (m: Mech) => validate(m, { library: lib }).warnings.filter((w) => w.includes('"cuff"') && w.includes("cuts"));

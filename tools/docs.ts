@@ -6,6 +6,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { assemble } from "../src/build.ts";
 import { CLIPS, GROUPS } from "../src/clips.ts";
+import { FPS } from "../src/pose.ts";
 import { strikeOf } from "../src/facts.ts";
 import { FORMS, FORM_CLIPS, TIME, clipsOf } from "../src/modes.ts";
 import { BONES } from "../src/skeleton.ts";
@@ -183,6 +184,8 @@ type Told = {
   danger?: readonly number[];
   shots?: number[];
   free?: number;
+  /** The same move with a weapon in both hands: another clock. */
+  both?: Told;
 };
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1),
   need = (slot: string) => `a gun in \`${slot}\``,
@@ -200,12 +203,13 @@ const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1),
     ]),
     [`from-${form}`, { what: "And back to the robot.", time: TIME }],
   ],
+  beat = <T extends { shots?: readonly number[] }>({ shots, ...c }: T) => ({ ...c, ...(shots && { shots: [...shots] }) }),
   told: [string, [string, Told][]][] = [
     ...GROUPS.map((g): [string, [string, Told][]] => [
       g,
       Object.entries(CLIPS)
         .filter(([, c]) => c.group === g)
-        .map(([name, { shots, ...c }]) => [name, { ...c, ...(shots && { shots: [...shots] }) }]),
+        .map(([name, { both, ...c }]) => [name, { ...beat(c), ...(both && { both: beat({ what: c.what, ...Object.values(both)[0]! }) }) }]),
     ]),
     ...forms.map((f): [string, [string, Told][]] => [capital(f), formMoves(f)]),
   ];
@@ -217,7 +221,12 @@ await fill(
       const needy = list.some(([, c]) => c.needs);
       return `**${group}**\n\n${table(
         ["Move", "What he does", "Seconds", ...(needy ? ["He needs"] : [])],
-        list.map(([name, c]) => [`\`${name}\``, c.what, `${c.time}${c.loop ? ", loop" : ""}`, ...(needy ? [c.needs?.join(" or ") ?? ""] : [])]),
+        list.map(([name, c]) => [
+          `\`${name}\``,
+          c.what,
+          `${+c.time.toFixed(2)}${c.loop ? ", loop" : ""}${c.both ? `, in two hands ${+c.both.time.toFixed(2)}` : ""}`,
+          ...(needy ? [c.needs?.join(" or ") ?? ""] : []),
+        ]),
       )}`;
     })
     .join("\n\n"),
@@ -229,15 +238,27 @@ await fill(
     ["Move", "`danger`", "`hit`", "`shots`", "`free`"],
     told
       .flatMap(([, list]) => list)
+      .flatMap(([name, c]): [string, Told][] => [[`\`${name}\``, c], ...(c.both ? [[`\`${name}\`, two hands`, c.both] as [string, Told]] : [])])
       .filter(([, c]) => c.free)
-      .map(([name, c]) => [
-        `\`${name}\``,
-        c.danger?.join(" to ") ?? "",
-        String(c.hit ?? c.shots?.[0] ?? ""),
-        c.shots?.join(", ") ?? "",
-        String(c.free),
-      ]),
+      .map(([name, c]) => [name, c.danger?.join(" to ") ?? "", String(c.hit ?? c.shots?.[0] ?? ""), c.shots?.join(", ") ?? "", String(c.free)]),
   ),
+);
+/** One letter for each frame of a blow. */
+const bar = ({ time, hit, danger, free }: Told) =>
+  Array.from({ length: Math.round(time * FPS) }, (_, i) => {
+    const t = i / FPS + 0.001;
+    return Math.round(hit! * FPS) === i ? "H" : t > danger![0] && t < danger![1] + 0.002 ? "#" : t > free! ? ">" : "-";
+  }).join("");
+await fill(
+  "guides/moves.md",
+  "bars",
+  `\`\`\`text\n${["slash", "chop", "thrust"]
+    .flatMap((name) => {
+      const c = told.flatMap(([, list]) => list).find(([n]) => n === name)![1];
+      return [`   ${name.padEnd(8)}one hand    ${bar(c)}`, `   ${"".padEnd(8)}two hands   ${bar(c.both!)}`, ""];
+    })
+    .join("\n")
+    .trimEnd()}\n\`\`\``,
 );
 const BLOWS = ["slash", "sweep", "thrust", "chop"],
   FENCERS: [string, string][] = [

@@ -1364,7 +1364,9 @@ interface Clash {
   spots?: [Vec3, Vec3];
 }
 const plainId = (s: Placed) => s.id.replace(/[#'].*/, "");
-/** Samples every shared clip this robot has (8 moments each). A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
+/** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
+const LOOKS = 20;
+/** Samples every shared clip this robot has. A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
 function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "holds" | "guns" | "chunks">, refit: boolean, probe = false): Clash[] {
   const worst = new Map<string, Clash>(),
     groups: Record<string, Measured[]> = {};
@@ -1388,9 +1390,10 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
       if (!atRest.has(k)) atRest.set(k, overlap(place(a, M0[a.bone]), place(b, M0[b.bone])).depth);
       return atRest.get(k)!;
     };
-  const frames = Object.entries(clipsOf({ holds, guns })).flatMap(([clip, c]) =>
-    Array.from({ length: 8 }, (_, i) => {
-      const time = (c.time * i) / (c.loop ? 8 : 7);
+  const frames = Object.entries(clipsOf({ holds, guns })).flatMap(([clip, c]) => {
+    const steps = Math.round(c.time * LOOKS);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const time = (c.time * i) / steps;
       return {
         clip,
         time,
@@ -1398,8 +1401,8 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
         m: worldMatrices(sample(c, time)),
         live: new Map<Measured, Posed>(),
       };
-    }),
-  );
+    });
+  });
   type Frame = (typeof frames)[number];
   const get = (f: Frame, s: Measured): Posed => {
     let w = f.live.get(s);
