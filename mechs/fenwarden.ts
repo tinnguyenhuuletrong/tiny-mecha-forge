@@ -81,7 +81,7 @@ export default defineMech({
     steel: { color: "#a9a4b4", finish: "metal" },
   },
   theme: { main: "leaf", second: "flesh", accent: "ivory" },
-  omitFrame: ["neck", "skull", "skulljaw", "skulleye"],
+  omitFrame: ["neck"],
   slots: { "hand.R": "pitcher-cannon", "arm.L": "trapdoor" },
   mounts: { "arm.L": { pos: [0, -4, 5], rot: [22, -40, 0] } },
   parts: [

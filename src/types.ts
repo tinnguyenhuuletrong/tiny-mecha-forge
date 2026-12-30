@@ -122,6 +122,7 @@ export interface Mech<C extends string = string> {
   palette: Readonly<Record<C, Paint>>;
   /** Which colours modules borrow as "@main", "@second", "@accent". The first three if left out. */
   theme?: { main?: NoInfer<C>; second?: NoInfer<C>; accent?: NoInfer<C> };
+  /** Pieces of the inner frame to leave out. The head always stays: it is made to fit under the helmet. */
   omitFrame?: readonly FramePart[];
   slots?: SlotMap;
   mounts?: Partial<Record<SlotKey, Mount>>;
@@ -166,9 +167,6 @@ export type FramePart =
   | "waist"
   | "core"
   | "neck"
-  | "skull"
-  | "skulljaw"
-  | "skulleye"
   | "backplate"
   | "wingmount"
   | "shoulderball"

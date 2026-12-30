@@ -250,7 +250,7 @@ export default defineMech({
     ink: { color: "#36c6ff", finish: "glow" },
   },
   theme: { main: "vermilion", second: "ebonite", accent: "gold" },
-  omitFrame: ["neck", "skull", "skulljaw", "skulleye"],
+  omitFrame: ["neck"],
   slots: { "hand.R": "stylograph", "arm.L": "charter" },
   mounts: { "arm.L": { pos: [-1, -5, 8], rot: [20, -40, 0] } },
   parts: [

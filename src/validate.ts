@@ -33,6 +33,7 @@ import {
   assemble,
   dots,
   expand,
+  isSkull,
   paletteOf,
   seat as seatOf,
   solidGeometry,
@@ -41,6 +42,7 @@ import {
 import { SPAN, type Second } from "./both.ts";
 import { FORMS, type Holds, SEAT, type Sample, bothOf, clipsOf, modeAt, sample, stowShare, worldMatrices, modeBones, posed } from "./modes.ts";
 export { worldMatrices } from "./modes.ts";
+import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
 import { inside, seat, skinOf } from "./seam.ts";
 import { READY } from "./clips.ts";
@@ -205,6 +207,10 @@ function mechSchema(bp: Mech, err: Say) {
   if (!basics(bp, TOP, err)) return;
   palette(bp.palette, err);
   partSchema(bp.parts, new Set(Object.keys(paletteOf(bp))), false, err);
+  for (const k of bp.omitFrame ?? [])
+    if (/^skull/.test(k))
+      err(`omitFrame: "${k}" stays. Every robot has a head under its helmet, and the harness makes it small enough to hide. Delete "${k}" here.`);
+    else if (!FRAME.some((p) => p.name === k)) err(`omitFrame: the frame has no "${k}".${near(k, new Set(FRAME.map((p) => p.name)))}`);
   for (const k of Object.keys(bp.mounts ?? {})) if (!slotWords.includes(k)) err(`mounts: there is no slot "${k}".${near(k, slotWords)}`);
   for (const [k, v] of Object.entries(bp.theme ?? {}))
     if (!["main", "second", "accent"].includes(k) || !paletteOf(bp)[v]) err(`theme.${k}: use main, second and accent, each naming a palette colour.`);
@@ -469,10 +475,102 @@ function unstick(bp: Mech, loadout: Partial<Loadout>, library: Library, slot: Sl
   }
   return "";
 }
-/** Two colours in exactly one plane: the screen shows a bit of each and it flickers. Told only where it can be seen. */
-function flicker(solids: Shaped[], warn: Say) {
-  type Face = { s: Shaped; color: string; tri: [V, V, V]; n: V };
-  const planes = new Map<string, Face[]>(),
+/** Where people look from: all round, level and from above. */
+const EYES = [0, 45, 90, 135, 180, 225, 270, 315].flatMap((yaw) =>
+  [3, 35].map((up) => new THREE.Vector3().setFromSphericalCoords(1, ((90 - up) * Math.PI) / 180, (yaw * Math.PI) / 180)),
+);
+/** Can a person see this spot, on a face that looks along `n`, in any of these poses? Both in the space of the bone. */
+type Seen = (bone: Bone, at: V, n: V) => boolean;
+function eyesOn(solids: Shaped[], poses: Partial<Record<Bone, THREE.Matrix4>>[]): Seen {
+  const on = Map.groupBy(solids, (s) => s.bone),
+    back = poses.map((m) => new Map([...on.keys()].map((b) => [b, m[b]!.clone().invert()])));
+  return (bone, at, n) =>
+    poses.some((m, i) => {
+      const from = at.clone().addScaledVector(n, 0.1).applyMatrix4(m[bone]!),
+        way = n.clone().transformDirection(m[bone]!);
+      return EYES.some(
+        (eye) =>
+          way.dot(eye) > 0.15 &&
+          ![...on].some(([b, list]) => {
+            const ray = new THREE.Ray(from.clone(), eye.clone()).applyMatrix4(back[i]!.get(b)!);
+            return list.some((s) => bvhOf(s).raycastFirst(ray, THREE.DoubleSide));
+          }),
+      );
+    });
+}
+/** The poses a mech is seen in: a few moments of each of its clips. */
+const moments = (mech: Mech | null, holds: Holds, n = 5) =>
+  Object.values(clipsOf(mech, holds)).flatMap((c) =>
+    Array.from({ length: n }, (_, i) => worldMatrices(sample(c, (c.time * i) / (c.loop ? n : n - 1)))),
+  );
+
+/**
+ * Upper arm armour that comes through a thin shoulder plate: a stray corner in the middle of a smooth face. They share a joint,
+ * so the clash test lets them overlap. Asked with two hands on a weapon too, whatever the mech carries: that pulls the
+ * arms in, and any mech may be given such a weapon. The dark joint of the frame may show: it looks like a joint.
+ */
+function throughShoulder(solids: Measured[], warn: Say) {
+  const holds: Holds[] = [{}, ...[14.5, -9].map((z): Holds => ({ "hand.R": { hold: "blade", second: { at: [0, 0, z] } } }))],
+    poses = holds.flatMap((h) => ["idle", "guard"].map((clip) => worldMatrices(sample(clipsOf(null, h)[clip]!, 0)))),
+    armour = solids.filter((s) => !s.gear && !s.frame);
+  const told = new Set<string>();
+  for (const arm of armour.filter((s) => s.bone.startsWith("upperArm")))
+    for (const plate of armour.filter((s) => s.bone === arm.bone.replace("upperArm", "shoulder"))) {
+      const skin = facets(arm),
+        looks = poses.map((m) =>
+          eyesOn(
+            armour.filter((s) => s !== arm),
+            [m],
+          ),
+        );
+      /** The most that shows in one pose, when the part is moved by `by`. */
+      const showing = (by = new THREE.Vector3()) =>
+        poses
+          .map((m, i) => {
+            const M = m[plate.bone].clone().invert().multiply(m[arm.bone]),
+              out = skin.filter(({ at, n }) => {
+                const p = at.clone().add(by),
+                  way = n.clone().transformDirection(M),
+                  side = new THREE.Vector3(way.y, way.z, way.x).cross(way).setLength(2.5),
+                  up = side.clone().cross(way),
+                  // A thin plate under it, and 2.5u to each side as well. Out of a solid pad, or past the rim, it is only an arm.
+                  over = [new THREE.Vector3(), side, side.clone().negate(), up, up.clone().negate()].every((d) => {
+                    const [top, under] = bvhOf(plate)
+                      .raycast(new THREE.Ray(p.clone().applyMatrix4(M).add(d), way.clone().negate()), THREE.DoubleSide)
+                      .sort((a, b) => a.distance - b.distance);
+                    return top && under && top.distance < LIMITS.clip && top.face!.normal.dot(way) > 0.3 && under.distance - top.distance < 5;
+                  });
+                // Toward the body is where the arm goes in.
+                const inward = n.clone().transformDirection(m[arm.bone]).x * (arm.bone.endsWith("L") ? -1 : 1);
+                return over && inward < 0.3 && looks[i]!(arm.bone, p, n);
+              });
+            return { out, size: out.reduce((sum, d) => sum + d.size, 0) };
+          })
+          .reduce((a, b) => (b.size > a.size ? b : a));
+      const { out, size } = showing(),
+        key = `${plainId(arm)}|${plainId(plate)}`;
+      if (size < 10 || told.has(key)) continue;
+      told.add(key);
+      const at = out.reduce((sum, d) => sum.addScaledVector(d.at, d.size / size), new THREE.Vector3()),
+        down = [1, 2, 3, 4].find((d) => showing(new THREE.Vector3(0, -d, 0)).size < 2);
+      if (arm.mirrored) at.x *= -1;
+      warn(
+        `"${plainId(arm)}" comes out through "${plainId(plate)}" near [${at.toArray().map(Math.round).join(", ")}] when both hands hold a weapon, and shows there as a stray corner. ${
+          down
+            ? `Add [0, -${down}, 0] to the "pos" of "${plainId(arm)}": tried, and it stays under the plate.`
+            : `Make "${plainId(arm)}" smaller there, or move "${plainId(plate)}" out.`
+        }`,
+      );
+    }
+}
+const SAME = 0.03; // u between two faces that the hangar's camera cannot tell apart from its furthest place
+/**
+ * Two colours in one plane: the screen shows a bit of each and it flickers. Told only where it can be seen,
+ * in any move: a sleeve ends in front of the camera when the arm bends, and a sole shows when the robot kneels or flies.
+ */
+function flicker(solids: Shaped[], seen: Seen, warn: Say) {
+  type Face = { s: Shaped; color: string; tri: [V, V, V]; n: V; at: number };
+  const faces: Face[] = [],
     skins = new Map<Shaped, ReturnType<typeof skinOf>>();
   for (const s of solids) {
     const pieces = solidGeometry(s).map(({ geometry, color }) => ({ color: `${s.gear ?? s.chunk.from}/${color}`, at: floats(geometry) }));
@@ -483,33 +581,39 @@ function flicker(solids: Shaped[], warn: Say) {
           n = tri[1].clone().sub(tri[0]).cross(tri[2].clone().sub(tri[0]));
         if (n.length() < 0.4) continue;
         n.normalize();
-        if (n.y < -0.9) continue; // a sole or the end of a sleeve: nobody looks from there
-        const key = [...n.toArray().map((v) => Math.round(v * 50)), Math.round(n.dot(tri[0]) * 25)].join();
-        planes.set(key, [...(planes.get(key) ?? []), { s, color, tri, n }]);
+        faces.push({ s, color, tri, n, at: n.dot(tri[0]) });
       }
   }
+  faces.sort((a, b) => a.at - b.at);
   const found = new Map<string, { a: Shaped; b: Shaped; n: V; area: number }>();
-  for (const faces of planes.values())
-    for (const [i, a] of faces.entries())
-      for (const b of faces.slice(i + 1)) {
-        if (a.s === b.s || a.color === b.color || (a.s.frame && b.s.frame)) continue;
-        const both = shared(a.tri, b.tri, a.n);
-        if (both.length < 3) continue;
-        const middle = both.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(both.length),
-          area = both.slice(2).reduce((sum, p, k) => sum + both[k + 1]!.clone().sub(both[0]!).cross(p.clone().sub(both[0]!)).length() / 2, 0);
-        middle.addScaledVector(a.n, 0.1);
-        if (solids.some((o) => inside(middle, skins.get(o)!))) continue;
-        const [one, two] = a.s.frame ? [b.s, a.s] : [a.s, b.s],
-          key = `${plainId(one)}|${plainId(two)}`,
-          sum = found.get(key) ?? { a: one, b: two, n: a.n, area: 0 };
-        sum.area += area;
-        found.set(key, sum);
-      }
+  for (const [i, a] of faces.entries())
+    for (let j = i + 1; j < faces.length && faces[j]!.at - a.at < SAME; j++) {
+      const b = faces[j]!;
+      if (a.s === b.s || a.color === b.color || (a.s.frame && b.s.frame) || a.n.dot(b.n) < 0.9998) continue;
+      const both = shared(a.tri, b.tri, a.n);
+      if (both.length < 3) continue;
+      const middle = both.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(both.length),
+        area = both.slice(2).reduce((sum, p, k) => sum + both[k + 1]!.clone().sub(both[0]!).cross(p.clone().sub(both[0]!)).length() / 2, 0);
+      if (area < 0.02) continue;
+      const spots = [middle, ...both.map((p) => p.clone().lerp(middle, 0.3))],
+        open = spots.filter((p) => !solids.some((o) => inside(p.clone().addScaledVector(a.n, 0.1), skins.get(o)!)) && seen(a.s.bone, p, a.n));
+      const [one, two] = a.s.frame || (!b.s.frame && solids.indexOf(a.s) > solids.indexOf(b.s)) ? [b.s, a.s] : [a.s, b.s],
+        key = `${plainId(one)}|${plainId(two)}|${a.n.toArray().map(Math.round)}`,
+        sum = found.get(key) ?? { a: one, b: two, n: a.n.clone(), area: 0 };
+      sum.area += (area * open.length) / spots.length;
+      found.set(key, sum);
+    }
   for (const { a, b, n, area } of found.values()) {
-    if (area < 2 || a.mirrored || a.part.note || b.part.note) continue;
-    const k = [n.x, n.y, n.z].reduce((best, v, i, all) => (Math.abs(v) > Math.abs(all[best]!) ? i : best), 0);
+    if (area < 4) continue; // smaller is a few dots
+    if (a.mirrored) n.x *= -1; // said for the side that is written down
+    const k = [n.x, n.y, n.z].reduce((best, v, i, all) => (Math.abs(v) > Math.abs(all[best]!) ? i : best), 0),
+      [one, two] = [`"${plainId(a)}"`, b.frame ? `the frame's "${plainId(b)}"` : `"${plainId(b)}"`];
     warn(
-      `"${plainId(a)}" and ${b.frame ? `the frame's "${b.id}"` : `"${plainId(b)}"`} have a face in exactly the same plane, so it will flicker. Move or grow "${plainId(a)}" 0.3u toward ${n.getComponent(k) > 0 ? "+" : "-"}${"xyz"[k]}.`,
+      `${one} and ${two} have a face in the same plane, so it will flicker. ${
+        a.bone.startsWith("foot") && n.y < -0.9
+          ? `It is the sole, which shows when the mech kneels: raise the bottom of the one that must not show 0.3u, and leave the other on the floor.`
+          : `Move or grow ${one} 0.3u toward ${n.getComponent(k) > 0 ? "+" : "-"}${"xyz"[k]}.`
+      }`,
     );
   }
 }
@@ -575,33 +679,38 @@ function seams(solids: Shaped[], known: Set<Placed>, warn: Say) {
     );
   }
 }
+/** Points spread over the faces of a solid, in its bone's space: which way the face looks there, and how much of it a point stands for. */
+function facets(s: Placed): { at: V; n: V; size: number }[] {
+  const out: { at: V; n: V; size: number }[] = [];
+  for (const { geometry } of solidGeometry(s)) {
+    const t = floats(geometry);
+    for (let i = 0; i < t.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((k) => new THREE.Vector3(t[i + k], t[i + k + 1], t[i + k + 2])) as [V, V, V],
+        n = b.clone().sub(a).cross(c.clone().sub(a)),
+        size = n.length() / 2,
+        k = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(size) / 2)));
+      n.normalize();
+      for (let u = 0; u < k; u++)
+        for (let v = 0; v < k - u; v++) {
+          const x = (u + 1 / 3) / k,
+            y = (v + 1 / 3) / k,
+            at = a
+              .clone()
+              .multiplyScalar(1 - x - y)
+              .addScaledVector(b, x)
+              .addScaledVector(c, y);
+          out.push({ at, n, size: size / ((k * (k + 1)) / 2) });
+        }
+    }
+  }
+  return out;
+}
 /**
  * How much of a solid can be seen, 0 to 1: points spread over its faces, minus those inside another solid.
  * A dark visor sunk a little too deep into a helmet passes every other test and shows nothing.
  */
 function shown(s: Placed, others: { tris: Float32Array | number[]; box: Box }[]): number {
-  const pts: [V, number][] = [];
-  for (const { geometry } of solidGeometry(s)) {
-    const t = floats(geometry);
-    for (let i = 0; i < t.length; i += 9) {
-      const [a, b, c] = [0, 3, 6].map((k) => new THREE.Vector3(t[i + k], t[i + k + 1], t[i + k + 2])) as [V, V, V],
-        size = areaOf([...t.slice(i, i + 9)]),
-        n = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(size) / 2)));
-      for (let u = 0; u < n; u++)
-        for (let v = 0; v < n - u; v++) {
-          const x = (u + 1 / 3) / n,
-            y = (v + 1 / 3) / n;
-          pts.push([
-            a
-              .clone()
-              .multiplyScalar(1 - x - y)
-              .addScaledVector(b, x)
-              .addScaledVector(c, y),
-            size / ((n * (n + 1)) / 2),
-          ]);
-        }
-    }
-  }
+  const pts = facets(s);
   while (pts.length > 700) for (let i = pts.length - 1; i >= 0; i -= 2) pts.splice(i, 1); // enough for a share
   const way = new THREE.Vector3(0.31, 0.83, 0.46).normalize(), // any direction no face is likely to lie along
     [a, b, c, at] = [0, 0, 0, 0].map(() => new THREE.Vector3()) as [V, V, V, V];
@@ -615,9 +724,9 @@ function shown(s: Placed, others: { tris: Float32Array | number[]; box: Box }[])
   };
   let all = 0,
     open = 0;
-  for (const [p, w] of pts) {
-    all += w;
-    if (!others.some((o) => inside(p, o))) open += w;
+  for (const { at: p, size } of pts) {
+    all += size;
+    if (!others.some((o) => inside(p, o))) open += size;
   }
   return all ? open / all : 1;
 }
@@ -724,9 +833,10 @@ export function validateModule(m: Module): Result {
     warn(
       `Nothing is at the plug: the nearest solid, "${first.id}", is ${d.toFixed(1)}u from the origin. ${m.fits.includes("hand") ? "Put the grip there." : "Put a mounting foot there, from y = -1 up."}`,
     );
-  const loose = floating(solids, [first], (s) => s.box);
+  const loose = floating(solids, [first], (s) => s.box),
+    turns = [0, 90, 180, 270].map((x) => ({ [first.bone]: new THREE.Matrix4().makeRotationX((x * Math.PI) / 180) })); // who knows how it will be worn
   seams(solids, new Set(loose.flatMap((l) => l.all)), warn);
-  flicker(solids, warn);
+  flicker(solids, eyesOn(solids, turns), warn);
   for (const l of loose) if (!l.solid.mirrored) warn(hanging(l));
   if (m.hold === "gun" && hi[2]! > 39)
     warn(
@@ -804,6 +914,25 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       `The head is ${(share * 100).toFixed(1)}% of the height (parts thinner than 5u, or narrower than 40% of the widest one, do not count); above 45% it swallows the body. Its top is "${mass.reduce((a, b) => (b.rest.max.y > a.rest.max.y ? b : a)).id}".`,
     );
 
+  const visible = eyesOn(
+    solids.filter((s) => !s.gear), // a person may take the weapon away
+    moments(bp, assembly.holds),
+  );
+  // The harness hides the inner head under the helmet, if there is any room for it.
+  const helmets = heads.map((s) => skinOf(solidGeometry(s).flatMap(({ geometry }) => floats(geometry)))),
+    bald = (loadout.base || !heads.length ? [] : solids.filter((s) => s.frame && isSkull(s)))
+      .flatMap(facets)
+      .filter(({ at, n }) => !helmets.some((h) => inside(at, h)) && visible("head", at, n));
+  if (bald.reduce((sum, d) => sum + d.size, 0) > 4) {
+    const [x, y, z] = bald
+      .reduce((sum, d) => sum.add(d.at), new THREE.Vector3())
+      .divideScalar(bald.length)
+      .toArray()
+      .map(Math.round);
+    warn(
+      `The inner head shows through the helmet near [${x}, ${y}, ${z}]: there is no room to hide it, not even at 60% of its size. Make the solids of the head thicker there, or put a dark solid behind the face.`,
+    );
+  }
   // Nothing may hang in the air: walk from the frame through touching boxes on the same bone.
   for (const bone of new Set(own.map((s) => s.bone))) {
     const here = solids.filter((s) => s.bone === bone && !s.gear),
@@ -832,7 +961,8 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     seams(here, new Set(loose.flatMap((l) => l.all)), warn);
     flicker(
       here.filter((s) => !s.gear),
-      warn,
+      visible,
+      (t) => warnings.includes(t) || warn(t), // left and right are one fault
     );
     for (const l of loose) if (!l.solid.mirrored) warn(`On ${bone}, ${hanging(l)}`);
   }
@@ -916,6 +1046,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       );
     }
 
+  if (motion && !loadout.base) throughShoulder(solids, warn);
   const clashes = motion ? clashIn(solids, assembly, !!loadout.base) : [];
   for (const c of clashes.slice(0, 8)) {
     const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,

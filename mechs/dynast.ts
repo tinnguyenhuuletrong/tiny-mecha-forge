@@ -561,7 +561,7 @@ export default defineMech({
         ]),
       ),
     },
-    { name: "boot", bone: "foot.L", shape: "box", color: "night", size: [14, 7.5, 16], taper: [0.75, 0.75], chamfer: 2, pos: [0.5, -4.25, 0] },
+    { name: "boot", bone: "foot.L", shape: "box", color: "night", size: [14, 7.2, 16], taper: [0.75, 0.75], chamfer: 2, pos: [0.5, -4.1, 0] },
     {
       name: "claw",
       bone: "foot.L",
@@ -596,8 +596,8 @@ export default defineMech({
         ]),
       ),
     },
-    { name: "toetip", bone: "foot.L", shape: "box", color: "gold", size: [3, 2.6, 4], chamfer: 0.8, pos: [6.7, -6.7, 16.5] },
-    { name: "toetip-inner", bone: "foot.L", shape: "box", color: "gold", size: [3, 2.6, 4], chamfer: 0.8, pos: [-3.2, -6.7, 16.5] },
+    { name: "toetip", bone: "foot.L", shape: "box", color: "gold", size: [3, 2.6, 4], chamfer: 0.8, pos: [6.7, -6.4, 16.5] },
+    { name: "toetip-inner", bone: "foot.L", shape: "box", color: "gold", size: [3, 2.6, 4], chamfer: 0.8, pos: [-3.2, -6.4, 16.5] },
     {
       name: "heelspur",
       bone: "foot.L",

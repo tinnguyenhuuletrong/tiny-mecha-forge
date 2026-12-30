@@ -26,7 +26,7 @@ Light adds to a colour: lit faces come out paler than the hex, most of all on `g
 
 Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts; only inside `.flatMap` a colour still needs `as const`), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars (`inner` is a share of `r`, below 1), `aim(along, face)` for a `rot` you do not want to work out: the part's +Y then runs along the first direction and its +Z faces the second, `arc(r, from, to, n, at?)` for curved blades (degrees, 0 is up, clockwise), `lerp`, `add`.
 
-`omitFrame` drops parts of the inner frame: `pelvis waist core neck skull skulljaw skulleye backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`. The ones that come out through thin armour as a grey corner: `skull` (19 wide, 21 deep, y 5 to 25), `core` (22 wide, 12 deep, y 2 to 16), `footcore` (8 wide, z -6 to 10) and `knee` (a bar 9.5 wide). Nothing warns you, so look for grey in `turn`, and go round them or drop them.
+`omitFrame` drops parts of the inner frame: `pelvis waist core neck backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`. The skull always stays: every robot has a head under its helmet, and the harness makes it as small as the helmet needs. The ones that come out through thin armour as a grey corner: `core` (22 wide, 12 deep, y 2 to 16), `footcore` (8 wide, z -6 to 10) and `knee` (a bar 9.5 wide). Nothing warns you, so look for grey in `turn`, and go round them or drop them.
 
 ## Bones
 
@@ -40,7 +40,7 @@ World position of each joint, and the armour that usually sits there (size w × 
 | `wing.L`     | 7, 58, -14 | wings, binders, tanks. Spread by `boost`, `jump`, `slash`                     |
 | `shoulder.L` | 18, 57, 0  | pauldron 13-20 × 12-18 × 16-20 at 8, 0, 0. Follows a third of the arm's swing |
 | `upperArm.L` | 21, 56, 0  | usually hidden by the pauldron                                                |
-| `foreArm.L`  | 22, 45, 0  | gauntlet 10-13 × 11 × 11-14 at 0, -6, 0                                       |
+| `foreArm.L`  | 22, 45, 0  | gauntlet 10-13 × 12 × 11-14 at 0, -6, 0                                       |
 | `hand.L`     | 22, 33, 0  | fist is in the frame; add a cuff or knuckle guard                             |
 | `shield.L`   | 29, 38, 0  | mount for the `arm` slot. Stays upright in `guard`                            |
 | `hips`       | 0, 36, 0   | belt, crotch plate 8 × 8 × 13                                                 |

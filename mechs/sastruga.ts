@@ -126,7 +126,7 @@ export default defineMech({
     steel: { color: "#b4c0cb", finish: "metal" },
     ice: { color: "#7fe9ff", finish: "glow" },
   },
-  omitFrame: ["neck", "wingmount", "skull", "skulleye", "skulljaw"],
+  omitFrame: ["neck", "wingmount"],
   slots: { "hand.R": "lead-runner" },
   mounts: { crest: false, back: false, arm: false },
   modes: {
@@ -156,7 +156,10 @@ export default defineMech({
       shape: "free",
       color: "canvas",
       mesh: free(
-        cut(inlay(cut(helm, faceHole), put(new BoxGeometry(8, 40, 60), [0, 26, 0])), put(new BoxGeometry(3.1, 11, 20.6), [0, 24.4, -8], [-31, 0, 0])),
+        cut(
+          inlay(cut(helm, faceHole), put(new BoxGeometry(8, 40, 60), [0, 26, 0])),
+          put(new BoxGeometry(3.1, 11.6, 20.6), [0, 24.4, -8], [-31, 0, 0]),
+        ),
       ),
     },
     { name: "slotfloor", bone: "head", shape: "box", color: "pitch", size: [3.4, 3, 19.4], chamfer: 0.1, pos: [0, 19.6, -8.8], rot: [-31, 0, 0] },

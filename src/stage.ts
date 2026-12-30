@@ -77,7 +77,7 @@ export function inkLines(mech: BuiltMech, color = "#14161c"): THREE.LineSegments
     }
     for (const m of piece.mesh.material) {
       m.polygonOffset = true;
-      m.polygonOffsetFactor = 1;
+      m.polygonOffsetFactor = 0.5; // half a pixel is enough for its own lines; more, and lines under the armour shine through
       m.polygonOffsetUnits = 1;
     }
   }

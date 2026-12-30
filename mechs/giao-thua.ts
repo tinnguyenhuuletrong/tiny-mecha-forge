@@ -129,7 +129,7 @@ export default defineMech({
     eye: { color: "#fff0a8", finish: "glow" },
   },
   theme: { main: "son", second: "fur", accent: "gold" },
-  omitFrame: ["neck", "skull", "skulljaw", "skulleye", "shoulderball", "hipball"],
+  omitFrame: ["neck", "shoulderball", "hipball"],
   slots: { "hand.R": "cay-neu", "arm.L": "banh-chung" },
   mounts: { back: false, "arm.L": { pos: [0, -5, 3], rot: [6, -38, 0] } },
   parts: [
@@ -758,7 +758,7 @@ export default defineMech({
       mesh: free(
         shell(
           [
-            [-8, 15.4, 24, 2],
+            [-7.6, 15.4, 24, 2],
             [-5, 16.6, 25.4, 2],
             [-1, 13, 19, 0],
             [1.6, 9, 12, -1],

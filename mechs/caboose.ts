@@ -327,7 +327,7 @@ export default defineMech({
     { name: "kneenut", bone: "lowerLeg.L", shape: "cyl", color: "signal", r: 4.6, h: 4, axis: "z", sides: 6, pos: [0, 0.5, 6.5] },
     { name: "sole", bone: "foot.L", shape: "box", color: "iron", size: [16, 3, 22], chamfer: 0.8, pos: [0.5, -6.5, 1] },
     { name: "boot", bone: "foot.L", shape: "box", color: "olive", size: [14.5, 7, 20], taper: [0.76, 0.6], chamfer: 1.6, pos: [0.5, -3, 1] },
-    { name: "bufferbeam", bone: "foot.L", shape: "box", color: "signal", size: [17, 6, 4], chamfer: 1, pos: [0.5, -5, 11.5] },
+    { name: "bufferbeam", bone: "foot.L", shape: "box", color: "signal", size: [17, 5.7, 4], chamfer: 1, pos: [0.5, -4.85, 11.5] },
     {
       name: "buffer",
       bone: "foot.L",
