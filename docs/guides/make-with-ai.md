@@ -32,7 +32,7 @@ Now get a coffee. In 15 to 25 minutes you have a picture. No agent yet? See [whi
 
 **It had the idea by itself.** We said only "Lunar New Year". It chose the lion dance, yellow _mai_ from the South, pink _đào_ from the North, a _bánh chưng_ for a shield, and a drum for a heart.
 
-**It looked, and changed its mind.** Its first lion was angry. Nobody wants that at Tết:
+**It looked, and changed its mind.** Its first lion was angry. Nobody wants that at Tết, and no checker can say so:
 
 ![The face. Left: angry eyebrows. Right: round eyes and an open smile](../assets/tet/face.jpg)
 
@@ -52,17 +52,25 @@ Now get a coffee. In 15 to 25 minutes you have a picture. No agent yet? See [whi
 | Pictures it looked at |         35 |
 | Tokens written        |     91,000 |
 
+And he made a card for you:
+
+![A New Year card: Chúc Mừng Năm Mới, Xuân Đinh Mùi 2027, with Giao Thừa and his lantern](../assets/tet/card.jpg)
+
+:::note[What is real here]
+One run, one agent, no lucky pick. The second message was also written by an AI, which played the person. He also showed us a hole in our tools: they had no way to hold a **staff**, so his new pole went into the floor when he struck. Now the forge knows how to hold one, and the pole you see in the [gallery](../reference/gallery.md) stands upright in every move.
+:::
+
 ## Ideas to steal
 
 Start from a thing that is **not** a robot. These all live in the [gallery](../reference/gallery.md):
 
 | ![Lantern](../assets/gallery/lantern.jpg) | ![Tocsin](../assets/gallery/tocsin.jpg) | ![Cadenza](../assets/gallery/cadenza.jpg) |
 | :---------------------------------------: | :-------------------------------------: | :---------------------------------------: |
-|     "a lighthouse that is also a boat"    |    "a fire captain with his engine"     |       "a cello that plays itself"         |
+|    "a lighthouse that is also a boat"     |    "a fire captain with his engine"     |        "a cello that plays itself"        |
 
 | ![Fenwarden](../assets/gallery/fenwarden.jpg) | ![Caboose](../assets/gallery/caboose.jpg) | ![Perigee](../assets/gallery/perigee.jpg) |
 | :-------------------------------------------: | :---------------------------------------: | :---------------------------------------: |
-|     "a Venus flytrap that guards a swamp"     |    "an old steam engine that repairs"     |       "the hare from the moon"            |
+|     "a Venus flytrap that guards a swamp"     |    "an old steam engine that repairs"     |         "the hare from the moon"          |
 
 No idea? Take one from each:
 
@@ -78,15 +86,15 @@ No idea? Take one from each:
 
 The first picture is only the start. Say what you see, one thing at a time:
 
-| You want         | Say                                                          |
-| ---------------- | ------------------------------------------------------------ |
-| a better face    | "I cannot see the eyes. Make the head bigger."               |
-| more power       | "He looks too thin. Bigger shoulders and heavier feet."      |
-| a weapon         | "Make a big two-handed hammer for Kestrel."                  |
-| a mix            | "Give Kestrel the shoulders and legs of Rampart."            |
-| a ship           | "Let him turn into a submarine."                             |
-| to play with him | "Start the hangar." Then open http://localhost:5173          |
-| a file           | "Export him for Unity, with parts that can break off."       |
+| You want         | Say                                                     |
+| ---------------- | ------------------------------------------------------- |
+| a better face    | "I cannot see the eyes. Make the head bigger."          |
+| more power       | "He looks too thin. Bigger shoulders and heavier feet." |
+| a weapon         | "Make a big two-handed hammer for Kestrel."             |
+| a mix            | "Give Kestrel the shoulders and legs of Rampart."       |
+| a ship           | "Let him turn into a submarine."                        |
+| to play with him | "Start the hangar." Then open http://localhost:5173     |
+| a file           | "Export him for Unity, with parts that can break off."  |
 
 Then [use him in a game or a video](use-in-a-game.md).
 

@@ -32,7 +32,7 @@ export { worldMatrices } from "./modes.ts";
 import { LEAK, leaks } from "./leaks.ts";
 import { inside, seat, skinOf } from "./seam.ts";
 import { READY } from "./clips.ts";
-import { REGIONS, REGION_OF, ROOMS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
+import { REGIONS, REGION_OF, ROOMS, SIZES, SLOTS, SLOT_TYPES, roomOf, mountOf, regionNames, regionUnder, slotNames, spread } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "tuck", "weld"]);
 const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "hp", "parts"]);
@@ -346,7 +346,7 @@ const hanging = ({ solid, gap, from, all }: { solid: Placed; gap: number; from: 
  */
 /** How much of the skin of each shield is inside other parts, in the pose the mech stands in. The arm that carries it does not count. */
 function standing(assembly: Assembly, only?: SlotName): Map<SlotName, { share: number; by: Map<string, number> }> {
-  const m = worldMatrices(posed(READY, bothOf(assembly.holds))),
+  const m = worldMatrices(posed(READY, assembly.holds)),
     solids = expand(assembly).map((s) => {
       const skin = skinOf(solidGeometry(s).flatMap(({ geometry }) => floats(geometry.applyMatrix4(m[s.bone]))));
       return { s, skin };
@@ -387,7 +387,7 @@ function standing(assembly: Assembly, only?: SlotName): Map<SlotName, { share: n
 }
 /** The gear that hides the eyes from a person in front, in the pose the mech stands in: how much of them, and by what. */
 function masked(assembly: Assembly): { share: number; by: string } | null {
-  const m = worldMatrices(posed(READY, bothOf(assembly.holds))),
+  const m = worldMatrices(posed(READY, assembly.holds)),
     solids = expand(assembly) as Shaped[],
     eyes = solids.filter((s) => s.bone === "head" && !s.gear && !s.frame && /eye(?!lid|-lid|rim|pod)|visor/.test(s.id)),
     gear = solids.filter((s) => s.gear).map((s) => ({ s, skin: bvhOf(s), M: m[s.bone].clone().invert() }));
@@ -648,7 +648,8 @@ export function validateModule(m: Module): Result {
         if (!(f in SLOT_TYPES)) err(`fits: there is no slot type "${f}".${near(f, Object.keys(SLOT_TYPES))}`);
     if (!SIZES.includes(m.size)) err('"size" must be "S", "M" or "L".');
     if (m.fits?.includes("hand")) {
-      if (!["gun", "blade"].includes(m.hold ?? "")) err('A hand module needs "hold": "gun" (barrel along the forearm) or "blade" (across the fist).');
+      if (!["gun", "blade", "staff"].includes(m.hold ?? ""))
+        err('A hand module needs "hold": "gun" (barrel along the forearm), "blade" (across the fist) or "staff" (across the fist, always upright).');
       if (m.fits.length > 1) err('A hand module fits only "hand": its space is turned differently from the others.');
     }
     if (m.fits?.includes("arm") && m.fits.length > 1) err('An arm module fits only "arm": its space is turned differently from the others.');
@@ -656,6 +657,7 @@ export function validateModule(m: Module): Result {
     if (m.second !== undefined) {
       const { at, along } = m.second;
       if (!m.fits?.includes("hand")) err('"second" is for hand modules: it is where the other fist closes.');
+      if (m.hold === "staff") err('A "staff" stands upright in one hand. Take "second" out, or use hold: "blade" for a weapon in both hands.');
       if (!at || !KIND.vec3[0](at)) err('"second" needs "at": [x, y, z], the middle of the other fist.');
       else {
         const d = Math.hypot(...at);
@@ -683,7 +685,7 @@ export function validateModule(m: Module): Result {
     hi = all.max.toArray();
   for (const f of m.fits) {
     const out = (size: Module["size"]) => {
-      const [a, b] = SLOT_TYPES[f].box[size],
+      const [a, b] = roomOf(f, size, m.hold),
         who = (end: "min" | "max", k: "x" | "y" | "z") => solids.find((s) => s.box[end][k] === all[end][k])!.id;
       return (["x", "y", "z"] as const)
         .flatMap((k, i) => [
@@ -1106,7 +1108,7 @@ interface Clash {
   spots?: [Vec3, Vec3];
 }
 /** A gun is never swung and a blade is never aimed, so do not judge them on it. */
-const UNUSED: Record<string, string> = { gun: "slash", blade: "shoot" };
+const UNUSED: Record<string, string> = { gun: "slash", blade: "shoot", staff: "shoot" };
 const plainId = (s: Placed) => s.id.replace(/[#'].*/, "");
 /** Samples every shared clip (8 moments each). A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
 function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" | "chunks">, refit: boolean, probe = false): Clash[] {

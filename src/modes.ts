@@ -8,7 +8,7 @@ import { AnimationClip, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, Vec
 import { BONES, HOLDS, U, runtimeName } from "./skeleton.ts";
 import { CLIPS, type Pose, type PoseChange, READY, type SharedClip, blend, change, solve } from "./clips.ts";
 import { type Both, type Second, kindOf, mirrored, solveBoth } from "./both.ts";
-import type { Bone, Fold, Mech, Mode, SlotName, Vec3 } from "./types.ts";
+import type { Bone, Fold, Hold, Mech, Mode, SlotName, Vec3 } from "./types.ts";
 
 const DEG = Math.PI / 180,
   FPS = 30;
@@ -46,7 +46,7 @@ export const FORMS: Record<"ship" | "none", Folds> = {
 
 /** A weapon in a fist: how it is held, where its sliding end begins, and where it docks in each mode. */
 export interface Held {
-  hold: "gun" | "blade";
+  hold: Hold;
   /** Module z at which the sliding end starts, if it has one. */
   tuck?: number;
   /** Where the other hand closes, if it is free to. */
@@ -57,13 +57,19 @@ export interface Held {
 export type Holds = Partial<Record<SlotName, Held>>;
 /** The weapon that takes both hands, if there is one. */
 export function bothOf(holds?: Holds): Both | null {
-  for (const [slot, h] of Object.entries(holds ?? {})) if (h.second) return { hold: h.hold, second: h.second, main: slot.slice(-1) as "L" | "R" };
+  for (const [slot, h] of Object.entries(holds ?? {}))
+    if (h.second && h.hold !== "staff") return { hold: h.hold, second: h.second, main: slot.slice(-1) as "L" | "R" };
   return null;
 }
-/** Any pose, with one hand or both on the weapon. */
-export function posed(pose: Pose, both: Both | null = null): Sample & { miss: number } {
+/** How far a staff leans away from the face, in degrees. */
+const STAFF_LEAN = 16;
+/** Any pose, with one hand or both on the weapon, or with a staff. */
+export function posed(pose: Pose, holds?: Holds): Sample & { miss: number } {
+  const both = bothOf(holds);
   if (!both) {
-    const { q, hipsAt, drones } = solve(pose);
+    const sides = (["L", "R"] as const).filter((S) => holds?.[`hand.${S}`]?.hold === "staff"),
+      { q, hipsAt, drones } = solve(sides.reduce((p, S) => ({ ...p, [`arm${S}`]: staffArm(p[`arm${S}`]) }), pose));
+    for (const S of sides) plant(q, S, pose[`arm${S}`].wrist * 0.6);
     return { q, at: { hips: hipsAt, ...drones }, miss: 0 };
   }
   const { q, hipsAt, drones, slides, miss } = solveBoth(pose, both);
@@ -71,6 +77,18 @@ export function posed(pose: Pose, both: Both | null = null): Sample & { miss: nu
 }
 
 type Route = Required<Omit<Fold, "note" | "via">> & Pick<Fold, "via">;
+/** The elbow out, clear of the head, and the forearm level: it goes up and down less than with a blade. */
+const staffArm = (a: Pose["armR"]): Pose["armR"] => {
+  const fwd = Math.min(70, Math.max(-10, a.fwd * 0.45));
+  return { ...READY.armR, fwd, out: 38, bend: 88 - fwd };
+};
+/** Turns the hand so that the staff in it stands upright in the world, however the body leans. `tip` tips it forward, in a strike. */
+function plant(q: Sample["q"], S: "L" | "R", tip: number) {
+  const chest = q.hips.clone().multiply(q.chest),
+    ahead = new Vector3(0, 0, 1).applyQuaternion(chest),
+    way = new Quaternion().setFromEuler(new Euler((tip - 90) * DEG, Math.atan2(ahead.x, ahead.z), (S === "L" ? -1 : 1) * STAFF_LEAN * DEG, "YZX"));
+  q[`hand.${S}`].copy(chest.multiply(q[`upperArm.${S}`]).multiply(q[`foreArm.${S}`]).invert().multiply(way));
+}
 /** bone -> {pos, rot, when, via} for both sides, base form and blueprint combined. */
 export function modeBones(mode: Mode): Partial<Record<Bone, Route>> {
   const out: Partial<Record<Bone, Route>> = {},
@@ -158,7 +176,7 @@ export function modeAt(
     start = blend(READY, crouch, smooth(g));
   if (both) start.carry.free = smooth(g / 0.45);
   // A weapon in the left hand is posed in a mirror; the crouch above is already drawn for the hand it is in.
-  const from = posed(both?.main === "L" ? mirrored(start) : start, both),
+  const from = posed(both?.main === "L" ? mirrored(start) : start, holds),
     to = modeBones(mode),
     q = {} as Record<Bone, Quaternion>,
     at = {} as Record<Bone, Vector3>,
@@ -256,10 +274,9 @@ export function modeClips(mech?: Pick<Mech, "modes"> | null, holds?: Holds): Rec
 /** Everything this mech can play: the shared set plus its own modes. */
 export const clipsOf = (mech?: Pick<Mech, "modes"> | null, holds?: Holds): Record<string, Clip> => {
   const both = bothOf(holds);
-  if (!both) return { ...CLIPS, ...modeClips(mech, holds) };
   const shared = Object.entries(CLIPS).map(([name, { pose, both: own, ...c }]): [string, Clip] => {
-    const play = own?.[kindOf(both)] ?? pose;
-    return [name, { ...c, sample: (t) => posed(play(t), both) }];
+    const play = (both && own?.[kindOf(both)]) ?? pose;
+    return [name, { ...c, sample: (t) => posed(play(t), holds) }];
   });
   return { ...Object.fromEntries(shared), ...modeClips(mech, holds) };
 };

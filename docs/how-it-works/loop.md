@@ -131,7 +131,7 @@ Four gates, from quick to slow. Each one finds what the one before cannot:
 | **Second hand**       | a weapon where the other fist cannot reach                                           |
 | **As it stands**      | a shield cut in two or off the arm, a weapon over the eyes                           |
 | **Clashes in motion** | which move, which second, how deep                                                   |
-| **The floor**         | a gun or a blade that cuts into the ground                                           |
+| **The floor**         | anything held or worn that cuts into the ground: a sword, a cape, a pole             |
 | **The fold**          | what goes through what and when, armour that looks thrown, guns that point backward  |
 | **The ship**          | too tall to look like a ship, touches the floor, the robot's head looks out in front |
 | **Weight**            | too many triangles or solids, and which parts are the heaviest                       |

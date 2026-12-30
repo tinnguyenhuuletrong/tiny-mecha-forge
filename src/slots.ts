@@ -3,7 +3,7 @@
 // REGIONS are the mech's own armour, cut into pieces that break off or swap with another mech's.
 // SLOTS are hardpoints where a module (gun, shield, rocket pod...) plugs in.
 
-import type { Bone, Loadout, Mech, Mount, RegionName, Size, SlotName, SlotType, Vec3 } from "./types.ts";
+import type { Bone, Hold, Loadout, Mech, Mount, RegionName, Size, SlotName, SlotType, Vec3 } from "./types.ts";
 
 /** region -> the bones whose armour belongs to it. Hardpoints in `carries` fall with it. */
 type Region = { bones: Bone[]; carries: SlotName[]; hp: number };
@@ -296,6 +296,11 @@ export const SLOT_TYPES: Record<SlotType, SlotDef> = {
     what: "units that float beside the mech",
   },
 };
+/** The room of a size in a slot. A staff never swings past the floor, so it may stand taller than a blade. */
+export function roomOf(type: SlotType, size: Size, hold?: Hold): readonly [Vec3, Vec3] {
+  const [lo, hi] = SLOT_TYPES[type].box[size];
+  return hold === "staff" ? [lo, [hi[0], hi[1], hi[2] + 20]] : [lo, hi];
+}
 
 /** Every slot by full name: {type, side, bone}. */
 export interface Slot {

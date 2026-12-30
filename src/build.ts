@@ -11,6 +11,7 @@ import type {
   Bone,
   Finish,
   FramePart,
+  Hold,
   Library,
   Loadout,
   Mech,
@@ -59,7 +60,7 @@ export interface Placed {
   chunk: Chunk;
   frame: boolean;
   gear?: string;
-  hold?: "gun" | "blade";
+  hold?: Hold;
 }
 export interface Piece {
   mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material[]>;
@@ -166,13 +167,12 @@ function findDocks(mech: Mech, chunks: Chunk[], holds: Holds) {
     const boxes = armour.map((s) => new THREE.Box3().setFromPoints(reachOf(s)).applyMatrix4(chest.clone().multiply(m[s.bone])));
     for (const [slot, held] of armed) {
       const module = chunks.find((c) => c.slot === slot)!.module!,
-        r = reach(held.hold === "blade" ? module.parts.filter((p) => !p.tuck) : module.parts),
+        r = reach(held.hold !== "gun" ? module.parts.filter((p) => !p.tuck) : module.parts),
         wide = r.max.x - r.min.x;
       const x = armed.length > 1 ? (slot.endsWith("L") ? 1 : -1) * (wide / 2 + 2) : 0,
         y = 2 - (r.min.z + r.max.z) / 2;
       const under = boxes.filter((b) => b.max.x > x + r.min.x && b.min.x < x + r.max.x && b.max.y > y + r.min.z && b.min.y < y + r.max.z);
-      const z =
-          Math.max(8, ...under.map((b) => b.max.z)) + r.max.y - (held.hold === "blade" ? Math.min(8, r.max.y * 1.3) : Math.min(5, r.max.y * 0.7)),
+      const z = Math.max(8, ...under.map((b) => b.max.z)) + r.max.y - (held.hold !== "gun" ? Math.min(8, r.max.y * 1.3) : Math.min(5, r.max.y * 0.7)),
         [left, ahead, down] = mode.dock ?? [0, y, z],
         low = new THREE.Vector3(0, 0, down - r.min.y).applyMatrix4(m.chest).y;
       (held.docks ??= {})[name] = { pos: [x + left, ahead, down], lift: Math.max(0, 4 - low) };

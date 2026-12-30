@@ -1,5 +1,5 @@
 import { BoxGeometry, ExtrudeGeometry, Shape, SphereGeometry, Vector2 } from "three";
-import { aim, cut, defineMech, each, free, group, inlay, polygon, put, range, sheet, skin, warp } from "../src/forge.ts";
+import { cut, defineMech, each, free, group, inlay, polygon, put, range, sheet, skin, warp } from "../src/forge.ts";
 import type { Vec3 } from "../src/forge.ts";
 import { bloom, heart, hem, oval, petals, shell, tuft } from "../parts/tet.ts";
 
@@ -87,21 +87,6 @@ const DAO = {
   ] as Flower[],
 };
 
-// The cây nêu: taller than he is, so it is part of the arm and not a module (a hand module ends 62u from the grip).
-// Everything on it is placed by how far it is up the pole (t, from the grip) and how far off its middle.
-// The pole leans in the fist just so that it stands upright beside him when the arm is at ease.
-const mixed = (...list: [Vec3, number][]): Vec3 => [0, 1, 2].map((k) => list.reduce((n, [v, by]) => n + v[k]! * by, 0)) as unknown as Vec3;
-const UP: Vec3 = [-0.678, 0.545, 0.493],
-  DOWN: Vec3 = [0.407, -0.72, -0.562], // straight down when he stands at ease, seen from the hand
-  OUT: Vec3 = [-0.734, -0.524, -0.432], // away from his face, square to the pole
-  SIDE: Vec3 = [0.023, -0.655, 0.755]; // square to both
-const TOP = 95;
-const at = (t: number, out = 0, side = 0, down = 0): Vec3 => mixed([[0, -4, 0], 1], [UP, t], [OUT, out], [SIDE, side], [DOWN, down]);
-const ALONG = aim(UP, OUT),
-  HANG = aim([-DOWN[0], -DOWN[1], -DOWN[2]], OUT);
-const spoke = (deg: number): Vec3 => mixed([OUT, Math.cos((deg * Math.PI) / 180)], [SIDE, Math.sin((deg * Math.PI) / 180)]);
-const bow = (k: number): Vec3 => at(TOP - 14 + 17 * Math.sin(k * 2), 15 * k * k); // the tip of the pole, bent by the lantern
-
 // The shoulder: a round shell with a whole mai blossom laid over it.
 const dome = shell(
   [
@@ -145,8 +130,8 @@ export default defineMech({
   },
   theme: { main: "son", second: "fur", accent: "gold" },
   omitFrame: ["neck", "skull", "skulljaw", "skulleye", "shoulderball", "hipball"],
-  slots: { "arm.L": "banh-chung" },
-  mounts: { back: false, "hand.R": false, "arm.L": { pos: [0, -5, 3], rot: [6, -38, 0] } },
+  slots: { "hand.R": "cay-neu", "arm.L": "banh-chung" },
+  mounts: { back: false, "arm.L": { pos: [0, -5, 3], rot: [6, -38, 0] } },
   parts: [
     // head
     { name: "skull", bone: "head", shape: "free", color: "son", mesh: free(skull) },
@@ -538,196 +523,6 @@ export default defineMech({
       ],
     },
     { name: "cuff", bone: "foreArm.L", shape: "box", color: "gold", size: [13, 2.6, 13.6], chamfer: 1, pos: [0, -10.6, 0] },
-    // the cây nêu, in his right fist
-    {
-      name: "pole",
-      bone: "hand.R",
-      shape: "tube",
-      color: "bamboo",
-      path: [at(-19.5), at(0), at(30), at(TOP - 32), ...range(4, (_, t) => bow(t))],
-      r: [2.1, 2.1, 2, 1.9, 1.8, 1.5, 1.1, 0.7],
-    },
-    {
-      name: "poleroot",
-      bone: "hand.R",
-      shape: "lathe",
-      color: "gold",
-      sides: 12,
-      profile: [
-        [0, -5],
-        [2.4, -3.4],
-        [3.2, 0],
-        [2.4, 3],
-        [0, 3],
-      ],
-      pos: at(-19.5),
-      rot: ALONG,
-    },
-    { name: "polewrap", bone: "hand.R", shape: "cyl", color: "son", r: 2.7, h: 9, sides: 12, pos: at(1), rot: ALONG },
-    ...each([-13, 12, 22, 32, 62, 74], (t) => ({
-      name: `node${t}`,
-      bone: "hand.R" as const,
-      shape: "cyl" as const,
-      color: "node" as const,
-      r: 2.6,
-      h: 1.3,
-      sides: 10,
-      pos: at(t),
-      rot: ALONG,
-    })),
-    ...range(15, (i) => {
-      const ring = Math.floor(i / 5),
-        s = spoke((i % 5) * 72 + ring * 36);
-      return {
-        name: `cracker${i}`,
-        bone: "hand.R" as const,
-        shape: "cyl" as const,
-        color: i % 2 ? ("son" as const) : ("lantern" as const),
-        r: 1.5,
-        h: 6.4,
-        sides: 6,
-        pos: mixed([at(40 + ring * 5.2), 1], [s, 2.7]),
-        rot: aim(mixed([UP, -1], [s, 0.42]), s),
-      };
-    }),
-    { name: "hoop", bone: "hand.R", shape: "ring", color: "node", r: 6, thick: 1.5, axis: "y", pos: at(68), rot: ALONG },
-    {
-      name: "hoopbar",
-      note: "the bar goes right across the hoop",
-      bone: "hand.R",
-      shape: "box",
-      color: "node",
-      size: [12, 1.2, 1.2],
-      pos: at(68),
-      rot: ALONG,
-    },
-    ...each([45, 135, 225, 315], (a) => ({
-      name: `bell${a}`,
-      bone: "hand.R" as const,
-      shape: "lathe" as const,
-      color: "gold" as const,
-      sides: 8,
-      profile: [
-        [0, 1.4],
-        [1.1, 1],
-        [1.5, -1],
-        [2.5, -3],
-        [0, -3],
-      ] as [number, number][],
-      pos: mixed([at(67), 1], [spoke(a), 6]),
-      rot: ALONG,
-    })),
-    ...each(
-      [
-        [0.1, 70, 0.5, 15],
-        [0.1, 200, 0.6, 15],
-        [0.35, 310, 0.8, 16],
-        [0.35, 130, 0.7, 14],
-        [0.6, 240, 0.9, 15],
-        [0.6, 60, 0.9, 14],
-        [0.95, 100, 0.7, 13],
-        [0.95, 270, 0.7, 13],
-        [1, 10, 0.9, 13],
-      ] as [number, number, number, number][],
-      ([k, a, up, long], i) => ({
-        name: `leaf${i}`,
-        bone: "hand.R" as const,
-        shape: "plate" as const,
-        color: "leaf" as const,
-        outline: [
-          [-0.7, 0],
-          [-2.3, long * 0.36],
-          [0, long + 2.5],
-          [2.3, long * 0.36],
-          [0.7, 0],
-        ] as [number, number][],
-        depth: 0.9,
-        bevel: 0.12,
-        pos: bow(k),
-        rot: aim(mixed([spoke(a), 1], [UP, up]), mixed([UP, 1], [spoke(a), -up])),
-      }),
-    ),
-    // the lantern hangs from the tip
-    ...((): { name: string; color: "gold" | "lantern" | "son"; from: number; profile: [number, number][] }[] => [
-      {
-        name: "lanternstring",
-        color: "gold",
-        from: 0,
-        profile: [
-          [0, 1],
-          [0.6, 1],
-          [0.6, -7],
-          [0, -7],
-        ],
-      },
-      {
-        name: "lanterncap",
-        color: "gold",
-        from: 6,
-        profile: [
-          [0, 0.6],
-          [3, 0.6],
-          [3.6, -1.6],
-          [0, -1.6],
-        ],
-      },
-      {
-        name: "lantern",
-        color: "lantern",
-        from: 13.6,
-        profile: [
-          [0, 6.6],
-          [3.6, 6.4],
-          [6.4, 4],
-          [7.6, 0],
-          [6.4, -4],
-          [3.6, -6.4],
-          [0, -6.6],
-        ],
-      },
-      {
-        name: "lanternfoot",
-        color: "gold",
-        from: 19.8,
-        profile: [
-          [0, 0.6],
-          [3.6, 0.6],
-          [3, -1.6],
-          [0, -1.6],
-        ],
-      },
-      {
-        name: "lanterntassel",
-        color: "son",
-        from: 21,
-        profile: [
-          [0, 0],
-          [1, 0],
-          [2, -7],
-          [0, -7],
-        ],
-      },
-    ])().map((l) => ({
-      name: l.name,
-      bone: "hand.R" as const,
-      shape: "lathe" as const,
-      color: l.color,
-      sides: 14,
-      profile: l.profile,
-      pos: mixed([bow(1), 1], [DOWN, l.from]),
-      rot: HANG,
-    })),
-    {
-      name: "lanternribs",
-      bone: "hand.R",
-      shape: "ring",
-      color: "gold",
-      r: 7.5,
-      thick: 1.3,
-      axis: "y",
-      pos: mixed([bow(1), 1], [DOWN, 13.6]),
-      rot: HANG,
-    },
     // hips
     { name: "sash", bone: "hips", shape: "box", color: "gold", size: [19, 5, 14.6], chamfer: 1.8, pos: [0, 2.6, 0] },
     { name: "crotch", bone: "hips", shape: "box", color: "son", size: [8, 9, 12], taper: [1.3, 1], pos: [0, -3.5, 0] },

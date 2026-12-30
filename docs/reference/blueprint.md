@@ -245,7 +245,7 @@ export default defineModule({
   concept: "What everyday thing is it made from, and what does it do?",
   fits: ["hand"], // one or more slots; it must suit the directions of each
   size: "M",
-  hold: "gun", // hand only: "gun" or "blade"
+  hold: "gun", // hand only: "gun", "blade" or "staff"
   muzzles: [[0, 5.5, 38.2]], // where shots leave; becomes muzzle_<slot>_<n> in the GLB
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
   parts: [{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }],
@@ -257,6 +257,7 @@ export default defineModule({
 - "Held" means a chain of touching solids back to the plug (on a mech: back to the bone's frame). A cap on a loose pipe floats as long as the pipe does.
 - Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
 - `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38 minus 0.6 of the muzzle's radius (a mouth 9u in radius ends at z = 32), because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
+- `staff`: like a blade, but it **stays upright** in every clip: a pole, a banner, a lantern, an umbrella. It leans 16° away from the face, tips forward in a strike, and may go up to 20u higher than a blade (z = 82 in size L). The end below the fist stops at z = -20, near the floor. Things that hang from the tip hang to -Z. -Y is the front, and in the right hand -X is away from the head. Example: `cay-neu`. Never draw a long pole as armour on `hand.R`: it swings with the arm and goes into the floor.
 - `tuck: true` on the blade or barrel lets it slide in when a transforming mech stows the weapon. See [transform.md](transform.md).
 
 ### Weapons for two hands

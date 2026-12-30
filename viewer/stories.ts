@@ -295,7 +295,7 @@ export const TET: Story = {
       wrote: 91,
     },
   ],
-  finale: ["Giao Thừa", "The lion of Tết. He walks, runs, jumps,", "and bows his lantern for you."],
+  finale: ["Giao Thừa", "The lion of Tết. He walks, runs, jumps,", "and his lantern never touches the floor."],
   costs: {
     title: "What it took",
     notes: [],

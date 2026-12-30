@@ -129,14 +129,15 @@ export interface Mech<C extends string = string> {
   modes?: Readonly<Record<string, Mode>>;
   parts: readonly Part<NoInfer<C> | "frame">[];
 }
+/** In a hand: a gun runs along the forearm, a blade stands across the fist, a staff too, and it stays upright in every clip. */
+export type Hold = "gun" | "blade" | "staff";
 export interface Module<C extends string = string> {
   name: string;
   title: string;
   concept: string;
   fits: readonly SlotType[];
   size: Size;
-  /** For the hand: "gun" runs along the forearm, "blade" stands across the fist. */
-  hold?: "gun" | "blade";
+  hold?: Hold;
   /**
    * For a two-handed weapon: where the other fist closes, 7 to 20u from the grip, and which way the bar it closes on runs
    * ("z" if left out). Used when the other hand is empty and its arm carries nothing; otherwise the weapon is held in one.

@@ -528,6 +528,7 @@ export const CLIPS: Record<string, SharedClip> = {
           armL: { fwd: 32, out: 46, bend: 30 },
           armR: { fwd: 26, out: 50, bend: 26 },
           footL: { pitch: -12 },
+          wings: 1, // the blow throws them open, and lifts a long cape off the floor
         },
         "out",
       ],

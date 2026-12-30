@@ -141,6 +141,27 @@ test("a part that swings through another on the way is reported", () => {
   expect(validate(bp, { motion: false, library: lib }).warnings.join()).toMatch(/on the way .*wing/);
 });
 
+test("a staff stands upright in every clip, in either hand, on any mech", () => {
+  for (const S of ["R", "L"] as const) {
+    const a = assemble(
+      mech("kestrel"),
+      { base: "kestrel", slots: { "hand.R": "none", "arm.L": "none", [`hand.${S}`]: "cay-neu" } } as unknown as Loadout,
+      lib,
+    );
+    for (const [name, c] of Object.entries(clipsOf(null, a.holds)))
+      for (let i = 0; i <= 10; i++) {
+        const pole = new Vector3(0, 0, 1).transformDirection(worldMatrices(sample(c, (c.time * i) / 10))[`grip.${S}`]);
+        expect(pole.y, `${S}, ${name} at ${i}/10`).toBeGreaterThan(name === "slash" ? 0.8 : 0.95);
+        expect(pole.x * (S === "R" ? -1 : 1), `${S}, ${name} leans away from the face`).toBeGreaterThan(name === "slash" ? -0.5 : 0);
+      }
+  }
+});
+test("armour that goes into the floor in a clip is reported", () => {
+  const bp = JSON.parse(JSON.stringify(mech("kestrel")));
+  bp.parts.push({ name: "pole", bone: "hand.R", shape: "cyl", color: Object.keys(bp.palette)[0], r: 2, h: 40, pos: [0, -24, 0] });
+  expect(validate(bp, { library: lib }).warnings.join()).toMatch(/"pole" cuts .* into the floor/);
+});
+
 test("two hands stay on a two-handed weapon in every clip, on any mech", () => {
   for (const w of Object.values(lib.modules).filter((m) => m.second))
     for (const S of ["R", "L"] as const) {
