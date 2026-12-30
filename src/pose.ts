@@ -37,6 +37,8 @@ interface Arm {
   wrist: number;
   cock: number;
 }
+/** Frames in a second of an exported move. */
+export const FPS = 30;
 export interface Foot {
   x: number;
   y: number;

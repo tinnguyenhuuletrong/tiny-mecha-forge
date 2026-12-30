@@ -1394,7 +1394,6 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
       return {
         clip,
         time,
-        idle: (s: Measured) => !!s.hold && !suits(c, s.hold), // the other weapon has no part in it
         hovers: HOVER.has(clip) && time >= c.time * 0.25 && time <= c.time * 0.75,
         m: worldMatrices(sample(c, time)),
         live: new Map<Measured, Posed>(),
@@ -1409,7 +1408,6 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
   };
   /** How deep a pair meets in a frame when `by` moves some of the solids; 0 if it is let pass. */
   const depthAt = (f: Frame, a: Measured, b: Measured, pass: number, by?: (s: Measured) => V | null): number => {
-    if (f.idle(a) || f.idle(b)) return 0;
     const [A, B] = [a, b].map((s) => {
       const d = by?.(s),
         P = get(f, s);
@@ -1430,7 +1428,7 @@ function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "ho
     }
     if (!f.hovers)
       for (const s of solids)
-        if (!s.frame && !/Leg|foot|skirt|hips/.test(s.bone) && !f.idle(s)) {
+        if (!s.frame && !/Leg|foot|skirt|hips/.test(s.bone)) {
           const y = get(f, s).box.min.y;
           if (y < -4) note({ clip: f.clip, time: f.time, a: s, b: null, depth: -y });
         }

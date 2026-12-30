@@ -14,7 +14,7 @@ if (!want.length) {
   await Promise.all(
     Array.from({ length: Math.min(8, availableParallelism()) }, async () => {
       for (let n = all.shift(); n; n = all.shift()) {
-        const run = Bun.spawn(["bun", import.meta.path, n], { stdout: "pipe", stderr: "inherit" }),
+        const run = Bun.spawn([process.execPath, import.meta.path, n], { stdout: "pipe", stderr: "inherit" }),
           text = await new Response(run.stdout).text();
         if (await run.exited) failed = true;
         said.set(n, text.replace(/^ {2}(\{|next ).*\n/gm, ""));

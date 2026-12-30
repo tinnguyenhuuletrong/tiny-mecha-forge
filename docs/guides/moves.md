@@ -27,6 +27,7 @@ So a robot with a sword and a shield has no `shoot`. It is not in the hangar's m
 - **One hand or two?** The same names. If a weapon has a place for the second fist and that hand is free, he plays the two-handed version.
 - **Left hand?** Then the left hand does it, as in a mirror.
 - **A gun in each hand?** The right one fires.
+- **Many barrels?** They share the shots: with four barrels, `launch` fires two and then two.
 - **A staff** always stands upright, so it only gets `slash` and `chop`.
 
 Look at one move, eight moments of it:
@@ -76,29 +77,29 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 
 **Ship**
 
-| Move             | What he does                           | Seconds   | He needs                     |
-| ---------------- | -------------------------------------- | --------- | ---------------------------- |
-| `to-ship`        | The robot becomes a ship.              | 1.63      |                              |
-| `ship`           | It hovers.                             | 2.4, loop |                              |
-| `ship-roll`      | One full roll.                         | 0.8       |                              |
-| `ship-boost`     | It gathers, then leaps ahead.          | 1.2       |                              |
-| `ship-fire`      | The bow gun, once.                     | 0.6       | something in `ship-gun`      |
-| `ship-fire-side` | The side guns, left and right in turn. | 1         | something in `ship-side-gun` |
-| `from-ship`      | And back to the robot.                 | 1.63      |                              |
+| Move             | What he does                           | Seconds   | He needs                 |
+| ---------------- | -------------------------------------- | --------- | ------------------------ |
+| `to-ship`        | The robot becomes a ship.              | 1.63      |                          |
+| `ship`           | It hovers.                             | 2.4, loop |                          |
+| `ship-roll`      | One full roll.                         | 0.8       |                          |
+| `ship-boost`     | It gathers, then leaps ahead.          | 1.2       |                          |
+| `ship-fire`      | The bow gun, once.                     | 0.6       | a gun in `ship-gun`      |
+| `ship-fire-side` | The side guns, left and right in turn. | 1         | a gun in `ship-side-gun` |
+| `from-ship`      | And back to the robot.                 | 1.63      |                          |
 
 **Tank**
 
-| Move            | What he does                                    | Seconds   | He needs                    |
-| --------------- | ----------------------------------------------- | --------- | --------------------------- |
-| `to-tank`       | The robot becomes a tank.                       | 1.63      |                             |
-| `tank`          | It stands, and the engine shakes it.            | 1.2, loop |                             |
-| `tank-drive`    | It drives.                                      | 0.8, loop |                             |
-| `tank-turn`     | The turret looks left and right.                | 2.4       |                             |
-| `tank-fire`     | The cannon, once. The hull rocks on its wheels. | 1.1       | something in `tank-gun`     |
-| `tank-fire-top` | The small gun on the turret, three quick shots. | 0.6       | something in `tank-top-gun` |
-| `tank-ram`      | Backs up and runs into the enemy.               | 1.2       |                             |
-| `tank-hit`      | Takes a blow.                                   | 0.7       |                             |
-| `from-tank`     | And back to the robot.                          | 1.63      |                             |
+| Move            | What he does                                    | Seconds   | He needs                |
+| --------------- | ----------------------------------------------- | --------- | ----------------------- |
+| `to-tank`       | The robot becomes a tank.                       | 1.63      |                         |
+| `tank`          | It stands, and the engine shakes it.            | 1.2, loop |                         |
+| `tank-drive`    | It drives.                                      | 0.8, loop |                         |
+| `tank-turn`     | The turret looks left and right.                | 2.4       |                         |
+| `tank-fire`     | The cannon, once. The hull rocks on its wheels. | 1.1       | a gun in `tank-gun`     |
+| `tank-fire-top` | The small gun on the turret, three quick shots. | 0.6       | a gun in `tank-top-gun` |
+| `tank-ram`      | Backs up and runs into the enemy.               | 1.2       |                         |
+| `tank-hit`      | Takes a blow.                                   | 0.7       |                         |
+| `from-tank`     | And back to the robot.                          | 1.63      |                         |
 
 <!-- /moves -->
 
@@ -115,16 +116,16 @@ A game AI must know more than a name. Can I use this move? When does it hurt? Ho
                   hit
 ```
 
-| Fact     | Meaning                                                                             | Who has it                |
-| -------- | ----------------------------------------------------------------------------------- | ------------------------- |
-| `hit`    | the best single moment: the blow lands, or the first shot leaves                    | every attack              |
-| `danger` | from when to when the weapon hurts                                                  | blows                     |
-| `reach`  | metres from the middle of the robot to the tip in that time                         | blows                     |
-| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                        | blows                     |
-| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z` | moves that fire           |
-| `free`   | from here on the next move may start. Before it only a hit should stop him          | attacks, dodges, `boost`s |
-| `form`   | `ship` or `tank`: only while he is one. The robot's own moves have no `form`        | moves of a ship or a tank |
-| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough    | attacks of the robot      |
+| Fact     | Meaning                                                                                     | Who has it                    |
+| -------- | ------------------------------------------------------------------------------------------- | ----------------------------- |
+| `hit`    | the best single moment: the blow lands, or the first shot leaves                            | every attack                  |
+| `danger` | from when to when the weapon hurts                                                          | blows                         |
+| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front   | blows                         |
+| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                | blows                         |
+| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z`         | moves that fire               |
+| `free`   | from here on the next move may start. Before it only a hit should stop him                  | attacks, dodges, `ship-boost` |
+| `form`   | `ship` or `tank`: only while he is one, or on the way. The robot's own moves have no `form` | moves of a ship or a tank     |
+| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough            | attacks of the robot          |
 
 `reach` and `arc` are **measured** on this robot with this weapon. The same move reaches farther with a longer sword:
 
@@ -152,9 +153,9 @@ These are the seconds:
 | `sweep`          | 0.28 to 0.38 | 0.32  |                      | 0.48   |
 | `thrust`         | 0.31 to 0.44 | 0.32  |                      | 0.5    |
 | `chop`           | 0.48 to 0.58 | 0.52  |                      | 0.8    |
-| `shoot`          |              | 0.26  | 0.26                 | 0.5    |
-| `burst`          |              | 0.24  | 0.24, 0.36, 0.48     | 0.7    |
-| `launch`         |              | 0.42  | 0.42, 0.62           | 0.95   |
+| `shoot`          |              | 0.267 | 0.267                | 0.5    |
+| `burst`          |              | 0.267 | 0.267, 0.4, 0.533    | 0.7    |
+| `launch`         |              | 0.4   | 0.4, 0.6             | 0.95   |
 | `ship-boost`     |              |       |                      | 0.7    |
 | `ship-fire`      |              | 0.1   | 0.1                  | 0.35   |
 | `ship-fire-side` |              | 0.1   | 0.1, 0.25, 0.4, 0.55 | 0.7    |

@@ -125,7 +125,7 @@ All mechs have the same bones, so you need the moves only once:
 bun run export --clips
 ```
 
-`out/clips.glb` has **every** shared move and fits every mech. A robot's own file has only the moves that fit [what he carries](moves.md#who-gets-which). So if your game lets him pick up another weapon, take the moves from here: `needs` says which weapon each one is for.
+`out/clips.glb` has **every** shared move and fits every mech. A robot's own file has only the moves that fit [what he carries](moves.md#who-gets-which). So if your game lets him pick up another weapon, take the moves from here: `needs` says which weapon each one is for. `shots`, `reach` and `arc` are not in this file, because they depend on the robot and his weapon. You want them for another weapon? Make a [refit](refit.md) with it and export that.
 
 A weapon in two hands and a staff have their own set: `bun run export --clips tide-scythe`. When a weapon is knocked away, stop the moves that need it, and go back to the plain set.
 
@@ -178,7 +178,7 @@ function fire(shot) {
 
 ## Change into a ship or a tank
 
-Play `to-tank`, then loop `tank`. Drive with `tank-drive`, shoot with `tank-fire`, and go back with `from-tank`. A ship has `to-ship`, `ship`, `ship-fire`, `from-ship` and more: [the list](moves.md#the-list). A gun has its move only if the slot is filled.
+Play `to-tank`, then loop `tank`. Drive with `tank-drive`, shoot with `tank-fire`, and go back with `from-tank`. A ship has `to-ship`, `ship`, `ship-fire`, `from-ship` and more: [the list](moves.md#the-list). A gun has its move only if there is something with a muzzle in its slot.
 
 These moves also make the weapons small and the cannon big (scale tracks), so keep the scale tracks when you import.
 

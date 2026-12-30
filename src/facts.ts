@@ -12,22 +12,22 @@ export interface Strike {
   /** Degrees it sweeps over. 0 is straight ahead, + is to its left. */
   arc: [right: number, left: number];
 }
-const FPS = 120; // a cut turns 160 degrees in a twentieth of a second
-/** Follows what strikes, seen from above, for as long as it hurts. Null for a move that is no blow. */
+const LOOKS = 120; // a second: a cut turns 160 degrees in a twentieth of a second
+/** Follows what strikes, seen from above, for as long as it hurts. Null for a move that is no blow. A tank hits with its flat front, not with a corner. */
 export function strikeOf(a: Assembly, clip: Clip): Strike | null {
   const { danger, strikes } = clip;
   if (!danger || !strikes) return null;
   const parts = expand(a)
       .filter((s) => strikes.includes(s.slot as SlotName))
       .map((s) => ({ bone: s.bone, at: corners(solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)])) })),
-    frames = Math.max(1, Math.round((danger[1] - danger[0]) * FPS)),
+    frames = Math.max(1, Math.round((danger[1] - danger[0]) * LOOKS)),
     ahead = Array.from({ length: frames + 1 }, (_, i) => {
       const m = worldMatrices(sample(clip, danger[0] + ((danger[1] - danger[0]) * i) / frames));
       return parts.flatMap(({ bone, at }) => at.map((p) => p.clone().applyMatrix4(m[bone])));
     })
       .flat()
       .filter((p) => p.z > 0) // the other end of a pole, or of a tank, hurts nobody
-      .map(({ x, z }) => ({ far: Math.hypot(x, z), way: (Math.atan2(x, z) * 180) / Math.PI })),
+      .map(({ x, z }) => ({ far: clip.group === "tank" ? z : Math.hypot(x, z), way: (Math.atan2(x, z) * 180) / Math.PI })),
     reach = ahead.reduce((n, p) => Math.max(n, p.far), 0),
     ways = ahead.filter((p) => p.far > reach * 0.85).map((p) => Math.round(p.way));
   return { reach: +(reach * U).toFixed(2), arc: [ways.reduce((x, y) => Math.min(x, y), 90), ways.reduce((x, y) => Math.max(x, y), -90)] };

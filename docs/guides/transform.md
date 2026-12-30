@@ -206,7 +206,7 @@ What you do not write comes from a ready-made ship or tank:
    tank   to-tank   tank   tank-drive  tank-turn    tank-fire   tank-fire-top   tank-ram  tank-hit  from-tank
 ```
 
-What each one does: [the moves](moves.md#the-list). A gun has its move only if you filled its slot: no `ship-side-gun`, no `ship-fire-side`.
+What each one does: [the moves](moves.md#the-list). A gun has its move only if its slot holds something with `muzzles`: no `ship-side-gun`, no `ship-fire-side`.
 
 You write none of them. Every robot with the form gets them, also in the [game file](use-in-a-game.md).
 

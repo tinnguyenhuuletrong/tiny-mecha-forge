@@ -1,4 +1,4 @@
-// bun run export [name ...]   Mechs and loadouts: out/<name>/<name>.glb, one mesh per breakable piece, sockets, every clip.
+// bun run export [name ...]   Mechs and loadouts: out/<name>/<name>.glb, one mesh per breakable piece, sockets, his moves.
 //                             Modules: out/modules/<name>.glb, plug at the origin.
 // bun run export <name> --one     for a game: one mesh, one material, low poly. It cannot break. Three files, near to far.
 // bun run export <name> --parts   for a game: the same, but one mesh for each piece, so armour still falls off.

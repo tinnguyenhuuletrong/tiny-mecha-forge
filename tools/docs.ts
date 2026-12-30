@@ -185,7 +185,7 @@ type Told = {
   free?: number;
 };
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1),
-  need = (slot: string) => `something in \`${slot}\``,
+  need = (slot: string) => `a gun in \`${slot}\``,
   formMoves = (form: FormName): [string, Told][] => [
     [`to-${form}`, { what: `The robot becomes a ${form}.`, time: TIME }],
     ...Object.entries(FORM_CLIPS[form]).map(([name, { fire, ...c }]): [string, Told] => [

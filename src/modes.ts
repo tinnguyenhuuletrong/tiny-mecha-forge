@@ -8,13 +8,12 @@
 import { AnimationClip, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
 import { BONE, BONES, HIDDEN, U, isFormBone, muzzleName, runtimeName } from "./skeleton.ts";
 import { CLIPS, type Need, type SharedClip } from "./clips.ts";
-import { type Pose, type PoseChange, READY, blend, change, mirrored, solve } from "./pose.ts";
+import { FPS, type Pose, type PoseChange, READY, blend, change, mirrored, solve } from "./pose.ts";
 import { type Both, type Second, kindOf, solveBoth } from "./both.ts";
 import { SLOTS, SLOT_TYPES, slotsOf } from "./slots.ts";
 import type { Bone, Fold, FormName, Hold, Mode, SlotName, Vec3 } from "./types.ts";
 
-const DEG = Math.PI / 180,
-  FPS = 30;
+const DEG = Math.PI / 180;
 /** The share of the whole change in which he crouches and the weapon goes away. */
 export const START = 0.14;
 /** Seconds. The fold itself is 1.4 s, in the 25 to 40 frames film shots use. */
@@ -317,15 +316,13 @@ export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shot
   strikes?: SlotName[];
   sample: (t: number) => Sample;
 }
-/** When the gun in each slot fires. One shot: all its barrels at once. More: they take turns. */
+/** When the gun in each slot fires. Its barrels share the shots, so each one fires. */
 type Fire = Partial<Record<SlotName, readonly number[]>>;
 const shotsOf = (fire: Fire, guns: Guns): Shot[] =>
   (Object.entries(fire) as [SlotName, readonly number[]][])
     .flatMap(([slot, times]) => {
       const barrels = Array.from({ length: guns[slot] ?? 0 }, (_, k) => k);
-      return times.flatMap((at, i) =>
-        barrels.filter((k) => times.length === 1 || k === i % barrels.length).map((k) => ({ at, from: muzzleName(slot, k) })),
-      );
+      return times.flatMap((at, i) => barrels.filter((k) => k % times.length === i % barrels.length).map((k) => ({ at, from: muzzleName(slot, k) })));
     })
     .sort((a, b) => a.at - b.at);
 
@@ -333,8 +330,12 @@ const wave = (t: number) => Math.sin(t * Math.PI * 2),
   /** Up between a and b, and down again between c and d. */
   bump = (t: number, a: number, b: number, c: number, d: number) => smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c))),
   /** A thing that was struck at 0: it swings to 1, a little the other way, and is still after `long` seconds. */
-  ring = (t: number, wide = 0.6, long = 0.9) =>
-    t <= 0 ? 0 : ((Math.exp(-5 * t) * Math.sin((2 * Math.PI * t) / wide)) / (wide < 0.6 ? 0.58 : 0.528)) * (1 - smooth((t - long + 0.2) / 0.2)),
+  ring = (t: number, wide = 0.6, long = 0.9) => {
+    const w = (2 * Math.PI) / wide,
+      swing = (x: number) => Math.exp(-5 * x) * Math.sin(w * x),
+      top = Math.atan(w / 5) / w; // when it is farthest out
+    return t <= 0 ? 0 : (swing(t) / swing(top)) * (1 - smooth((t - long + 0.2) / 0.2));
+  },
   /** Back in one frame, home slowly: a quick return looks light. `long` is when it is home. */
   recoil = (t: number, long: number) =>
     t <= 0 ? 0 : Math.min(1, t * FPS) * Math.exp(-7 * Math.max(0, t - 1 / FPS)) * (1 - smooth((t - long + 0.15) / 0.15));
@@ -400,9 +401,7 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
       time: 0.6,
       free: 0.45,
       fire: { "tank-top-gun": TOP_FIRE },
-      doing: (t) => ({
-        kick: { "tank-top-gun": 2.5 * Math.max(...TOP_FIRE.map((x) => recoil(t - x, 0.3) * Math.exp(-8 * Math.max(0, t - x - 1 / FPS)))) },
-      }),
+      doing: (t) => ({ kick: { "tank-top-gun": 2.5 * kicks(t, TOP_FIRE, 0.2) } }),
     },
     "tank-ram": {
       what: "Backs up and runs into the enemy.",

@@ -646,10 +646,15 @@ function moves(s: Shown) {
   $("clips").replaceChildren(...row);
   press();
 }
-/** One line about the move that plays, with the numbers a game gets. */
+const lines = new WeakMap<Clip, string>();
+/** One line about the move that plays, with the numbers a game gets. Measured once. */
 function about(s: Shown) {
-  const c = s.clips[state.clip]!,
-    strike = c.danger && strikeOf(s.assembly, c),
+  const c = s.clips[state.clip]!;
+  if (!lines.has(c)) lines.set(c, tell(s, c));
+  return lines.get(c)!;
+}
+function tell(s: Shown, c: Clip) {
+  const strike = c.danger && strikeOf(s.assembly, c),
     shots = new Set(c.shots?.map((x) => x.at)).size;
   return [
     c.what,

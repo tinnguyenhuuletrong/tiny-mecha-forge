@@ -1,5 +1,5 @@
 // The moves every mech shares. Written once for the shared skeleton: a mech plays each one that fits what it carries (`needs`).
-import { type Carry, EASE, type Foot, type Key, type Kind, type Pose, type PoseChange, READY, change, keyed, mirrored } from "./pose.ts";
+import { type Carry, EASE, FPS, type Foot, type Key, type Kind, type Pose, type PoseChange, READY, change, keyed, mirrored } from "./pose.ts";
 import type { Hold } from "./types.ts";
 
 /** What a move needs him to carry: something of this kind in a hand, or a launcher, which is any gun that is not in a hand. */
@@ -98,15 +98,18 @@ const chop = (up: Blow, hit: Blow, home: Arms) => {
     [1.15, {}],
   ]);
 };
+/** Seconds. A shot must sit on a frame, and the kick wait one more: a file keeps only the frames, and a game blends between them. */
+const frame = (n: number) => +(n / FPS).toFixed(3);
 /** Three quick shots. */
-const BURST = [0.24, 0.36, 0.48];
+const BURST = [8, 12, 16];
 const burst = (aim: PoseChange, kick: PoseChange) =>
   keyed([
     [0, {}],
     [0.2, aim, "back"],
-    ...BURST.flatMap((t): Key[] => [
-      [t, aim],
-      [+(t + 0.04).toFixed(2), kick, "out"],
+    ...BURST.flatMap((n): Key[] => [
+      [frame(n), aim],
+      [frame(n + 1), aim],
+      [frame(n + 2), kick, "out"],
     ]),
     [0.68, aim],
     [1, {}],
@@ -500,7 +503,7 @@ export const CLIPS: Record<string, SharedClip> = {
     what: "Takes aim, fires once, rides the kick.",
     needs: ["gun"],
     time: 0.8,
-    shots: [0.26],
+    shots: [frame(8)],
     free: 0.5,
     pose: (() => {
       const aim: PoseChange = {
@@ -521,8 +524,8 @@ export const CLIPS: Record<string, SharedClip> = {
       return keyed([
         [0, {}],
         [0.2, aim, "back"],
-        [0.26, aim],
-        [0.31, kick, "out"],
+        [frame(9), aim],
+        [frame(10), kick, "out"],
         [0.5, aim],
         [0.8, {}],
       ]);
@@ -547,8 +550,8 @@ export const CLIPS: Record<string, SharedClip> = {
         return keyed([
           [0, {}],
           [0.2, aim, "back"],
-          [0.26, aim],
-          [0.31, kick, "out"],
+          [frame(9), aim],
+          [frame(10), kick, "out"],
           [0.5, aim],
           [0.8, {}],
         ]);
@@ -561,7 +564,7 @@ export const CLIPS: Record<string, SharedClip> = {
     what: "Three quick shots from a low stance.",
     needs: ["gun"],
     time: 1,
-    shots: BURST,
+    shots: BURST.map(frame),
     free: 0.7,
     ...(() => {
       const low: PoseChange = {
@@ -592,7 +595,7 @@ export const CLIPS: Record<string, SharedClip> = {
     what: "Braces, and all that he carries on his body fires twice.",
     needs: ["launcher"],
     time: 1.3,
-    shots: [0.42, 0.62],
+    shots: [0.4, 0.6],
     free: 0.95,
     pose: (() => {
       const brace: PoseChange = {
@@ -609,10 +612,11 @@ export const CLIPS: Record<string, SharedClip> = {
       return keyed([
         [0, {}],
         [0.3, brace, "back"],
-        [0.42, brace],
-        [0.48, kick, "out"],
-        [0.62, brace],
-        [0.68, kick, "out"],
+        [frame(13), brace],
+        [0.5, kick, "out"],
+        [0.6, brace],
+        [frame(19), brace],
+        [0.7, kick, "out"],
         [0.95, brace],
         [1.3, {}],
       ]);

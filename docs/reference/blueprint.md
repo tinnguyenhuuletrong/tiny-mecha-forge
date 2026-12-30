@@ -330,7 +330,7 @@ An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`.
 
 The head share counts head solids thicker than 5u and wider than 40% of the widest one. 30,000 triangles with the frame and the gear (42,000 with a loadout). The parts of a ship or a tank do not count here: they are hidden while he is a robot. At most 260 solids. Armour stays within 75u of the middle.
 
-`inspect` samples every shared clip this robot has and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine. With a gun and a blade, each is judged only in its own moves.
+`inspect` samples every shared clip this robot has and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine.
 
 ## The clips
 

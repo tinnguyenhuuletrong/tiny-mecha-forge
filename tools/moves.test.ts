@@ -1,13 +1,12 @@
 // The moves: who gets which, and what a game is told about them.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { Vector3 } from "three";
+import { AnimationMixer, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type Assembly, assemble, buildMech } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
 import { strikeOf } from "../src/facts.ts";
-import { type Clip, clipsOf, sample } from "../src/modes.ts";
+import { clipsOf, makeClips, sample } from "../src/modes.ts";
 import { SLOTS, SLOT_TYPES } from "../src/slots.ts";
-import { U } from "../src/skeleton.ts";
 import type { Bone, Loadout, SlotName } from "../src/types.ts";
 import { worldMatrices } from "../src/validate.ts";
 import { glb } from "./export.ts";
@@ -19,25 +18,25 @@ const lib = await library(),
   robots = [...Object.values(lib.mechs).map((m) => assemble(m, {}, lib)), ...refits.map((l) => assemble(lib.mechs[l.base]!, l, lib))],
   kestrel = (slots: Loadout["slots"]) => assemble(lib.mechs.kestrel!, { slots: { arm: "none", hand: "none", ...slots } }, lib),
   attacks = (a: Assembly) => Object.entries(clipsOf(a)).filter(([, c]) => c.group === "Attack").map(([n]) => n); // prettier-ignore
-/** Puts a built robot in a pose and returns where a barrel is and where it points. */
-function barrel(a: Assembly, clip: Clip, at: number, from: string) {
-  const mech = buildMech(a),
-    { q, at: joints, size } = sample(clip, at);
-  for (const [b, bone] of Object.entries(mech.bones) as [Bone, (typeof mech.bones)[Bone]][]) {
-    bone.quaternion.copy(q[b]);
-    if (joints[b]) bone.position.copy(joints[b]).multiplyScalar(U);
-    if (size?.[b]) bone.scale.copy(size[b]);
-  }
-  mech.object.updateMatrixWorld(true);
-  const node = mech.object.getObjectByName(from);
-  return node && { place: node.getWorldPosition(new Vector3()), way: node.getWorldDirection(new Vector3()) };
+/** Plays the baked move as a game does, and returns which way a barrel points at each time. */
+function barrel(a: Assembly, name: string, times: number[], from: string) {
+  const { object } = buildMech(a),
+    mixer = new AnimationMixer(object);
+  mixer.clipAction(makeClips(a).find((c) => c.name === name)!).play();
+  return times.map((t) => {
+    mixer.setTime(t);
+    object.updateMatrixWorld(true);
+    return object.getObjectByName(from)!.getWorldDirection(new Vector3());
+  });
 }
 
 test("a robot has the moves that fit what he carries, and no others", () => {
   expect(attacks(kestrel({ "hand.R": "ember-saber", "arm.L": "gong-shield" }))).toEqual(["slash", "sweep", "thrust", "chop"]);
   expect(attacks(kestrel({ "hand.R": "thermal" }))).toEqual(["shoot", "burst"]);
   expect(attacks(kestrel({ "hand.R": "cay-neu" }))).toEqual(["slash", "chop"]); // a staff stays upright
-  expect(attacks(kestrel({ shoulder: "rocket-pod" }))).toEqual(["launch"]);
+  const pod = kestrel({ shoulder: "rocket-pod" });
+  expect(attacks(pod)).toEqual(["launch"]);
+  expect(new Set(clipsOf(pod).launch!.shots!.map((s) => s.from)).size).toBe(Object.values(pod.guns).reduce((n, k) => n + k, 0)); // every barrel
   expect(attacks(kestrel({ "hand.R": "papercut" }))).not.toContain("shoot"); // its muzzle is for the ship
   expect(attacks(kestrel({}))).toEqual([]);
   expect(Object.keys(clipsOf()).sort()).toEqual(Object.keys(CLIPS).sort()); // any robot: the shared file has them all
@@ -51,6 +50,7 @@ test("every gun on every robot has a move that fires it, from a muzzle that is t
     for (const slot of Object.keys(a.guns) as SlotName[]) {
       const { form } = SLOT_TYPES[SLOTS[slot].type];
       if (form && !a.modes?.[form]) continue; // it never takes that form
+      if (slot === "hand.L" && a.guns["hand.R"]) continue; // the right one fires
       expect(
         fired.some((s) => s.from === `muzzle_${slot.replace(".", "_")}_0`),
         `${a.name}: nothing fires ${slot}`,
@@ -60,12 +60,14 @@ test("every gun on every robot has a move that fires it, from a muzzle that is t
 });
 test("a gun is level and points ahead when it fires, in either hand, in both, and on a ship or a tank", () => {
   const left = kestrel({ "hand.L": "thermal" });
-  expect(clipsOf(left).shoot!.shots).toEqual([{ at: 0.26, from: "muzzle_hand_L_0" }]);
+  expect(clipsOf(left).shoot!.shots).toEqual([{ at: 0.267, from: "muzzle_hand_L_0" }]);
   for (const a of [left, ...["kestrel", "testudo", "tako", "pepper-stoker", "regatta-lantern"].map((n) => robots.find((r) => r.name === n)!)])
     for (const [name, c] of Object.entries(clipsOf(a)))
       if (name !== "launch")
         for (const { at, from } of c.shots ?? [])
-          expect(barrel(a, c, at, from)!.way.z, `${a.name}, ${name} at ${at}`).toBeGreaterThan(Math.cos((3 * Math.PI) / 180));
+          for (const way of barrel(a, name, [at, at + 1 / 60], from))
+            // a game may be a frame late
+            expect(way.z, `${a.name}, ${name} at ${at}`).toBeGreaterThan(Math.cos((3 * Math.PI) / 180));
 });
 test("a blade in the left hand cuts with the left hand, as in a mirror", () => {
   const facts = (S: "L" | "R") => {
