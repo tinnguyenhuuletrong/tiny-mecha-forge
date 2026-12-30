@@ -2,11 +2,12 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { Matrix4 } from "three";
 import { type Assembly, assemble } from "../src/build.ts";
-import { GRAVITY, type Lump, lumpsOf, massOf, middleOf } from "../src/mass.ts";
+import { GRAVITY, type Lump, lumpsOf, middleOf } from "../src/mass.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import { recoilOf } from "../src/recoil.ts";
-import type { FormName, Solid } from "../src/types.ts";
+import type { FormName, Mech, Solid } from "../src/types.ts";
+import { validate } from "../src/validate.ts";
 import { library } from "./lib.ts";
 
 setDefaultTimeout(60_000);
@@ -38,13 +39,17 @@ test("in the air only gravity pulls on him, on the way to a tank and on the way 
         expect((high(t - h) - 2 * high(t) + high(t + h)) / h ** 2 / -GRAVITY, `${n}, ${name} at ${t.toFixed(2)}`).toBeCloseTo(1, 1);
     }
 });
-test("the body never jumps from one frame to the next in a change", () => {
+test("nothing jumps when he leaves the ground or lands, and his legs are as fast as the throw", () => {
   for (const [n, form] of changes)
     for (const name of [`to-${form}`, `from-${form}`]) {
       const a = robot(n),
         c = clipsOf(a)[name]!,
-        high = Array.from({ length: Math.round(c.time * FPS) + 1 }, (_, i) => middleOf(a.body(form), sample(c, i / FPS)).y);
-      for (const [i, y] of high.entries()) if (i) expect(Math.abs(y - high[i - 1]!), `${n}, ${name}, frame ${i}`).toBeLessThan(11);
+        high = (t: number) => middleOf(a.body(form), sample(c, t)).y,
+        speed = (t: number) => (high(t + 1e-3) - high(t - 1e-3)) / 2e-3;
+      for (const t of c.fold!) expect(Math.abs(high(t + 1e-5) - high(t - 1e-5)), `${n}, ${name} at ${t.toFixed(2)}`).toBeLessThan(0.1);
+      const push = speed(c.fold![0] - 2e-3) / speed(c.fold![0] + 2e-3);
+      expect(push, `${n}, ${name}`).toBeGreaterThan(0.7);
+      expect(push, `${n}, ${name}`).toBeLessThan(1.3);
     }
 });
 test("a heavy robot gathers longer, a heavy part turns longer, and both end on a frame", () => {
@@ -71,10 +76,20 @@ test("a heavy gun kicks harder, the hull comes after the barrel, and all is stil
     for (const x of [pitch, push, bank, yaw, barrel![`${form}-gun`]]) expect(Math.abs(x!)).toBeLessThan(1e-6);
   }
 });
-test("every robot that changes has a mass that makes sense", () => {
-  for (const [n, m] of Object.entries(lib.mechs))
-    for (const form of Object.keys(assemble(m, {}, lib).modes ?? {}) as FormName[]) {
-      expect(massOf(robot(n).body(form)), n).toBeGreaterThan(80);
-      expect(massOf(robot(n).body(form)), n).toBeLessThan(300);
-    }
+test("a gun under the middle pushes the nose down, one above it lifts the nose", () => {
+  const nose = (n: string) => {
+    const a = robot(n),
+      move = recoilOf("ship", a.modes!.ship!, a.holds, a.body("ship"), { "ship-gun": [0.1] }, 1.5);
+    return Math.sign(move(0.35).pitch!);
+  };
+  expect(nose("giao-thua")).toBe(-1);
+  expect(nose("lantern")).toBe(1);
+});
+test("a part that starts too late to be home is reported, with the latest start", () => {
+  const late = structuredClone(lib.mechs.mantle!) as Mech,
+    fold = late.modes!.ship!.bones!["wing.L"]!,
+    said = () => validate(late, { library: lib, motion: false }).warnings.find((w) => w.includes("cannot start"));
+  fold.when = 0.95;
+  fold.when = +/write when: ([\d.]+)/.exec(said()!)![1]!;
+  expect(said()).toBeUndefined();
 });

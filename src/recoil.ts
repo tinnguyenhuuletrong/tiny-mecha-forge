@@ -49,7 +49,7 @@ export function recoilOf(
     last = Math.max(...Object.values(fire).flat()),
     turn = new Vector3(),
     turning = new Vector3(),
-    AXES = ["x", "y", "z"] as const,
+    AXES = form === "tank" ? (["x"] as const) : (["x", "y"] as const), // tracks hold it straight
     film: Doing[] = [];
   let place = 0,
     moving = 0;
@@ -77,13 +77,12 @@ export function recoilOf(
     const t = i / STEPS,
       calm = 1 - smooth((t - time + 0.2) / 0.2), // it ends as it started
       soft = (x: number, end: number) => end * Math.tanh(x / end) * calm,
-      degrees = (x: number) => soft((x * 180) / Math.PI, most.turn),
-      yaw = form === "tank" ? 0 : turn.y; // tracks hold it straight
+      degrees = (x: number) => soft((x * 180) / Math.PI, most.turn);
     film.push({
       kick: Object.fromEntries(guns.map((g) => [g.slot, g.back * calm])),
       pitch: -degrees(turn.x),
-      yaw: degrees(yaw),
-      bank: degrees(turn.z - yaw * 1.3), // a ship that turns also leans
+      yaw: degrees(turn.y),
+      bank: degrees(-turn.y * 1.3), // a ship that turns also leans
       push: soft(place, most.slide),
       level: 1 - smooth((t - last - 1 / 30) / 0.12), // the hull shakes, but the next shot still goes straight
     });

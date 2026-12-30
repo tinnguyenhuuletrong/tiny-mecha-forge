@@ -111,13 +111,13 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
     "tank-turn": { what: "The turret looks left and right.", time: 2.4, doing: (t) => ({ aim: 45 * wave(t / 2.4) }) },
     "tank-fire": {
       what: "The cannon, once. The hull rocks on its wheels.",
-      time: 1.3,
+      time: 1.5,
       free: 0.6,
       fire: { "tank-gun": [0.1] },
     },
     "tank-fire-top": {
       what: "The small gun on the turret, three quick shots.",
-      time: 0.8,
+      time: 1.2,
       free: 0.45,
       fire: { "tank-top-gun": [0.1, 0.2, 0.3] },
     },
@@ -246,7 +246,7 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
       ...(c.free && { free: c.free }),
       ...(c.needs && { needs: c.needs }),
       ...(c.group in FORM_CLIPS && { form: c.group }),
-      ...(c.fold && { fold: c.fold }),
+      ...(c.fold && { fold: c.fold.map((t) => +t.toFixed(3)) }),
     };
     return clip;
   });

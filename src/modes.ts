@@ -7,7 +7,7 @@
 // What the blueprint leaves out comes from FORMS below.
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { BONE, BONES, HIDDEN, isFormBone } from "./skeleton.ts";
-import { type Pose, READY, mirrored, solve } from "./pose.ts";
+import { type Pose, READY, solve } from "./pose.ts";
 import { type Both, type Second, solveBoth } from "./both.ts";
 import { SLOTS, SLOT_TYPES, slotsOf } from "./slots.ts";
 import type { Bone, Fold, FormName, Hold, Mode, SlotName, Vec3 } from "./types.ts";
@@ -180,7 +180,7 @@ export function modeAt(
   { holds = {}, bank = 0, pitch = 0, yaw = 0, bob = 0, push = 0, aim = 0, kick = {}, level = 0 }: Doing = {},
   { start: robot, hide, part, slot: out }: Folding = DONE,
 ): Sample {
-  const from = posed(bothOf(holds)?.main === "L" ? mirrored(robot) : robot, holds), // a weapon in the left hand is posed in a mirror
+  const from = posed(robot, holds),
     to = modeBones(form, mode),
     q = {} as Record<Bone, Quaternion>,
     at = {} as Record<Bone, Vector3>,

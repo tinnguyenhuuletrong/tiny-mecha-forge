@@ -79,7 +79,7 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 
 | Move             | What he does                                                       | Seconds      | He needs                 |
 | ---------------- | ------------------------------------------------------------------ | ------------ | ------------------------ |
-| `to-ship`        | The robot becomes a ship.                                          | 1.83 to 2.3  |                          |
+| `to-ship`        | The robot becomes a ship.                                          | 1.93 to 2.37 |                          |
 | `ship`           | It hovers.                                                         | 2.4, loop    |                          |
 | `ship-roll`      | One full roll.                                                     | 1.1          |                          |
 | `ship-boost`     | It gathers, then leaps ahead.                                      | 1.2          |                          |
@@ -91,12 +91,12 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 
 | Move            | What he does                                    | Seconds      | He needs                |
 | --------------- | ----------------------------------------------- | ------------ | ----------------------- |
-| `to-tank`       | The robot becomes a tank.                       | 1.97 to 2.27 |                         |
+| `to-tank`       | The robot becomes a tank.                       | 2.07 to 2.33 |                         |
 | `tank`          | It stands, and the engine shakes it.            | 1.2, loop    |                         |
 | `tank-drive`    | It drives.                                      | 0.8, loop    |                         |
 | `tank-turn`     | The turret looks left and right.                | 2.4          |                         |
-| `tank-fire`     | The cannon, once. The hull rocks on its wheels. | 1.3          | a gun in `tank-gun`     |
-| `tank-fire-top` | The small gun on the turret, three quick shots. | 0.8          | a gun in `tank-top-gun` |
+| `tank-fire`     | The cannon, once. The hull rocks on its wheels. | 1.5          | a gun in `tank-gun`     |
+| `tank-fire-top` | The small gun on the turret, three quick shots. | 1.2          | a gun in `tank-top-gun` |
 | `tank-ram`      | Backs up and runs into the enemy.               | 1.4          |                         |
 | `tank-hit`      | Takes a blow.                                   | 0.7          |                         |
 | `from-tank`     | And back to the robot.                          | 1.77 to 2.03 |                         |
@@ -170,17 +170,17 @@ One letter is one frame, 1/30 of a second:
    #  danger: the weapon hurts      >  free: the next move may start
 ```
 
-| Fact     | Meaning                                                                                             | Who has it                                 |
-| -------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `hit`    | the best single moment: the blow lands, or the first shot leaves                                    | every attack                               |
-| `danger` | from when to when the weapon hurts                                                                  | blows                                      |
-| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front           | blows                                      |
-| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                        | blows                                      |
-| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z`                 | moves that fire                            |
-| `free`   | from here on the next move may start. Before it only a hit should stop him                          | attacks, dodges, `ship-boost`, `ship-roll` |
-| `form`   | `ship` or `tank`: only while he is one, or on the way. The robot's own moves have no `form`         | moves of a ship or a tank                  |
-| `fold`   | `[leap, land]`: when he leaves the ground, and when he is the other thing. Good for dust and a thud | `to-` and `from-` moves                    |
-| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough                    | attacks of the robot                       |
+| Fact     | Meaning                                                                                                                        | Who has it                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| `hit`    | the best single moment: the blow lands, or the first shot leaves                                                               | every attack                               |
+| `danger` | from when to when the weapon hurts                                                                                             | blows                                      |
+| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front                                      | blows                                      |
+| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                                                   | blows                                      |
+| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z`                                            | moves that fire                            |
+| `free`   | from here on the next move may start. Before it only a hit should stop him                                                     | attacks, dodges, `ship-boost`, `ship-roll` |
+| `form`   | `ship` or `tank`: only while he is one, or on the way. The robot's own moves have no `form`                                    | moves of a ship or a tank                  |
+| `fold`   | `[leap, land]`: when he leaves the ground, and when all parts are home. A tank or a robot lands then: time for dust and a thud | `to-` and `from-` moves                    |
+| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough                                               | attacks of the robot                       |
 
 `reach` and `arc` are **measured** on this robot with this weapon. The same move reaches farther with a longer sword:
 

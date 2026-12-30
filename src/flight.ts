@@ -26,7 +26,7 @@ const DEG = Math.PI / 180,
   /** A robot of this mass needs the plain times below. A heavy one is slower: by the root, as a heavy thing on a spring is. */
   PLAIN = 130,
   LOW: PoseChange = {
-    hips: { y: -14, z: -3, lean: 20 },
+    hips: { y: -12, z: -3, lean: 20 },
     chest: { lean: 12 },
     head: { lean: -20 },
     wings: 0.7,
@@ -48,7 +48,7 @@ const DEG = Math.PI / 180,
   low = change(READY, LOW),
   tall = change(READY, TALL),
   /** How far his hips go down between the two. */
-  KNEES = 18,
+  KNEES = 16,
   /** The share of the flight in which the body turns. He comes down with the turn done. */
   TURN = 0.7,
   /** Every move ends on a frame. */
@@ -97,17 +97,11 @@ function flight(form: FormName, mode: Mode, holds: Holds, body: readonly Lump[])
     long = motors(form, mode, holds, body),
     slowest = Math.max(...BONES.map((b) => (route[b.name]?.when === undefined ? 0 : long[b.name]!))),
     air = frames(0.5 + slowest),
-    STEPS = 60,
-    turned: number[] = [], // how far the body is turned, step by step
-    withBody = (f: number) => {
-      const x = clamp(f / air / TURN) * STEPS,
-        i = Math.min(STEPS - 1, Math.floor(x));
-      return turned.length ? turned[i]! + (turned[i + 1]! - turned[i]!) * (x - i) : 0;
-    },
+    /** The latest start of a part that has to be home when he lands. */
+    latest = (b: Bone) => air - 0.04 - long[b]!,
     part = (b: Bone, f: number) => {
-      if (!route[b]) return clamp(f / air);
-      const { when } = route[b];
-      return when === undefined ? withBody(f) : toTheStop(f - Math.min(when * air, air - 0.04 - long[b]!), long[b]!);
+      const when = route[b]?.when;
+      return when === undefined ? clamp(f / air / TURN) : toTheStop(f - Math.min(when * air, latest(b)), long[b]!);
     },
     /** `still` 1 takes the last of the bouncing out: he is in the pose of the form. */
     folded = (f: number, { start = tall, hide = 1, still = 0 }: { start?: Pose; hide?: number; still?: number } = {}, doing: Doing = {}) =>
@@ -125,14 +119,6 @@ function flight(form: FormName, mode: Mode, holds: Holds, body: readonly Lump[])
           },
         },
       );
-  // He turns like a skater: what is close to his middle makes him faster.
-  const rate = Array.from({ length: STEPS }, (_, i) => {
-      const pose = folded(((i + 0.5) / STEPS) * air * TURN);
-      return 1 / inertiaOf(body, worldMatrices(pose), middleOf(body, pose)).x;
-    }),
-    all = rate.reduce((n, x) => n + x, 0);
-  rate.reduce((sum, x, i) => (turned[i + 1] = sum + x / all), (turned[0] = 0));
-
   const robot = middleOf(body, folded(0)),
     whole = middleOf(body, modeAt(form, mode, { holds })),
     /** Moves the body so that the middle of its mass is at this height, and as far along as the time says. */
@@ -142,7 +128,12 @@ function flight(form: FormName, mode: Mode, holds: Holds, body: readonly Lump[])
       pose.at.hips!.z += robot.z + (whole.z - robot.z) * clamp(f / air) - now.z;
       return pose;
     };
-  return { air, slow: Math.sqrt(massOf(body) / PLAIN), folded, carry, robot, whole };
+  return { air, slow: Math.sqrt(massOf(body) / PLAIN), folded, carry, latest, robot, whole };
+}
+/** The latest `when` that still means something, for each part: later, and it would not be home when he lands. */
+export function latestStart(form: FormName, mode: Mode, body: readonly Lump[]): (bone: Bone) => number {
+  const { air, latest } = flight(form, mode, {}, body);
+  return (bone) => Math.floor((latest(bone) / air) * 100) / 100;
 }
 /** A throw that comes down at another height `long` seconds later: its speed at the start, and its height at any time. */
 function thrown(from: number, to: number, long: number) {
@@ -154,13 +145,13 @@ const spring = (t: number, w: number, damp: number) => (t <= 0 ? 0 : (Math.exp(-
 
 export function toForm(form: FormName, mode: Mode, holds: Holds, body: readonly Lump[]): Change {
   const { air, slow, folded, carry, robot, whole } = flight(form, mode, holds, body),
+    { up, at } = thrown(robot.y, whole.y, air),
     gather = frames(0.4 * slow),
-    push = 4 / FPS,
+    push = frames((2 * KNEES) / up), // his legs push until he is as fast as the throw needs
     leap = gather + push,
     land = leap + air,
     time = land + frames(0.7 * slow),
     start = (t: number) => (t < gather ? blend(READY, low, smooth(t / (gather - 0.06))) : blend(low, tall, clamp((t - gather) / push) ** 2)),
-    { up, at } = thrown(robot.y, whole.y, air),
     calm = (t: number) => 1 - smooth((t - (time - 0.2)) / 0.2), // it ends where the resting form starts
     sample = {
       tank(t: number) {
@@ -190,11 +181,13 @@ export function toForm(form: FormName, mode: Mode, holds: Holds, body: readonly 
 
 export function fromForm(form: FormName, mode: Mode, holds: Holds, body: readonly Lump[]): Change {
   const { air, slow, folded, carry, robot, whole } = flight(form, mode, holds, body),
+    { up, at } = thrown(whole.y, robot.y, air),
+    SINK = 3,
+    push = 3 / FPS,
     sink = frames(0.24 * slow),
-    leap = sink + 3 / FPS,
+    leap = sink + push,
     land = leap + air,
     rise = frames(0.7 * slow),
-    { up, at } = thrown(whole.y, robot.y, air),
     // His knees take up the speed of the fall, so they start as fast as he comes down.
     deep = Math.min(1, 0.8 * slow),
     soft = (deep * KNEES * Math.E) / (GRAVITY * air - up),
@@ -207,10 +200,10 @@ export function fromForm(form: FormName, mode: Mode, holds: Holds, body: readonl
         return folded(back, { start: blend(down, READY, smooth((y - 0.12) / (rise - 0.12))), hide: 1 - clamp((y - 0.08) / (rise - 0.2)) });
       }
       // Down on the springs and up again, or down on the engines, with the nose up already.
-      const dip = t < sink ? smooth(t / sink) : 1 - clamp((t - sink) / (leap - sink)) ** 2,
+      const dip = SINK * (t < sink ? smooth(t / sink) : 1 - clamp((t - sink) / push) ** ((up * push) / SINK)), // it lets go as fast as the throw needs
         nose = form === "ship" ? 9 * smooth(t / leap) * (1 - smooth((t - leap) / (air * 0.4))) : 0;
-      if (t < leap) return folded(back, { still }, { bob: -4 * dip, pitch: nose });
-      return carry(folded(back, { still }, { pitch: nose }), back, at(t - leap));
+      if (t < leap && form === "tank") return folded(back, { still }, { bob: -dip }); // the wheels stay on the ground
+      return carry(folded(back, { still }, { pitch: nose }), back, t < leap ? whole.y - dip : at(t - leap));
     };
   return { time: land + rise, leap, land, sample };
 }

@@ -28,6 +28,12 @@ test("a transform starts and ends exactly on the clips either side of it", () =>
   near(sample(clips["ship-roll"]!, 0), modeAt("ship", ship));
   near(sample(clips["from-ship"]!, clips["from-ship"]!.time), sample(clips["to-ship"]!, 0));
   for (const { name } of BONES) if (!isFormBone(name)) expect(sample(clips["to-ship"]!, 0).q[name].angleTo(robot.q[name]), name).toBeLessThan(0.01);
+  // And in either hand, from the way he stands.
+  for (const hand of ["hand.L", "hand.R"]) {
+    const { idle, "to-ship": go } = clipsOf(assemble(mech("mantle"), { slots: { hand: "none", arm: "none", [hand]: "bassoon" } }, lib));
+    for (const { name } of BONES)
+      if (!isFormBone(name)) expect(sample(idle!, 0).q[name].angleTo(sample(go!, 0).q[name]), `${hand}, ${name}`).toBeLessThan(0.1);
+  }
 });
 
 test("what he carries hides before anything folds, and the parts of the form come out after it", () => {

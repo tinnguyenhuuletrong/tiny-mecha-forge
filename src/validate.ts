@@ -41,7 +41,7 @@ import {
 } from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
 import { FORMS, type Holds, type Sample, bothOf, modeAt, modeBones, posed, worldMatrices } from "./modes.ts";
-import { toForm } from "./flight.ts";
+import { latestStart, toForm } from "./flight.ts";
 import type { Lump } from "./mass.ts";
 import { type Mover, clipsOf, modeClips, sample, suits } from "./moves.ts";
 export { worldMatrices } from "./modes.ts";
@@ -1912,7 +1912,7 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], body: Lump[],
   return { size: z.toArray().map(Math.round), nose: want ?? lead, at };
 }
 
-/** Would the change work as a machine? Films it from the crouch to the lock and looks for parts that pass through each other. */
+/** Would the change work as a machine? Films it from the leap to the landing and looks for parts that pass through each other. */
 type Through = { key: string; a: Measured; b: Measured; depth: number; at: number };
 type Thrown = { bone: Bone; gap: number; at: number };
 /** Films the fold: which parts pass through each other on the way, and which leave the machine. */
@@ -1957,7 +1957,7 @@ function filmOf(form: FormName, mode: Mode, solids: Measured[], body: Lump[]): {
         // Nesting at either end is the design, also if it is only just let pass; only what happens on the way counts.
         const top = Math.max(...deep),
           over = top - Math.max(deep[0]!, deep[N]!);
-        if (top <= LIMITS.pass || over < 2.5) continue; // a big part runs up to 2.2u too far before it locks, see `swing`
+        if (top <= LIMITS.pass || over < 2.5) continue; // a little deeper than it ends is no fault
         const key = `${a.bone.slice(0, -2)}|${b.bone.slice(0, -2)}`;
         if (!worst.has(key) || worst.get(key)!.depth < top) {
           worst.set(key, { key, a, b, depth: top, at: deep.indexOf(top) / N });
@@ -1999,7 +1999,13 @@ function filmOf(form: FormName, mode: Mode, solids: Measured[], body: Lump[]): {
 function checkChange(form: FormName, mode: Mode, solids: Measured[], body: Lump[], say: Say) {
   const { through, thrown } = filmOf(form, mode, solids, body),
     before = through.length + thrown.length,
-    all = modeBones(form, mode);
+    all = modeBones(form, mode),
+    latest = latestStart(form, mode, body);
+  for (const [bone, { when }] of Object.entries(mode.bones ?? {}) as [Bone, Fold][])
+    if (when !== undefined && when > latest(bone) + 0.02)
+      say(
+        `${bone} cannot start at ${when}: it is so heavy, or goes so far, that it would not be home when he lands. It starts at ${latest(bone)}, so write when: ${latest(bone)}, or start other parts earlier.`,
+      );
   for (const [i, w] of through.slice(0, 4).entries()) {
     // Try it before saying it: one change on one bone that ends this and starts nothing new.
     let fix = "";
@@ -2012,7 +2018,7 @@ function checkChange(form: FormName, mode: Mode, solids: Measured[], body: Lump[
           const edit: Partial<Fold> =
             typeof value !== "number"
               ? { via: { ...own.via, pos: value } }
-              : { when: +((what === "later" ? (own.when ?? NaN) : 0) + value).toFixed(2) };
+              : { when: Math.min(latest(bone), +((what === "later" ? (own.when ?? NaN) : 0) + value).toFixed(2)) };
           if (edit.when !== undefined && (bone === "hips" || !(edit.when >= 0 && edit.when <= 1))) continue;
           const now = filmOf(form, { ...mode, bones: { ...mode.bones, [bone]: { ...mode.bones?.[bone as ArmourBone], ...edit } } }, solids, body);
           if (now.through.length + now.thrown.length >= before || now.through.some((t) => t.key === w.key || !through.some((o) => o.key === t.key)))

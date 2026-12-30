@@ -207,7 +207,6 @@ export function expand(assembly: Pick<Assembly, "chunks">): Placed[] {
   const known = SOLIDS.get(assembly);
   if (known) return known;
   const out: Placed[] = [];
-  SOLIDS.set(assembly, out);
   for (const c of assembly.chunks) if (c.kind !== "module") out.push(...solidsOf(c));
   fitSkull(out);
   const armour = [...out];
@@ -216,6 +215,7 @@ export function expand(assembly: Pick<Assembly, "chunks">): Placed[] {
       c.at = seat({ ...c, slot: c.slot as SlotName }, armour);
       out.push(...solidsOf(c));
     }
+  SOLIDS.set(assembly, out);
   return out;
 }
 

@@ -113,8 +113,8 @@ export const FILMS: Record<string, Film> = {
       time: 0.7,
     })),
   },
-  transform: { tall: 3.6, look: 1.45, yaw: -0.85, swing: 0.3, beats: [...both("lantern", "ship"), ...both("testudo", "tank")] },
-  tako: { tall: 3.6, look: 1.45, yaw: -0.85, swing: 0.3, beats: [...both("tako", "ship"), ...both("tako", "tank")] },
+  transform: { tall: 3.2, look: 1.4, yaw: -0.85, swing: 0.3, beats: [...both("lantern", "ship"), ...both("testudo", "tank")] },
+  tako: { tall: 3.2, look: 1.4, yaw: -0.85, swing: 0.3, beats: [...both("tako", "ship"), ...both("tako", "tank")] },
   "giao-thua": { tall: 4, look: 1.65, yaw: -0.85, swing: 0.3, beats: [...both("giao-thua", "ship"), ...both("giao-thua", "tank")] },
   ship: {
     tall: 3.7,

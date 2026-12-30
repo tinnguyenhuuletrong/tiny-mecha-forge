@@ -199,11 +199,10 @@ Every solid has a volume, and the volume is its mass. Nobody types a time in sec
 | How long a part turns | how much hangs on that joint and how far out, how wide it turns, how far it slides |
 | Time in the air       | half a second, and as long again as the slowest part needs                         |
 | How high he jumps     | the time in the air. Gravity decides                                               |
-| How fast he tips over | what is near his middle. Arms and legs tucked in = faster, like a skater           |
 
 The way back is the same flight, the other way round: a tank jumps off its springs, a ship gets a last push from its engines and falls. He lands on his feet and his knees give way.
 
-A heavy head on a long neck makes the whole change slow. Is it too slow? Make that part smaller, or let it move less.
+One heavy part far from its joint makes the whole change slow. Is it too slow? Make that part smaller, or let it move less. And it cannot start late, or it would not be home when he lands: `inspect` says so.
 
 ## Rules
 
