@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildShape, floats } from "./shapes.ts";
-import { BONES, BONE, HOLDS, U, hideForms, makeBones, runtimeName } from "./skeleton.ts";
-import { type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
+import { BONES, BONE, HOLDS, U, hideForms, makeBones, muzzleName, runtimeName } from "./skeleton.ts";
+import { type Guns, type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
 import { inside, pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
@@ -53,6 +53,8 @@ export interface Assembly {
   mech: Mech;
   chunks: Chunk[];
   holds: Holds;
+  /** How many barrels the gun in each slot has. A gun that a ship uses and a hand holds as a sword is no gun in the hand. */
+  guns: Guns;
   /** The forms it can take: those its design has, if every slot that such a form needs is filled. */
   modes?: Modes;
 }
@@ -146,6 +148,7 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
   const holds: Holds = Object.fromEntries(
     chunks.flatMap((c): [string, Held][] => (SLOTS[c.slot as SlotName]?.type === "hand" ? [[c.slot, heldOf(c.module!, free(c.slot, chunks))]] : [])),
   );
+  const guns: Guns = Object.fromEntries(chunks.map((c) => [c.slot, muzzlesOf(c).length]).filter(([, n]) => n));
   const able = (Object.entries(mech.modes ?? {}) as [FormName, Mode][]).filter(([form]) =>
     slotsOf(form, true).every((slot) => chunks.some((c) => c.slot === slot)),
   );
@@ -156,9 +159,12 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     mech,
     chunks,
     holds,
+    guns,
     ...(able.length && { modes: Object.fromEntries(able) }),
   };
 }
+/** Where the shots of a chunk start. */
+const muzzlesOf = ({ slot, module: m }: Chunk) => (SLOTS[slot as SlotName]?.type === "hand" && m?.hold !== "gun" ? [] : (m?.muzzles ?? []));
 const modeOf = (mech: Mech, slot: SlotName) => {
   const { form } = SLOT_TYPES[SLOTS[slot].type];
   return form && mech.modes?.[form];
@@ -551,9 +557,9 @@ export function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) 
     (c?.at ?? seat({ slot, mount }, armour)).decompose(socket.position, socket.quaternion, socket.scale);
     socket.position.multiplyScalar(U);
     bones[bone].add(socket);
-    c?.module?.muzzles?.forEach((at, i) => {
+    (c ? muzzlesOf(c) : []).forEach((at, i) => {
       const o = new THREE.Object3D();
-      o.name = `muzzle_${runtimeName(slot)}_${i}`;
+      o.name = muzzleName(slot, i);
       o.position.set(...at).multiplyScalar(U);
       socket.add(o);
     });

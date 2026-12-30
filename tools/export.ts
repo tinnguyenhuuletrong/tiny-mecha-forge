@@ -5,7 +5,8 @@
 // bun run export --clips      out/clips.glb: only the skeleton and the shared clips.
 // bun run export --clips <weapon>   the same clips with both hands on that weapon: out/clips-<weapon>.glb.
 import { Group, type Object3D } from "three";
-import { assemble, buildMech, buildModule } from "../src/build.ts";
+import { type Assembly, assemble, buildMech, buildModule } from "../src/build.ts";
+import { gameClips } from "../src/facts.ts";
 import { type Mover, makeClips } from "../src/modes.ts";
 import { type Style, gameFiles, summary } from "../src/game.ts";
 import { writeGlb } from "../src/pack.ts";
@@ -13,8 +14,9 @@ import { hideForms, makeBones } from "../src/skeleton.ts";
 import { validate, validateModule } from "../src/validate.ts";
 import { ROOT, find, library, names } from "./lib.ts";
 
-/** An assembly for all its moves, nothing for the shared clips, false for no clips. */
-export const glb = (object: Object3D, mover: Mover | false = {}): Promise<ArrayBuffer> => writeGlb(object, mover ? makeClips(mover) : []);
+/** An assembly for the moves it has, nothing for every shared move, false for no moves. */
+export const glb = (object: Object3D, mover: Assembly | Mover | false = {}): Promise<ArrayBuffer> =>
+  writeGlb(object, !mover ? [] : "chunks" in mover ? gameClips(mover) : makeClips(mover));
 const write = async (file: string, data: ArrayBuffer) => {
   await Bun.write(ROOT + file, data);
   console.log(`${file}  ${(data.byteLength / 1024) | 0} KB`);

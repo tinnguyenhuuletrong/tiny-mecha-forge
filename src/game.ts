@@ -18,7 +18,7 @@ import {
   solidsOf,
   tagModule,
 } from "./build.ts";
-import { makeClips } from "./modes.ts";
+import { gameClips } from "./facts.ts";
 import { paletteWidth, writeGlb } from "./pack.ts";
 import { BONES, BONE, U, hideForms, makeBones, runtimeName } from "./skeleton.ts";
 import { floats } from "./shapes.ts";
@@ -218,7 +218,7 @@ export interface GameFiles extends GameModel {
 /** The finished files, and what went into them. The moves are in the first one: the bones are the same in all three. */
 export async function gameFiles(subject: Assembly | Module, style: Style, name: string): Promise<GameFiles> {
   const model = await gameModel(subject, style),
-    clips = "fits" in subject ? [] : makeClips(subject).map((c) => c.optimize()),
+    clips = "fits" in subject ? [] : gameClips(subject).map((c) => c.optimize()),
     files: GameFiles["files"] = [];
   for (const [i, { object }] of model.levels.entries())
     files.push({ name: `${name}${i ? `-lod${i}` : ""}.glb`, data: await writeGlb(object, i ? [] : clips, model.paints) });

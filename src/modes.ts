@@ -6,9 +6,10 @@
 //   when  [start, end] of its move, as shares of the whole change. Staggered moves look mechanical; all at once looks like melting.
 // What the blueprint leaves out comes from FORMS below.
 import { AnimationClip, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
-import { BONE, BONES, HIDDEN, U, isFormBone, runtimeName } from "./skeleton.ts";
-import { CLIPS, type Pose, type PoseChange, READY, type SharedClip, blend, change, solve } from "./clips.ts";
-import { type Both, type Second, kindOf, mirrored, solveBoth } from "./both.ts";
+import { BONE, BONES, HIDDEN, U, isFormBone, muzzleName, runtimeName } from "./skeleton.ts";
+import { CLIPS, type Need, type SharedClip } from "./clips.ts";
+import { type Pose, type PoseChange, READY, blend, change, mirrored, solve } from "./pose.ts";
+import { type Both, type Second, kindOf, solveBoth } from "./both.ts";
 import { SLOTS, SLOT_TYPES, slotsOf } from "./slots.ts";
 import type { Bone, Fold, FormName, Hold, Mode, SlotName, Vec3 } from "./types.ts";
 
@@ -72,9 +73,12 @@ export const FORMS: Record<FormName, { bones: Folds; leap: number }> = {
   },
 };
 export type Modes = Partial<Record<FormName, Mode>>;
-/** What moves: what its hands hold, and what it can become. An Assembly is one. */
+/** How many barrels the gun in a slot has. */
+export type Guns = Partial<Record<SlotName, number>>;
+/** What moves: what its hands hold, its guns, and what it can become. An Assembly is one. Without `guns` it is any robot, and plays every shared move. */
 export interface Mover {
   holds?: Holds;
+  guns?: Guns;
   modes?: Modes;
 }
 
@@ -190,14 +194,24 @@ const CROUCH: PoseChange = {
 const OUT = { from: 0.66, long: 0.16, next: 0.06 };
 export interface Doing {
   holds?: Holds;
-  /** Degrees it leans over to its left, and u it is higher than it should be. */
+  /** The body, in degrees: over to its left, nose up, nose to its left. */
   bank?: number;
+  pitch?: number;
+  yaw?: number;
+  /** The body, in u: up, and ahead. Wheels stay on the ground and only go ahead. */
   bob?: number;
-  /** A turret: degrees it turns to its left, and u the gun jumps back. */
+  push?: number;
+  /** Degrees the turret turns to its left. */
   aim?: number;
-  kick?: number;
+  /** How far each gun jumps back, in u. */
+  kick?: Partial<Record<SlotName, number>>;
 }
-export function modeAt(form: FormName, mode: Mode, k: number, { holds = {}, bank = 0, bob = 0, aim = 0, kick = 0 }: Doing = {}): Sample {
+export function modeAt(
+  form: FormName,
+  mode: Mode,
+  k: number,
+  { holds = {}, bank = 0, pitch = 0, yaw = 0, bob = 0, push = 0, aim = 0, kick = {} }: Doing = {},
+): Sample {
   const g = clamp(k / START),
     u = k >= 1 ? 1 : clamp((k - START) / (1 - START)),
     start = blend(READY, change(READY, CROUCH), smooth(g)),
@@ -228,8 +242,22 @@ export function modeAt(form: FormName, mode: Mode, k: number, { holds = {}, bank
         4 * r * (1 - r) * 0.75,
       );
   }
-  at.hips.y += FORMS[form].leap * Math.sin(Math.PI * u) + bob;
-  q.hips = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), bank * DEG).multiply(q.hips);
+  at.hips.y += FORMS[form].leap * Math.sin(Math.PI * u);
+  // It rocks about its axles, or about its middle in the air, and not about the hips: the nose would swing too far.
+  const calm = new Matrix4().compose(at.hips, q.hips, new Vector3(1, 1, 1)),
+    rock = new Quaternion().setFromEuler(new Euler(-pitch * DEG, yaw * DEG, bank * DEG, "YXZ")),
+    middle = form === "tank" ? new Vector3(0, 10, -3) : at.hips.clone().add(new Vector3(0, 0, 7));
+  at.hips
+    .sub(middle)
+    .applyQuaternion(rock)
+    .add(middle)
+    .add(new Vector3(0, bob, push));
+  q.hips = rock.multiply(q.hips);
+  const steady = new Matrix4()
+    .compose(at.hips, q.hips, new Vector3(1, 1, 1))
+    .invert()
+    .multiply(new Matrix4().makeTranslation(0, 0, push))
+    .multiply(calm);
 
   // A long thing goes into the hand along its length first, then what is left of it.
   const long = Math.max(HIDDEN, 1 - smooth(g / 0.75)),
@@ -249,7 +277,11 @@ export function modeAt(form: FormName, mode: Mode, k: number, { holds = {}, bank
       t = clamp((u - OUT.from - OUT.next * order.indexOf(type)) / OUT.long);
     above.set(parent!, M);
     q[slot] = back;
-    if (SLOT_TYPES[type].ground) at[slot] = new Vector3(0, -M.elements[13]!, 0).applyQuaternion(back);
+    if (SLOT_TYPES[type].ground) {
+      at[slot] = new Vector3(0, -M.elements[13]!, 0).applyQuaternion(back).applyMatrix4(steady); // wheels hang from the hips
+      q[slot] = new Quaternion().setFromRotationMatrix(steady).multiply(back);
+    }
+    if (kick[slot]) at[slot] = new Vector3(0, 0, -kick[slot]).applyQuaternion(back);
     size[slot] = new Vector3().setScalar(Math.max(HIDDEN, swing(t)));
   }
   if (aim) {
@@ -261,7 +293,6 @@ export function modeAt(form: FormName, mode: Mode, k: number, { holds = {}, bank
       q[b].premultiply(turn);
     }
   }
-  if (kick) at["tank-gun"] = new Vector3(0, 0, -kick).applyQuaternion(q["tank-gun"]);
   return { q, at, size };
 }
 /** Where a bone is when the form is complete. */
@@ -273,58 +304,177 @@ const goalOf = (to: ReturnType<typeof modeBones>, bone: Bone | null): Matrix4 =>
 };
 const quat = (r: Vec3) => new Quaternion().setFromEuler(new Euler(r[0] * DEG, r[1] * DEG, r[2] * DEG));
 
-/** Any clip: posed by the shared rules, or sampled bone by bone. */
-export type Clip = Omit<SharedClip, "pose"> &
-  ({ pose: SharedClip["pose"]; sample?: undefined } | { sample: (t: number) => Sample; pose?: undefined });
-/** What a form can do: to-<form>, <form> (a loop), its own moves, from-<form>. */
-export function modeClips({ modes, holds }: Mover): Record<string, Clip> {
-  const out: Record<string, Clip> = {},
-    wave = (t: number) => Math.sin(t * Math.PI * 2);
+/** One shot: when, and from which empty point it flies along +z. */
+export interface Shot {
+  at: number;
+  from: string;
+}
+/** A move of one robot: what CLIPS or a form says, and what follows from what he carries. */
+export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shots" | "sideways"> {
+  group: SharedClip["group"] | FormName;
+  shots?: Shot[];
+  /** The slots whose parts do the hurting. */
+  strikes?: SlotName[];
+  sample: (t: number) => Sample;
+}
+/** When the gun in each slot fires. One shot: all its barrels at once. More: they take turns. */
+type Fire = Partial<Record<SlotName, readonly number[]>>;
+const shotsOf = (fire: Fire, guns: Guns): Shot[] =>
+  (Object.entries(fire) as [SlotName, readonly number[]][])
+    .flatMap(([slot, times]) => {
+      const barrels = Array.from({ length: guns[slot] ?? 0 }, (_, k) => k);
+      return times.flatMap((at, i) =>
+        barrels.filter((k) => times.length === 1 || k === i % barrels.length).map((k) => ({ at, from: muzzleName(slot, k) })),
+      );
+    })
+    .sort((a, b) => a.at - b.at);
+
+const wave = (t: number) => Math.sin(t * Math.PI * 2),
+  /** Up between a and b, and down again between c and d. */
+  bump = (t: number, a: number, b: number, c: number, d: number) => smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c))),
+  /** A thing that was struck at 0: it swings to 1, a little the other way, and is still after `long` seconds. */
+  ring = (t: number, wide = 0.6, long = 0.9) =>
+    t <= 0 ? 0 : ((Math.exp(-5 * t) * Math.sin((2 * Math.PI * t) / wide)) / (wide < 0.6 ? 0.58 : 0.528)) * (1 - smooth((t - long + 0.2) / 0.2)),
+  /** Back in one frame, home slowly: a quick return looks light. `long` is when it is home. */
+  recoil = (t: number, long: number) =>
+    t <= 0 ? 0 : Math.min(1, t * FPS) * Math.exp(-7 * Math.max(0, t - 1 / FPS)) * (1 - smooth((t - long + 0.15) / 0.15));
+type FormClip = Omit<Clip, "group" | "shots" | "sample"> & { fire?: Fire; doing: (t: number) => Doing };
+const SIDE_FIRE = { L: [0.1, 0.4], R: [0.25, 0.55] },
+  TOP_FIRE = [0.1, 0.2, 0.3],
+  /** The kick of a gun that fires more than once. */
+  kicks = (t: number, times: readonly number[], long: number) => Math.max(...times.map((x) => recoil(t - x, long)));
+/** What a form does once it is complete. Every one-shot starts and ends on the resting pose. */
+const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
+  ship: {
+    ship: { what: "It hovers.", time: 2.4, loop: true, doing: (t) => ({ bob: wave(t / 1.2) * 1.4, bank: wave(t / 2.4) * 5 }) },
+    // Up, or a wing goes through the ground.
+    "ship-roll": { what: "One full roll.", time: 0.8, doing: (t) => ({ bank: -360 * smooth(t / 0.8), bob: Math.sin((Math.PI * t) / 0.8) * 26 }) },
+    "ship-boost": {
+      what: "It gathers, then leaps ahead.",
+      time: 1.2,
+      free: 0.7,
+      doing: (t) => {
+        const back = bump(t, 0, 0.2, 0.2, 0.33),
+          go = bump(t, 0.2, 0.33, 0.6, 1.2);
+        return { push: 12 * go - 5 * back, pitch: 5 * back - 6 * go, bob: -1.5 * back, bank: 1.2 * go * wave(t * 7.5) };
+      },
+    },
+    "ship-fire": {
+      what: "The bow gun, once.",
+      time: 0.6,
+      free: 0.35,
+      fire: { "ship-gun": [0.1] },
+      doing: (t) => ({ kick: { "ship-gun": 4 * recoil(t - 0.1, 0.5) }, pitch: 3 * ring(t - 0.1, 0.5, 0.5), push: -3 * recoil(t - 0.1, 0.5) }),
+    },
+    "ship-fire-side": {
+      what: "The side guns, left and right in turn.",
+      time: 1,
+      free: 0.7,
+      fire: { "ship-side-gun.L": SIDE_FIRE.L, "ship-side-gun.R": SIDE_FIRE.R },
+      doing: (t) => {
+        const L = kicks(t, SIDE_FIRE.L, 0.35),
+          R = kicks(t, SIDE_FIRE.R, 0.35);
+        return { kick: { "ship-side-gun.L": 4 * L, "ship-side-gun.R": 4 * R }, yaw: 3 * (L - R), bank: 2 * (R - L) };
+      },
+    },
+  },
+  tank: {
+    tank: { what: "It stands, and the engine shakes it.", time: 1.2, loop: true, doing: (t) => ({ bob: Math.abs(wave(t / 1.2)) * 0.35 }) },
+    "tank-drive": {
+      what: "It drives.",
+      time: 0.8,
+      loop: true,
+      speed: 60,
+      doing: (t) => ({ bob: Math.abs(wave(t / 0.8)) * 0.9, bank: wave(t / 0.8) * 1.2 }),
+    },
+    "tank-turn": { what: "The turret looks left and right.", time: 2.4, doing: (t) => ({ aim: 45 * wave(t / 2.4) }) },
+    "tank-fire": {
+      what: "The cannon, once. The hull rocks on its wheels.",
+      time: 1.1,
+      free: 0.6,
+      fire: { "tank-gun": [0.1] },
+      doing: (t) => ({ kick: { "tank-gun": 5 * recoil(t - 0.1, 0.75) }, pitch: 3 * ring(t - 0.1), push: -2.5 * recoil(t - 0.1, 0.65) }),
+    },
+    "tank-fire-top": {
+      what: "The small gun on the turret, three quick shots.",
+      time: 0.6,
+      free: 0.45,
+      fire: { "tank-top-gun": TOP_FIRE },
+      doing: (t) => ({
+        kick: { "tank-top-gun": 2.5 * Math.max(...TOP_FIRE.map((x) => recoil(t - x, 0.3) * Math.exp(-8 * Math.max(0, t - x - 1 / FPS)))) },
+      }),
+    },
+    "tank-ram": {
+      what: "Backs up and runs into the enemy.",
+      time: 1.2,
+      hit: 0.4,
+      danger: [0.33, 0.5],
+      free: 0.8,
+      strikes: ["tank-plate", "tank-wheel.L", "tank-wheel.R"],
+      doing: (t) => {
+        const back = bump(t, 0, 0.27, 0.27, 0.4),
+          go = bump(t, 0.27, 0.4, 0.5, 1.1);
+        return { push: 9 * go - 4 * back, pitch: 2.5 * back - 1.5 * go - 2 * ring(t - 0.4, 0.6, 0.8) };
+      },
+    },
+    "tank-hit": {
+      what: "Takes a blow.",
+      time: 0.7,
+      doing: (t) => ({ bank: 3 * ring(t, 0.5, 0.7), pitch: 2 * ring(t, 0.5, 0.7), push: -2 * recoil(t - 1 / FPS, 0.55) }),
+    },
+  },
+};
+/** What a form can do: to-<form>, <form> (a loop), its own moves, from-<form>. A gun that is not there has no move. */
+export function modeClips({ modes, holds, guns }: Mover): Record<string, Clip> {
+  const out: Record<string, Clip> = {};
   for (const [form, mode] of Object.entries(modes ?? {}) as [FormName, Mode][]) {
-    const at = (doing: Doing) => modeAt(form, mode, 1, { holds, ...doing });
-    out[`to-${form}`] = { time: TIME, sample: (t) => modeAt(form, mode, t / TIME, { holds }) };
-    Object.assign(
-      out,
-      form === "ship"
-        ? {
-            ship: { time: 2.4, loop: true, sample: (t: number) => at({ bob: wave(t / 2.4) * 1.8, bank: wave(t / 2.4 - 0.2) * 5 }) },
-            "ship-roll": { time: 0.8, sample: (t: number) => at({ bank: -360 * smooth(t / 0.8), bob: Math.sin((Math.PI * t) / 0.8) * 26 }) }, // up, or a wing goes through the ground
-          }
-        : {
-            tank: { time: 1.2, loop: true, sample: (t: number) => at({ bob: Math.abs(wave(t / 1.2)) * 0.35 }) },
-            "tank-drive": {
-              time: 0.8,
-              loop: true,
-              speed: 60,
-              sample: (t: number) => at({ bob: Math.abs(wave(t / 0.8)) * 0.9, bank: wave(t / 0.8) * 1.2 }),
-            },
-            "tank-turn": { time: 2.4, sample: (t: number) => at({ aim: 45 * wave(t / 2.4) }) },
-            "tank-fire": {
-              time: 0.8,
-              hit: 0.1,
-              sample: (t: number) => at({ kick: t < 0.1 ? 0 : 7 * Math.exp(-(t - 0.1) * 7) * (1 - smooth((t - 0.6) / 0.2)) }),
-            },
-          },
-    );
-    out[`from-${form}`] = { time: TIME, sample: (t) => modeAt(form, mode, 1 - t / TIME, { holds }) };
+    out[`to-${form}`] = { group: form, what: `The robot becomes a ${form}.`, time: TIME, sample: (t) => modeAt(form, mode, t / TIME, { holds }) };
+    for (const [name, { fire, doing, ...clip }] of Object.entries(FORM_CLIPS[form])) {
+      const shots = fire && guns && shotsOf(fire, guns);
+      if (shots && !shots.length) continue;
+      const hit = clip.hit ?? shots?.[0]?.at;
+      out[name] = {
+        ...clip,
+        group: form,
+        ...(hit && { hit }),
+        ...(shots && { shots }),
+        sample: (t) => modeAt(form, mode, 1, { holds, ...doing(t) }),
+      };
+    }
+    out[`from-${form}`] = { group: form, what: "And back to the robot.", time: TIME, sample: (t) => modeAt(form, mode, 1 - t / TIME, { holds }) };
   }
   return out;
 }
 
-/** Everything it can play: the shared set, and what its forms add. */
-export const clipsOf = ({ modes, holds }: Mover = {}): Record<string, Clip> => {
-  const both = bothOf(holds);
-  const shared = Object.entries(CLIPS).map(([name, { pose, both: own, ...c }]): [string, Clip] => {
-    const play = (both && own?.[kindOf(both)]) ?? pose;
-    return [name, { ...c, sample: (t) => posed(play(t), holds) }];
-  });
-  return { ...Object.fromEntries(shared), ...modeClips({ modes, holds }) };
-};
-/** Any clip at any time -> {q, at}. at holds joint positions in the parent's space, in u. */
-export function sample(clip: Clip, t: number): Sample {
-  if (clip.sample) return clip.sample(t);
-  return posed(clip.pose(t));
+/** Does this move make sense for a thing held like this? A gun is never swung and a blade is never aimed. */
+export const suits = ({ needs }: Pick<SharedClip, "needs">, hold: Need) => !needs || needs.includes(hold);
+/** Everything it can play: the shared moves that fit what it carries, and what its forms add. */
+export function clipsOf(mover: Mover = {}): Record<string, Clip> {
+  const { holds = {}, guns } = mover,
+    both = bothOf(holds),
+    launchers = (Object.keys(guns ?? {}) as SlotName[]).filter((slot) => SLOTS[slot].type !== "hand" && !SLOT_TYPES[SLOTS[slot].type].form),
+    out: Record<string, Clip> = {};
+  for (const [name, { pose, both: own, shots: times, sideways, ...clip }] of Object.entries(CLIPS)) {
+    // The hand that does it: the right one, if what it holds will do.
+    const hand = clip.needs && (["hand.R", "hand.L"] as const).find((slot) => holds[slot] && suits(clip, holds[slot].hold)),
+      launch = !!launchers.length && clip.needs?.includes("launcher");
+    if (guns && clip.needs && !hand && !launch) continue;
+    const drawn = (both && own?.[kindOf(both)]) ?? pose,
+      flip = sideways ? both?.main === "L" : !both && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
+      shots = times && guns && shotsOf(Object.fromEntries((hand ? [hand] : launchers).map((slot) => [slot, times])), guns),
+      hit = clip.hit ?? times?.[0];
+    out[name] = {
+      ...clip,
+      ...(hit && { hit }),
+      ...(shots?.length && { shots }),
+      ...(clip.danger && hand && { strikes: [hand] }),
+      sample: (t) => posed(flip ? mirrored(drawn(t)) : drawn(t), holds),
+    };
+  }
+  return { ...out, ...modeClips(mover) };
 }
+/** A clip at any time -> {q, at}. at holds joint positions in the parent's space, in u. */
+export const sample = (clip: Pick<Clip, "sample">, t: number): Sample => clip.sample(t);
 
 /** Clips as three.js AnimationClips. */
 export function makeClips(mover: Mover = {}): AnimationClip[] {
@@ -361,7 +511,10 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
       loop: !!c.loop,
       ...(c.speed && { speed: +(c.speed * U).toFixed(3) }),
       ...(c.hit && { hit: c.hit }),
-      ...(c.use && { use: c.use }),
+      ...(c.danger && { danger: c.danger }),
+      ...(c.shots && { shots: c.shots }),
+      ...(c.free && { free: c.free }),
+      ...(c.needs && { needs: c.needs }),
     };
     return clip;
   });

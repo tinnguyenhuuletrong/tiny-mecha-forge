@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
-import { CLIPS, READY } from "../src/clips.ts";
+import { CLIPS } from "../src/clips.ts";
+import { READY } from "../src/pose.ts";
 import { type Holds, type Sample, clipsOf, posed, sample, sizeOf } from "../src/modes.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { BONES, U, isFormBone, runtimeName } from "../src/skeleton.ts";

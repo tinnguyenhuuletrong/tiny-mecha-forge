@@ -73,7 +73,8 @@ test("no shared clip puts a foot through the floor, and standing clips keep one 
         ...(["foot.L", "foot.R"] as Bone[]).flatMap((f) => [SOLE.toe, SOLE.heel].map((z) => new Vector3(0, SOLE.y, z).applyMatrix4(m[f]).y)),
       );
       expect(low, `${name} at ${i}/40`).toBeGreaterThan(-0.3);
-      if (["idle", "walk", "slash", "shoot", "guard", "shutdown"].includes(name)) expect(low, `${name} at ${i}/40`).toBeLessThan(0.6);
+      if (["idle", "walk", "slash", "sweep", "thrust", "chop", "shoot", "burst", "guard", "shutdown"].includes(name))
+        expect(low, `${name} at ${i}/40`).toBeLessThan(0.6);
     }
 });
 test("loops close, and clips drive only shared bones", () => {
@@ -99,11 +100,11 @@ test("a staff stands upright in every clip, in either hand, on any mech", () => 
       { base: "kestrel", slots: { "hand.R": "none", "arm.L": "none", [`hand.${S}`]: "cay-neu" } } as unknown as Loadout,
       lib,
     );
-    for (const [name, c] of Object.entries(clipsOf({ holds: a.holds })))
+    for (const [name, c] of Object.entries(clipsOf(a)))
       for (let i = 0; i <= 10; i++) {
         const pole = new Vector3(0, 0, 1).transformDirection(worldMatrices(sample(c, (c.time * i) / 10))[`grip.${S}`]);
-        expect(pole.y, `${S}, ${name} at ${i}/10`).toBeGreaterThan(name === "slash" ? 0.8 : 0.95);
-        expect(pole.x * (S === "R" ? -1 : 1), `${S}, ${name} leans away from the face`).toBeGreaterThan(name === "slash" ? -0.5 : 0);
+        expect(pole.y, `${S}, ${name} at ${i}/10`).toBeGreaterThan(["slash", "chop"].includes(name) ? 0.8 : 0.95);
+        expect(pole.x * (S === "R" ? -1 : 1), `${S}, ${name} leans away from the face`).toBeGreaterThan(["slash", "chop"].includes(name) ? -0.5 : 0);
       }
   }
 });
@@ -119,8 +120,8 @@ test("two hands stay on a two-handed weapon in every clip, on any mech", () => {
       const T = S === "R" ? "L" : "R",
         a = assemble(mech("kestrel"), { base: "kestrel", slots: { "hand.R": "none", [`hand.${S}`]: w.name } } as unknown as Loadout, lib);
       expect(bothOf(a.holds)?.main).toBe(S);
-      for (const [name, c] of Object.entries(clipsOf({ holds: a.holds }))) {
-        if (["shutdown", "victory", w.hold === "gun" ? "slash" : "shoot"].includes(name)) continue;
+      for (const [name, c] of Object.entries(clipsOf(a))) {
+        if (["shutdown", "victory"].includes(name)) continue;
         for (let i = 0; i <= 10; i++) {
           const m = worldMatrices(sample(c, (c.time * i) / 10)),
             hold = new Euler(...(HOLDS[w.hold!][S].map((v) => (v * Math.PI) / 180) as [number, number, number])),
@@ -412,7 +413,10 @@ test("a tube closed by hand has no slit", () => {
 });
 
 test("clash advice works when it is followed", () => {
-  const big = (pos: Vec3): Mech => solo([{ name: "cuff", bone: "foreArm.L", shape: "box", color: "cream", size: [18, 8, 18], pos }]),
+  const big = (pos: Vec3): Mech => ({
+      ...solo([{ name: "cuff", bone: "foreArm.L", shape: "box", color: "cream", size: [18, 8, 18], pos }]),
+      slots: { "hand.R": "papercut" },
+    }),
     say = (m: Mech) => validate(m, { library: lib }).warnings.filter((w) => w.includes('"cuff"') && w.includes("cuts"));
   let tried = 0;
   for (const x of [-3, 0]) {

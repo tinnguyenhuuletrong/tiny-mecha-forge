@@ -2,13 +2,33 @@
 // "error" and "warn" are measured faults; "look" is a hint about how it will read, to be settled by looking at a picture.
 // Types are `bun check`'s job. This looks at the built thing: does it fit, touch, balance and clear itself in motion?
 import { validate, validateModule } from "../src/validate.ts";
+import { availableParallelism } from "node:os";
 import { find, library, names } from "./lib.ts";
 
-const want = process.argv.slice(2),
-  lib = await library();
+const want = process.argv.slice(2);
+if (!want.length) {
+  // All of them: shared out over the processor's cores, robots first because they take longest.
+  const all = [...names("mechs"), ...names("loadouts"), ...names("modules")],
+    said = new Map<string, string>();
+  let failed = false;
+  await Promise.all(
+    Array.from({ length: Math.min(8, availableParallelism()) }, async () => {
+      for (let n = all.shift(); n; n = all.shift()) {
+        const run = Bun.spawn(["bun", import.meta.path, n], { stdout: "pipe", stderr: "inherit" }),
+          text = await new Response(run.stdout).text();
+        if (await run.exited) failed = true;
+        said.set(n, text.replace(/^ {2}(\{|next ).*\n/gm, ""));
+      }
+    }),
+  );
+  for (const [, text] of [...said].sort(([a], [b]) => (a < b ? -1 : 1))) process.stdout.write(text);
+  const faulty = [...said].filter(([, text]) => !/^\w+ \S+: clean/.test(text)).map(([n]) => n);
+  console.log(faulty.length ? `\nNot clean: ${faulty.sort().join(", ")}. Look at each: bun run inspect <name>` : "\nEvery design is clean.");
+  process.exit(failed ? 1 : 0);
+}
+const lib = await library();
 let bad = 0;
-const faulty: string[] = [];
-for (const n of want.length ? want : [...names("mechs"), ...names("modules"), ...names("loadouts")]) {
+for (const n of want) {
   const f = await find(n);
   const {
     errors,
@@ -20,13 +40,11 @@ for (const n of want.length ? want : [...names("mechs"), ...names("modules"), ..
   for (const e of errors) console.log(`  error  ${e}`);
   for (const w of warnings) console.log(`  warn   ${w}`);
   for (const h of hints) console.log(`  look   ${h}`);
-  if (report && want.length) console.log(`  ${JSON.stringify(report)}`);
-  if (want.length && !errors.length)
+  if (report) console.log(`  ${JSON.stringify(report)}`);
+  if (!errors.length)
     console.log(
       `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${f.mech.modes ? " mode" : ""}`}`,
     );
   bad += errors.length;
-  if (errors.length + warnings.length) faulty.push(n);
 }
-if (!want.length) console.log(faulty.length ? `\nNot clean: ${faulty.join(", ")}. Look at each: bun run inspect <name>` : "\nEvery design is clean.");
 process.exit(bad ? 1 : 0);

@@ -102,3 +102,5 @@ export function makeBones() {
   return { list, map, root: list[0]! };
 }
 export const runtimeName = (n: string): string => n.replace(".", "_");
+/** The empty point at the mouth of a barrel: shots start there and fly along its +z. */
+export const muzzleName = (slot: string, barrel: number) => `muzzle_${runtimeName(slot)}_${barrel}`;

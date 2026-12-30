@@ -49,6 +49,7 @@ import {
   type Sample,
   bothOf,
   clipsOf,
+  suits,
   modeAt,
   modeBones,
   modeClips,
@@ -60,7 +61,7 @@ export { worldMatrices } from "./modes.ts";
 import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
 import { inside, seat, skinOf } from "./seam.ts";
-import { READY } from "./clips.ts";
+import { READY } from "./pose.ts";
 import {
   REGIONS,
   REGION_OF,
@@ -783,7 +784,7 @@ function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: strin
   const holds: Holds = { "hand.R": { hold: m.hold!, second: { at, along } } };
   let worst = { miss: 1, clip: "" };
   for (const [clip, c] of Object.entries(clipsOf({ holds })))
-    if (clip !== UNUSED[m.hold!])
+    if (suits(c, m.hold!))
       for (let i = 0; i <= 12; i++) {
         const miss = sample(c, (c.time * i) / 12).miss ?? 0;
         if (miss > worst.miss) worst = { miss, clip };
@@ -1346,7 +1347,7 @@ const PAIRS: [string, string][] = [
   ["shoulderR", "back"],
   ["head", "chest"],
 ];
-const HOVER = new Set(["jump"]); // the only shared clip that leaves the floor on purpose, apart from modes
+const HOVER = new Set(["jump", "dodge-left", "dodge-right"]); // the shared clips that leave the floor on purpose, apart from modes
 
 /** Two solids that meet in some shared clip, and the smallest move that really ends it. */
 interface Clash {
@@ -1362,11 +1363,9 @@ interface Clash {
   /** Where they meet, in the numbers the two parts are written in. */
   spots?: [Vec3, Vec3];
 }
-/** A gun is never swung and a blade is never aimed, so do not judge them on it. */
-const UNUSED: Record<string, string> = { gun: "slash", blade: "shoot", staff: "shoot" };
 const plainId = (s: Placed) => s.id.replace(/[#'].*/, "");
-/** Samples every shared clip (8 moments each). A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
-function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" | "chunks">, refit: boolean, probe = false): Clash[] {
+/** Samples every shared clip this robot has (8 moments each). A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
+function clashIn(solids: Measured[], { holds, guns, chunks }: Pick<Assembly, "holds" | "guns" | "chunks">, refit: boolean, probe = false): Clash[] {
   const worst = new Map<string, Clash>(),
     groups: Record<string, Measured[]> = {};
   for (const s of solids) {
@@ -1389,12 +1388,13 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
       if (!atRest.has(k)) atRest.set(k, overlap(place(a, M0[a.bone]), place(b, M0[b.bone])).depth);
       return atRest.get(k)!;
     };
-  const frames = Object.entries(clipsOf({ holds })).flatMap(([clip, c]) =>
+  const frames = Object.entries(clipsOf({ holds, guns })).flatMap(([clip, c]) =>
     Array.from({ length: 8 }, (_, i) => {
       const time = (c.time * i) / (c.loop ? 8 : 7);
       return {
         clip,
         time,
+        idle: (s: Measured) => !!s.hold && !suits(c, s.hold), // the other weapon has no part in it
         hovers: HOVER.has(clip) && time >= c.time * 0.25 && time <= c.time * 0.75,
         m: worldMatrices(sample(c, time)),
         live: new Map<Measured, Posed>(),
@@ -1409,7 +1409,7 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
   };
   /** How deep a pair meets in a frame when `by` moves some of the solids; 0 if it is let pass. */
   const depthAt = (f: Frame, a: Measured, b: Measured, pass: number, by?: (s: Measured) => V | null): number => {
-    if (UNUSED[a.hold ?? ""] === f.clip || UNUSED[b.hold ?? ""] === f.clip) return 0;
+    if (f.idle(a) || f.idle(b)) return 0;
     const [A, B] = [a, b].map((s) => {
       const d = by?.(s),
         P = get(f, s);
@@ -1430,7 +1430,7 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
     }
     if (!f.hovers)
       for (const s of solids)
-        if (!s.frame && !/Leg|foot|skirt|hips/.test(s.bone) && UNUSED[s.hold ?? ""] !== f.clip) {
+        if (!s.frame && !/Leg|foot|skirt|hips/.test(s.bone) && !f.idle(s)) {
           const y = get(f, s).box.min.y;
           if (y < -4) note({ clip: f.clip, time: f.time, a: s, b: null, depth: -y });
         }
@@ -1537,7 +1537,7 @@ function clashIn(solids: Measured[], { holds, chunks }: Pick<Assembly, "holds" |
     for (const d of [-1.5, 1.5, -3, 3]) {
       const at: Vec3 = [x, y, +(z + d).toFixed(1)];
       if (Math.abs(at[2]) < 7 || Math.abs(at[2]) > 20) continue;
-      const left = clashIn(solids, { chunks, holds: { ...holds, [slot]: { ...h, second: { ...h.second!, at } } } }, refit, true);
+      const left = clashIn(solids, { chunks, guns, holds: { ...holds, [slot]: { ...h, second: { ...h.second!, at } } } }, refit, true);
       if (left.some(cutsArm) || left.length >= found.length) continue;
       const mine = found.filter(cutsArm);
       Object.assign(mine[0]!, { fix: `Set second: { at: [${at.join(", ")}] } in modules/${strap(slot)!.from}.ts`, more: mine.length - 1 });
