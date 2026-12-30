@@ -78,6 +78,7 @@ export const LIMITS = {
   slack: 1, // u that a part may stick out of its room before anybody complains
   clip: 4.5, // u that two parts may cut into each other in a move. Real model robots rub a little too
   pass: 7, // u that two parts may pass through each other in the middle of a fold
+  sunk: 0.2, // share of a part that must show outside the body in a form, such as the gun of a tank
   loose: 1.5, // u that armour may be away from everything else in a fold. More looks thrown, not hinged
   stuck: 0.05, // share of a shield that may sit inside other parts when the robot stands still
   mask: 0.35, // share of the eyes that a weapon may hide
@@ -1786,6 +1787,27 @@ function checkMode(form: FormName, mode: Mode, solids: Measured[], warn: Say) {
           }
   for (const w of [...worst.values()].sort((x, y) => y.depth - x.depth).slice(0, 4))
     say(`"${w.a.id}" ends ${w.depth.toFixed(1)}u inside "${w.b.id}". Slide ${w.a.bone} ${w.way}, or turn it away.`);
+  // What the form adds: it has to sit on the body, and it has to show.
+  const added = Map.groupBy(
+      put.filter((p) => isFormBone(p.s.bone)),
+      (p) => p.s.slot,
+    ),
+    skin = body.map(({ s }) => solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry.applyMatrix4(m[s.bone]))]));
+  for (const [slot, parts] of added) {
+    const gap = Math.min(...parts.flatMap((p) => body.map((b) => apart(p, b)))),
+      name = `"${parts[0]!.s.gear}" on ${slot}`;
+    if (gap > LIMITS.loose) say(`${name} hangs in the air, ${gap.toFixed(1)}u from the body. Give it a longer foot, or put armour under it.`);
+    const home = m[parts[0]!.s.bone].clone().invert(),
+      hull = skin.map((t) => {
+        const pts = Array.from({ length: t.length / 3 }, (_, i) => new THREE.Vector3().fromArray(t, i * 3).applyMatrix4(home));
+        return { tris: pts.flatMap((p) => p.toArray()), box: boxOf(pts) };
+      }),
+      open = parts.reduce((sum, p) => sum + shown(p.s, hull), 0) / parts.length;
+    if (open < LIMITS.sunk)
+      say(
+        `${name} is ${Math.round((1 - open) * 100)}% inside the body, so it hardly shows. Make it bigger, or move it out: mounts: { "${slot}": { pos: [...] } }.`,
+      );
+  }
   checkChange(form, mode, solids, say);
   // Where the big parts are now, so that shapes on different bones can be made to meet without sums by hand.
   const at: Record<string, string> = {};

@@ -17,7 +17,7 @@ export default defineMech({
   },
   omitFrame: ["neck", "wingmount", "backplate"],
   slots: { "hand.R": "sweep-oar", "ship-gun": "mooring-gun" },
-  mounts: { crest: false, back: false },
+  mounts: { crest: false, back: false, "ship-gun": { pos: [0, 0, 32] } },
   modes: {
     ship: {
       nose: "pack",

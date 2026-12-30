@@ -14,7 +14,7 @@ export default defineMech({
   },
   omitFrame: ["neck", "wingmount", "backplate"],
   slots: { "hand.R": "ember-saber", "ship-gun": "undertow" },
-  mounts: { crest: false, back: false },
+  mounts: { crest: false, back: false, "ship-engine": { pos: [0, 8, 0] } },
   modes: {
     ship: {
       nose: "pack",
