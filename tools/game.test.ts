@@ -1,12 +1,12 @@
 // The files for a game engine. Slow, so they have a file of their own, like the folds. The files of each design: tools/designs-game.test.ts.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { Box3, BoxGeometry, CylinderGeometry, type Object3D } from "three";
+import { Box3, BoxGeometry, CylinderGeometry, type Object3D, Vector3 } from "three";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { assemble, buildMech } from "../src/build.ts";
 import { bundleOf } from "../src/effects.ts";
 import { cut, free, put } from "../src/forge.ts";
-import { gameFiles, gameModel } from "../src/game.ts";
+import { formModel, gameFiles, gameModel, stiffModel } from "../src/game.ts";
 import { clipsOf } from "../src/moves.ts";
 import { floats } from "../src/shapes.ts";
 import type { Mech, Module } from "../src/types.ts";
@@ -41,6 +41,40 @@ test("game files: fewer triangles at each level, one material, whole when loaded
     expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
     expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
   }
+});
+
+test("one form for a game without robots: few triangles, and the turret turns about zero", async () => {
+  const rookie = assemble(mech("rookie"), {}, lib),
+    sum = (t: Record<string, number>) => Object.values(t).reduce((a, b) => a + b, 0),
+    tank = await formModel(rookie, "tank", 1500),
+    ship = await formModel(rookie, "ship", 1500),
+    box = (o: Object3D) => new Box3().setFromObject(o);
+  expect(Object.keys(tank.triangles).sort()).toEqual(["gun", "hull", "turret"]);
+  expect(Object.keys(ship.triangles)).toEqual(["body"]);
+  for (const t of [tank.triangles, ship.triangles]) expect(sum(t)).toBeLessThanOrEqual(1500);
+  const [hull, turret, gun] = ["hull", "turret", "gun"].map((n) => box(tank.object.getObjectByName(n)!)) as [Box3, Box3, Box3];
+  expect(hull.min.y).toBeCloseTo(0, 1);
+  expect(hull.max.y).toBeLessThan(turret.min.y + 0.03); // it turns freely
+  expect(Math.abs(turret.max.x + turret.min.x)).toBeLessThan(0.02);
+  expect(gun.max.z).toBeGreaterThan(turret.max.z + 0.3);
+  await expect(formModel(assemble(mech("kestrel"), {}, lib), "tank", 1500)).rejects.toThrow("no form");
+});
+
+test("all forms for a game that moves stiff parts: a mesh on each bone, and the moves from form to form", async () => {
+  const { object, clips, triangles } = await stiffModel(assemble(mech("rookie"), {}, lib), 2000);
+  expect(triangles).toBeLessThanOrEqual(2000);
+  expect(clips.map((c) => c.name).sort()).toEqual(["from-ship", "from-tank", "idle", "ship", "tank", "to-ship", "to-tank"]);
+  const bones: string[] = [];
+  object.traverse((o) => {
+    expect("isSkinnedMesh" in o).toBe(false);
+    if ("isMesh" in o) bones.push(o.parent!.name);
+  });
+  expect(new Set(bones).size).toBe(bones.length);
+  for (const b of ["head", "chest", "tank-wheel_L", "ship-wing_R"]) expect(bones).toContain(b);
+  object.updateMatrixWorld(true);
+  const size = (bone: string) => new Box3().setFromObject(object.getObjectByName(bone)!);
+  expect(size("foot_L").min.y).toBeCloseTo(0, 2); // he stands on the ground
+  expect(size("ship-wing_R").getSize(new Vector3()).length()).toBeLessThan(0.01); // and his other forms are put away
 });
 
 test("every level has the nodes where the effects of the body play, for a robot and a creature", async () => {

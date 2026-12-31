@@ -64,6 +64,31 @@ const moves = near.animations; // play them on each level with its own mixer
 
 All colours sit in one tiny picture, so a mech needs one material. To paint a team in other colours, change the dots in that picture.
 
+### Only the tank, or only the ship
+
+A game without robots needs one form, and parts that turn by themselves:
+
+```bash
+bun run export rookie --form tank --most 1800
+```
+
+```text
+   rookie-tank.glb    hull      stands on the ground
+                      turret    turns about zero: the head and the pack
+                      gun       turns with the turret, and can jump back
+   rookie-ship.glb    body      zero is its middle (--form ship)
+```
+
+No bones, no moves, one material for each colour. `--most` is the limit for the triangles of all parts together (1800 without it).
+
+### All forms, for a game that only moves stiff parts
+
+```bash
+bun run export rookie --form all --most 2600
+```
+
+`out/rookie/rookie-all.glb` is the robot with every form in it. Each bone carries its own small mesh, so the game needs no skinning: it only moves, turns and scales parts. The moves are `idle`, and for each form `to-tank` (he changes), `tank` (he waits) and `from-tank`. What a form does not show has almost no size: do not draw it.
+
 Without `--one` or `--parts`, `bun run export kestrel` writes the full model with named materials: the right one to open in Blender.
 
 `out/kestrel/kestrel.glb` works in Unity, Godot, Unreal, Blender and three.js. The robot is about 2 m tall and looks toward +Z.

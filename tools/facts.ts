@@ -169,7 +169,10 @@ export function lint(text: (file: string) => string = read): string[] {
       const [, script, rest = ""] = /^bun (?:run )?([\w-]+)(.*)$/.exec(line.trim()) ?? [];
       if (!script || ["install", "fmt", "check", "test", "run"].includes(script)) return;
       if (!scripts.includes(script)) return void faults.push(`${at}: there is no command "bun run ${script}". bun run help lists them.`);
-      const all = rest.split(/\s+/).filter((a) => a && !/^[&|-]/.test(a)),
+      const all = rest
+          .replace(/--(form|most) \S+/g, "")
+          .split(/\s+/)
+          .filter((a) => a && !/^[&|-]/.test(a)),
         args = all.filter((a) => !/^[<[]/.test(a));
       for (const a of script === "shot" ? args : [])
         if (!designs.includes(a) && !SHEETS.some(([s]) => s.split(":")[0] === a.split(":")[0]) && !/^(on|without):/.test(a))

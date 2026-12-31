@@ -8,6 +8,7 @@ import {
   type Assembly,
   type Chunk,
   type FullPaint,
+  type Placed,
   STOCK,
   addEffects,
   addSockets,
@@ -24,11 +25,13 @@ import type { Bundle } from "../fx/format.ts";
 import { bundleOf, bundleOfModule } from "./effects.ts";
 import { gameClips } from "./facts.ts";
 import { paletteWidth, writeGlb } from "./pack.ts";
-import { BONES, BONE, U, hideForms, runtimeName } from "./skeleton.ts";
+import { modeAt, worldMatrices } from "./modes.ts";
+import { BONES, BONE, HIDDEN, U, hideForms, runtimeName } from "./skeleton.ts";
 import { type Rig, bonesOf, rigOf } from "./rig.ts";
 import { floats } from "./shapes.ts";
 import { type Painted, union } from "./union.ts";
-import type { Bone, Library, Module } from "./types.ts";
+import { SLOTS } from "./slots.ts";
+import type { Bone, FormName, Library, Module } from "./types.ts";
 
 export type Style = "one" | "parts";
 /** For each level: at most this many triangles (or this share of them), and never further than `off` u from the true shape. */
@@ -65,6 +68,21 @@ interface Bit {
   paint: number[];
 }
 
+/** Turns a solid into triangles with paint numbers, and lists each paint once. */
+function painter(paints: FullPaint[]) {
+  const seen = new Map<string, number>();
+  return (s: Placed, at?: THREE.Matrix4): Painted[] =>
+    solidGeometry(s).map(({ geometry, color }) => {
+      const p = paintFor(s.chunk.palette, color),
+        key = `${p.color}|${p.finish}`;
+      if (!seen.has(key)) {
+        seen.set(key, paints.length);
+        paints.push(p);
+      }
+      return { paint: seen.get(key)!, tri: [...floats(at ? geometry.applyMatrix4(at) : geometry)] };
+    });
+}
+
 /** A mech in one style or the other, or a module by itself (which has no bones, so it is always one mesh). */
 export async function gameModel(subject: Assembly | Module, style: Style): Promise<GameModel> {
   const module = "fits" in subject ? subject : null,
@@ -73,8 +91,8 @@ export async function gameModel(subject: Assembly | Module, style: Style): Promi
   if (module) style = "one";
   await MeshoptSimplifier.ready;
   const paints: FullPaint[] = [],
-    seen = new Map<string, number>(),
     shells = new Map<string, { bone: Bone; slot: Chunk["slot"]; solids: Painted[][] }>();
+  const color = painter(paints);
   let drawn = 0;
   const solids = assembly
     ? expand(assembly)
@@ -83,18 +101,8 @@ export async function gameModel(subject: Assembly | Module, style: Style): Promi
     // What moves together is welded together: one skin for each bone, and in "parts" for each piece on it.
     const key = style === "one" ? s.bone : `${s.bone}|${s.slot}`;
     if (!shells.has(key)) shells.set(key, { bone: s.bone, slot: s.slot, solids: [] });
-    const own: Painted[] = [];
-    for (const { geometry, color } of solidGeometry(s)) {
-      const p = paintFor(s.chunk.palette, color),
-        key = `${p.color}|${p.finish}`;
-      if (!seen.has(key)) {
-        seen.set(key, paints.length);
-        paints.push(p);
-      }
-      const tri = [...floats(geometry)];
-      drawn += tri.length / 9;
-      own.push({ paint: seen.get(key)!, tri });
-    }
+    const own = color(s);
+    for (const { tri } of own) drawn += tri.length / 9;
     shells.get(key)!.solids.push(own);
   }
   const bits: Bit[] = [];
@@ -254,3 +262,110 @@ export const summary = ({ drawn, loose, levels, files, effects }: GameFiles): st
   ...effects.map(({ name, data }) => `${name}  his effects, ${Math.max(1, Math.round(data.byteLength / 1024))} KB`),
   `The design has ${drawn.toLocaleString("en")} triangles. ${loose ? `${loose} shapes in it stay open.` : "Every surface is closed."}`,
 ];
+
+/** What turns by itself in a form: the turret with its guns. The rest is the hull. */
+const pieceOf = (form: FormName, bone: Bone): string => {
+  if (form !== "tank") return "body";
+  if (bone in SLOTS && SLOTS[bone as keyof typeof SLOTS].type === "tank-gun") return "gun";
+  return bone === "head" || bone === "back" ? "turret" : "hull";
+};
+/**
+ * One form without bones, for a game that has no robot: `body` of a ship, or `hull`, `turret` and `gun` of a tank.
+ * What touches is welded, so nothing is left inside. Zero of a tank is on the ground under the neck,
+ * where its turret turns. A ship leans about its middle, so there it is the middle.
+ */
+export async function formModel(
+  assembly: Assembly,
+  form: FormName,
+  most: number,
+): Promise<{ object: THREE.Group; triangles: Record<string, number> }> {
+  const mode = assembly.modes?.[form];
+  if (!mode) throw new Error(`"${assembly.name}" has no form "${form}". See docs/reference/transform.md`);
+  await MeshoptSimplifier.ready;
+  const world = worldMatrices(modeAt(form, mode)),
+    neck = world.head.elements,
+    zero = new THREE.Matrix4().makeTranslation(-neck[12]!, 0, -neck[14]!),
+    paints: FullPaint[] = [],
+    color = painter(paints),
+    pieces = new Map<string, Painted[][]>();
+  for (const s of expand(assembly)) {
+    const at = world[s.bone];
+    if (at.getMaxScaleOnAxis() < HIDDEN * 2) continue; // put away in this form
+    const piece = pieceOf(form, s.bone);
+    pieces.set(piece, [...(pieces.get(piece) ?? []), color(s, zero.clone().multiply(at))]);
+  }
+  const wholes: [string, Whole][] = [];
+  for (const [piece, solids] of pieces) wholes.push([piece, joined([{ bone: "root" as Bone, slot: "crest", ...(await union(solids)) }], false)]);
+  // By the root of its size: a small gun with its fair share would have no shape left.
+  const size = (w: Whole) => Math.sqrt(w.index.length / 3),
+    all = wholes.reduce((n, [, w]) => n + size(w), 0),
+    object = new THREE.Group(),
+    triangles: Record<string, number> = {};
+  object.name = assembly.name;
+  for (const [piece, whole] of wholes) {
+    const index = fewer(whole, { most: (most * size(whole)) / all, share: 1, off: 4 });
+    triangles[piece] = index.length / 3;
+    object.add(flat(piece, whole, index, paints));
+  }
+  if (form === "ship") {
+    const middle = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
+    for (const o of object.children) (o as THREE.Mesh).geometry.translate(0, -middle.y, -middle.z);
+  }
+  return { object, triangles };
+}
+/**
+ * The robot with all his forms, for a game that only moves stiff parts: each bone carries its own mesh, nothing is skinned.
+ * With it go the moves that show the change: `idle`, and of each form `to-<form>`, `<form>` and `from-<form>`.
+ */
+export async function stiffModel(
+  assembly: Assembly,
+  most: number,
+): Promise<{ object: THREE.Group; clips: THREE.AnimationClip[]; triangles: number }> {
+  await MeshoptSimplifier.ready;
+  const paints: FullPaint[] = [],
+    color = painter(paints),
+    solids = new Map<Bone, Painted[][]>();
+  for (const s of expand(assembly)) solids.set(s.bone, [...(solids.get(s.bone) ?? []), color(s)]);
+  const bits: Bit[] = [];
+  for (const [bone, own] of solids) bits.push({ bone, slot: "crest", ...(await union(own)) });
+  const { map, root } = bonesOf(rigOf({})),
+    object = new THREE.Group(),
+    whole = joined(bits, true),
+    index = fewer(whole, { most, share: 1, off: 4 });
+  object.name = assembly.name;
+  object.add(root);
+  for (const bone of solids.keys()) {
+    const own = index.filter((_, i) => whole.bone[index[i - (i % 3)]!] === boneIndex[bone]);
+    if (!own.length) continue;
+    const mesh = flat(`${runtimeName(bone)}_mesh`, whole, own, paints),
+      [x, y, z] = BONE[bone].world;
+    mesh.geometry.translate(-x * U, -y * U, -z * U);
+    map[bone].add(mesh);
+  }
+  hideForms(map);
+  const shown = ["idle", ...Object.keys(assembly.modes ?? {}).flatMap((f) => [`to-${f}`, f, `from-${f}`])];
+  return { object, clips: gameClips(assembly).filter((c) => shown.includes(c.name)), triangles: index.length / 3 };
+}
+/** Hard edges, and one material for each paint. */
+function flat(name: string, w: Whole, index: Uint32Array, paints: FullPaint[]): THREE.Mesh {
+  const used = paints.map((_, p) => p).filter((p) => index.some((v, i) => i % 3 === 0 && w.paint[v] === p)),
+    g = new THREE.BufferGeometry(),
+    at: number[] = [];
+  for (const [m, p] of used.entries()) {
+    const start = at.length / 3;
+    for (let i = 0; i < index.length; i += 3)
+      if (w.paint[index[i]!] === p) for (const v of index.subarray(i, i + 3)) at.push(...[0, 1, 2].map((k) => w.at[v * 3 + k]! * U));
+    g.addGroup(start, at.length / 3 - start, m);
+  }
+  g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  g.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    g,
+    used.map((p) => {
+      const { color, finish } = paints[p]!;
+      return new THREE.MeshStandardMaterial({ name: `${finish}_${color.slice(1)}`, color, ...(finish === "glow" && { emissive: color }) });
+    }),
+  );
+  mesh.name = name;
+  return mesh;
+}

@@ -13,6 +13,7 @@ export const LIMITS = {
   pass: 7, // u that two parts may pass through each other in the middle of a fold
   sunk: 0.2, // share of a part that must show outside the body in a form, such as the gun of a tank
   neck: 4, // u of air between the head and the body when the robot stands still. More, and the head floats
+  turn: 1.5, // u that the hull of a tank may be higher than the underside of its turret. More, and they cut each other when the turret turns
   loose: 1.5, // u that armour may be away from everything else in a fold. More looks thrown, not hinged
   flat: 3.5, // u that a side of a folded creature may be off its mould, in or out
   fit: 80, // percent of each side of a folded creature that must be as flat as that
