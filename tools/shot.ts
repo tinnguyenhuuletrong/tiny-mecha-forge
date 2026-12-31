@@ -10,18 +10,16 @@
 //   game            the files for a game, loaded back, at each level of detail
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
-import { validate, validateModule } from "../src/validate.ts";
 import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
 import type { Bone, Loadout, SlotName } from "../src/types.ts";
 import { FPS } from "../src/pose.ts";
-import { assemble } from "../src/build.ts";
 import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
-import type { GameShot, Shot, Sheet } from "../viewer/studio.ts";
+import type { GameShot, Shot, Sheet, Subject } from "../viewer/studio.ts";
 import { wallOf } from "../viewer/colors.ts";
 import { openPage } from "./browser.ts";
-import { ROOT, find, library, load, names, values } from "./lib.ts";
+import { ROOT, assembled, find, judge, library, load, names, values } from "./lib.ts";
 
 const [name, ...rest] = process.argv.slice(2),
   on = rest.find((w) => w.startsWith("on:"))?.slice(3),
@@ -35,14 +33,15 @@ if (!name) {
 }
 const lib = await library(),
   f = await find(name),
-  { errors } = f.kind === "module" ? validateModule(f.module) : validate(f.mech, { motion: false, loadout: f.loadout, library: lib });
+  robot = "mech" in f ? f : null, // a mech or a refit: it has slots, regions and forms
+  { errors } = judge(f, lib, false);
 if (errors.length) {
   // Too big or too far out is easier to mend when you can see it, so the picture is made anyway where that is possible.
   console.error(`${errors.join("\n")}\nTrying the picture anyway:`);
 }
-if (f.kind !== "module" && without.length)
-  f.loadout = { ...f.loadout, slots: { ...f.loadout.slots, ...Object.fromEntries(without.map((k) => [k, "none"])) } };
-const id = f.kind === "module" ? `modules/${f.module.name}` : (f.loadout.name ?? f.mech.name);
+if (robot && without.length)
+  robot.loadout = { ...robot.loadout, slots: { ...robot.loadout.slots, ...Object.fromEntries(without.map((k) => [k, "none"])) } };
+const id = f.kind === "module" ? `modules/${f.module.name}` : assembled(f, lib).name;
 
 // A module borrows colours, so show it in those of a mech that carries it.
 const carries = (m: { slots?: object }) => f.kind === "module" && Object.values(m.slots ?? {}).includes(f.module.name),
@@ -60,14 +59,27 @@ const changeSteps = ({ fold: [leap, land] = [0, 0] }: { fold?: readonly [number,
 ];
 const { page, close } = await openPage("viewer/studio.ts");
 try {
-  const clips = f.mech
-      ? await page.evaluate(([b]) => window.clipsFor(b), [{ mech: f.mech, loadout: f.loadout, library: lib }] as Parameters<typeof window.clipsFor>)
-      : ({} as ReturnType<typeof window.clipsFor>),
-    modes = (Object.keys(f.mech?.modes ?? {}) as string[]).filter((m) => m in clips); // a form with an empty slot is off
+  const subject: Subject =
+      f.kind === "module"
+        ? { module: f.module, mech: wearer, library: lib }
+        : f.kind === "creature"
+          ? { creature: f.creature, library: lib }
+          : { mech: f.mech, loadout: f.loadout, library: lib },
+    clips = f.kind === "module" ? {} : await page.evaluate((s) => window.clipsFor(s), subject as Subject & object),
+    modes = Object.keys(robot?.mech.modes ?? {}).filter((m) => m in clips), // a form with an empty slot is off
+    /** Its pieces of armour, by name, and where each joint is. */
+    regions =
+      f.kind === "creature"
+        ? assembled(f, lib)
+            .chunks.slice(1)
+            .map((c) => c.slot as string)
+        : [],
+    joints: readonly { name: string }[] = f.kind === "creature" ? f.body.joints : Object.values(BONE),
+    faced = joints.some((j) => j.name === "head"); // a crab has no head of its own
   const four = (pose: Shot["pose"], focus?: Shot["focus"]): Shot[] =>
     (["front", "left", "back", "hero"] as const).map((view) => ({ view, pose, focus, label: view }));
   const five = (pose: Shot["pose"], focus?: Shot["focus"]): Shot[] => [...four(pose, focus), { view: "top", pose, focus, label: "top" }]; // a wing shows its face only from here
-  const gear = Object.entries(SLOTS).map(([slot]) => slot),
+  const gear = robot ? Object.keys(SLOTS) : [],
     before = `${ROOT}out/${id}/.before.jpg`,
     last = (await Bun.file(before).exists())
       ? `data:image/jpeg;base64,${Buffer.from(await Bun.file(before).arrayBuffer()).toString("base64")}`
@@ -81,21 +93,26 @@ try {
           clay: [five("rest"), { cols: 5, cell: 420, look: "clay" }],
         }
       : {
-          hero: [[{ view: "hero", pose: "ready", ground: wallOf(id, lib, f.loadout), label: "" }], { cols: 1, cell: 640 }],
+          hero: [
+            [{ view: "hero", pose: "ready", ground: wallOf(id, lib, robot?.loadout, "creature" in f ? f.creature : undefined), label: "" }],
+            { cols: 1, cell: 640 },
+          ],
           review: [
             [
               f.kind === "loadout"
-                ? { view: "hero", pose: "ready", look: "silhouette", plain: true, label: `shape of ${f.mech.name}` }
-                : { view: "front", pose: "ready", look: "silhouette", broken: gear, label: "shape, without gear" },
+                ? { view: "hero", pose: "ready", look: "silhouette", plain: true, label: `shape of ${f.loadout.base}` }
+                : { view: "front", pose: "ready", look: "silhouette", broken: gear, label: robot ? "shape, without gear" : "shape" },
               f.kind === "loadout"
                 ? { view: "hero", pose: "ready", look: "silhouette", label: "shape, with gear" }
                 : { view: "left", pose: "ready", look: "silhouette", broken: gear, label: "shape from the left" },
               f.kind === "loadout"
                 ? { view: "front", pose: "ready", label: "front" }
-                : { view: "front", pose: "ready", broken: gear, label: "without gear" }, // a two-handed weapon hides the chest everywhere else
+                : robot
+                  ? { view: "front", pose: "ready", broken: gear, label: "without gear" } // a two-handed weapon hides the chest everywhere else
+                  : { view: "top", pose: "ready", label: "top" }, // a beast is long and a bird is wide
               f.kind === "loadout"
-                ? { view: "hero", pose: "ready", plain: true, label: `${f.mech.name}, to compare` }
-                : { view: "front", pose: "rest", focus: "head", label: "face" },
+                ? { view: "hero", pose: "ready", plain: true, label: `${f.loadout.base}, to compare` }
+                : { view: "front", pose: "rest", ...(faced && { focus: "head" }), label: faced ? "face" : "front" },
               { view: "hero", pose: "ready", label: "now" },
               { view: "rear", pose: "ready", label: "from behind" },
               { view: "left", pose: "ready", label: "left" },
@@ -113,43 +130,37 @@ try {
           turn: [four("ready"), { cols: 4, cell: 520 }],
           clay: [four("ready"), { cols: 4, cell: 520, look: "clay" }],
           silhouette: [four("ready"), { cols: 4, cell: 360, look: "silhouette" }],
-          head: [four("rest", "head"), { cols: 4, cell: 520 }],
+          ...(faced && { head: [four("rest", "head"), { cols: 4, cell: 520 }] }),
           motion: [
             Object.keys(clips)
               .filter((c) => !clips[c]!.mode)
-              .map((clip): Shot => ({ view: "hero", pose: { clip, time: clips[clip]!.hit ?? key[clip] ?? 0 }, label: clip })),
+              .map((clip): Shot => ({
+                view: "hero",
+                pose: { clip, time: clips[clip]!.hit ?? key[clip] ?? (robot ? 0 : clips[clip]!.time * 0.4) },
+                label: clip,
+              })),
             { cols: 4, cell: 420 },
           ],
-          sockets: [
-            (["front", "left", "back"] as const).map((view): Shot => ({ view, pose: "rest", label: view, sockets: true })),
-            { cols: 3, cell: 640 },
-          ],
+          ...(robot && {
+            sockets: [
+              (["front", "left", "back"] as const).map((view): Shot => ({ view, pose: "rest", label: view, sockets: true })),
+              { cols: 3, cell: 640 },
+            ],
+          }),
           break: [
-            [
-              [],
-              ["head"],
-              ["head", "pauldron.L", "sleeve.L", "arm.L"],
-              [
-                "head",
-                "chest",
-                "pauldron.L",
-                "pauldron.R",
-                "sleeve.L",
-                "sleeve.R",
-                "waist",
-                "leg.L",
-                "leg.R",
-                "pack",
-                "hand.R",
-                "hand.L",
-                "arm.L",
-                "arm.R",
-              ],
-            ].map((broken): Shot => ({
+            (robot
+              ? [
+                  [],
+                  ["head"],
+                  ["head", "pauldron.L", "sleeve.L", "arm.L"],
+                  ["head", "chest", "pauldron.L", "pauldron.R", "sleeve.L", "sleeve.R", "waist", "leg.L", "leg.R", "pack", "hand.R", "hand.L", "arm.L", "arm.R"], // prettier-ignore
+                ]
+              : [[], regions.slice(0, 1), regions.filter((r) => /head|\.R$/.test(r)), regions]
+            ).map((broken): Shot => ({
               view: "hero",
               pose: "ready",
               broken,
-              label: broken.length > 5 ? "all of it" : broken.length ? `without ${broken.join(", ")}` : "whole",
+              label: !broken.length ? "whole" : broken.length === regions.length || broken.length > 5 ? "all of it" : `without ${broken.join(", ")}`,
             })),
             { cols: 4, cell: 460 },
           ],
@@ -179,13 +190,13 @@ try {
   for (const w of want.length ? want : [f.kind === "module" ? "turn" : "review"]) {
     if (w === "game") {
       const styles: Style[] = f.kind === "module" ? ["one"] : ["one", "parts"],
-        attack = f.mech && Object.values(assemble(f.mech, f.loadout, lib).holds).some((h) => h.hold === "gun") ? "shoot" : "slash",
+        attack = Object.keys(clips).find((c) => clips[c]!.hit) ?? "",
         shots: GameShot[] = [];
       for (const style of styles) {
-        const g = await gameFiles(f.kind === "module" ? f.module : assemble(f.mech, f.loadout, lib), style, id);
+        const g = await gameFiles(f.kind === "module" ? f.module : assembled(f, lib), style, id);
         shots.push({
           levels: g.files.map((x) => Buffer.from(x.data).toString("base64")),
-          ...(f.mech && { clip: attack }),
+          ...(attack && { clip: attack }),
           time: clips[attack]?.hit ?? 0,
           labels: g.levels.map((l, i) => `${f.kind === "module" ? "" : `${style}, `}LOD${i}: ${l.triangles} triangles, ${l.meshes} mesh`),
         });
@@ -200,23 +211,24 @@ try {
     const clip = w.startsWith("strip:") ? w.slice(6) : "",
       c = clips[clip],
       [place = "", inMode] = w.startsWith("close:") ? w.slice(6).split("@") : [],
-      near = BONE[(SLOTS[place as SlotName] ?? SLOTS[`${place}.L` as SlotName])?.bone ?? (place as Bone)],
-      away = near ? gear.filter((g) => SLOTS[g as SlotName].bone !== near.name) : []; // or a long weapon hides what you came to see
+      bone = (robot && (SLOTS[place as SlotName] ?? SLOTS[`${place}.L` as SlotName])?.bone) ?? place,
+      near = joints.find((j) => j.name === bone || j.name === `${bone}.L`)?.name as Bone | undefined,
+      away = near ? gear.filter((g) => SLOTS[g as SlotName].bone !== near) : []; // or a long weapon hides what you came to see
     const sheet: [Shot[], Sheet] | null | undefined = c
       ? null
       : near
         ? [
-            (inMode ? five : four)("rest", near.name).map((s) =>
+            (inMode ? five : four)("rest", near).map((s) =>
               inMode && clips[inMode]
                 ? { ...s, pose: { clip: inMode, time: 0 }, label: `${s.label}, ${inMode}` }
-                : { ...s, broken: away, label: `${s.label}, arms down, other gear off` },
+                : { ...s, broken: away, label: robot ? `${s.label}, arms down, other gear off` : s.label },
             ),
             { cols: inMode ? 5 : 4, cell: inMode ? 416 : 520 },
           ]
         : sheets[w === "card" ? "hero" : w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}. One name at a time; then a sheet: ${[...Object.keys(sheets), "game"].join(", ")}${f.mech ? `, close:<bone or slot>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}. One name at a time; then a sheet: ${[...Object.keys(sheets), "game"].join(", ")}${f.kind !== "module" ? `, close:<bone${robot ? " or slot" : ""}>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;
@@ -236,11 +248,7 @@ try {
     const variant = [on && `on-${on}`, ...without.map((k) => `without-${k}`)].filter(Boolean).map((v) => `.${v}`), // so it does not replace the plain sheet
       file = `${ROOT}out/${id}/${w.replace(":", "-")}${variant.join("")}.${w === "card" ? "jpg" : "png"}`;
     rmSync(file, { force: true }); // an old picture must not pass for a new one
-    const { W, H } = await page.evaluate(([b, s, o]) => window.sheet(b, s, o), [
-      f.kind === "module" ? { module: f.module, mech: wearer, library: lib } : { mech: f.mech, loadout: f.loadout, library: lib },
-      shots,
-      opt,
-    ] as Parameters<typeof window.sheet>);
+    const { W, H } = await page.evaluate(([b, s, o]) => window.sheet(b, s, o), [subject, shots, opt] as Parameters<typeof window.sheet>);
     await page.setViewportSize({ width: W, height: H });
     if (w === "card") {
       const url = await page.evaluate((size) => window.small(size), 400);

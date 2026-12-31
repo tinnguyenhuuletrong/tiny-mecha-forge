@@ -50,6 +50,8 @@ You get three files. The first has the moves; the bones have the same names in a
    kestrel-one-lod2.glb   far
 ```
 
+[A creature](make-a-creature.md) gives the same three files, with its own bones and moves in them. The pieces have the names of its regions: `head`, `tail`, `rump`. It has no sockets, and the shared moves of the robots do not fit it.
+
 Look at them first with `bun run shot kestrel game`.
 
 In three.js:

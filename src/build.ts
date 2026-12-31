@@ -2,11 +2,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildShape, floats } from "./shapes.ts";
-import { BONES, BONE, HOLDS, U, hideForms, makeBones, muzzleName, runtimeName } from "./skeleton.ts";
+import { BONES, HOLDS, U, hideForms, muzzleName, runtimeName } from "./skeleton.ts";
 import { type Looseness, plateOf } from "./loose.ts";
 import { type Lump, lumpsOf } from "./mass.ts";
+import { type Rig, bonesOf, rigOf } from "./rig.ts";
 import { type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
-import type { Guns } from "./moves.ts";
+import type { Clip, Guns } from "./moves.ts";
 import { inside, pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
@@ -41,6 +42,10 @@ export interface Chunk {
   from: string;
   palette: Colors;
   parts: readonly (Part | Solid)[];
+  /** The bones of this piece of armour. Of a list of parts, only those on them are in it. */
+  bones?: readonly Bone[];
+  /** What falls off with it. */
+  carries?: readonly Chunk["slot"][];
   hp?: number;
   module?: Module;
   mount?: Mount;
@@ -64,6 +69,9 @@ export interface Assembly {
   body: (form?: FormName) => Lump[];
   /** How loose his plates hang, each as the design it comes from says. */
   loose: Looseness;
+  /** Its joints and its moves, if it is no robot: see body.ts. */
+  rig?: Rig;
+  moves?: () => Record<string, Clip>;
 }
 export interface Placed {
   id: string;
@@ -132,7 +140,16 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     if (from === "none") continue;
     const src = from === mech.name ? mech : library.mechs[from];
     if (!src) throw new Error(`Region ${slot}: there is no mech "${from}".`);
-    chunks.push({ slot, kind: "region", from, palette: paletteOf(src), hp: src.hp?.[slot] ?? REGIONS[slot].hp, parts: src.parts ?? [] });
+    chunks.push({
+      slot,
+      kind: "region",
+      from,
+      palette: paletteOf(src),
+      hp: src.hp?.[slot] ?? REGIONS[slot].hp,
+      parts: src.parts ?? [],
+      bones: REGIONS[slot].bones,
+      carries: REGIONS[slot].carries,
+    });
   }
   for (const [slot, name] of Object.entries({ ...spread(mech.slots, SLOTS), ...spread(loadout.slots, SLOTS) }) as [SlotName, string][]) {
     if (!name || name === "none") continue;
@@ -277,7 +294,7 @@ export function solidsOf(chunk: Chunk): Placed[] {
   const out: Placed[] = [],
     isModule = chunk.kind === "module",
     home = isModule ? SLOTS[chunk.slot as SlotName].bone : null;
-  const mine = (bone: Bone) => chunk.kind !== "region" || REGION_OF[bone] === chunk.slot;
+  const mine = (bone: Bone) => !chunk.bones || chunk.bones.includes(bone);
   const tag = { slot: chunk.slot, chunk, frame: chunk.kind === "frame", gear: isModule ? chunk.from : undefined, hold: chunk.module?.hold };
   const base = isModule && chunk.at ? chunk.at : new THREE.Matrix4();
   chunk.parts.forEach((part) => {
@@ -483,8 +500,12 @@ function flip(g: THREE.BufferGeometry) {
  */
 export type BuiltMech = ReturnType<typeof buildMech>;
 export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
-  const { list, map, root } = makeBones(),
-    boneIndex = Object.fromEntries(BONES.map((b, i) => [b.name, i])) as Record<Bone, number>;
+  // Another body brings its own joints. It has no sockets and no forms.
+  const { rig } = assembly,
+    { joints, u } = rigOf(assembly),
+    { list, map, root } = bonesOf(rigOf(assembly)),
+    restAt = Object.fromEntries(joints.map((b) => [b.name, b.world])) as Record<Bone, [number, number, number]>,
+    boneIndex = Object.fromEntries(joints.map((b, i) => [b.name, i])) as Record<Bone, number>;
   const object = new THREE.Group();
   object.name = assembly.name;
   object.add(root);
@@ -495,7 +516,7 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
     buckets: Partial<Record<Chunk["slot"], Map<string, THREE.BufferGeometry[]>>> = {};
   let triangles = 0;
   // By itself the frame is shown whole: what a mech leaves out is only in the way of its own armour.
-  const drawn = onlyFrame ? { chunks: assembly.chunks.map((c) => (c.kind === "frame" ? { ...c, parts: FRAME } : c)) } : assembly;
+  const drawn = onlyFrame && !rig ? { chunks: assembly.chunks.map((c) => (c.kind === "frame" ? { ...c, parts: FRAME } : c)) } : assembly;
   for (const solid of expand(drawn)) {
     if (onlyFrame && !solid.frame) continue;
     for (const { geometry, color } of solidGeometry(solid)) {
@@ -504,7 +525,7 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
         key = `${paint.color}|${paint.finish}`;
       if (!paints.has(key)) paints.set(key, material(color, paint));
       triangles += n / 3;
-      geometry.translate(...BONE[solid.bone].world).scale(U, U, U);
+      geometry.translate(...restAt[solid.bone]).scale(u, u, u);
       const idx = new Uint16Array(n * 4),
         w = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
@@ -537,8 +558,10 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
     mesh.bind(skeleton, new THREE.Matrix4());
     pieces[chunk.slot] = { mesh, from: chunk.from, kind: chunk.kind, hp, maxHp: hp };
   }
-  addSockets(assembly, map);
-  hideForms(map);
+  if (!rig) {
+    addSockets(assembly, map);
+    hideForms(map);
+  }
 
   type Slot = Chunk["slot"];
   const show = (p: Piece, on: boolean) => {
@@ -555,7 +578,7 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
       show(p, false);
       p.hp = 0;
     }
-    for (const s of REGIONS[slot as RegionName]?.carries ?? []) loose.push(...detach(s));
+    for (const s of (assembly.chunks.find((c) => c.slot === slot) ?? REGIONS[slot as RegionName])?.carries ?? []) loose.push(...detach(s));
     return loose;
   };
   const attach = (slot: Slot): void => {
@@ -575,12 +598,12 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
 }
 
 /** What a game wants to know about a piece; it ends up in the GLB. */
-export const pieceTag = ({ slot, kind, from, hp }: Chunk) => ({
+export const pieceTag = ({ slot, kind, from, hp, carries }: Chunk) => ({
   slot,
   kind,
   from,
   ...(hp && { hp }),
-  ...(kind === "region" && { carries: REGIONS[slot as RegionName].carries }),
+  ...(carries && { carries }),
 });
 /** Empty nodes an engine can parent things to: socket_<slot> for every hardpoint, muzzle_<slot>_<n> for every barrel fitted. */
 export function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) {

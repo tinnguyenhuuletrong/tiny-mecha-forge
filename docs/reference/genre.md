@@ -50,7 +50,7 @@ Ships usually lead with the shield or the backpack, hide the head behind it, and
 
 Say so instead of faking it:
 
-- Four legs, or a robot that has wheels instead of legs. The skeleton is a biped; wheels and tracks belong to the tank form.
+- A robot that has wheels instead of legs. Wheels and tracks belong to the tank form. Four legs, wings or a tail to stand on: that is [a creature](../guides/make-a-creature.md).
 - Several mechs combining into one.
 - Forms other than ship and tank.
 - Cloth and chains do not swing by themselves.

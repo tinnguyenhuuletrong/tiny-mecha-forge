@@ -26,11 +26,11 @@ You want to **make a robot**, not change the code? Go to [Make it with an AI](do
 
 ### 1. We promise the set. Everything else is play
 
-A robot with the gear his author gave him must be **super good**. That is what the harness is for. A mix of parts from different robots is fun, and nobody tests it: the hangar says so.
+A design with the gear its author gave it must be **super good**. That is what the harness is for. A mix of parts from different robots is fun, and nobody tests it: the hangar says so.
 
 ```text
-   the set   mechs/, loadouts/          checked: every move, every clash
-   a mix     the "Crazy mix" tab        not checked: you are the tester
+   the set   mechs/, creatures/, loadouts/   checked: every move, every clash
+   a mix     the "Crazy mix" tab             not checked: you are the tester
 ```
 
 - No rule that stops a good shape only because a mix with it could look bad.
@@ -58,7 +58,7 @@ Good names, small functions, one job for each file. A comment says **why**, in a
 
    Robot                         a mech   = armour + modules + a palette
      '-- FlyingRobot             a refit  = a mech + other parts
-           '-- FlyingGunRobot    a robot  = build(mech)
+           '-- FlyingGunRobot    a creature = a body + armour + a palette
 ```
 
 ### 4. Docs in simple English, with ASCII drawings
@@ -72,7 +72,7 @@ Short sentences, common words. This goes for errors and commits too. If a drawin
 ### 5. Docs come from the source when possible, so they are never old
 
 ```text
-   mechs/ modules/ loadouts/ --+                    tables between two marks
+   mechs/ creatures/ bodies/ --+                    tables between two marks
                                +--> bun run docs --> values in a sentence
    src/*.ts, tools/help.ts   --+                    or in a drawing
 
@@ -124,11 +124,11 @@ It checks what your change can break, and says what that is. So a new robot take
 ```text
    you add a design         -->  only that design
    you change a design      -->  that one, all that wear it, and the tests
-   you change src/          -->  the 23 core robots, and the tests
+   you change src/          -->  the 26 core designs, and the tests
    every night, on GitHub   -->  all of them, the refits too
 ```
 
-The core robots are the list `CORE` in `tools/touched.ts`. A new robot is not in it by itself: the owner adds one that every change of the code should wait for. All of them, now: `bun run verify:all`.
+The core designs are the list `CORE` in `tools/touched.ts`: robots, and one creature for each body. A new design is not in it by itself: the owner adds one that every change of the code should wait for. All of them, now: `bun run verify:all`.
 
 **The tests cannot see.** After a change in `src/clips.ts`, `src/build.ts` or `src/stage.ts`, look at the picture too:
 
@@ -144,12 +144,13 @@ All tests take minutes. One alone takes seconds:
 bun test tools/forge.test.ts -t "mistakes are explained"
 ```
 
-## Three common jobs
+## Four common jobs
 
 | Job                  | Write it in                                                                                                  | See it                              | Prove it                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- | --------------------------------------------- |
 | a new check          | `validate()` in `src/validate.ts`: one `warn()` that says what to do                                         | `bun run inspect <name>`            | a bad design in `tools/forge.test.ts`         |
 | a new move           | one entry in `CLIPS` in `src/clips.ts`: a group, a sentence, a time, a few poses                             | `bun run shot kestrel strip:<move>` | `bun test tools/moves.test.ts`                |
+| a new body           | a file in `bodies/`, see [A new body](docs/guides/make-a-creature.md#a-new-body)                             | `bun run shot <creature> motion`    | `bun test tools/body.test.ts`                 |
 | a new physics effect | a function that takes a move and gives a move, like `swinging()` in `src/loose.ts`, and its line in `LAYERS` | `bun run shot kestrel strip:run`    | a test file of its own: `tools/loose.test.ts` |
 
 `LAYERS` in `src/moves.ts` is the one list of what physics adds to a drawn move, one after the other:

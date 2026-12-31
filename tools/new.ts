@@ -1,18 +1,24 @@
 // bun run new mech <name>                     a plain block on every bone, ready to reshape
+// bun run new creature <name> <body>         the same on another body: one of bodies/
 // bun run new module <name> <slot> <S|M|L>    a block that fills the slot's room, with its plug in the right place.
 //                                             For the hand, say "gun", "blade" or "staff" as the slot
 // bun run new loadout <name> <mech>           a mech with every region and slot written out
 import { existsSync } from "node:fs";
 import { SIZES, SLOT_TYPES, roomOf, regionNames } from "../src/slots.ts";
 import type { Size, SlotType } from "../src/types.ts";
-import { ROOT, fail, names } from "./lib.ts";
+import { BODIES } from "../bodies/index.ts";
+import { KINDS, ROOT, fail, names } from "./lib.ts";
 
 const [kind, name = "", a = "", b = "M"] = process.argv.slice(2),
   title = name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
-const dir = { mech: "mechs", module: "modules", loadout: "loadouts" }[kind ?? ""];
-if (!dir) fail("Usage: bun run new mech <name> | module <name> <slot> <S|M|L> | loadout <name> <mech>");
+const dir = { mech: "mechs", creature: "creatures", module: "modules", loadout: "loadouts" }[kind ?? ""];
+if (!dir) fail("Usage: bun run new mech <name> | creature <name> <body> | module <name> <slot> <S|M|L> | loadout <name> <mech>");
+if (!name)
+  fail(
+    `Give it a name: bun run new ${kind} <name>${{ mech: "", creature: ` <${Object.keys(BODIES).join("|")}>`, module: " <slot> <S|M|L>", loadout: " <mech>" }[kind!]}`,
+  );
 if (!/^[a-z][a-z0-9-]*$/.test(name)) fail("The name must be lower-case letters, digits and dashes.");
-if ([...names("mechs"), ...names("modules"), ...names("loadouts")].includes(name)) fail(`"${name}" is taken.`);
+if (KINDS.flatMap((k) => names(k)).includes(name)) fail(`"${name}" is taken.`);
 const file = `${ROOT}${dir}/${name}.ts`;
 if (existsSync(file)) fail(`${file} is already there.`);
 
@@ -35,6 +41,20 @@ if (kind === "mech") {
     .replace('name: "starter"', `name: "${name}"`)
     .replace(/title: "[^"]*"/, `title: "${title}"`)
     .replace(/concept: "[^"]*"/, 'concept: "One sentence: what is it, what is its job, what shape does it repeat?"');
+} else if (kind === "creature") {
+  const body = BODIES[a] ?? fail(`Body must be one of ${Object.keys(BODIES).join(", ")}: bun run new creature ${name} <body>.`);
+  text = `import { defineCreature } from "../src/body.ts";
+import { ${a.toUpperCase()} } from "../bodies/${a}.ts";
+
+// The bones, and where each joint is: bodies/${a}.ts. The shapes and colours are those of a mech: docs/reference/blueprint.md.
+export default defineCreature(${a.toUpperCase()}, {
+  name: "${name}",
+  title: "${title}",
+  concept: "One sentence: what is it, what is its job, what shape does it repeat?",
+  palette: { main: "#8d99a6", second: "#e6e2d8", accent: "#d9822b", eye: { color: "#8ff0ff", finish: "glow" } },
+  parts: ${JSON.stringify(body.start, null, 2)},
+});
+`;
 } else if (kind === "module") {
   const hold = a === "gun" || a === "blade" || a === "staff" ? a : null,
     type = (hold ? "hand" : a) as SlotType,
@@ -99,4 +119,5 @@ export default defineLoadout({
 `;
 }
 await Bun.write(file, text);
+Bun.spawnSync([process.execPath, "fmt", file], { cwd: ROOT });
 console.log(`Wrote ${dir}/${name}.ts. Next: bun check && bun run inspect ${name}`);

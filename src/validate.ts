@@ -281,7 +281,7 @@ function airBetween(a: Shaped, b: Shaped): number {
 }
 const touch = (a: Shaped, b: Shaped, box: Box, other: Box) => box.clone().expandByScalar(0.3).intersectsBox(other) && airBetween(a, b) < 0.6;
 /** Groups of solids that no chain of touching solids ties to `seeds`. One line per group: its nearest solid, and what hangs on it. */
-function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box): { solid: T; gap: number; from: T; all: T[] }[] {
+export function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box): { solid: T; gap: number; from: T; all: T[] }[] {
   const grow = (from: T[]) => {
     const seen = new Set(from);
     for (const o of seen) for (const s of solids) if (!seen.has(s) && touch(o, s, box(o), box(s))) seen.add(s); // a Set also walks what is added on the way
@@ -306,7 +306,7 @@ function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box)
   return out;
 }
 /** "x floats 3.0u from y": what to do about it. */
-const hanging = ({ solid, gap, from, all }: { solid: Placed; gap: number; from: Placed; all: Placed[] }) => {
+export const hanging = ({ solid, gap, from, all }: { solid: Placed; gap: number; from: Placed; all: Placed[] }) => {
   const rest = [...new Set(all.filter((s) => !s.mirrored).map(plainId))].filter((n) => n !== plainId(solid));
   return `"${solid.id}" floats ${gap.toFixed(1)}u from "${from.id}", the nearest solid that is held${rest.length ? `, and carries "${rest.join('", "')}"` : ""}. Move it ${(gap + 1).toFixed(0)}u closer, or make ${from.frame ? `it deep enough to reach "${from.id}", which is the inner frame` : `"${from.id}" long enough to reach it`}.`;
 };
@@ -428,8 +428,8 @@ const EYES = [0, 45, 90, 135, 180, 225, 270, 315].flatMap((yaw) =>
   [3, 35].map((up) => new THREE.Vector3().setFromSphericalCoords(1, ((90 - up) * Math.PI) / 180, (yaw * Math.PI) / 180)),
 );
 /** Can a person see this spot, on a face that looks along `n`, in any of these poses? Both in the space of the bone. */
-type Seen = (bone: Bone, at: V, n: V) => boolean;
-function eyesOn(solids: Shaped[], poses: Partial<Record<Bone, THREE.Matrix4>>[]): Seen {
+export type Seen = (bone: Bone, at: V, n: V) => boolean;
+export function eyesOn(solids: Shaped[], poses: Partial<Record<Bone, THREE.Matrix4>>[]): Seen {
   const on = Map.groupBy(solids, (s) => s.bone),
     back = poses.map((m) => new Map([...on.keys()].map((b) => [b, m[b]!.clone().invert()]))),
     // A ray that misses the box of a solid misses the solid: most do, and need no look at its triangles.
@@ -518,7 +518,7 @@ const SAME = 0.03; // u between two faces that the hangar's camera cannot tell a
  * Two colours in one plane: the screen shows a bit of each and it flickers. Told only where it can be seen,
  * in any move: a sleeve ends in front of the camera when the arm bends, and a sole shows when the robot kneels or flies.
  */
-function flicker(solids: Shaped[], seen: Seen, warn: Say) {
+export function flicker(solids: Shaped[], seen: Seen, warn: Say, feet: readonly string[] = ["foot.L", "foot.R"]) {
   type Face = { s: Shaped; color: string; tri: [V, V, V]; n: V; at: number };
   const faces: Face[] = [],
     skins = new Map<Shaped, ReturnType<typeof skinOf>>();
@@ -560,8 +560,8 @@ function flicker(solids: Shaped[], seen: Seen, warn: Say) {
       [one, two] = [`"${plainId(a)}"`, b.frame ? `the frame's "${plainId(b)}"` : `"${plainId(b)}"`];
     warn(
       `${one} and ${two} have a face in the same plane, so it will flicker. ${
-        a.bone.startsWith("foot") && n.y < -0.9
-          ? `It is the sole, which shows when the mech kneels: raise the bottom of the one that must not show 0.3u, and leave the other on the floor.`
+        feet.includes(a.bone) && n.y < -0.9
+          ? `It is the sole, which shows when the foot is lifted: raise the bottom of the one that must not show 0.3u, and leave the other on the floor.`
           : `Move or grow ${one} 0.3u toward ${n.getComponent(k) > 0 ? "+" : "-"}${"xyz"[k]}.`
       }`,
     );
@@ -608,7 +608,7 @@ function thinnest(pts: V[]): number {
     }
   return least;
 }
-function seams(solids: Shaped[], known: Set<Placed>, warn: Say) {
+export function seams(solids: Shaped[], known: Set<Placed>, warn: Say) {
   const skins = new Map(solids.map((s) => [s, skinOf(solidGeometry(s).flatMap(({ geometry }) => floats(geometry)))]));
   for (const s of solids) {
     if (s.frame || s.gear || s.mirrored || s.part.note || known.has(s)) continue; // a note says it is meant

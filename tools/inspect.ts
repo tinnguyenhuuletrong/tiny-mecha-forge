@@ -2,16 +2,14 @@
 // bun run inspect --touched    Those that your change can break: what `bun run verify` asks.
 // "error" and "warn" are measured faults; "look" is a hint about how it will read, to be settled by looking at a picture.
 // Types are `bun check`'s job. This looks at the built thing: does it fit, touch, balance and clear itself in motion?
-import { validate, validateModule } from "../src/validate.ts";
 import { availableParallelism } from "node:os";
-import { find, library, names } from "./lib.ts";
+import { KINDS, find, judge, library, names } from "./lib.ts";
 import { touched } from "./touched.ts";
 
 const want = process.argv.slice(2);
 if (!want.length || want[0] === "--touched") {
   // Many: shared out over the processor's cores, robots first because they take longest.
-  const { mechs, loadouts, modules } = want.length ? touched() : { mechs: names("mechs"), loadouts: names("loadouts"), modules: names("modules") },
-    all = [...mechs, ...loadouts, ...modules],
+  const all = want.length ? KINDS.flatMap((k) => touched()[k]) : KINDS.flatMap((k) => names(k)),
     count = all.length,
     said = new Map<string, string>();
   let failed = false;
@@ -36,12 +34,7 @@ const lib = await library();
 let bad = 0;
 for (const n of want) {
   const f = await find(n);
-  const {
-    errors,
-    warnings,
-    hints = [],
-    report,
-  } = f.kind === "module" ? validateModule(f.module) : validate(f.mech, { loadout: f.loadout, library: lib });
+  const { errors, warnings, hints = [], report } = judge(f, lib);
   console.log(
     `${f.kind} ${n}: ${errors.length ? "BROKEN" : warnings.length ? `builds, ${warnings.length} warning(s)` : `clean${hints.length ? ", but not good yet" : ""}`}`,
   );
@@ -51,7 +44,7 @@ for (const n of want) {
   if (report) console.log(`  ${JSON.stringify(report)}`);
   if (!errors.length)
     console.log(
-      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${f.mech.modes ? " mode" : ""}`}`,
+      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${"mech" in f && f.mech.modes ? " mode" : ""}`}`,
     );
   bad += errors.length;
 }

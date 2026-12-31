@@ -4,7 +4,8 @@ import { type Assembly, expand, solidGeometry } from "./build.ts";
 import { worldMatrices } from "./modes.ts";
 import { type Clip, clipsOf, makeClips, sample } from "./moves.ts";
 import { floats } from "./shapes.ts";
-import { U } from "./skeleton.ts";
+import { rigOf } from "./rig.ts";
+import type { BONES } from "./skeleton.ts";
 import type { SlotName } from "./types.ts";
 
 export interface Strike {
@@ -23,7 +24,7 @@ export function strikeOf(a: Assembly, clip: Clip): Strike | null {
       .map((s) => ({ bone: s.bone, at: corners(solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)])) })),
     frames = Math.max(1, Math.round((danger[1] - danger[0]) * LOOKS)),
     ahead = Array.from({ length: frames + 1 }, (_, i) => {
-      const m = worldMatrices(sample(clip, danger[0] + ((danger[1] - danger[0]) * i) / frames));
+      const m = worldMatrices(sample(clip, danger[0] + ((danger[1] - danger[0]) * i) / frames), rigOf(a).joints as typeof BONES);
       return parts.flatMap(({ bone, at }) => at.map((p) => p.clone().applyMatrix4(m[bone])));
     })
       .flat()
@@ -31,7 +32,10 @@ export function strikeOf(a: Assembly, clip: Clip): Strike | null {
       .map(({ x, z }) => ({ far: clip.group === "tank" ? z : Math.hypot(x, z), way: (Math.atan2(x, z) * 180) / Math.PI })),
     reach = ahead.reduce((n, p) => Math.max(n, p.far), 0),
     ways = ahead.filter((p) => p.far > reach * 0.85).map((p) => Math.round(p.way));
-  return { reach: +(reach * U).toFixed(2), arc: [ways.reduce((x, y) => Math.min(x, y), 90), ways.reduce((x, y) => Math.max(x, y), -90)] };
+  return {
+    reach: +(reach * rigOf(a).u).toFixed(2),
+    arc: [ways.reduce((x, y) => Math.min(x, y), 90), ways.reduce((x, y) => Math.max(x, y), -90)],
+  };
 }
 /** The places of the corners, each once. */
 function corners(xyz: number[]): Vector3[] {

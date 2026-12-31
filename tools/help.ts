@@ -1,4 +1,5 @@
 // bun run help     Every command, in the order you need them. docs/how-it-works/tools.md has the same list.
+import { BODIES } from "../bodies/index.ts";
 import { SHAPES } from "../src/shapes.ts";
 import { SLOT_TYPES } from "../src/slots.ts";
 import type { SlotType } from "../src/types.ts";
@@ -11,6 +12,7 @@ export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
     why: "A start file that is right already.",
     list: [
       ["bun run new mech <name>", "a plain block on every bone, ready to reshape"],
+      ["bun run new creature <name> <body>", `the same on another body: ${Object.keys(BODIES).join(", ")}`],
       ["bun run new module <name> <slot> <S|M|L>", "gun, blade, arm (shield), shoulder, back... of the right size"],
       ["bun run new loadout <name> <mech>", "a refit of a mech"],
     ],
@@ -47,7 +49,8 @@ export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
   },
 };
 export const SHEETS: Command[] = [
-  ["review", "shape, face, back, and your round before. The default for a mech"],
+  ["review", "shape, face, back, and your round before. The default for a mech and a creature"],
+  ["hero", "one big picture, to show to people"],
   ["turn", "all sides. The default for a module"],
   ["clay", "all sides without paint: judge the shapes"],
   ["silhouette", "black on white: can you still tell what it is?"],
@@ -56,7 +59,7 @@ export const SHEETS: Command[] = [
   ["strip:<move>", "eight moments of one move, such as strip:thrust"],
   ["mode", "robot, half-way, and the ship or tank from all sides"],
   ["break", "the armour comes off, piece by piece"],
-  ["sockets", "where add-ons plug in"],
+  ["sockets", "where add-ons plug in on a mech"],
   ["close:<bone or slot>", "one place from near. In a form: close:head@tank"],
   ["game", "the game files, loaded back, at each level of detail"],
 ];

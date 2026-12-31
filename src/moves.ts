@@ -8,7 +8,8 @@ import type { Lump } from "./mass.ts";
 import { type Doing, type Holds, type Modes, type Sample, bothOf, modeAt, posed, sizeOf, smooth } from "./modes.ts";
 import { FPS, mirrored } from "./pose.ts";
 import { recoilOf } from "./recoil.ts";
-import { BONES, U, isFormBone, muzzleName, runtimeName } from "./skeleton.ts";
+import { type Rig, rigOf } from "./rig.ts";
+import { BONES, isFormBone, muzzleName, runtimeName } from "./skeleton.ts";
 import { SLOTS, SLOT_TYPES } from "./slots.ts";
 import type { Bone, FormName, Mode, SlotName } from "./types.ts";
 
@@ -23,6 +24,9 @@ export interface Mover {
   body?: (form?: FormName) => Lump[];
   /** How loose each plate hangs. */
   loose?: Looseness;
+  /** Another body than the robot's: its joints, and its own moves. */
+  rig?: Rig;
+  moves?: () => Record<string, Clip>;
 }
 
 /** One shot: when, and from which empty point it flies along +z. */
@@ -191,6 +195,7 @@ const LAYERS: readonly ((move: Clip, robot: Mover & Required<Pick<Mover, "body">
 export const suits = ({ needs }: Pick<SharedClip, "needs">, hold: Need) => !needs || needs.includes(hold);
 /** Everything it can play: the shared moves that fit what it carries, and what its forms add. */
 export function clipsOf(mover: Mover = {}): Record<string, Clip> {
+  if (mover.moves) return mover.moves();
   const { holds = {}, guns, body } = mover,
     both = bothOf(holds),
     launchers = (Object.keys(guns ?? {}) as SlotName[]).filter((slot) => SLOTS[slot].type !== "hand" && !SLOT_TYPES[SLOTS[slot].type].form),
@@ -221,7 +226,9 @@ export const sample = (clip: Pick<Clip, "sample">, t: number): Sample => clip.sa
 
 /** Clips as three.js AnimationClips. */
 export function makeClips(mover: Mover = {}): AnimationClip[] {
-  const { modes } = mover;
+  const { modes } = mover,
+    { u } = rigOf(mover),
+    joints = rigOf(mover).joints as typeof BONES;
   return Object.entries(clipsOf(mover)).map(([name, c]) => {
     const n = Math.round(c.time * FPS),
       times: number[] = [],
@@ -232,7 +239,7 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
       const t = (c.time * i) / n,
         s = sample(c, c.loop && i === n ? 0 : t);
       times.push(t);
-      for (const b of BONES) {
+      for (const b of joints) {
         const a = (rot[b.name] ??= []),
           v = s.q[b.name];
         if (i && v.x * a.at(-4)! + v.y * a.at(-3)! + v.z * a.at(-2)! + v.w * a.at(-1)! < 0) v.set(-v.x, -v.y, -v.z, -v.w);
@@ -241,7 +248,7 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
         const at = s.at[b.name] ?? (modes ? new Vector3(...b.local) : null);
         if (modes && (/^(grip|shield)/.test(b.name) || isFormBone(b.name)))
           (size[b.name] ??= []).push(...(s.size?.[b.name] ?? sizeOf(b.name)).toArray());
-        if (at) (pos[b.name] ??= []).push(...at.clone().multiplyScalar(U).toArray());
+        if (at) (pos[b.name] ??= []).push(...at.clone().multiplyScalar(u).toArray());
       }
     }
     const tracks = [
@@ -252,7 +259,7 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
     const clip = new AnimationClip(name, c.time, tracks).optimize();
     clip.userData = {
       loop: !!c.loop,
-      ...(c.speed && { speed: +(c.speed * U).toFixed(3) }),
+      ...(c.speed && { speed: +(c.speed * u).toFixed(3) }),
       ...(c.hit && { hit: c.hit }),
       ...(c.danger && { danger: c.danger }),
       ...(c.shots && { shots: c.shots }),

@@ -20,7 +20,8 @@ import {
 } from "./build.ts";
 import { gameClips } from "./facts.ts";
 import { paletteWidth, writeGlb } from "./pack.ts";
-import { BONES, BONE, U, hideForms, makeBones, runtimeName } from "./skeleton.ts";
+import { BONES, BONE, U, hideForms, runtimeName } from "./skeleton.ts";
+import { type Rig, bonesOf, rigOf } from "./rig.ts";
 import { floats } from "./shapes.ts";
 import { type Painted, union } from "./union.ts";
 import type { Bone, Module } from "./types.ts";
@@ -63,7 +64,8 @@ interface Bit {
 /** A mech in one style or the other, or a module by itself (which has no bones, so it is always one mesh). */
 export async function gameModel(subject: Assembly | Module, style: Style): Promise<GameModel> {
   const module = "fits" in subject ? subject : null,
-    assembly = module ? null : (subject as Assembly);
+    assembly = module ? null : (subject as Assembly),
+    rig = assembly?.rig;
   if (module) style = "one";
   await MeshoptSimplifier.ready;
   const paints: FullPaint[] = [],
@@ -105,9 +107,9 @@ export async function gameModel(subject: Assembly | Module, style: Style): Promi
     const k = style === "one" ? subject.name : b.slot;
     groups.set(k, [...(groups.get(k) ?? []), b]);
   }
-  const wholes = [...groups].map(([key, own]) => [key, joined(own, !module)] as const);
+  const wholes = [...groups].map(([key, own]) => [key, joined(own, !module, rig)] as const);
   const levels = LEVELS[style].map((want) => {
-    const { map, root, list } = makeBones(),
+    const { map, root, list } = bonesOf(rigOf({ rig })),
       object = new THREE.Group(),
       level = { object, triangles: 0, meshes: 0 };
     object.name = subject.name;
@@ -117,7 +119,7 @@ export async function gameModel(subject: Assembly | Module, style: Style): Promi
     for (const [key, whole] of wholes) {
       const index = fewer(whole, want);
       if (!index.length) continue;
-      const geometry = dressed(whole, index, paints.length, !module),
+      const geometry = dressed(whole, index, paints.length, !module, rig?.u),
         mesh = module ? new THREE.Mesh(geometry, paint) : new THREE.SkinnedMesh(geometry, paint),
         chunk = style === "parts" ? assembly!.chunks.find((c) => c.slot === key) : undefined;
       mesh.name = chunk ? `piece_${runtimeName(chunk.slot)}` : `${key}_body`;
@@ -127,6 +129,7 @@ export async function gameModel(subject: Assembly | Module, style: Style): Promi
       level.triangles += index.length / 3;
       level.meshes++;
     }
+    if (rig) return level; // another body has no forms and no sockets
     hideForms(map);
     if (assembly) addSockets(assembly, map);
     else tagModule(object, module!);
@@ -144,14 +147,15 @@ interface Whole {
 /** Two corners closer than a hair are one. Kept apart, the thin face between them falls away and leaves a hole. */
 const snapped = (x: number) => Math.round(x * 1000) / 1000;
 /** All of it in one list, corners shared where place, bone and colour agree. */
-function joined(bits: Bit[], onBones: boolean): Whole {
-  const ids = new Map<string, number>(),
+function joined(bits: Bit[], onBones: boolean, rig?: Rig): Whole {
+  const rest = rig && new Map(rig.joints.map((j, i) => [j.name, { world: j.world, i }])),
+    ids = new Map<string, number>(),
     at: number[] = [],
     index: number[] = [],
     bone: number[] = [],
     paint: number[] = [];
   for (const b of bits) {
-    const o = onBones ? BONE[b.bone].world : [0, 0, 0];
+    const o = onBones ? (rest?.get(b.bone)?.world ?? BONE[b.bone].world) : [0, 0, 0];
     for (let i = 0; i < b.tri.length; i += 3) {
       const color = b.paint[i / 3]!,
         t = [0, 1, 2].map((k) => {
@@ -160,7 +164,7 @@ function joined(bits: Bit[], onBones: boolean): Whole {
           if (!ids.has(key)) {
             ids.set(key, bone.length);
             at.push(...p);
-            bone.push(boneIndex[b.bone]);
+            bone.push(rest?.get(b.bone)?.i ?? boneIndex[b.bone]);
             paint.push(color);
           }
           return ids.get(key)!;
@@ -189,7 +193,7 @@ function fewer(w: Whole, { most, share, off }: { most: number; share: number; of
   return new Uint32Array([...kept.values()].flat().flatMap((i) => [...index.subarray(i - 1, i + 2)]));
 }
 /** Corners to a skinned mesh: hard edges back where they were, colour as a spot on the palette picture. */
-function dressed(w: Whole, index: Uint32Array, colors: number, onBones: boolean): THREE.BufferGeometry {
+function dressed(w: Whole, index: Uint32Array, colors: number, onBones: boolean, u = U): THREE.BufferGeometry {
   const n = index.length,
     pos = new Float32Array(n * 3),
     uv = new Float32Array(n * 2),
@@ -197,7 +201,7 @@ function dressed(w: Whole, index: Uint32Array, colors: number, onBones: boolean)
     weight = new Uint8Array(n * 4),
     wide = paletteWidth(colors);
   index.forEach((v, i) => {
-    for (let k = 0; k < 3; k++) pos[i * 3 + k] = w.at[v * 3 + k]! * U;
+    for (let k = 0; k < 3; k++) pos[i * 3 + k] = w.at[v * 3 + k]! * u;
     uv[i * 2] = (w.paint[v]! + 0.5) / wide;
     uv[i * 2 + 1] = 0.5;
     joint[i * 4] = w.bone[v]!;

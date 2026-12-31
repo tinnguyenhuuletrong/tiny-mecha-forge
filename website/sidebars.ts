@@ -17,8 +17,9 @@ const sidebars: SidebarsConfig = {
       "getting-started/quickstart",
       "getting-started/concepts",
     ]),
-    group("Make", "make", "A robot, a weapon, a mix of both, or a robot that becomes a ship or a tank.", [
+    group("Make", "make", "A robot, a creature, a weapon, a mix of both, or a robot that becomes a ship or a tank.", [
       "guides/make-a-mech",
+      "guides/make-a-creature",
       "guides/make-a-weapon",
       "guides/refit",
       "guides/transform",

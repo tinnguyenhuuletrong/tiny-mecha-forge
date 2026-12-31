@@ -11,7 +11,7 @@ import { floats } from "../src/shapes.ts";
 import type { Bone, Loadout } from "../src/types.ts";
 import { worldMatrices } from "../src/validate.ts";
 import { glb } from "./export.ts";
-import { find, library } from "./lib.ts";
+import { assembled, find, library } from "./lib.ts";
 
 setDefaultTimeout(60_000);
 const lib = await library(),
@@ -20,7 +20,7 @@ const lib = await library(),
     ["kestrel", "testudo", "tako", "caboose", "lantern", "sastruga", "pepper-stoker", "regatta-lantern"].map(async (n) => {
       const f = await find(n);
       if (f.kind === "module") throw new Error(`${n} is no robot`);
-      return assemble(f.mech, f.loadout, lib);
+      return assembled(f, lib);
     }),
   ),
   kestrel = (slots: Loadout["slots"]) => assemble(lib.mechs.kestrel!, { slots: { arm: "none", hand: "none", ...slots } }, lib),

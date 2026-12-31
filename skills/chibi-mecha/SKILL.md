@@ -1,18 +1,19 @@
 ---
 name: chibi-mecha
-description: Design super-deformed (SD / chibi) mecha in TypeScript on the shared, already animated skeleton in this repository - whole mechs, add-on modules for a hardpoint (gun, blade, scythe, shield, rocket pod, booster, drone), refits that mix parts, and robots that transform into a ship or a tank. Use whenever the user wants a new mech, weapon, shield, backpack or transformation, a change to one ("bigger shoulders", "make it red", "swap the arms"), a new animation for all mechs, or a GLB for a game engine.
+description: Design super-deformed (SD / chibi) mecha in TypeScript on the shared, already animated skeleton in this repository - whole mechs, add-on modules for a hardpoint (gun, blade, scythe, shield, rocket pod, booster, drone), refits that mix parts, robots that transform into a ship or a tank, and creatures on other bodies (four legs, wings, a big tail). Use whenever the user wants a new mech, animal, monster, weapon, shield, backpack or transformation, a change to one ("bigger shoulders", "make it red", "swap the arms"), a new animation for all mechs, or a GLB for a game engine.
 ---
 
 # Chibi mecha
 
-You write TypeScript data; the harness builds, checks, photographs and exports it. The skeleton, inner frame and animations exist already and are the same for every mech.
+You write TypeScript data; the harness builds, checks, photographs and exports it. The skeleton, inner frame and animations exist already and are the same for every mech, and for every creature on the same body.
 
-| The user wants                                    | You write                                                                          | Start with                                                           |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| a mech                                            | `mechs/<name>.ts`: a palette and armour solids pinned to bones                     | `bun run new mech <name>`                                            |
-| a gun, blade, hammer, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot, or gun / blade / staff> <S\|M\|L>` |
-| a refit of what exists                            | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                  |
-| robot to ship or tank                             | a `modes` entry in the mech, and its "must" slots filled                           | [docs/reference/transform.md](../../docs/reference/transform.md)     |
+| The user wants                                    | You write                                                                          | Start with                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| a mech                                            | `mechs/<name>.ts`: a palette and armour solids pinned to bones                     | `bun run new mech <name>`                                                                             |
+| an animal, a bird, a monster                      | `creatures/<name>.ts`: the same, on a body that is no robot                        | `bun run new creature <name> <body>`, then [make-a-creature.md](../../docs/guides/make-a-creature.md) |
+| a gun, blade, hammer, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot, or gun / blade / staff> <S\|M\|L>`                                  |
+| a refit of what exists                            | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                                                   |
+| robot to ship or tank                             | a `modes` entry in the mech, and its "must" slots filled                           | [docs/reference/transform.md](../../docs/reference/transform.md)                                      |
 
 Before you write, read [the blueprint](../../docs/reference/blueprint.md): bones, shapes, free shapes, seams, slots, which way things face. When you choose what to make, read [the genre page](../../docs/reference/genre.md). `mechs/kestrel.ts` is the short example, `mechs/barcarole.ts` the rich one with free shapes; `modules/thermal.ts` is a gun, `mechs/mantle.ts` a transformation.
 
@@ -20,7 +21,7 @@ Before you write, read [the blueprint](../../docs/reference/blueprint.md): bones
 
 **Original.** Take the _grammar_ of the genre: big head, stubby limbs, layered plates, oversized weapon. Never rebuild a franchise machine, even with other colours or another name. If there is a reference picture, decide what is good about it (proportions? layers? stance? gloss?) and carry that into a new machine with its own silhouette, head, palette, emblem and name.
 
-**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Write down five, drop what the gallery has, and take the best **hero**: a fighter a child wants on their side, not a monster and not a joke. A child names it in one second: a fire captain, a moon hare. Write in `concept` what it is, its job, and the one shape it repeats, from the head to the weapon.
+**One sentence.** An original mech starts from something that is not a mech: a falcon, a castle, a diver, a gondola. Write down five, drop what the gallery has, and take the best **hero**: a fighter a child wants on their side, not a joke. (A monster is a creature, and may be one.) A child names it in one second: a fire captain, a moon hare. Write in `concept` what it is, its job, and the one shape it repeats, from the head to the weapon.
 
 ## The loop
 

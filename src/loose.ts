@@ -9,7 +9,7 @@ import { type Sample, clamp, smooth, worldMatrices } from "./modes.ts";
 import type { Bone, LooseName, Vec3 } from "./types.ts";
 
 /** How one kind of plate hangs. */
-interface Hinge {
+export interface Hinge {
   /** What hangs there, for a person. */
   what: string;
   /** How often a plate of the usual length swings in a second. A longer one is slower, as every pendulum is. */
@@ -62,7 +62,13 @@ interface Move {
   sample: (t: number) => Sample;
 }
 /** The same move, with the plates swinging. */
-export function swinging<M extends Move>(move: M, body: () => readonly Lump[], how: Looseness = {}): M {
+/** Another body says what hangs on it, and where its joints are. */
+export interface Hung {
+  hinges: Readonly<Record<string, Hinge>>;
+  joints: Parameters<typeof worldMatrices>[1];
+}
+export function swinging<M extends Move>(move: M, body: () => readonly Lump[], how: Looseness = {}, hung?: Hung): M {
+  const hinges: Readonly<Record<string, Hinge>> = hung?.hinges ?? LOOSE;
   let film: [Bone, Vector3[]][] | undefined;
   return {
     ...move,
@@ -70,8 +76,9 @@ export function swinging<M extends Move>(move: M, body: () => readonly Lump[], h
       const pose = move.sample(t);
       film ??= filmOf(
         move,
-        body().filter((l) => plateOf(l.bone) in LOOSE && how[l.bone] !== 0),
+        body().filter((l) => plateOf(l.bone) in hinges && how[l.bone] !== 0),
         how,
+        hung,
       );
       for (const [bone, turns] of film) {
         const f = clamp(t / move.time) * (turns.length - 1),
@@ -83,13 +90,13 @@ export function swinging<M extends Move>(move: M, body: () => readonly Lump[], h
   };
 }
 /** How far each plate is turned out of its place, look by look. */
-function filmOf(move: Move, plates: Lump[], how: Looseness): [Bone, Vector3[]][] {
+function filmOf(move: Move, plates: Lump[], how: Looseness, hung?: Hung): [Bone, Vector3[]][] {
   if (!plates.length) return [];
   const n = Math.max(2, Math.round(move.time * LOOKS)),
     look = move.time / n,
-    poses = Array.from({ length: n + 1 }, (_, i) => worldMatrices(move.sample(move.loop && i === n ? 0 : i * look)));
+    poses = Array.from({ length: n + 1 }, (_, i) => worldMatrices(move.sample(move.loop && i === n ? 0 : i * look), hung?.joints));
   return plates.map((l) => {
-    const hinge = LOOSE[plateOf(l.bone)],
+    const hinge = (hung?.hinges ?? LOOSE)[plateOf(l.bone)]!,
       limits = hangs(l, hinge, how[l.bone] ?? 1),
       force = forcesOn(
         l,
