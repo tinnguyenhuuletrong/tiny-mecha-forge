@@ -1,6 +1,6 @@
 ---
 title: Turn a robot into a ship or a tank
-description: Four beats, taken from how film animators do it. You design one of them.
+description: Five beats, taken from how film animators do it. You design one of them.
 ---
 
 ![Lantern becomes a boat, Testudo becomes a tank](../assets/transform.gif)

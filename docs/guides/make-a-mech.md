@@ -78,7 +78,7 @@ In "shutdown" at 1.37s, "jaw" cuts 5.5u into "bellbody".
 Add [0, 1.5, 0] to the "pos" of "jaw": tried, and it clears this pair in every clip.
 ```
 
-Lines that start with `look` are not errors. They say "this looks plain". Do not answer with small rivets. Make a bigger, clearer shape.
+Lines that start with `look` are not errors. They name a place that may be a slip. Nothing here says "too plain": only you can see that, on the picture. Then do not answer with small rivets. Make a bigger, clearer shape.
 
 ## Done?
 

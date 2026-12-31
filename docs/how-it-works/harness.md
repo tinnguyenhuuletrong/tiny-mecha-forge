@@ -31,15 +31,15 @@ That thing around the model is the **harness**. This page says **why** it is lik
           |                  | writes TypeScript
           |                  v
           |     +------------+-------------+
-          |     |        bun check         |  0.1 s   "no such bone"
+          |     |        bun check         |  "no such bone"
           |     +------------+-------------+
           |                  v
           |     +------------+-------------+
-          |     |        inspect           |  1-4 s   "cuts 5u into the chest,
-          |     +------------+-------------+           move it 2u up"
+          |     |        inspect           |  "cuts 5u into the chest,
+          |     +------------+-------------+   move it 2u up"
           |                  v
           |     +------------+-------------+
-          |     |         shot             |  5-9 s   a picture
+          |     |         shot             |  a picture
           |     +------------+-------------+
           |                  |
           +---- fix it ------+
@@ -52,7 +52,7 @@ That thing around the model is the **harness**. This page says **why** it is lik
 
 ### 1. Speak a language the model knows
 
-We do not have our own file format. The model writes TypeScript. It has seen a lot of TypeScript. And the compiler finds a wrong name in 0.1 seconds, before anything is built.
+We do not have our own file format. The model writes TypeScript. It has seen a lot of TypeScript. And the compiler finds a wrong name at once, before anything is built.
 
 ### 2. Do the hard, boring work once
 
@@ -104,4 +104,6 @@ No number says "beautiful". So the agent must open the picture. A robot can pass
 
 When you give a model a **number**, it goes for the number. We once printed "the head has 9 solids, the finished mechs have 11 or more". A model added small parts and rivets until the line went away. The robot was not much better.
 
-Now the line says what is missing, with no number. Every check you add will be used as a goal. So ask: _if it does only what I measure, do I get what I want?_
+Then the line said what was missing, with no number. But it still counted in secret, and an agent wrote: "the tool kept asking for more". **So we deleted it.** Plain is for the eyes, not for the ruler.
+
+Every check you add will be used as a goal. So ask: _if it does only what I measure, do I get what I want?_

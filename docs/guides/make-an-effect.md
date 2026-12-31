@@ -74,13 +74,17 @@ A weapon brings its own effects. The robot has those of the body.
 ```ts
 // modules/ink-cannon.ts
 effects: [{ play: "ink", on: "shot" }],
+```
 
+```ts
 // modules/ember-saber.ts
 effects: [
   { play: "streak", on: "swing", at: [0, 0, 36], color: "edge" },
   { play: "clang", on: "hit" },
 ],
+```
 
+```ts
 // mechs/tako.ts
 effects: [{ play: "dust", on: "land", size: 1.5 }],
 ```

@@ -1,5 +1,5 @@
 import { Color } from "three";
-import type { Library, Loadout } from "../src/types.ts";
+import type { Library, Loadout, Mech } from "../src/types.ts";
 
 /** Walls picked by eye. A design that is not here gets one from its own paint, see `wallOf`. */
 const GROUND: Record<string, string> = {
@@ -36,14 +36,17 @@ const GROUND: Record<string, string> = {
   "banh-chung": "#8fc9c4",
   "harbour-guard": "#f08f73",
   "siege-kestrel": "#e9c46a",
+  emberlow: "#8fc3c9",
+  seamswift: "#eab08a",
+  portmanteau: "#a9cbd6",
 };
 
 /** The wall behind a design: the opposite of its main colour, pale enough for dark letters. */
-export function wallOf(name: string, lib: Library, loadout?: Partial<Loadout>): string {
+export function wallOf(name: string, lib: Library, loadout?: Partial<Loadout>, creature?: Pick<Mech, "palette">): string {
   const base = loadout?.base ?? name,
     known = GROUND[name] ?? GROUND[base];
   if (known) return known;
-  const paint = Object.values(lib.mechs[base]?.palette ?? {})[0] ?? "#888888",
+  const paint = Object.values((creature ?? lib.mechs[base])?.palette ?? {})[0] ?? "#888888",
     { h, s } = new Color(typeof paint === "string" ? paint : paint.color).getHSL({ h: 0, s: 0, l: 0 });
   return `#${new Color().setHSL(s < 0.12 ? 0.12 : (h + 0.5) % 1, 0.6, 0.72).getHexString()}`;
 }

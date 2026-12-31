@@ -24,17 +24,17 @@ import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge
 import { bothOf } from "../src/modes.ts";
 import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { leaks } from "../src/leaks.ts";
-import { BONES, HOLDS, SOLE, runtimeName } from "../src/skeleton.ts";
+import { BONES, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.ts";
 import { validate, validateModule, worldMatrices } from "../src/validate.ts";
 import template from "../templates/mech.ts";
 import { glb as exported } from "./export.ts";
-import { ROOT, library, load, names } from "./lib.ts";
+import { about, follow } from "./advice.ts";
+import { ROOT, library, load } from "./lib.ts";
 
 setDefaultTimeout(60_000); // the checks build every design; slow machines need the time
-const lib = await library(),
-  loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
+const lib = await library();
 const mech = (n: string): Mech => lib.mechs[n]!;
 /** A copy of the template that a test may spoil, wrong keys and all. */
 // biome-ignore lint: spoiling it is the point
@@ -54,18 +54,6 @@ const nodes = (o: Object3D) => {
   o.traverse((x) => out.push(x));
   return out;
 };
-const pose = (m: ReturnType<typeof buildMech>) => m.skeleton.bones.map((b) => [b.name, ...b.position.toArray().map((v) => +v.toFixed(4))]);
-
-const designs = [...Object.values(lib.mechs).map((m) => [m.name, m, {}] as const), ...loadouts.map((l) => [l.name, mech(l.base), l] as const)];
-test.each(designs)("%s builds without errors, on the same skeleton", (_, bp, loadout) => {
-  const same = pose(buildMech(assemble(template, {}, lib)));
-  expect(same.length).toBe(BONES.length);
-  expect(validate(bp, { motion: false, loadout, library: lib }).errors).toEqual([]);
-  expect(pose(buildMech(assemble(bp, loadout, lib)))).toEqual(same);
-});
-test("every module fits its size", () => {
-  for (const m of Object.values(lib.modules)) expect(validateModule(m).errors).toEqual([]);
-});
 
 test("no shared clip puts a foot through the floor, and standing clips keep one on it", () => {
   for (const [name, c] of Object.entries(clipsOf()))
@@ -95,7 +83,7 @@ test("loops close, and clips drive only shared bones", () => {
     }
 });
 
-test("a staff stands upright in every clip, in either hand, on any mech", () => {
+test("a staff stands upright in every clip, in either hand", () => {
   for (const S of ["R", "L"] as const) {
     const a = assemble(
       mech("kestrel"),
@@ -116,24 +104,6 @@ test("armour that goes into the floor in a clip is reported", () => {
   expect(validate(bp, { library: lib }).warnings.join()).toMatch(/"pole" cuts .* into the floor/);
 });
 
-test("two hands stay on a two-handed weapon in every clip, on any mech", () => {
-  for (const w of Object.values(lib.modules).filter((m) => m.second))
-    for (const S of ["R", "L"] as const) {
-      const T = S === "R" ? "L" : "R",
-        a = assemble(mech("kestrel"), { base: "kestrel", slots: { "hand.R": "none", [`hand.${S}`]: w.name } } as unknown as Loadout, lib);
-      expect(bothOf(a.holds)?.main).toBe(S);
-      for (const [name, c] of Object.entries(clipsOf(a))) {
-        if (["shutdown", "victory"].includes(name)) continue;
-        for (let i = 0; i <= 10; i++) {
-          const m = worldMatrices(sample(c, (c.time * i) / 10)),
-            hold = new Euler(...(HOLDS[w.hold!][S].map((v) => (v * Math.PI) / 180) as [number, number, number])),
-            bar = new Vector3(...w.second!.at).applyEuler(hold).applyMatrix4(m[`grip.${S}`]),
-            fist = new Vector3().setFromMatrixPosition(m[`grip.${T}`]);
-          expect(fist.distanceTo(bar), `${w.name} in ${S}, ${name} at ${i}/10`).toBeLessThan(1.2);
-        }
-      }
-    }
-});
 test("a two-handed weapon is held in one hand when the other is busy", () => {
   const holds = (slots: object) => assemble(mech("rampart"), { base: "rampart", slots } as unknown as Loadout, lib).holds;
   expect(bothOf(holds({ "arm.L": "drawbridge", "hand.R": "keystone" }))).toBeNull();
@@ -156,7 +126,7 @@ test("a bad second grip is explained", () => {
   expect(pole([8, 0, 12]).warnings.join()).toMatch(/Nothing to hold/);
   expect(pole([0, 0, 16], 5).warnings.join()).toMatch(/thick/);
 });
-test("a buried part and a bare head are pointed out, a noted one is not", () => {
+test("a buried part is pointed out, a noted one is not", () => {
   const see = (depth: number, note?: string) => {
     const m = starter();
     m.parts.push({ name: "coin", bone: "chest", shape: "ball", color: Object.keys(m.palette)[0], size: [3, 3, 3], pos: [0, 8, depth], note });
@@ -164,8 +134,7 @@ test("a buried part and a bare head are pointed out, a noted one is not", () => 
   };
   expect(see(0)).toMatch(/"coin" is \d+% inside/);
   expect(see(0, "the pilot")).not.toMatch(/"coin" is/);
-  expect(validate(starter(), { motion: false }).hints?.join()).toMatch(/The head is plain/);
-  expect(validate(mech("kestrel"), { motion: false, library: lib }).hints).toEqual([]);
+  expect(validate(starter(), { motion: false }).hints).toEqual([]); // plain is no fault: only a picture can tell
 });
 test("a shield can be turned on its strap, a fist cannot", () => {
   const at = (rot: [number, number, number]) => seat({ slot: "arm.L", mount: { rot } });
@@ -292,7 +261,7 @@ test("`new` writes files that check clean, for every slot and size", async () =>
   }
 }, 60000);
 
-test("a free shape may be anything, but closed, in its room and in known colours", () => {
+test("a free shape may be anything, as wide as it likes, but closed and in known colours", () => {
   const head = (mesh: unknown, more = {}) => {
     const bp = starter();
     bp.parts.push({ name: "horn", bone: "head", shape: "free", color: "accent", mesh, ...more });
@@ -301,7 +270,7 @@ test("a free shape may be anything, but closed, in its room and in known colours
   const ball = new SphereGeometry(16, 20, 12),
     hood = cut(ball, put(new BoxGeometry(22, 5, 20), [0, 0, 12]));
   expect(head(free([{ geometry: hood }, { geometry: ball, color: "#d4af37/metal" }]), { pos: [0, 15, 0] })).toBe("");
-  expect(head(free(ball), { pos: [30, 15, 0] })).toContain("leaves the room of a free shape on head: x reaches 46.0, limit 34");
+  expect(head(free(ball), { pos: [30, 15, 0] })).toBe("");
   expect(head(free([{ geometry: ball, color: "#d4af37/shiny" }]))).toContain("with one of");
   expect(head(free(new SphereGeometry(16, 80, 60)))).toContain("4000 is the limit");
   const [m] = free(new BoxGeometry(8, 8, 8));
@@ -385,7 +354,10 @@ test("a first draft with many clashes gets a list, not a crash", () => {
   draft.parts = [...draft.parts, ...lumps];
   draft.slots = { ...draft.slots, back: "tailwind", "hand.R": "stoop" };
   draft.mounts = { ...draft.mounts, back: { pos: [0, 14, 0] } };
-  expect(validate(draft, { library: lib }).warnings.length).toBeGreaterThan(4);
+  // A list, and a short one: each thing that is in the way gets one line with one move, not a line for all it meets.
+  const tried = validate(draft, { library: lib }).warnings.filter((w) => w.includes("tried, and it clears this and"));
+  for (const culprit of ['the whole "tailwind"', 'the "pos" of "lump-foreArm.L"', 'the "pos" of "lump-upperLeg.L"'])
+    expect(tried.filter((w) => w.includes(culprit)).length).toBe(1);
 });
 test("skin() closes the end of a bent plate along its outline", () => {
   const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),
@@ -538,27 +510,30 @@ test("two colours in one plane are named wherever a camera can see them, and now
 });
 
 test("a corner of the arm that comes out through a thin shoulder plate is named, an arm that leaves a solid pad is not", () => {
-  const said = (pad: Vec3, z: number) => {
+  const said = (pad: Vec3, z: number, weapon?: string, refit = false) => {
     const m = starter();
     Object.assign(
       m.parts.find((p: any) => p.name === "pauldron"),
       { size: pad, pos: [6, -2, z] },
     );
     m.parts.push({ name: "bicep", bone: "upperArm.L", shape: "box", size: [6, 8, 11], pos: [1, -4, 0], color: "accent" });
-    return validate(m).warnings.filter((w) => /comes out through/.test(w));
+    const slots = { "hand.R": weapon ?? "none" };
+    if (!refit) m.slots = slots;
+    return validate(m, { library: lib, loadout: refit ? { base: m.name, slots } : {} }).warnings.filter((w) => /comes out through/.test(w));
   };
   expect(said([18, 18, 9], 0)).toEqual([]);
-  expect(said([18, 18, 2], 5).join()).toMatch(/"bicep" comes out through "pauldron" near \[/);
+  expect(said([18, 18, 2], 5)).toEqual([]); // only two hands on a weapon pull the arm in so far, and he has none
+  expect(said([18, 18, 2], 5, "keystone").join()).toMatch(/"bicep" comes out through "pauldron" near \[/);
+  // The refit gives him the weapon, and cannot move his armour.
+  expect(said([18, 18, 2], 5, "keystone", true).join()).toMatch(/"bicep" comes out through "pauldron".*A refit cannot move armour/);
 });
 
-test("every robot has a head under its helmet, and none of it shows", () => {
+test("there is a head under a helmet, and none of it shows", () => {
   const skull = (m: Mech, options = {}) => {
     const mesh = buildMech(assemble(m, {}, lib), { onlyFrame: true, ...options }).pieces.frame!.mesh.geometry.getAttribute("position"),
       top = Array.from({ length: mesh.count }, (_, i) => mesh.getY(i) / 0.02);
     return Math.max(...top) - BONES.find((b) => b.name === "head")!.world[1];
   };
-  for (const m of Object.values(lib.mechs)) expect([m.name, skull(m) > 14]).toEqual([m.name, true]);
-
   const small = starter(),
     helmet = small.parts.find((p: any) => p.name === "helmet");
   Object.assign(helmet, { size: [22, 20, 22], chamfer: 2, pos: [0, 12, 0] });
@@ -648,6 +623,36 @@ test("the advice for a clash is true: followed, the clash is gone and nothing fl
     expect(after.map((w) => w.replace(/^In "[-\w]+" at [\d.]+s, | cuts [\d.]+u|\. (Add|No|Set) .*/g, ""))).not.toContain(pair);
     expect(after.join()).not.toMatch(/floats/);
   }
+});
+const shifted = (m: Mech, name: string, by: Vec3): Mech => ({
+  ...m,
+  parts: m.parts.map((p) => (p.name === name ? { ...p, pos: (p.pos ?? [0, 0, 0]).map((v, i) => v + by[i]!) as unknown as Vec3 } : p)),
+});
+// Both were found by `bun run advice`, which breaks good robots and does what the checker says.
+test("the advice for a clash pushes no part into the others, where it would hardly show", () => {
+  // The mask and the cheeks now meet the jacket, and a mask that moves covers the eyes.
+  const bp = shifted(lib.mechs.barcarole!, "jacket", [0, 4, 0]),
+    hidden = (list: string[]) => list.filter((w) => w.includes("hardly shows")).map((w) => w.split(" is ")[0]);
+  const before = validate(bp, { library: lib }).warnings,
+    tried = before.filter((w) => w.includes("tried, and it clears"));
+  expect(tried.length).toBeGreaterThan(0);
+  for (const line of tried) {
+    const then = follow(bp, lib.modules, line)!;
+    expect(hidden(validate(then.mech, { library: { mechs: lib.mechs, modules: then.modules } }).warnings)).toEqual(hidden(before));
+  }
+});
+test("a part that meets many things gets one move for all of them, and no part gets two", () => {
+  const bp = shifted(lib.mechs.dynast!, "elytron-lip", [0, 0, 6]);
+  const before = validate(bp, { library: lib }).warnings,
+    tried = before.filter((w) => w.includes("tried, and it clears")),
+    names = tried.flatMap((w) => [.../the "pos" of ((?:"[^"]+"(?: and )?)+)/.exec(w)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  expect(tried.join()).toMatch(/"pos" of "elytron-lip": tried, and it clears this and \d more clashes of it/);
+  expect(new Set(names).size).toBe(names.length);
+  // So a person may do all of it at once: the moves do not add up.
+  let now = { mech: bp, modules: lib.modules };
+  for (const line of tried) now = follow(now.mech, now.modules, line)!;
+  const after = validate(now.mech, { library: { mechs: lib.mechs, modules: now.modules } }).warnings.map(about);
+  for (const line of tried) expect(after).not.toContain(about(line));
 });
 test("a welded part made again further along keeps its back on the body", () => {
   const bp = starter();

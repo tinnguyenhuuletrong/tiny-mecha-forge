@@ -87,20 +87,7 @@ export const HIDDEN = 0.001;
 export const isFormBone = (b: string) => /^(ship|tank)-/.test(b);
 /** The parts of a form are out of sight until a clip brings them out. Bind the skin first: a skin is made at full size. */
 export const hideForms = (bones: Record<Bone, Bone3>) => BONES.forEach((b) => isFormBone(b.name) && bones[b.name].scale.setScalar(HIDDEN));
-/** Fresh three.js bones, in metres, in the order skins count them. */
-export function makeBones() {
-  const map = {} as Record<Bone, Bone3>;
-  const list = BONES.map((b) => {
-    const bone = new Bone3();
-    // three.js strips dots from names in animation track paths, so runtime names use "_".
-    bone.name = runtimeName(b.name);
-    bone.position.set(...b.local).multiplyScalar(U);
-    map[b.name] = bone;
-    if (b.parent) map[b.parent].add(bone);
-    return bone;
-  });
-  return { list, map, root: list[0]! };
-}
+// three.js strips dots from names in animation track paths, so runtime names use "_".
 export const runtimeName = (n: string): string => n.replace(".", "_");
 /** The empty point at the mouth of a barrel: shots start there and fly along its +z. */
 export const muzzleName = (slot: string, barrel: number) => `muzzle_${runtimeName(slot)}_${barrel}`;

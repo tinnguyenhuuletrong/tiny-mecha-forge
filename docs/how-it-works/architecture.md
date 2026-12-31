@@ -6,8 +6,9 @@ description: From a TypeScript file to a robot on the screen, and which file doe
 ```text
   mechs/*.ts      modules/*.ts      loadouts/*.ts        what you write: plain data
        \               |               /
-        \              v              /
-         +------> src/build.ts <-----+                   choose armour, seat modules,
+        \              v              /                  creatures/*.ts on bodies/*.ts
+         +------> src/build.ts <-----+<--- src/body.ts <------+
+                       |                                 choose armour, seat modules,
                        |                                 mirror, copy, make the solids
         +--------------+---------------+
         |              |               |
@@ -25,41 +26,47 @@ The folder `src/`, file by file:
 
 <!-- files: written by `bun run docs` from the first sentence of each file. Do not edit. -->
 
-| File              | Its job                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `src/both.ts`     | Two hands on one weapon                                                                                             |
-| `src/build.ts`    | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                        |
-| `src/clips.ts`    | The moves every mech shares                                                                                         |
-| `src/effects.ts`  | Which effect plays when, and where: the cues of a robot, and the file a game reads them from                        |
-| `src/facts.ts`    | What a game AI must know about a blow: how far it reaches, and how wide                                             |
-| `src/flight.ts`   | The change from robot to form and back                                                                              |
-| `src/forge.ts`    | The authoring API                                                                                                   |
-| `src/frame.ts`    | The inner frame under every mech: joints, core, skull and fists                                                     |
-| `src/free.ts`     | Free shapes: any mesh an author can make, in code or in a modelling program, baked into plain numbers               |
-| `src/game.ts`     | The model as a game wants it: few triangles, one material, three levels of detail                                   |
-| `src/glb.ts`      | Reads a .glb for a "free" part                                                                                      |
-| `src/leaks.ts`    | Is a mesh a closed solid?                                                                                           |
-| `src/loose.ts`    | Armour that hangs on a hinge does not move with the body: it comes late, swings past, and comes to rest             |
-| `src/mass.ts`     | What a robot weighs                                                                                                 |
-| `src/modes.ts`    | Transforming mechs                                                                                                  |
-| `src/moves.ts`    | The moves: every clip a robot can play, from what he carries, what he can become, and what he weighs                |
-| `src/pack.ts`     | Finishes a game model as one .glb: three small pictures hold every colour, and nothing is stored twice              |
-| `src/pose.ts`     | The pose language: how a move is written down, and how a pose becomes angles of bones                               |
-| `src/recoil.ts`   | The kick of a gun on a ship or a tank                                                                               |
-| `src/seam.ts`     | Where one solid meets another: pulls a loose edge onto the body, and measures the air that is left                  |
-| `src/shapes.ts`   | The shape vocabulary                                                                                                |
-| `src/skeleton.ts` | The one skeleton every mech shares                                                                                  |
-| `src/slots.ts`    | What can come off a mech and what can go on it                                                                      |
-| `src/stage.ts`    | The hobby-shelf look: soft key light, cool rim, painted backdrop, dark panel lines                                  |
-| `src/types.ts`    | What an author writes                                                                                               |
-| `src/union.ts`    | Many solids that stick into each other become one closed skin: what is inside is gone, and every edge has two faces |
-| `src/validate.ts` | Everything a blueprint can get wrong, said in words an LLM can act on                                               |
+| File                 | Its job                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/body.ts`        | A body is data put together: its joints, how a pose becomes angles, its moves, which bones may rub, and how it stands  |
+| `src/both.ts`        | Two hands on one weapon                                                                                                |
+| `src/build.ts`       | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                           |
+| `src/clips.ts`       | The moves every mech shares                                                                                            |
+| `src/effects.ts`     | Which effect plays when, and where: the cues of a robot, and the file a game reads them from                           |
+| `src/facts.ts`       | What a game AI must know about a blow: how far it reaches, and how wide                                                |
+| `src/flight.ts`      | The change from robot to form and back                                                                                 |
+| `src/forge.ts`       | The authoring API                                                                                                      |
+| `src/form-checks.ts` | The checks of a form: does the folded robot read as a ship or a tank, and does every part get there without harm?      |
+| `src/frame.ts`       | The inner frame under every mech: joints, core, skull and fists                                                        |
+| `src/free.ts`        | Free shapes: any mesh an author can make, in code or in a modelling program, baked into plain numbers                  |
+| `src/game.ts`        | The model as a game wants it: few triangles, one material, three levels of detail                                      |
+| `src/glb.ts`         | Reads a .glb for a "free" part                                                                                         |
+| `src/leaks.ts`       | Is a mesh a closed solid?                                                                                              |
+| `src/limb.ts`        | What a body in bodies/ draws its poses with: a trunk that leans, a limb that reaches for a point, a foot that walks    |
+| `src/limits.ts`      | How far a design may go before a check speaks                                                                          |
+| `src/loose.ts`       | Armour that hangs on a hinge does not move with the body: it comes late, swings past, and comes to rest                |
+| `src/mass.ts`        | What a robot weighs                                                                                                    |
+| `src/measure.ts`     | What the checks measure with: the points of a solid, where it is in a pose, and how deep two of them are in each other |
+| `src/modes.ts`       | Transforming mechs                                                                                                     |
+| `src/moves.ts`       | The moves: every clip a robot can play, from what he carries, what he can become, and what he weighs                   |
+| `src/pack.ts`        | Finishes a game model as one .glb: three small pictures hold every colour, and nothing is stored twice                 |
+| `src/pose.ts`        | The pose language: how a move is written down, and how a pose becomes angles of bones                                  |
+| `src/recoil.ts`      | The kick of a gun on a ship or a tank                                                                                  |
+| `src/rig.ts`         | What the shared code must know of any body: its joints, and how long one "u" is                                        |
+| `src/seam.ts`        | Where one solid meets another: pulls a loose edge onto the body, and measures the air that is left                     |
+| `src/shapes.ts`      | The shape vocabulary                                                                                                   |
+| `src/skeleton.ts`    | The one skeleton every mech shares                                                                                     |
+| `src/slots.ts`       | What can come off a mech and what can go on it                                                                         |
+| `src/stage.ts`       | The hobby-shelf look: soft key light, cool rim, painted backdrop, dark panel lines                                     |
+| `src/types.ts`       | What an author writes                                                                                                  |
+| `src/union.ts`       | Many solids that stick into each other become one closed skin: what is inside is gone, and every edge has two faces    |
+| `src/validate.ts`    | Everything a blueprint can get wrong, said in words an LLM can act on                                                  |
 
 <!-- /files -->
 
 `effects/` has the recipes of fire and smoke, and `fx/` plays them: it does not know robots, so a game can copy that folder alone ([the spec](../reference/effect-engine.md)).
 
-And around it: `tools/` has one small file for each `bun run` command (`bun run help` lists them), `viewer/` has the hangar page, the picture page and the film page.
+And around it: `tools/` has one small file for each `bun run` command (`bun run help` lists them) and the tests (`*.test.ts`), `viewer/` has the hangar page, the picture page and the film page.
 
 ## No weights to paint
 

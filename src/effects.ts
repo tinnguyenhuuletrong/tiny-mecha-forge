@@ -39,6 +39,7 @@ const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, C
 };
 /** All that a game needs: the effects of this robot, dressed, and when each plays. Null: he has none. */
 export function bundleOf(a: Assembly): Bundle | null {
+  if (!a.mech) return null; // a creature
   const cues: GameCue[] = [],
     clips = clipsOf(a),
     add = (own: readonly Cue[] | undefined, slot?: SlotName, colors?: Colors) => {

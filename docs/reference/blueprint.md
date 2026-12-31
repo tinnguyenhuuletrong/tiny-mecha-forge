@@ -24,7 +24,7 @@ export default defineMech({
 
 Light adds to a colour: lit faces come out paler than the hex, most of all on `gloss`, so pick a shade darker than you want to see. Finishes: `gloss` (wet lacquer, use it on the big plates of a show machine), `armor` (default, semi-gloss), `matte`, `frame`, `metal`, `glow`. The palette always has `frame`; redefine it to change the inner frame. The first three colours are what modules borrow as main, second and accent; `theme: { accent: "steel" }` names others.
 
-Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts; only inside `.flatMap` a colour still needs `as const`), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars (`inner` is a share of `r`, below 1), `aim(along, face)` for a `rot` you do not want to work out: the part's +Y then runs along the first direction and its +Z faces the second, `arc(r, from, to, n, at?)` for curved blades (degrees, 0 is up, clockwise), `lerp`, `add`.
+Helpers from `forge.ts`: `range(n, (i, t) => part)` for rows that change as they go, `each([...], (item, i) => part)` for one part per entry of a list (use these two, not `.map`: they keep colours and `[x, y, z]` exact for `bun check`, with no `as const` or casts; only inside `.flatMap`, and in a list that you keep in a constant of its own, a colour still needs `as const`), `symmetric(half)` (draw the right half, x > 0, from the top middle down to the bottom middle), `polygon(n, r, inner?)` for gears and stars (`inner` is a share of `r`, below 1), `aim(along, face)` for a `rot` you do not want to work out: the part's +Y then runs along the first direction and its +Z faces the second, `arc(r, from, to, n, at?)` for curved blades (degrees, 0 is up, clockwise), `lerp`, `add`.
 
 `omitFrame` drops parts of the inner frame: `pelvis waist core neck backplate wingmount shoulderball upperarm elbow forearm fist knuckles thumb hipball thigh knee shin ankle footcore`. The skull always stays: every robot has a head under its helmet, and the harness makes it as small as the helmet needs. The ones that come out through thin armour as a grey corner: `core` (22 wide, 12 deep, y 2 to 16), `footcore` (8 wide, z -6 to 10) and `knee` (a bar 9.5 wide). Nothing warns you, so look for grey in `turn`, and go round them or drop them.
 
@@ -101,12 +101,11 @@ Outlines must not cross themselves. Either direction round is fine.
 When the eight do not say what you mean, make the mesh yourself. A free part is like a small GLB file of your own: any shape, any colours. The harness looks only at the outside:
 
 ```text
-   +---- room of the bone ----+     inside:   your shape, your colours, your code
-   |      ___                 |
-   |     /   \___   any mesh  |     checked:  it stays in the room
-   |    |  __     \           |               it is closed (no holes to look into)
-   |     \/  \____/           |               4000 triangles or fewer
-   +--------------------------+               it does not cut other parts when it moves
+        ___                         inside:   your shape, your colours, your code
+       /   \___   any mesh,
+      |  __     \   any size        checked:  it is closed (no holes to look into)
+       \/  \____/                             4000 triangles or fewer
+                                              it does not cut other parts when it moves
 ```
 
 ```ts
@@ -171,27 +170,7 @@ const hood = new SphereGeometry(16, 24, 16);
 
 Inside one mesh, points closer than 0.05u become one point, so a tube you close by hand has no slit. Parts on two different bones are never welded: there the robot bends.
 
-**The room on each bone**, from the joint, after `pos` and `rot` (on `.R` the mirror image). A module has the room of its slot and size instead.
-
-| Bone         | x         | y         | z         |
-| ------------ | --------- | --------- | --------- |
-| `head`       | -34 to 34 | -8 to 58  | -28 to 28 |
-| `chest`      | -20 to 20 | -5 to 20  | -16 to 19 |
-| `back`       | -28 to 28 | -24 to 62 | -34 to 4  |
-| `wing.L`     | -9 to 48  | -50 to 45 | -34 to 11 |
-| `shoulder.L` | -6 to 28  | -17 to 24 | -22 to 20 |
-| `upperArm.L` | -8 to 9   | -13 to 7  | -9 to 9   |
-| `foreArm.L`  | -10 to 14 | -14 to 5  | -12 to 13 |
-| `hand.L`     | -9 to 9   | -8 to 4   | -9 to 9   |
-| `shield.L`   | -18 to 18 | -28 to 28 | -18 to 18 |
-| `hips`       | -14 to 14 | -11 to 8  | -14 to 15 |
-| `skirtF.L`   | -11 to 11 | -19 to 5  | -4 to 10  |
-| `skirtS.L`   | -3 to 10  | -21 to 6  | -13 to 13 |
-| `skirtB`     | -18 to 18 | -34 to 5  | -18 to 4  |
-| `upperLeg.L` | -9 to 10  | -15 to 2  | -10 to 11 |
-| `lowerLeg.L` | -11 to 14 | -15 to 11 | -17 to 14 |
-| `foot.L`     | -11 to 12 | -8 to 7   | -15 to 21 |
-| `drone.L`    | -24 to 24 | -24 to 24 | -24 to 24 |
+A cutter must end well inside a shape or well outside it. If its edge is level with a corner, a thin dark line stays, and no check sees it.
 
 Edges sharper than 32° stay hard, softer ones are shaded round. `pos`, `rot`, `mirror`, `copies` and the copy to `.R` work as on every part. One free shape may hold a whole helmet or only an emblem, but make each thing that has its own name its own part: then the checker can name it. `modules/conch-cannon.ts` is an example of `skin`, `warp`, `cut` and a list with colours.
 
@@ -324,6 +303,7 @@ export default defineLoadout({
   base: "kestrel",
   regions: { pauldron: "rampart", leg: "rampart", pack: "none" }, // "none" = bare frame
   slots: { "hand.R": "gatling", "arm.L": "leaf-buckler", back: "booster" }, // "none" empties a slot
+  mounts: { "arm.L": { pos: [3, -2, 4] } }, // the buckler, clear of the borrowed shoulder
 });
 ```
 
@@ -333,7 +313,7 @@ An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`.
 
 The head share counts head solids thicker than 5u and wider than 40% of the widest one. 30,000 triangles with the frame and the gear (42,000 with a loadout). The parts of a ship or a tank do not count here: they are hidden while he is a robot. At most 260 solids. Armour stays within 75u of the middle.
 
-`inspect` samples every shared clip this robot has and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine.
+`inspect` samples every shared clip this robot has and reports solids that cut more than 4.5u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine.
 
 ## The clips
 

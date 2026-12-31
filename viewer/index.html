@@ -5,7 +5,7 @@
     <title>Tiny mecha forge</title>
     <meta
       name="claude:search"
-      content="An interactive 3D hangar of original super-deformed robots that share one skeleton and one set of animations. A wall of pictures to pick a robot from, then four tabs under a full-screen stage: click a part to swap its armour or weapon from picture cards, play moves, fold one into a ship, and export a GLB for a game with levels of detail, as one mesh or as separate parts. A hammer knocks parts off. A chibi robot customiser and model viewer."
+      content="An interactive 3D hangar of original super-deformed robots that share one skeleton and one set of animations. A wall of pictures to pick a robot from, then five tabs under a full-screen stage: see the set its author designed, play moves, fold one into a ship, export a GLB for a game with levels of detail, as one mesh or as separate parts, and a crazy mix tab that swaps armour and weapons between robots from picture cards. A hammer knocks parts off. A chibi robot customiser and model viewer."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet" />
@@ -327,6 +327,9 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      .place[aria-pressed="true"] small {
+        color: inherit;
+      }
       #movekinds {
         gap: 0;
       }
@@ -340,10 +343,32 @@
         border-color: var(--ink);
         color: var(--ink);
       }
-      #p-moves {
+      #p-moves,
+      #p-mix {
         gap: 6px;
       }
-      #what {
+      /* black and yellow tape: this is not a checked design */
+      #t-mix,
+      #mixmark {
+        border-top: 5px solid;
+        border-image: repeating-linear-gradient(-45deg, #1a1c22 0 7px, #f3c64e 7px 14px) 5;
+      }
+      #mixed {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        pointer-events: auto;
+      }
+      #mixmark {
+        padding: 6px 12px 8px;
+        background: #1a1c22;
+        color: #fffdf7;
+        font-weight: 600;
+      }
+      #what,
+      #mixsay {
         margin: 0;
         padding: 0 20px;
         font-size: 15px;
@@ -377,7 +402,8 @@
       }
       #tabs {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-auto-flow: column; /* four tabs for a creature, five for a robot */
+        grid-auto-columns: minmax(0, 1fr);
         background: var(--soft);
       }
       #tabs button {
@@ -531,7 +557,11 @@
         .bar span {
           display: none;
         }
-        #what {
+        #mixed:not([hidden]) + #concept {
+          display: none;
+        }
+        #what,
+        #mixsay {
           display: -webkit-box;
           -webkit-box-orient: vertical;
           -webkit-line-clamp: 2;
@@ -544,6 +574,9 @@
         }
         #tabs button {
           font-size: 15px;
+        }
+        #mixsay {
+          -webkit-line-clamp: 3;
         }
         .more {
           display: none;
@@ -591,7 +624,7 @@
     <main id="wall">
       <header>
         <h1 id="count"></h1>
-        <p>Pick one. Then swap its parts, knock them off, or make it move.</p>
+        <p>Pick one. See it as it was designed, knock parts off, make it move. Or mix it up.</p>
         <div id="kinds" role="group" aria-label="Show"></div>
       </header>
       <div id="tiles"></div>
@@ -601,11 +634,15 @@
         id="view"
         tabindex="0"
         role="application"
-        aria-label="3D view. Arrow keys turn it, plus and minus zoom. Every part can also be reached in the Gear tab below."
+        aria-label="3D view. Arrow keys turn it, plus and minus zoom. Every part can also be reached in the Set tab below."
       ></canvas>
       <div id="title">
-        <button id="home">&#8592; All robots</button>
+        <button id="home">&#8592; All</button>
         <h1 id="name"></h1>
+        <div id="mixed" hidden>
+          <span id="mixmark">Crazy mix, not tested</span>
+          <button id="unmix">Back to the original</button>
+        </div>
         <p id="concept"></p>
       </div>
       <div id="tools">
@@ -620,9 +657,9 @@
       <div id="tray">
         <button class="more left" aria-label="Show earlier choices" tabindex="-1" hidden>&#8249;</button>
         <button class="more right" aria-label="Show more choices" tabindex="-1" hidden>&#8250;</button>
-        <div class="panel" id="p-gear" role="tabpanel" aria-labelledby="t-gear" hidden>
-          <div class="bar" id="gearbar"></div>
-          <div class="strip" id="gear"></div>
+        <div class="panel" id="p-set" role="tabpanel" aria-labelledby="t-set" hidden>
+          <div class="bar" id="setbar"></div>
+          <div class="strip" id="set"></div>
         </div>
         <div class="panel" id="p-moves" role="tabpanel" aria-labelledby="t-moves" hidden>
           <div class="bar" id="movekinds" role="group" aria-label="Kind of move"></div>
@@ -657,16 +694,22 @@
                 d="M20 0h24l5 7v14l-5 6H20l-5-6V7zM18 34h28v20H18zM0 32h13v13H0zM51 32h13v13H51zM2 50h9v14H2zM53 50h9v14h-9zM16 60h14v14H16zM34 60h14v14H34zM12 79h18v9H12zM34 79h18v9H34z"
               />
             </svg>
-            <span>Separate parts<small>Armour falls off, weapons swap. For the player and the boss.</small></span>
+            <span>Separate parts<small>Armour falls off, a robot swaps weapons. For the player and the boss.</small></span>
           </button>
           <ul class="say" id="exported" aria-live="polite"></ul>
         </div>
+        <div class="panel" id="p-mix" role="tabpanel" aria-labelledby="t-mix" hidden>
+          <p id="mixsay"></p>
+          <div class="bar" id="mixbar"></div>
+          <div class="strip" id="mix"></div>
+        </div>
       </div>
       <div id="tabs" role="tablist" aria-label="Workshop">
-        <button role="tab" id="t-gear" aria-controls="p-gear">Gear</button>
+        <button role="tab" id="t-set" aria-controls="p-set">Set</button>
         <button role="tab" id="t-moves" aria-controls="p-moves">Moves</button>
         <button role="tab" id="t-look" aria-controls="p-look">Look</button>
         <button role="tab" id="t-export" aria-controls="p-export">Export</button>
+        <button role="tab" id="t-mix" aria-controls="p-mix">Crazy mix</button>
       </div>
     </section>
     <p class="sr" id="news" aria-live="polite"></p>

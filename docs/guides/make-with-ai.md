@@ -18,7 +18,7 @@ Read README.md and follow the part for AI agents. Install what it needs.
 Then make me a new robot: a Vietnam Lunar New Year robot.
 ```
 
-Now get a coffee. In 15 to 25 minutes you have a picture. No agent yet? See [which AI](#which-ai), or [play with the robots](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html) first.
+Now get a coffee. In 10 to 25 minutes you have a picture. No agent yet? See [which AI](#which-ai), or [play with the robots](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html) first.
 
 ## What just happened
 

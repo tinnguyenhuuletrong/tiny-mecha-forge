@@ -8,16 +8,21 @@ import { strikeOf } from "../src/facts.ts";
 import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import { floats } from "../src/shapes.ts";
-import { SLOTS, SLOT_TYPES } from "../src/slots.ts";
-import type { Bone, Loadout, SlotName } from "../src/types.ts";
+import type { Bone, Loadout } from "../src/types.ts";
 import { worldMatrices } from "../src/validate.ts";
 import { glb } from "./export.ts";
-import { library, load, names } from "./lib.ts";
+import { assembled, find, library } from "./lib.ts";
 
 setDefaultTimeout(60_000);
 const lib = await library(),
-  refits = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n))),
-  robots = [...Object.values(lib.mechs).map((m) => assemble(m, {}, lib)), ...refits.map((l) => assemble(lib.mechs[l.base]!, l, lib))],
+  // Good examples of each kind. Every robot by itself is tested in tools/designs.test.ts.
+  robots = await Promise.all(
+    ["kestrel", "testudo", "tako", "caboose", "lantern", "sastruga", "pepper-stoker", "regatta-lantern"].map(async (n) => {
+      const f = await find(n);
+      if (f.kind === "module") throw new Error(`${n} is no robot`);
+      return assembled(f, lib);
+    }),
+  ),
   kestrel = (slots: Loadout["slots"]) => assemble(lib.mechs.kestrel!, { slots: { arm: "none", hand: "none", ...slots } }, lib),
   attacks = (a: Assembly) => Object.entries(clipsOf(a)).filter(([, c]) => c.group === "Attack").map(([n]) => n); // prettier-ignore
 const triples = (n: ArrayLike<number>) => Array.from({ length: n.length / 3 }, (_, i) => new Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]));
@@ -43,23 +48,6 @@ test("a robot has the moves that fit what he carries, and no others", () => {
   expect(attacks(kestrel({ "hand.R": "papercut" }))).not.toContain("shoot"); // its muzzle is for the ship
   expect(attacks(kestrel({}))).toEqual([]);
   expect(Object.keys(clipsOf()).sort()).toEqual(Object.keys(CLIPS).sort()); // any robot: the shared file has them all
-});
-test("every gun on every robot has a move that fires it, from a muzzle that is there", () => {
-  for (const a of robots) {
-    const nodes = new Set<string>();
-    buildMech(a).object.traverse((o) => o.name.startsWith("muzzle_") && nodes.add(o.name));
-    const fired = Object.values(clipsOf(a)).flatMap((c) => c.shots ?? []);
-    for (const { from } of fired) expect(nodes.has(from), `${a.name}: ${from}`).toBe(true);
-    for (const slot of Object.keys(a.guns) as SlotName[]) {
-      const { form } = SLOT_TYPES[SLOTS[slot].type];
-      if (form && !a.modes?.[form]) continue; // it never takes that form
-      if (slot === "hand.L" && a.guns["hand.R"]) continue; // the right one fires
-      expect(
-        fired.some((s) => s.from === `muzzle_${slot.replace(".", "_")}_0`),
-        `${a.name}: nothing fires ${slot}`,
-      ).toBe(true);
-    }
-  }
 });
 test("a gun is level and points ahead when it fires, in either hand, in both, and on a ship or a tank", () => {
   const left = kestrel({ "hand.L": "thermal" });
@@ -91,13 +79,7 @@ test("dodge-left goes to the left, whatever he holds and in whichever hand", () 
     expect(sample(c["dodge-right"]!, 0.2).at.hips!.x, JSON.stringify(slots)).toBeLessThan(-1);
   }
 });
-test("a thrust reaches farther than a cut, and a blow lands while it hurts", () => {
-  for (const a of robots) {
-    const c = clipsOf(a);
-    if (!c.thrust) continue;
-    expect(strikeOf(a, c.thrust)!.reach, a.name).toBeGreaterThan(strikeOf(a, c.slash!)!.reach);
-    expect(Math.abs(strikeOf(a, c.thrust)!.arc[0]), a.name).toBeLessThan(35); // straight ahead
-  }
+test("a blow lands while it hurts", () => {
   for (const [name, c] of Object.entries(CLIPS)) {
     if (!c.needs) continue;
     for (const { hit, danger, free, time, shots } of [c, ...Object.values(c.both ?? {})]) {

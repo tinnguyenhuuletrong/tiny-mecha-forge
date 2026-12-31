@@ -1,6 +1,6 @@
-// The files for a game engine. Slow, so they have a file of their own, like the folds.
+// The files for a game engine. Slow, so they have a file of their own, like the folds. The files of each design: tools/designs-game.test.ts.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { Box3, BoxGeometry, type BufferAttribute, CylinderGeometry, type Object3D, SkinnedMesh } from "three";
+import { Box3, BoxGeometry, CylinderGeometry, type Object3D } from "three";
 import { assemble, buildMech } from "../src/build.ts";
 import { cut, free, put } from "../src/forge.ts";
 import { gameFiles, gameModel } from "../src/game.ts";
@@ -8,38 +8,12 @@ import { clipsOf } from "../src/moves.ts";
 import { floats } from "../src/shapes.ts";
 import type { Mech, Module } from "../src/types.ts";
 import { union } from "../src/union.ts";
-import { library, names } from "./lib.ts";
+import { openEdges } from "./edges.ts";
+import { library } from "./lib.ts";
 
 setDefaultTimeout(60_000); // the checks build every design; slow machines need the time
 const lib = await library();
 const mech = (n: string): Mech => lib.mechs[n]!;
-
-/** Edges with a face on one side only: a hole in the skin. */
-function openEdges(object: Object3D): number {
-  let open = 0;
-  object.traverse((o) => {
-    if (!(o instanceof SkinnedMesh)) return;
-    const { position, skinIndex } = o.geometry.attributes as Record<string, BufferAttribute>,
-      index = o.geometry.index!.array,
-      at = (k: number) => [position!.getX(k), position!.getY(k), position!.getZ(k), skinIndex!.getX(k)].join(),
-      edges = new Map<string, number>();
-    for (let k = 0; k < index.length; k++) {
-      const [a, b] = [at(index[k]!), at(index[k % 3 === 2 ? k - 2 : k + 1]!)];
-      edges.set(`${a}/${b}`, (edges.get(`${a}/${b}`) ?? 0) + 1);
-      edges.set(`${b}/${a}`, (edges.get(`${b}/${a}`) ?? 0) - 1);
-    }
-    open += [...edges.values()].filter((n) => n !== 0).length;
-  });
-  return open;
-}
-test.each(names("mechs"))("the game files of %s are closed: every edge has a face on both sides, at every level", async (n) => {
-  const m = mech(n);
-  for (const style of ["one", "parts"] as const) {
-    const { levels, loose } = await gameModel(assemble(m, {}, lib), style);
-    expect([m.name, loose]).toEqual([m.name, 0]);
-    for (const [i, { object }] of levels.entries()) expect([m.name, style, i, openEdges(object)]).toEqual([m.name, style, i, 0]);
-  }
-});
 
 test("game files: fewer triangles at each level, one material, whole when loaded back", async () => {
   const design = assemble(mech("kestrel"), {}, lib);

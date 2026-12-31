@@ -7,7 +7,7 @@ Your agent runs these. You can run them too.
 
 ```text
    new  -->  WRITE  -->  bun check  -->  inspect  -->  shot  -->  LOOK  -->  export
-              ^          0.1 s           1-4 s         5-9 s        |
+              ^                                                     |
               |          the words       the thing     the look     |
               +-----------------------------------------------------+
 ```
@@ -37,6 +37,7 @@ A start file that is right already.
 | Command                                      | What you get                                                  |
 | -------------------------------------------- | ------------------------------------------------------------- |
 | `bun run new mech <name>`                    | a plain block on every bone, ready to reshape                 |
+| `bun run new creature <name> <body>`         | the same on another body: beast, bird, monster                |
 | `bun run new module <name> <slot> <S\|M\|L>` | gun, blade, arm (shield), shoulder, back... of the right size |
 | `bun run new loadout <name> <mech>`          | a refit of a mech                                             |
 | `bun run new effect <name>`                  | fire, smoke, sparks: a burst that works, ready to change      |
@@ -45,12 +46,13 @@ A start file that is right already.
 
 In this order.
 
-| Command                  | What you get                                                        |
-| ------------------------ | ------------------------------------------------------------------- |
-| `bun check`              | types: wrong bone, slot, key or colour                              |
-| `bun run inspect <name>` | the built thing: floats, clashes, too big, hidden                   |
-| `bun run shot <name>`    | one sheet to judge it by, in out/<name>/review.png. Then LOOK at it |
-| `bun run verify`         | everything, for every design. Run it before a commit                |
+| Command                  | What you get                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| `bun check`              | types: wrong bone, slot, key or colour                                              |
+| `bun run inspect <name>` | the built thing: floats, clashes, too big, hidden                                   |
+| `bun run shot <name>`    | one sheet to judge it by, in out/<name>/review.png. Then LOOK at it                 |
+| `bun run verify`         | what your change touches: designs, moves, game files, pages. Run it before a commit |
+| `bun run verify:all`     | the same for every design. GitHub does it every night                               |
 
 ## Use
 
@@ -69,13 +71,14 @@ The files you take away.
 
 For people who change the forge.
 
-| Command                     | What you get                                                  |
-| --------------------------- | ------------------------------------------------------------- |
-| `bun run site`              | this project's website at http://localhost:3000               |
-| `bun run docs`              | the pages and pictures that come from the code                |
-| `bun run fx`                | fx/fx.wasm, the effect player for games (needs Swift)         |
-| `bun run film [name]`       | the short films (needs ffmpeg)                                |
-| `bun run log <agent.jsonl>` | what an agent did: time, tokens, and which messages came back |
+| Command                         | What you get                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| `bun run site`                  | this project's website at http://localhost:3000                                         |
+| `bun run docs`                  | the pages and pictures that come from the code                                          |
+| `bun run fx`                    | fx/fx.wasm, the effect player for games (needs Swift)                                   |
+| `bun run film [name]`           | the short films (needs ffmpeg)                                                          |
+| `bun run log <agent.jsonl>`     | what an agent did: time, time it waited for tools, tokens, and which messages came back |
+| `bun run advice [seed] [cases]` | is the advice true? Breaks good robots, does what `inspect` says, and counts            |
 
 <!-- /commands -->
 
@@ -103,21 +106,22 @@ bun run shot kestrel motion break
 
 <!-- sheets: written by `bun run docs` from tools/help.ts. Do not edit. -->
 
-| Sheet                  | What it shows                                                              |
-| ---------------------- | -------------------------------------------------------------------------- |
-| `review`               | shape, face, back, and your round before. The default for a mech           |
-| `turn`                 | all sides. The default for a module                                        |
-| `clay`                 | all sides without paint: judge the shapes                                  |
-| `silhouette`           | black on white: can you still tell what it is?                             |
-| `head`                 | the head from four sides                                                   |
-| `motion`               | every move he has, at its key moment                                       |
-| `strip:<move>`         | eight moments of one move, such as strip:thrust                            |
-| `fx`                   | his effects, each on him, in a move that plays it. fx:shoot shows one move |
-| `mode`                 | robot, half-way, and the ship or tank from all sides                       |
-| `break`                | the armour comes off, piece by piece                                       |
-| `sockets`              | where add-ons plug in                                                      |
-| `close:<bone or slot>` | one place from near. In a form: close:head@tank                            |
-| `game`                 | the game files, loaded back, at each level of detail                       |
+| Sheet                  | What it shows                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `review`               | shape, face, back, and your round before. The default for a mech and a creature |
+| `hero`                 | one big picture, to show to people                                              |
+| `turn`                 | all sides. The default for a module                                             |
+| `clay`                 | all sides without paint: judge the shapes                                       |
+| `silhouette`           | black on white: can you still tell what it is?                                  |
+| `head`                 | the head from four sides                                                        |
+| `motion`               | every move he has, at its key moment                                            |
+| `strip:<move>`         | eight moments of one move, such as strip:thrust                                 |
+| `fx`                   | his effects, each on him, in a move that plays it. fx:shoot shows one move      |
+| `mode`                 | robot, half-way, and the ship or tank from all sides                            |
+| `break`                | the armour comes off, piece by piece                                            |
+| `sockets`              | where add-ons plug in on a mech                                                 |
+| `close:<bone or slot>` | one place from near. In a form: close:head@tank                                 |
+| `game`                 | the game files, loaded back, at each level of detail                            |
 
 <!-- /sheets -->
 

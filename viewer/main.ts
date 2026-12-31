@@ -2,6 +2,8 @@
 // Only one robot is ever alive, so the page costs the same with 20 designs or 200.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { BODIES } from "../bodies/index.ts";
+import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { Player } from "../fx/core.ts";
 import type { Effect } from "../fx/format.ts";
@@ -23,7 +25,7 @@ import { Particles, poseOf } from "./particles.ts";
 
 declare global {
   interface Window {
-    FORGE: Library & { loadouts: Record<string, Loadout>; pictures: Record<string, string> };
+    FORGE: Library & { loadouts: Record<string, Loadout>; creatures: Record<string, Creature>; pictures: Record<string, string> };
     claude?: {
       use?: (name: "downloads") => Promise<{ save(o: { filename: string; data: Uint8Array }): Promise<unknown> } | null>;
       hot?: { data?: Partial<State>; snapshot?: (fn: () => State) => void; ready?: (fn: (old: Partial<State>) => void) => void };
@@ -85,7 +87,7 @@ const state: State = {
   spin: false,
   hammer: false,
   pair: true,
-  tab: "gear",
+  tab: "set",
   group: "Move",
   at: null,
   text: {},
@@ -103,7 +105,9 @@ let shown: Shown | null = null,
 // --- what is on show ------------------------------------------------------------------------------
 /** The robot on the stage. */
 const s0 = () => shown!,
-  wall = (n: string) => wallOf(n, LIB, LIB.loadouts[n]),
+  /** Another body than the robot's. It is one whole design: nothing on it can be swapped. */
+  creature = (n = state.pick) => LIB.creatures[n],
+  wall = (n: string) => wallOf(n, LIB, LIB.loadouts[n], LIB.creatures[n]),
   baseName = (n = state.pick) => LIB.loadouts[n]?.base ?? n;
 const stockText = (n: string) =>
   JSON.stringify(LIB.mechs[baseName(n)], null, 1).replace(/\[\s+([-\d.,\s]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, " ")}]`);
@@ -118,10 +122,24 @@ function definition(n: string): Mech {
     return stock;
   }
 }
-const kitOf = (n: string): Kit => {
+/** The set its author designed, and the harness checked. */
+const ownKit = (n: string): Kit => {
   const l = LIB.loadouts[n],
     bp = LIB.mechs[baseName(n)]!;
-  return state.kits[n] ?? { regions: spread(l?.regions, REGIONS), slots: { ...spread(bp.slots, SLOTS), ...spread(l?.slots, SLOTS) } };
+  return { regions: spread(l?.regions, REGIONS), slots: { ...spread(bp.slots, SLOTS), ...spread(l?.slots, SLOTS) } };
+};
+const kitOf = (n: string): Kit => state.kits[n] ?? ownKit(n);
+/** He wears something that his author did not give him. Nobody tested that. */
+const mixed = (n = state.pick) => {
+  if (creature(n)) return false;
+  const kit = state.kits[n],
+    own = ownKit(n),
+    base = baseName(n);
+  return (
+    !!kit &&
+    (regionNames.some((r) => (kit.regions[r] ?? base) !== (own.regions[r] ?? base)) ||
+      slotNames.some((x) => (kit.slots[x] ?? "none") !== (own.slots[x] ?? "none")))
+  );
 };
 const loadoutOf = (n: string): Partial<Loadout> => {
   const l = LIB.loadouts[n],
@@ -130,6 +148,11 @@ const loadoutOf = (n: string): Partial<Loadout> => {
   return { ...(l && { name: l.name, title: l.title, concept: l.concept, base: l.base }), regions: k.regions, slots: { ...bare, ...k.slots } };
 };
 
+/** What stands on the stage for this name: a robot with what it wears now, or a creature. */
+const designOf = (n = state.pick): Assembly => {
+  const c = creature(n);
+  return c ? assembleCreature(c, BODIES[c.body]!) : assemble(definition(n), loadoutOf(n), LIB);
+};
 /** Takes the robot off the stage. */
 function clear() {
   sweep();
@@ -146,7 +169,7 @@ function clear() {
 }
 function show(aim = true) {
   clear();
-  const a: Assembly = assemble(definition(state.pick), loadoutOf(state.pick), LIB),
+  const a = designOf(),
     mech = buildMech(a, { onlyFrame: state.bare }),
     lines = inkLines(mech);
   for (const l of lines) l.visible = state.ink;
@@ -185,8 +208,10 @@ function show(aim = true) {
 function frame() {
   const form = Object.keys(FORMS).find((f) => state.clip.includes(f)),
     t = Math.tan((cam.fov * Math.PI) / 360),
-    d = Math.max(1.5 / t, (form ? 1.7 : 1.2) / t / cam.aspect),
-    y = form === "tank" ? 0.8 : cam.aspect < 1 ? 1.42 : 1.25; // on a phone the words stand over its head
+    own = creature() && new THREE.Box3().setFromObject(s0().mech.object, true), // a beast is long, a bird is wide, a giant is both
+    size = own?.getSize(new THREE.Vector3()),
+    d = Math.max((size ? Math.max(1.1, size.y * 0.75) : 1.5) / t, (size ? Math.max(size.x, size.z) * 0.62 : form ? 1.7 : 1.2) / t / cam.aspect),
+    y = own ? own.getCenter(new THREE.Vector3()).y : form === "tank" ? 0.8 : cam.aspect < 1 ? 1.42 : 1.25; // on a phone the words stand over its head
   stage.shade(2.6);
   orbit.target.set(0, y, 0);
   cam.position.set(-d * 0.3, y + d * 0.16, d * 0.94);
@@ -194,9 +219,10 @@ function frame() {
   orbit.update();
 }
 function act(name: string, fade = 0.18) {
-  const wasMode = !CLIPS[state.clip],
-    s = s0();
-  if (!s.clips[name]) name = "idle"; // he has lost what it takes
+  const s = s0(),
+    inForm = () => (s.clips[state.clip]?.group ?? "") in FORMS,
+    wasMode = inForm();
+  if (!s.clips[name]) name = Object.keys(s.clips)[0]!; // he has lost what it takes, or this body has no such move
   state.clip = name;
   restAt = 0;
   const c = s.clips[name]!,
@@ -212,7 +238,7 @@ function act(name: string, fade = 0.18) {
   if (s.action && s.action !== a) s.action.crossFadeTo(a, fade || 0.001, false);
   s.action = a;
   s.mixer.update(0);
-  if (wasMode !== !CLIPS[name]) frame();
+  if (wasMode !== inForm()) frame();
   press();
 }
 
@@ -328,7 +354,7 @@ function point(e: PointerEvent | null) {
       y = Math.max(8, e.clientY - r.top - 44);
     tag.style.transform = `translate(${x}px, ${y}px)`;
   }
-  light(hit || (state.tab === "gear" ? state.at : null));
+  light(hit || at());
 }
 let down: [number, number] | null = null,
   waiting = false;
@@ -353,7 +379,7 @@ $("view").addEventListener("pointerup", (e) => {
   if (hit && state.hammer) knock(s0(), hit);
   else {
     state.at = hit;
-    if (hit) open("gear");
+    if (hit && state.tab !== "mix") open("set");
     else dock();
   }
   if (e.pointerType === "mouse") point(e);
@@ -432,15 +458,15 @@ function develop() {
   queue.shift();
   if (queue.length) setTimeout(develop, 16);
 }
-const robotOf = (n: string) => () => {
-  const base = LIB.mechs[baseName(n)]!,
-    built = buildMech(assemble(base, LIB.loadouts[n] ?? {}, LIB));
-  return built.object;
-};
+/** For the wall: the design as its author made it. */
+const stockOf = (n: string) => () => buildMech(creature(n) ? designOf(n) : assemble(LIB.mechs[baseName(n)]!, LIB.loadouts[n] ?? {}, LIB)).object;
 
-// --- the dock: four tabs, one row of choices -------------------------------------------------------
-type Tab = "gear" | "moves" | "look" | "export";
-const TABS: Tab[] = ["gear", "moves", "look", "export"];
+// --- the dock: five tabs, one row of choices -------------------------------------------------------
+// "set" comes first: the robot as designed. "mix" comes last: swaps that nobody tested.
+type Tab = "set" | "moves" | "look" | "export" | "mix";
+const TABS: Tab[] = ["set", "moves", "look", "export", "mix"];
+/** The place that is open, in the two tabs that show places. */
+const at = () => (state.tab === "set" || state.tab === "mix" ? state.at : null);
 const nice = (s: string) => {
   const [a = "", side] = s.replace(/-/g, " ").split(".");
   return side ? `${side === "L" ? "Left" : "Right"} ${a}` : a[0]!.toUpperCase() + a.slice(1);
@@ -453,9 +479,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 const list = (id: string, items: [string, string][]) =>
   $(id).replaceChildren(...items.map(([className, textContent]) => el("li", { className, textContent })));
 const isRegion = (k: string): k is RegionName => k in REGIONS;
-const titleOf = (n: string) => LIB.loadouts[n]?.title ?? LIB.mechs[n]!.title;
+const titleOf = (n: string) => (LIB.loadouts[n] ?? LIB.creatures[n] ?? LIB.mechs[n]!).title;
 /** "Right hand: Thermal rifle" */
 function wearing(k: string): string {
+  if (creature()) return nice(k);
   const kit = kitOf(state.pick),
     on = isRegion(k) ? (kit.regions[k] ?? baseName()) : (kit.slots[k as SlotName] ?? "none");
   return `${nice(k)}: ${on === "none" ? (isRegion(k) ? "bare frame" : "empty") : isRegion(k) ? LIB.mechs[on]!.title : LIB.modules[on]!.title}`;
@@ -485,10 +512,41 @@ function wear(k: string, value: string) {
   state.kits[state.pick] = kit;
   // Swapping armour can take a hardpoint away; whatever sat there goes too.
   for (const s of slotNames) if (kit.slots[s] && kit.slots[s] !== "none" && !fitting(s).includes(kit.slots[s]!)) kit.slots[s] = "none";
+  if (!mixed()) delete state.kits[state.pick];
+  tryMix(`${wearing(k)}.`);
+}
+const any = <T>(of: T[]) => of[Math.floor(Math.random() * of.length)]!;
+/** One mix out of about 4 x 10^15. Left and right get the same, so he still looks like one robot. */
+function surprise() {
+  const kit: Kit = (state.kits[state.pick] = { regions: {}, slots: {} }),
+    pair = <K extends string>(k: K) => (twin(k) ?? k) as K;
+  for (const r of regionNames) kit.regions[r] = kit.regions[pair(r)] ?? any(mechNames);
+  for (const x of slotNames) if (fitting(x).length) kit.slots[x] = kit.slots[pair(x)] ?? any(fitting(x));
+  for (const x of slotNames) if (kit.slots[x] && !fitting(x).includes(kit.slots[x])) kit.slots[x] = "none";
+  tryMix("A new mix. Nobody tested it.");
+}
+function unmix() {
+  delete state.kits[state.pick];
+  $("news").textContent = `${titleOf(state.pick)} as designed.`;
   show(false);
-  const { errors, warnings } = validate(definition(state.pick), { motion: false, loadout: loadoutOf(state.pick), library: LIB }),
-    first = [...errors, ...warnings][0];
-  $("news").textContent = `${wearing(k)}.${first ? ` ${first}` : ""}`;
+}
+
+/** The mark near his name: he is not the original. We do not test a mix, so the page never judges one. */
+const mark = () => {
+  $("mixed").hidden = !mixed();
+  $("concept").hidden = mixed(); // it tells of the original
+};
+/** Puts a mix on the stage. One that cannot be built must not stop the page: he goes back to his own set. */
+function tryMix(said: string) {
+  try {
+    show(false);
+    $("news").textContent = said;
+  } catch {
+    delete state.kits[state.pick];
+    show(false);
+    $("mixsay").hidden = false;
+    $("mixsay").textContent = $("news").textContent = "That mix cannot be built, so he is back to the original.";
+  }
 }
 
 const card = (label: string, on: boolean, click: () => void, ground?: string) => {
@@ -505,8 +563,11 @@ const button = (label: string, on: boolean | null, click: () => void) => {
 
 /** What lies in the tray of the open tab. Rebuilt from the state each time: it is one row. */
 function dock() {
-  const bp = definition(state.pick),
-    s = s0();
+  const s = s0(),
+    c = creature(),
+    bp = c ? null : definition(state.pick);
+  $("t-mix").hidden = $("open").hidden = !bp;
+  if (!bp && state.tab === "mix") state.tab = "set";
   for (const t of TABS) {
     const on = t === state.tab;
     $(`t-${t}`).setAttribute("aria-selected", `${on}`);
@@ -514,75 +575,111 @@ function dock() {
     $(`p-${t}`).hidden = !on;
   }
   $("name").textContent = titleOf(state.pick);
-  $("concept").textContent = LIB.loadouts[state.pick]?.concept ?? bp.concept;
-  const form = state.tab === "gear" && state.at && !isRegion(state.at) && SLOT_TYPES[SLOTS[state.at as SlotName].type].form;
+  $("concept").textContent = s.assembly.concept ?? "";
+  const k = at(),
+    form = bp && k && !isRegion(k) && SLOT_TYPES[SLOTS[k as SlotName].type].form;
   // Show him as what the open place belongs to: the parts of a form are hidden on the robot, and what he carries in a form.
   const now = Object.keys(FORMS).find((f) => state.clip.includes(f) && !state.clip.startsWith("from-"));
   if (form && s.clips[form] && now !== form) act(`to-${form}`);
-  else if (now && state.tab === "gear" && /^(hand|arm)\./.test(state.at ?? "")) act(`from-${now}`);
-  if (state.tab === "gear") gear(bp);
+  else if (now && /^(hand|arm)\./.test(k ?? "")) act(`from-${now}`);
+  mark();
+  if (state.tab === "set") ownSet(bp, s);
+  if (state.tab === "mix" && bp) mix(bp);
   if (state.tab === "moves") moves(s);
   if (state.tab === "look")
     $("facts").textContent =
-      `${s.mech.stats.triangles.toLocaleString("en")} triangles. Every robot has the same ${s.mech.skeleton.bones.length} bones. ${Object.keys(s.clips).length} moves fit what this one carries.`;
+      `${s.mech.stats.triangles.toLocaleString("en")} triangles. ${c ? `Every ${c.body}` : "Every robot"} has the same ${s.mech.skeleton.bones.length} bones. ${Object.keys(s.clips).length} moves${c ? "" : " fit what this one carries"}.`;
   if (exported !== state.pick)
     list("exported", [
-      ["", "You get a zip with three GLB files: near, middle and far. Closed surfaces, one material, every move. Your refit is included."],
+      [
+        "",
+        `${mixed() ? `This is a crazy mix, not ${titleOf(state.pick)} as designed. Nobody tested it. ` : ""}You get a zip with three GLB files: near, middle and far. Closed surfaces, one material, every move.`,
+      ],
     ]);
-  light(state.tab === "gear" ? state.at : null);
+  light(k);
   press();
   requestAnimationFrame(edges);
 }
-function gear(bp: Mech) {
-  const bar = $("gearbar"),
-    strip = $("gear"),
+const place = (key: string, on: boolean | null, click: () => void) => {
+  const [where, what] = wearing(key).split(": "),
+    b = el("button", { className: "place", onclick: click }, where!, ...(what ? [el("small", { textContent: what })] : []));
+  if (on !== null) b.setAttribute("aria-pressed", `${on}`);
+  return b;
+};
+/** His own set: what he wears, to look at and to knock off, and his forms. Nothing is swapped here. */
+function ownSet(bp: Mech | null, s: Shown) {
+  const k = state.at,
+    places = bp
+      ? [...slotNames.filter((x) => (kitOf(state.pick).slots[x] ?? "none") !== "none"), ...regionNames]
+      : s.assembly.chunks.slice(1).map((c) => c.slot as string),
+    piece = k && s.mech.pieces[k as SlotName],
+    off = piece && !piece.mesh.visible,
+    l = LIB.loadouts[state.pick],
+    forms = Object.keys(bp?.modes ?? {}).filter((f) => s.clips[f]);
+  $("setbar").replaceChildren(
+    el("strong", { textContent: k ? nice(k) : mixed() ? "What he wears now" : l ? "A refit, as designed" : "As designed" }),
+    ...(k
+      ? [
+          ...(piece ? [button(off ? "Put back" : "Break off", null, () => (off ? mend(k) : knock(s, k)))] : []),
+          ...(bp ? [button("Swap it \u2192", null, () => open("mix"))] : []),
+        ]
+      : [
+          el("span", {
+            textContent: mixed()
+              ? "A crazy mix. Nobody tested it."
+              : `${l ? "This refit" : bp ? "His own set" : `A ${creature()!.body}`}: the harness checked it in every move. Click a part to look at it.`,
+          }),
+        ]),
+    ...forms.map((f) => {
+      const b = button(`Become a ${f}`, false, () =>
+        act(s.clips[state.clip]?.group === f && !state.clip.startsWith("from-") ? `from-${f}` : `to-${f}`),
+      );
+      b.dataset.f = f;
+      return b;
+    }),
+  );
+  const look = (key: string) =>
+    place(key, key === k, () => {
+      state.at = key === k ? null : key;
+      dock();
+    });
+  $("set").replaceChildren(...places.map(look));
+}
+function mix(bp: Mech) {
+  const bar = $("mixbar"),
+    strip = $("mix"),
     kit = kitOf(state.pick),
     k = state.at,
     keep = strip.scrollLeft;
+  $("mixsay").hidden = !!k;
   if (!k) {
-    bar.replaceChildren(el("strong", { textContent: "Gear" }), el("span", { textContent: "Click a part of the robot, or choose a place here." }));
-    if (state.kits[state.pick]) {
-      bar.append(
-        button("Back to stock", null, () => {
-          delete state.kits[state.pick];
-          show(false);
-        }),
-        Object.assign(button("Copy as file", null, copyKit), { id: "copykit" }),
-      );
-    }
-    const place = (key: string) => {
-      const [where, what] = wearing(key).split(": ");
-      return el(
-        "button",
-        {
-          className: "place",
-          onclick: () => {
-            state.at = key;
-            dock();
-            $("gearbar").querySelector("button")?.focus();
-          },
-        },
-        where!,
-        el("small", { textContent: what! }),
-      );
-    };
-    strip.replaceChildren(...slotNames.filter((x) => fitting(x).length).map(place), ...regionNames.map(place));
-    strip.scrollLeft = keep;
+    $("mixsay").textContent = "This is something crazy. Parts from different robots may cut each other. Nobody tested it: you are the tester.";
+    bar.replaceChildren(
+      button("Surprise me", null, surprise),
+      // The way back is the button next to his name: it is there on every tab.
+      ...(mixed() ? [Object.assign(button("Copy as file", null, copyKit), { id: "copykit" })] : []),
+    );
+    const go = (key: string) =>
+      place(key, null, () => {
+        state.at = key;
+        dock();
+        $("mixbar").querySelector("button")?.focus();
+      });
+    strip.replaceChildren(...slotNames.filter((x) => fitting(x).length).map(go), ...regionNames.map(go));
+    strip.scrollLeft = mixFor ? 0 : keep; // the row of cards was somewhere else
+    mixFor = "";
     return;
   }
   // One place is open: what could go there, in pictures.
   const other = twin(k),
-    piece = s0().mech.pieces[k as SlotName],
-    off = piece && !piece.mesh.visible,
     now = isRegion(k) ? (kit.regions[k] ?? baseName()) : (kit.slots[k as SlotName] ?? "none");
   bar.replaceChildren(
     button("\u2190 All places", null, () => {
       state.at = null;
       dock();
-      $("gear").querySelector("button")?.focus();
+      $("mix").querySelector("button")?.focus();
     }),
     el("strong", { textContent: nice(k) }),
-    ...(piece ? [button(off ? "Put back" : "Break off", null, () => (off ? mend(k) : knock(s0(), k)))] : []),
     ...(other
       ? [
           button("Both sides", state.pair, () => {
@@ -622,11 +719,11 @@ function gear(bp: Mech) {
       options.push(c);
     }
   strip.replaceChildren(...options, none);
-  if (gearFor === k) strip.scrollLeft = keep;
+  if (mixFor === k) strip.scrollLeft = keep;
   else strip.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
-  gearFor = k;
+  mixFor = k;
 }
-let gearFor = "";
+let mixFor = "";
 /** From where each kind of module looks best. */
 const SIDE: Record<string, [number, number, number]> = { hand: [1, 0.35, 0.45], arm: [0.35, 0.2, 1], back: [0.6, 1, -0.5], drone: [0.7, 0.35, 1] };
 /** One region of a robot, alone. */
@@ -639,7 +736,9 @@ function armourOf(m: string, region: RegionName): THREE.Object3D {
 /** Kinds of moves in one row, the moves of the open kind in the next. Only those that fit what he carries. */
 function moves(s: Shown) {
   const all = Object.entries(s.clips),
-    kinds = [...GROUPS, ...new Set(all.map(([, c]) => c.group).filter((g) => g in FORMS))];
+    has = new Set<string>(all.map(([, c]) => c.group)),
+    kinds = creature() ? [...has] : [...GROUPS, ...[...has].filter((g) => g in FORMS)];
+  if (!kinds.includes(state.group)) state.group = kinds[0]!;
   $("movekinds").replaceChildren(
     ...kinds.map((g) =>
       button(nice(g), g === state.group, () => {
@@ -661,7 +760,7 @@ function moves(s: Shown) {
       return b;
     });
   // What he would need for the others.
-  const missing = Object.entries(CLIPS).filter(([name, c]) => c.group === state.group && !s.clips[name]);
+  const missing = Object.entries(creature() ? {} : CLIPS).filter(([name, c]) => c.group === state.group && !s.clips[name]);
   for (const need of new Set(missing.map(([, c]) => c.needs![0]!)))
     row.push(el("span", { className: "needs", textContent: `With a ${need}: ${missing.filter(([, c]) => c.needs![0] === need).map(([name]) => nice(name).toLowerCase()).join(", ")}` })); // prettier-ignore
   $("clips").replaceChildren(...row);
@@ -692,6 +791,8 @@ function tell(s: Shown, c: Clip) {
 /** Marks what is on. Cheap, so it runs after every small change. */
 function press() {
   for (const b of document.querySelectorAll<HTMLElement>("[data-c]")) b.setAttribute("aria-pressed", `${b.dataset.c === state.clip}`);
+  for (const b of document.querySelectorAll<HTMLElement>("[data-f]"))
+    b.setAttribute("aria-pressed", `${s0().clips[state.clip]?.group === b.dataset.f && !state.clip.startsWith("from-")}`);
   for (const k of ["ink", "clay", "bare", "spin", "hammer"] as const) $(k).setAttribute("aria-pressed", `${state[k]}`);
   if (state.tab === "moves") $("what").textContent = about(s0());
   $("play").textContent = state.play ? "Pause" : "Play";
@@ -720,7 +821,8 @@ for (const t of TABS) $(`t-${t}`).onclick = () => open(t);
 $("tabs").addEventListener("keydown", (e) => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step) return;
-  open(TABS[(TABS.indexOf(state.tab) + step + TABS.length) % TABS.length]!);
+  const here = TABS.filter((t) => !$(`t-${t}`).hidden); // a creature has no mix
+  open(here[(here.indexOf(state.tab) + step + here.length) % here.length]!);
   $(`t-${state.tab}`).focus();
 });
 document.addEventListener("keydown", (e) => {
@@ -758,10 +860,11 @@ for (const [b, way] of [
   b.onclick = () => row()?.scrollBy({ left: way * row()!.clientWidth * 0.8, behavior: calm ? "auto" : "smooth" });
 
 // --- the wall: every design as a picture. No 3D runs here ----------------------------------------------
-const everyone = [...mechNames, ...Object.keys(LIB.loadouts)],
+const everyone = [...mechNames, ...Object.keys(LIB.creatures), ...Object.keys(LIB.loadouts)],
   KINDS: Record<string, (n: string) => boolean> = {
     All: () => true,
     Robots: (n) => n in LIB.mechs,
+    Creatures: (n) => n in LIB.creatures,
     "Become a ship": (n) => !!LIB.mechs[n]?.modes?.ship,
     "Become a tank": (n) => !!LIB.mechs[n]?.modes?.tank,
     Refits: (n) => n in LIB.loadouts,
@@ -771,15 +874,16 @@ const tile = (n: string) => {
     img = el("img", { alt: "", width: 400, height: 400 }),
     b = el("button", { className: "tile", onclick: () => go(n) }, img, el("strong", { textContent: titleOf(n) }));
   if (l) b.append(el("small", { textContent: `${LIB.mechs[l.base]!.title}, refitted` }));
+  else if (creature(n)) b.append(el("small", { textContent: `a ${creature(n)!.body}` }));
   else if (LIB.mechs[n]!.modes) b.append(el("small", { textContent: `becomes a ${Object.keys(LIB.mechs[n]!.modes!).join(" or a ")}` }));
   b.dataset.m = n;
   b.style.background = wall(n);
   if (LIB.pictures[n]) img.src = LIB.pictures[n]!;
-  else picture(img, n, robotOf(n), [-0.35, 0.2, 1]);
+  else picture(img, n, stockOf(n), [-0.35, 0.2, 1]);
   return b;
 };
 $("tiles").append(...everyone.map(tile));
-$("count").textContent = `One skeleton, ${mechNames.length} robots`;
+$("count").textContent = `${mechNames.length} robots, ${Object.keys(LIB.creatures).length} creatures`;
 $("kinds").append(
   ...Object.entries(KINDS).map(([kind, has]) =>
     button(`${kind} ${everyone.filter(has).length}`, kind === "All", () => {
@@ -858,6 +962,10 @@ $("hammer").onclick = () => {
   press();
 };
 $("repair").onclick = () => mend();
+$("unmix").onclick = () => {
+  unmix();
+  $(`t-${state.tab}`).focus(); // the button is gone now, and the keyboard must not lose its place
+};
 
 // --- the data window --------------------------------------------------------------------------------
 function check(): boolean {
@@ -923,7 +1031,7 @@ function copyKit() {
     slots = Object.fromEntries(slotNames.filter((s) => (kit.slots[s] ?? "none") !== (stock[s] ?? "none")).map((s) => [s, kit.slots[s] ?? "none"]));
   void copy(
     "copykit",
-    `import { defineLoadout } from "../src/forge.ts";\n\nexport default defineLoadout(${JSON.stringify({ name: `my-${base}`, title: `My ${LIB.mechs[base]!.title}`, concept: "Built in the hangar.", base, regions, slots }, null, 2)});\n`,
+    `// A crazy mix from the hangar. Nobody tested it. Test it yourself: save it as loadouts/mix-${base}.ts and run \`bun run inspect mix-${base}\`.\nimport { defineLoadout } from "../src/forge.ts";\n\nexport default defineLoadout(${JSON.stringify({ name: `mix-${base}`, title: `${LIB.mechs[base]!.title}, mixed`, concept: "A crazy mix from the hangar.", base, regions, slots }, null, 2)});\n`,
   );
 }
 
@@ -953,9 +1061,10 @@ for (const style of ["one", "parts"] as Style[])
     list("exported", [["", "Working..."]]);
     await new Promise((r) => setTimeout(r, 30)); // let the word appear first
     try {
-      const made = await gameFiles(assemble(definition(n), loadoutOf(n), LIB), style, `${n}-${style}`),
+      const name = `${n}${mixed(n) ? "-mix" : ""}-${style}`,
+        made = await gameFiles(designOf(n), style, name),
         lines = summary(made);
-      const saved = await save(`${n}-${style}.zip`, zip([...made.files, ...made.effects]));
+      const saved = await save(`${name}.zip`, zip([...made.files, ...made.effects]));
       if (exported === n) list("exported", [["ok", saved], ...lines.map((l): [string, string] => ["", l])]);
     } catch (e) {
       if (exported === n) list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);
@@ -986,7 +1095,7 @@ function tick() {
     restAt += dt;
     const mode = Object.keys(FORMS).find((f) => state.clip.includes(f));
     if (state.clip.startsWith("from-")) act("idle");
-    else if (!CLIPS[state.clip] && mode) act(mode);
+    else if (mode && s.clips[mode]) act(mode);
     else if (restAt > 0.7) act(state.clip);
   }
   orbit.update();
@@ -997,7 +1106,7 @@ const start = (old: Partial<State> = {}) => {
   const asked = location.hash.slice(1);
   if (everyone.includes(asked)) state.pick = asked;
   if (!everyone.includes(state.pick)) state.pick = "all";
-  if (!TABS.includes(state.tab)) state.tab = "gear";
+  if (!TABS.includes(state.tab)) state.tab = "set"; // also a tab that an older page remembered
   orbit.autoRotate = state.spin;
   arrive();
   new ResizeObserver(fit).observe($("stage"));

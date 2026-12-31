@@ -27,10 +27,10 @@ Open [http://localhost:5173](http://localhost:5173). This is the **hangar**. Lea
 
 ## 2. Break it
 
-- Pick a mech.
-- Click its head. It falls off, and you see the dark frame under it.
-- Change the gun. Change the legs for the legs of another mech.
-- Pick **Lantern** and play the move that turns it into a ship, or **Testudo** and turn it into a tank.
+- Pick a mech. You see it as its author designed it. The first tab, **Set**, lists what it wears.
+- Click its head, then **Break off**. It falls off, and you see the dark frame under it. With the **Hammer** on, one click is enough.
+- Open the last tab, **Crazy mix**. Change the gun. Change the legs for the legs of another mech. Nobody tested these mixes: you are the tester. **Back to the original**, next to the name, undoes it.
+- Pick **Lantern** and press **Become a ship**, or **Testudo** and turn it into a tank.
 
 ## 3. Make a gun
 
@@ -61,7 +61,7 @@ bun run inspect pea-shooter
 
 The first reads your text. The second builds the gun and measures it. If something is wrong, it says **what to do**, for example "move it toward +y".
 
-Now give it to a mech: in the hangar, pick Kestrel and choose **Pea shooter** for the right hand.
+Now give it to a mech: in the hangar, pick Kestrel, open the **Crazy mix** tab and choose **Pea shooter** for the right hand.
 
 For pictures without the hangar:
 

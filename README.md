@@ -33,7 +33,7 @@ Read README.md and follow the part for AI agents. Install what it needs.
 Then make me a new robot: a lighthouse that turns into a boat.
 ```
 
-**3.** Wait 10 to 15 minutes, look at the picture, and talk: _"bigger lamp"_, _"I cannot see the eyes"_, _"give it a hammer"_.
+**3.** Wait 10 to 25 minutes, look at the picture, and talk: _"bigger lamp"_, _"I cannot see the eyes"_, _"give it a hammer"_.
 
 ```text
    YOU: an idea  -->  AI: writes, checks, looks, fixes  -->  YOU: look, say what is wrong
@@ -58,11 +58,11 @@ We tested with Claude models only. The guide for the agent is plain text and sho
 
 You are the agent? This is your part. The person wants:
 
-| Job                                                                                    | Do this                                                                                 |
-| :------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
-| a robot, a weapon, an upgrade, a robot that becomes a ship, a file for a game or video | [Set up](#set-up), then read [the skill](skills/chibi-mecha/SKILL.md) and follow it     |
-| to look at the robots and play with them                                               | `bun install`, then `bun run dev`. Leave it running and give them http://localhost:5173 |
-| a change in this project itself: a check, a shape, a tool, the docs                    | [Set up](#set-up), then read [CONTRIBUTING.md](CONTRIBUTING.md) and follow it           |
+| Job                                                                                                            | Do this                                                                                 |
+| :------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
+| a robot, an animal or a monster, a weapon, an upgrade, a robot that becomes a ship, a file for a game or video | [Set up](#set-up), then read [the skill](skills/chibi-mecha/SKILL.md) and follow it     |
+| to look at the robots and play with them                                                                       | `bun install`, then `bun run dev`. Leave it running and give them http://localhost:5173 |
+| a change in this project itself: a check, a shape, a tool, the docs                                            | [Set up](#set-up), then read [CONTRIBUTING.md](CONTRIBUTING.md) and follow it           |
 
 ### Set up
 
@@ -92,6 +92,12 @@ bun run setup
 
 <img src="docs/assets/two-hands.gif" alt="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands" width="100%">
 
+**Not only robots.** A stove that is an ox, shears that are a swift, a suitcase that bites. [Creatures](docs/guides/make-a-creature.md) have bodies of their own, and you break and export them in the same way.
+
+| ![Emberlow](docs/assets/gallery/emberlow.jpg) | ![Seamswift](docs/assets/gallery/seamswift.jpg) | ![Portmanteau](docs/assets/gallery/portmanteau.jpg) |
+| :-------------------------------------------: | :---------------------------------------------: | :-------------------------------------------------: |
+|                    a beast                    |                     a bird                      |                      a monster                      |
+
 ## How it works
 
 ```text
@@ -102,9 +108,9 @@ bun run setup
                      "cuts 4u   |         |  TypeScript
                       into the  |         v
                       chest,   +-----------+
-                      move it  | check     |  0.1 s   is the text right?
-                      2u up"   | inspect   |  1-4 s   does the thing work?
-                      + a      | shot      |  5-9 s   how does it look?
+                      move it  | check     |  is the text right?
+                      2u up"   | inspect   |  does the thing work?
+                      + a      | shot      |  how does it look?
                       picture  +-----------+
 ```
 

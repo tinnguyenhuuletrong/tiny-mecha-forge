@@ -1,8 +1,10 @@
 // bun run docs             Writes docs/reference/gallery.md from the designs, and the tables in the pages that have a
 //                          "written by" mark, from the code. Takes a picture of all that is new or changed.
+//                          Writes the values that a page says in a sentence or a drawing (the list: tools/facts.ts), and
+//                          checks every name, command, path, link and TypeScript example in the pages.
 // bun run docs <name ...>  Also takes these pictures again.
 // bun run docs --check     Fails if a page is out of date. `bun run verify` runs this.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { assemble } from "../src/build.ts";
 import { CLIPS, GROUPS } from "../src/clips.ts";
@@ -14,14 +16,19 @@ import { FORM_CLIPS, clipsOf } from "../src/moves.ts";
 import { BONES } from "../src/skeleton.ts";
 import { SLOT_TYPES } from "../src/slots.ts";
 import type { Bone, Fold, FormName, Loadout, SlotType } from "../src/types.ts";
-import { LIMITS } from "../src/validate.ts";
+import { LIMITS } from "../src/limits.ts";
+import { gameModel } from "../src/game.ts";
+import { PINS, lint, pinned } from "./facts.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
-import { ROOT, library, load, names, values } from "./lib.ts";
+import { BODIES } from "../bodies/index.ts";
+import { type AnyBody, type Creature, regionsOf } from "../src/body.ts";
+import { KINDS, ROOT, library, load, names, values } from "./lib.ts";
 
 const PAGE = `${ROOT}docs/reference/gallery.md`,
   PICTURES = "docs/assets/gallery",
   { mechs, modules } = await library(),
-  loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
+  loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n))),
+  creatures = await Promise.all(names("creatures").map((n) => load<Creature>("creatures", n)));
 
 const cell = (s: string) => s.replace(/\|/g, "\\|"),
   picture = (name: string, title: string) => `![${title}](../assets/gallery/${name}.jpg)`;
@@ -39,7 +46,7 @@ description: Every mech, module and refit in this repository, with its idea and 
 
 <!-- Written by \`bun run docs\`. Do not edit: change the design instead. -->
 
-${Object.keys(mechs).length} mechs, ${Object.keys(modules).length} modules, ${loadouts.length} refits. All of them are original designs. All of them share one skeleton.
+${Object.keys(mechs).length} mechs, ${creatures.length} creatures, ${Object.keys(modules).length} modules, ${loadouts.length} refits. All of them are original designs. All mechs share one skeleton.
 
 ## Mechs
 
@@ -54,9 +61,18 @@ ${table(
   ]),
 )}
 
+## Creatures
+
+Not a robot on two legs: each has [another body](../guides/make-a-creature.md), with its own bones and moves.
+
+${table(
+  ["", "Name", "Idea", "Body"],
+  creatures.map((c) => [picture(c.name, c.title), `**${c.title}**<br/>\`creatures/${c.name}.ts\``, c.concept, c.body]),
+)}
+
 ## Modules
 
-A module fits any mech that has the slot free.
+A module plugs into any mech that has the slot free. It is tested on the ones that wear it here.
 
 ${table(
   ["", "Name", "Idea", "Slot", "Size"],
@@ -163,7 +179,7 @@ const sources = readdirSync(`${ROOT}src`)
     .filter((f) => !f.endsWith(".d.ts"))
     .sort()
     .map((f) => `src/${f}`),
-  limits = [...(await Bun.file(`${ROOT}src/validate.ts`).text()).matchAll(/^ {2}(\w+): .*, \/\/ (.+)$/gm)]
+  limits = [...(await Bun.file(`${ROOT}src/limits.ts`).text()).matchAll(/^ {2}(\w+): .*, \/\/ (.+)$/gm)]
     .filter(([, key]) => key! in LIMITS)
     .map(([, key, why]) => [String(LIMITS[key as keyof typeof LIMITS]).replace(",", " to "), why!]);
 await fill(
@@ -175,6 +191,34 @@ await fill("how-it-works/loop.md", "limits", table(["Limit", "Of what"], limits)
 await fill("guides/transform.md", "slots", examples);
 await fill("reference/transform.md", "slots", formSlots);
 await fill("reference/transform.md", "bases", bases);
+
+// The bodies that are no robot: their bones, what breaks off, and their moves.
+const bodyPage = (b: AnyBody) => {
+  const regions = regionsOf(b),
+    /** Limb by limb: a joint, then all that hangs from it. */
+    chain = (parent: string | null): AnyBody["joints"][number][] =>
+      b.joints.filter((j) => j.parent === parent && !j.name.endsWith(".R")).flatMap((j) => [j, ...chain(j.name)]),
+    sole = b.feet.length ? `The sole is ${b.sole}u under the joint of each foot.` : "It flies: nothing of it may touch the floor.";
+  return `### ${b.name[0]!.toUpperCase()}${b.name.slice(1)}
+
+${sole} Start: \`bun run new creature <name> ${b.name}\`.
+
+${table(
+  ["Bone", "Hangs from", "Joint at", "Breaks off with"],
+  chain(null).map((j) => [
+    `\`${j.name}\`${j.name.endsWith(".L") ? " and right" : ""}`,
+    j.parent ? `\`${j.parent}\`` : "",
+    j.world.join(", "),
+    regions.find(([, r]) => r.bones.includes(j.name))?.[0].replace(".L", "") ?? "(no armour here)",
+  ]),
+)}
+
+${table(
+  ["Move", "What it does", "Seconds"],
+  Object.entries(b.moves).map(([name, m]) => [`\`${name}\``, m.what, `${m.time}${m.loop ? ", again and again" : ""}`]),
+)}`;
+};
+await fill("guides/make-a-creature.md", "bodies", Object.values(BODIES).map(bodyPage).join("\n\n"));
 
 // The moves, and what a game is told about them.
 type Told = {
@@ -317,21 +361,44 @@ await fill(
     .join("\n\n"),
 );
 await fill("how-it-works/tools.md", "sheets", table(["Sheet", "What it shows"], SHEETS.map(([s, what]) => [code(s), what]))); // prettier-ignore
-if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/validate.ts needs a comment on its line that says what it is.");
+// The game files of one robot, counted now.
+const kestrel = assemble(mechs.kestrel!, {}, { mechs, modules }),
+  [one, parts] = await Promise.all((["one", "parts"] as const).map((style) => gameModel(kestrel, style))),
+  count = (n: number) => n.toLocaleString("en");
+await fill(
+  "guides/use-in-a-game.md",
+  "game",
+  table(
+    ["", "`--one`", "`--parts`"],
+    ["Meshes (draw calls)", "near", "middle, `-lod1`", "far, `-lod2`"].map(
+      (row, i) =>
+      [row, ...[one!, parts!].map((m) => count(i ? m.levels[i - 1]!.triangles : m.levels[0]!.meshes))], // prettier-ignore
+    ),
+  ),
+);
+// The values in the middle of a sentence or a drawing: tools/facts.ts has the list.
+const old: string[] = [],
+  faults: string[] = [];
+for (const pin of [...PINS, ["docs/guides/use-in-a-game.md", "the design: {} triangles", count(one!.drawn)] as (typeof PINS)[number]]) {
+  const path = ROOT + pin[0];
+  pages.set(path, pinned(pin[0], pages.get(path) ?? (await Bun.file(path).text()), pin, old, faults));
+}
+faults.push(...lint((file) => pages.get(ROOT + file) ?? readFileSync(ROOT + file, "utf8")));
+if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/limits.ts needs a comment on its line that says what it is.");
 
 const args = process.argv.slice(2),
-  everything = [...names("mechs"), ...names("modules"), ...names("loadouts")],
+  everything = KINDS.flatMap((k) => names(k)),
   missing = everything.filter((n) => !existsSync(`${ROOT}${PICTURES}/${n}.jpg`));
 if (args.includes("--check")) {
   const read = async (file: string) => (existsSync(file) ? await Bun.file(file).text() : "");
   const plain = (t: string) => t.replace(/-{3,}/g, "---").replace(/\s+/g, " "); // `bun fmt` lines the tables up
-  const old = [];
-  for (const [file, text] of pages) if (plain(await read(file)) !== plain(text)) old.push(file.slice(ROOT.length));
-  if (missing.length) old.push(`${PICTURES} (no picture of ${missing.join(", ")})`);
-  if (old.length) {
-    console.error(`Out of date: ${old.join(", ")}. Run: bun run docs`);
-    process.exit(1);
-  }
+  const stale = [];
+  for (const [file, text] of pages) if (plain(await read(file)) !== plain(text)) stale.push(file.slice(ROOT.length));
+  if (missing.length) stale.push(`${PICTURES} (no picture of ${missing.join(", ")})`);
+  for (const line of [...faults, ...old]) console.error(line);
+  if (stale.length) console.error(`Out of date: ${stale.join(", ")}. Run: bun run docs`);
+  if (faults.length) console.error(`${faults.length} thing(s) that bun run docs cannot repair. Each line above says where it is and what to write.`);
+  if (stale.length || faults.length) process.exit(1);
 } else {
   for (const [file, text] of pages) await Bun.write(file, text);
   Bun.spawnSync(["bun", "fmt", ...pages.keys()]);
@@ -339,13 +406,13 @@ if (args.includes("--check")) {
   await mkdir(ROOT + PICTURES, { recursive: true });
   // What changed since the last commit gets a new picture, also when only the helper it imports changed.
   const git = Bun.spawnSync(["git", "status", "--porcelain", "-uall"], { cwd: ROOT }).stdout.toString(),
-    changed = [...git.matchAll(/(mechs|modules|loadouts|parts)\/([\w-]+)\.ts/g)].map(([file]) => file),
+    changed = [...git.matchAll(/(mechs|creatures|modules|loadouts|parts|bodies)\/([\w-]+)\.ts/g)].map(([file]) => file),
     stale = await Promise.all(
-      (["mechs", "modules", "loadouts"] as const).flatMap((kind) =>
+      KINDS.flatMap((kind) =>
         names(kind).map(async (n) => {
           const file = `${kind}/${n}.ts`,
             text = await Bun.file(ROOT + file).text();
-          return changed.includes(file) || changed.some((c) => c.startsWith("parts/") && text.includes(c)) ? [n] : [];
+          return changed.includes(file) || changed.some((c) => /^(parts|bodies)\//.test(c) && text.includes(c)) ? [n] : [];
         }),
       ),
     );
@@ -358,4 +425,6 @@ if (args.includes("--check")) {
     console.log(`${PICTURES}/${n}.jpg`);
   };
   while (todo.length) await Promise.all(todo.splice(0, 4).map(shoot));
+  for (const line of faults) console.error(line);
+  if (faults.length) process.exit(1);
 }

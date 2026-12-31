@@ -14,7 +14,7 @@ For whom do we build? For people with an AI subscription who want a tiny mecha i
                       |
                  4. tests with other AI agents
                       |
-  LATER          5. body types       6. damage steps       7. paint
+  LATER          5. more bodies      6. damage steps       7. paint
                  8. effects in other engines
 ```
 
@@ -68,11 +68,15 @@ The skill is plain text and should work with any agent that can run commands and
 
 **Done when** the table with the results has more than one maker in it.
 
-## 5. Body types
+## 5. More bodies
 
-Three skeletons and not one: normal, tall, heavy. The same bone names, so all moves and all weapons still fit.
+There are [a beast, a bird and a monster](guides/make-a-creature.md). They walk and attack, and they are still simple:
 
-**Done when** the same gun and the same run work on all three.
+- A bird that lands, and more than one attack for each.
+- A gun on a back, a rider on a beast: slots for creatures.
+- For robots: tall and heavy, with the same bone names, so all moves and all weapons still fit.
+
+**Done when** the same gun works on a robot and on an ox.
 
 ## 6. Damage steps
 
@@ -105,7 +109,7 @@ A robot has [fire, smoke and streaks](guides/make-an-effect.md) now, and they go
 
 ## Not planned
 
-Four legs, robots with wheels for feet, robots that join into one, cloth. See [Limits](how-it-works/limits.md).
+Robots with wheels for feet, robots that join into one, cloth. See [Limits](how-it-works/limits.md).
 
 ## You have a better idea?
 

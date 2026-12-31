@@ -6,7 +6,7 @@
 //   when  when it starts, as a share of the jump. How long it takes comes from its mass, see flight.ts.
 // What the blueprint leaves out comes from FORMS below.
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
-import { BONE, BONES, HIDDEN, isFormBone } from "./skeleton.ts";
+import { BONE, BONES, HIDDEN, type Joint, isFormBone } from "./skeleton.ts";
 import { type Pose, READY, solve } from "./pose.ts";
 import { type Both, type Second, solveBoth } from "./both.ts";
 import { SLOTS, SLOT_TYPES, slotsOf } from "./slots.ts";
@@ -74,7 +74,7 @@ export function bothOf(holds?: Holds): Both | null {
   return null;
 }
 /** How far a staff leans away from the face, in degrees. */
-const STAFF_LEAN = 16;
+export const STAFF_LEAN = 16;
 /** Any pose, with one hand or both on the weapon, or with a staff. */
 export function posed(pose: Pose, holds?: Holds): Sample & { miss: number } {
   const both = bothOf(holds);
@@ -137,9 +137,9 @@ export interface Sample {
 /** Its size when nothing else is said: the parts of a form are hidden. */
 export const sizeOf = (b: Bone) => new Vector3().setScalar(isFormBone(b) ? HIDDEN : 1);
 /** World matrix of each bone, in u. */
-export function worldMatrices({ q, at, size }: Sample): Record<Bone, Matrix4> {
+export function worldMatrices({ q, at, size }: Sample, joints: readonly Joint[] = BONES): Record<Bone, Matrix4> {
   const m = {} as Record<Bone, Matrix4>;
-  for (const b of BONES) {
+  for (const b of joints) {
     const l = new Matrix4().compose(at[b.name] ?? new Vector3(...b.local), q[b.name], size?.[b.name] ?? sizeOf(b.name));
     m[b.name] = b.parent ? m[b.parent].clone().multiply(l) : l;
   }

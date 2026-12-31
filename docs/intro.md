@@ -53,15 +53,16 @@ The model keeps the fun part: the idea and the shapes.
 
 ## What you get
 
-|                     |                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| **Mechs**           | Whole robots. A falcon, a castle, a lighthouse, a cello player...                                   |
-| **Modules**         | Guns, blades, shields, rockets, boosters, drones. Each has a slot and a size, so it fits every mech |
-| **Refits**          | Mix the armour of one mech with the legs of another                                                 |
-| **Moves**           | Walk, dodge, cut, stab, shoot... Each robot gets [those that fit](guides/moves.md) what he carries  |
-| **Breakable parts** | Every piece comes off. A bare frame is below                                                        |
-| **Ship and tank**   | A robot can fold into a ship or a tank, part by part                                                |
-| **GLB files**       | For Unity, Godot, Unreal, Blender or three.js                                                       |
+|                     |                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Mechs**           | Whole robots. A falcon, a castle, a lighthouse, a cello player...                                         |
+| **Creatures**       | Another body: [an ox, a bird, a monster](guides/make-a-creature.md), with bones and moves of their own    |
+| **Modules**         | Guns, blades, shields, rockets, boosters, drones. Each has a slot and a size, so it plugs into every mech |
+| **Refits**          | Mix the armour of one mech with the legs of another                                                       |
+| **Moves**           | Walk, dodge, cut, stab, shoot... Each robot gets [those that fit](guides/moves.md) what he carries        |
+| **Breakable parts** | Every piece comes off. A bare frame is below                                                              |
+| **Ship and tank**   | A robot can fold into a ship or a tank, part by part                                                      |
+| **GLB files**       | For Unity, Godot, Unreal, Blender or three.js                                                             |
 
 ## Originals only
 
@@ -77,6 +78,7 @@ This is a fan's learning project, not for sale. Every robot here is an original 
 - [The six words](getting-started/concepts.md): bone, region, slot, module, refit, mode.
 - [Quickstart](getting-started/quickstart.md): the same by hand, to see what your AI does.
 - [One robot, minute by minute](how-it-works/journey.md): a real agent at work, from its log.
+- [Make a creature](guides/make-a-creature.md): four legs, wings, or a big tail.
 - [The moves](guides/moves.md): every animation, and what a game AI is told.
 - [The loop](how-it-works/loop.md): all that the harness gives, limits, checks and answers.
 - [Why the harness is like this](how-it-works/harness.md): the reason this project exists.

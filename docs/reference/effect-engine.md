@@ -253,7 +253,7 @@ An old Android phone has no WebGPU, no compute shaders, and its vertex step cann
 ```ts
 // if (!(await navigator.gpu?.requestAdapter()))
 const queue = new Queue(player),
-  old = new GlRenderer(canvas.getContext("webgl2")),
+  old = new GlRenderer(canvas.getContext("webgl2")!),
   source = onProcessor(player, queue); // no `dispatch` in the list any more
 
 old.prepare(source, camera, { ...QUALITY.low, sort: true });
