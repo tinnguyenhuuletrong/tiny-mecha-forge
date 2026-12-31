@@ -113,7 +113,7 @@ async function arena(frames: string) {
     page = await browser.newPage();
   await page.setViewportSize({ width: W, height: H });
   await page.addInitScript(() => {
-    let n = 7;
+    let n = 31; // everybody shoots, and three of them break
     Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
   });
   await page.goto(`file://${file}#film`);

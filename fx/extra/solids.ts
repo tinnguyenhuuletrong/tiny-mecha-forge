@@ -1,7 +1,7 @@
 // What stands in the game: walls, houses, crates. The camera sees only the front of them, so the game tells where they are.
 //
 //   the game: () => Solid[] --nearest to the effect--> 24 boxes --> sim.ts, sim.wgsl
-//   who plays: his skin -----air.ts: 16 balls----------------->
+//   who plays: his skin -----air.ts: up to 16 balls----------->
 //
 // A particle is tested on its whole way of this picture, so a fast one does not jump through a thin wall.
 import type { Vec3 } from "../format.ts";

@@ -150,6 +150,11 @@ export class FxRenderer {
     }
     pass.end();
   }
+  /** Nobody asks this one again: its buffers go. */
+  forget(source: Source) {
+    for (const b of this.kits.get(source)?.buffers.values() ?? []) b.destroy();
+    this.kits.delete(source);
+  }
   /** Is there something to draw in this step? */
   has = (source: Source, stage: Command["stage"]) => !!this.kits.get(source)?.frame.some((c) => c.stage === stage);
   /** "opaque" in the pass of everything solid, "half" into a half-size picture that starts empty, "transparent" after that.

@@ -205,8 +205,10 @@ export class Host {
     this.body = { of, corners, bones: this.device.createBuffer({ size: of.groups * 64, usage: STORAGE | COPY_DST }) };
   }
   use(player: Player) {
-    const chip = withExtra(player, new Queue(player), () => this.solids),
-      here = onProcessor(player, chip);
+    if (this.queue) this.fx.forget(this.queue);
+    const own = new Queue(player),
+      chip = withExtra(player, own, () => this.solids),
+      here = withExtra(player, onProcessor(player, own), () => this.solids);
     this.lines = () => lines(player);
     this.queue = comic(timed({ frame: (...a) => (this.processor ? here : chip).frame(...a) }, this.busy), () => this.toon);
   }

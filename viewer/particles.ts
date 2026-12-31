@@ -332,6 +332,8 @@ export class Particles {
         count = d.sim ? (b.head > b.tail ? d.count! : 0) : player.instances(b, d.own).count;
       d.object.visible = count > 0;
       if (!count) continue;
+      const { now } = (d.object.material as Partial<THREE.ShaderMaterial>).uniforms ?? {};
+      if (now) now.value = player.now;
       const rows = Array.from({ length: count }, (_, i) => d.own.subarray(i * INSTANCE, i * INSTANCE + INSTANCE)),
         far = (r: Float32Array) => (r[0]! - eye.x) ** 2 + (r[1]! - eye.y) ** 2 + (r[2]! - eye.z) ** 2;
       if (b.layer.draw.as === "sprite" && !b.packed[AT.add]) rows.sort((x, y) => far(y) - far(x));
@@ -348,7 +350,6 @@ export class Particles {
           home!.array.set(this.home(b, r, player).rot, i * 4);
         });
         (d.object.geometry as THREE.InstancedBufferGeometry).instanceCount = count;
-        (d.object.material as THREE.ShaderMaterial).uniforms.now!.value = player.now;
       }
       for (const a of Object.values(d.data)) a.needsUpdate = true;
     }

@@ -70,6 +70,8 @@ interface Robot extends Actor {
   a: Assembly;
   clips: Record<string, Clip>;
   effects: ReadonlyMap<string, Effect>;
+  /** A new round: nothing of him plays any more. */
+  again: () => void;
   show: Show<Effect, { play(effect: Effect, pose: Pose): Play; step(): void }>;
   tank: boolean;
   /** Where a node of his is. Whatever starts there knows how far it can go: a ray ends at the first thing on its way. */
@@ -124,43 +126,44 @@ function make(name: string): Robot {
     slots = Object.keys(mech.pieces),
     place = placeIn(mech, a),
     m = new THREE.Matrix4();
-  const r: Robot = {
-    name,
-    mech,
-    a,
-    clips, // prettier-ignore
-    effects: new Map(bundle.effects.map((e) => [e.name, e])),
-    tank: "tank" in clips,
-    pos: one(SPOTS).clone(),
-    yaw: any(-3, 3),
-    aim: 0,
-    speed: 0,
-    time: any(0, 1),
-    hp: 3,
-    stuck: 0,
-    wait: any(2, 5),
-    bits: [],
-    rays: [],
-    off: new Map(),
-    skin: {
-      get spots() {
-        return raw.spots;
+  const show = () => new Show(bundle, { play: (e, pose) => begin(r, e, pose), step() {} }, (name) => r.node(name)),
+    r: Robot = {
+      name,
+      mech,
+      a,
+      clips, // prettier-ignore
+      effects: new Map(bundle.effects.map((e) => [e.name, e])),
+      tank: "tank" in clips,
+      pos: one(SPOTS).clone(),
+      yaw: any(-3, 3),
+      aim: 0,
+      speed: 0,
+      time: any(0, 1),
+      hp: 3,
+      stuck: 0,
+      wait: any(2, 5),
+      bits: [],
+      rays: [],
+      off: new Map(),
+      skin: {
+        get spots() {
+          return raw.spots;
+        },
+        group(i) {
+          const loose = r.off.get(slots[Math.floor(i / bones)]!);
+          if (loose) return m.multiplyMatrices(loose.mesh.matrixWorld, loose.back).multiply(loose.bones[i % bones]!).elements;
+          return r.end?.step === "gone" ? undefined : raw.group(i);
+        },
       },
-      group(i) {
-        const loose = r.off.get(slots[Math.floor(i / bones)]!);
-        if (loose) return m.multiplyMatrices(loose.mesh.matrixWorld, loose.back).multiply(loose.bones[i % bones]!).elements;
-        return r.end?.step === "gone" ? undefined : raw.group(i);
+      node(name) {
+        const pose = r.end?.step === "gone" ? undefined : place(name);
+        if (!pose) return undefined;
+        const first = hits(r, pose.pos, new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...pose.rot)).toArray());
+        return { ...pose, skin: r.skin, reach: first.reach };
       },
-    },
-    node(name) {
-      const pose = r.end?.step === "gone" ? undefined : place(name);
-      if (!pose) return undefined;
-      const first = hits(r, pose.pos, new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...pose.rot)).toArray());
-      return { ...pose, skin: r.skin, reach: first.reach };
-    },
-    // His ray goes where he shoots, with its burn at the end, whatever place its author had in mind.
-    show: new Show(bundle, { play: (e, pose) => begin(r, e, pose), step() {} }, (name) => r.node(name)),
-  };
+      show: show(),
+      again: () => (r.show = show()),
+    };
   return r;
 }
 /** An effect of his own great moment goes where he shoots: his ray, and the burn at its end. */
@@ -378,8 +381,10 @@ function think(r: Robot, foes: readonly Robot[], dt: number, weapon: string): TH
   r.wait -= dt;
   r.stuck = r.speed < 0.3 && !r.act ? r.stuck + dt : 0;
   if (!r.goal || r.goal.distanceTo(r.pos) < 0.3 || r.stuck > 1.5) {
-    const open = SPOTS.filter((s) => s.distanceTo(r.pos) > 0.8 && free(r.pos, s));
-    r.goal = one(open.length ? open : SPOTS);
+    const open = SPOTS.filter((s) => s.distanceTo(r.pos) > 0.8 && free(r.pos, s)),
+      // not where another one is or goes, or they stand in a heap
+      alone = open.filter((s) => robots.every((o) => o === r || (o.pos.distanceTo(s) > 1.8 && (o.goal?.distanceTo(s) ?? 9) > 1.8)));
+    r.goal = one(alone.length ? alone : open.length ? open : SPOTS);
     r.stuck = 0;
   }
   const seen = foes.filter((f) => !f.end && free(r.pos, f.pos, 0.02)).sort((x, y) => x.pos.distanceTo(r.pos) - y.pos.distanceTo(r.pos))[0];
@@ -402,6 +407,7 @@ const keys = new Set<string>(),
 let stick: { id: number; x: number; y: number; dx: number; dy: number; moved: boolean } | undefined,
   clock = 0,
   auto = 0;
+const taps = new Set<number>();
 const touched = () => {
   state.touched = clock;
   $("tip").hidden = true;
@@ -417,6 +423,7 @@ function under(e: PointerEvent): THREE.Vector3 | undefined {
 }
 canvas.addEventListener("pointerdown", (e) => {
   if (state.paused) return pause(false);
+  if (stick) return void taps.add(e.pointerId); // one finger drives, another one shoots
   stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
   canvas.setPointerCapture(e.pointerId);
 });
@@ -433,14 +440,18 @@ canvas.addEventListener("pointermove", (e) => {
   if (p && me?.tank && !me.act && e.pointerType === "mouse" && !stick?.moved) me.aim = Math.atan2(p.x - me.pos.x, p.z - me.pos.z);
 });
 canvas.addEventListener("pointerup", (e) => {
-  if (stick && !stick.moved) {
+  const drives = stick?.id === e.pointerId;
+  if (taps.delete(e.pointerId) || (drives && !stick!.moved)) {
     const p = under(e);
     touched();
     if (p && robots[0]) shoot(robots[0], state.weapon, p.clamp(new THREE.Vector3(-5.4, 0, -3.5), new THREE.Vector3(5.4, 0, 3.5)));
   }
-  stick = undefined;
+  if (drives) stick = undefined;
 });
-canvas.addEventListener("pointercancel", () => (stick = undefined));
+canvas.addEventListener("pointercancel", (e) => {
+  taps.delete(e.pointerId);
+  if (stick?.id === e.pointerId) stick = undefined;
+});
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const n = Number(e.key) - 1;
@@ -464,13 +475,15 @@ function hand(): THREE.Vector3 | undefined {
 function step(dt: number) {
   clock += dt;
   const [me, ...others] = robots as [Robot, ...Robot[]],
-    idle = clock - state.touched > 15;
+    way = hand();
+  if (way) state.touched = clock;
+  const idle = clock - state.touched > 15;
   if (idle && (auto -= dt) < 0) {
     auto = film ? 2.8 : 6; // nobody plays: he shows one weapon after the other
     arm(WEAPONS[(WEAPONS.indexOf(state.weapon) + 1) % WEAPONS.length]!);
   }
   for (const r of robots) {
-    const want = r === me && !idle ? hand() : think(r, r === me ? others : [me], dt, r === me ? state.weapon : "own");
+    const want = r === me && !idle ? way : think(r, r === me ? others : [me], dt, r === me ? state.weapon : "own");
     drive(r, want, dt);
     const { clip, t } = pose(r, dt);
     r.show.step(dt, clip, t);
@@ -599,6 +612,7 @@ function start(who = state.who) {
   const cast = [who, ...CAST.filter((n) => n !== who)].slice(0, 4);
   for (const n of cast) if (!built.has(n)) built.set(n, make(n));
   robots = cast.map((n) => built.get(n)!);
+  for (const r of robots) r.again();
   shared = Object.fromEntries(Object.entries(lib.effects!).map(([n, e]) => [n, dress(e, lib.mechs[who]!)]));
   screen.put(robots, WALLS);
   for (const [i, r] of robots.entries()) {
@@ -630,16 +644,28 @@ document.addEventListener("click", (e) => {
   } else if (b.id === "more") b.setAttribute("aria-expanded", String(document.body.classList.toggle("more")));
   else if (b.id === "slow") b.setAttribute("aria-pressed", String((state.slow = !state.slow)));
   else if (b.id === "pause") pause(!state.paused);
+  if (state.paused && (who || walls || extras)) {
+    step(1 / 60);
+    picture();
+  }
 });
 
-const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
-screen = adapter
-  ? await chip(canvas)
-  : old(
-      canvas,
-      [lib.effects!["warp-in"]!, lib.effects!.ash!].map((e) => dress(e, lib.mechs.rookie!)),
-    );
-$("chip").textContent = adapter ? "WebGPU" : "No WebGPU here: fewer sparks";
+const say = (text: string) => {
+  $("wait").textContent = text;
+  $("wait").hidden = false;
+};
+const lineEffects = [lib.effects!["warp-in"]!, lib.effects!.ash!].map((e) => dress(e, lib.mechs.rookie!));
+try {
+  screen = (navigator.gpu && (await chip(canvas).catch(() => undefined))) || old(canvas, lineEffects);
+} catch (e) {
+  say("This browser cannot draw in 3D.");
+  throw e;
+}
+$("chip").textContent = screen.lost ? "WebGPU" : "No WebGPU here: fewer sparks";
+void screen.lost?.then(() => {
+  pause(true);
+  say("The graphics chip stopped. Load the page again.");
+});
 start();
 size();
 arm("laser");
@@ -651,8 +677,8 @@ new ResizeObserver(() => {
   if (state.paused) picture();
 }).observe(canvas);
 new IntersectionObserver(([e]) => (seen = e!.isIntersecting)).observe(canvas);
-$("wait").remove();
+$("wait").hidden = true;
 document.body.classList.toggle("film", film); // only the picture
-if (film) Object.assign(window, { film: (dt: number) => (step(dt), picture()), count: alive });
+if (film) Object.assign(window, { film: (dt: number) => (step(dt), picture()), step, robots: () => robots, count: alive });
 else requestAnimationFrame(tick);
 void mists;

@@ -551,7 +551,7 @@ function between(a: Pose, b: Pose): Way {
     const [c, s, h] = [Math.cos(t * angle), Math.sin(t * angle), Math.sin((t * angle) / 2)];
     return {
       pose: {
-        scale: b.scale,
+        ...b,
         pos: a.pos.map((v, i) => v + arm[i]! * (c - 1) + out[i]! * s + slide * t * n[i]!) as unknown as Vec3,
         rot: times([n[0] * h, n[1] * h, n[2] * h, Math.cos((t * angle) / 2)], a.rot),
       },

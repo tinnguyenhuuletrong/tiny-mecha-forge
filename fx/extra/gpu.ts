@@ -26,7 +26,7 @@ const changed = (text: string, from: string, to: string) => {
     [
       [
         "pixel: f32, soft: f32,",
-        "pixel: f32, soft: f32,\n  was: mat4x4f, wasEye: vec3f, then: i32, wasRight: vec3f, spareC: f32, wasUp: vec3f, spareD: f32, wasAhead: vec3f, spareE: f32, balls: array<vec4f, 32>, boxes: array<vec4f, 48>,",
+        "pixel: f32, soft: f32,\n  was: mat4x4f, wasEye: vec3f, then: i32, wasRight: vec3f, spareC: f32, wasUp: vec3f, spareD: f32, wasAhead: vec3f, spareE: f32, balls: array<vec4f, 64>, boxes: array<vec4f, 48>,",
       ],
       [
         "  sizeOver: array<vec4f, 8>,",

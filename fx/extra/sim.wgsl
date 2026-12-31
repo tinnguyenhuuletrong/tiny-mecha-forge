@@ -49,7 +49,7 @@ fn hitAt(p: vec3f) -> Hit {
 /** wind() of air.ts. */
 fn windAt(p: vec3f) -> vec3f {
   var sum = vec3f(0.0);
-  for (var i = 0; i < 16; i++) {
+  for (var i = 0; i < 32; i++) {
     let ball = view.balls[i * 2];
     let u = view.balls[i * 2 + 1].xyz;
     let blow = view.balls[i * 2 + 1].w;
@@ -93,7 +93,7 @@ fn struck(a: vec3f, b: vec3f) -> Struck {
     let side = select(vec3f(0.0, 0.0, 1.0), select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), low.x >= low.y), max(low.x, low.y) >= low.z);
     best = Struck(near, a + way * near, round(side * select(vec3f(1.0), vec3f(-1.0), w > vec3f(0.0)), c, s), vec3f(0.0));
   }
-  for (var i = 0; i < 16 && layer.air == 0.0; i++) {
+  for (var i = 0; i < 32 && layer.air == 0.0; i++) {
     let ball = view.balls[i * 2];
     let u = view.balls[i * 2 + 1];
     if (ball.w <= 0.0 || u.w > 0.0) { continue; } // nobody, or only wind

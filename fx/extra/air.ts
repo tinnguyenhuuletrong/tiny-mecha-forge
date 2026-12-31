@@ -9,7 +9,9 @@ import { BLOW } from "./core.ts";
 import { type Skin, type Skinned, ballsOf } from "./skin.ts";
 
 /** This many balls in all, 8 numbers each: place 3, radius, speed 3, and how fast it blows away from it. A radius of 0: nobody. */
-export const BALLS = 16;
+export const BALLS = 32;
+/** At most so many of them for one body. If there are more bodies than fit, each has its largest pieces. */
+const EACH = 16;
 const FASTEST = 14;
 export class Air {
   private readonly who = new Map<Skin, { balls: ReturnType<typeof ballsOf>; was: (Vec3 | undefined)[] }>();
@@ -39,11 +41,12 @@ export class Air {
       }
     }
     for (const s of this.who.keys()) if (!skins.has(s)) this.who.delete(s);
-    for (const skin of skins) {
-      if (!this.who.has(skin)) this.who.set(skin, { balls: ballsOf(skin, BALLS), was: [] });
-      const { balls, was } = this.who.get(skin)!;
-      for (const [i, { group, at, reach }] of balls.entries()) {
-        const m = skin.group(group),
+    for (const skin of skins) if (!this.who.has(skin)) this.who.set(skin, { balls: ballsOf(skin, EACH), was: [] });
+    for (let i = 0; i < EACH; i++)
+      for (const [skin, { balls, was }] of this.who) {
+        if (!balls[i]) continue;
+        const { group, at, reach } = balls[i],
+          m = skin.group(group),
           from = was[i],
           p = m && ([0, 1, 2].map((k) => m[k]! * at[0] + m[k + 4]! * at[1] + m[k + 8]! * at[2] + m[k + 12]!) as unknown as Vec3);
         was[i] = p;
@@ -52,7 +55,6 @@ export class Air {
           slow = Math.min(1, FASTEST / Math.max(1e-6, Math.hypot(...vel))); // he was put somewhere else: that is no wind
         this.now.set([...p, reach * Math.hypot(m[0]!, m[1]!, m[2]!), ...vel.map((v) => v * slow), 0], n++ * 8);
       }
-    }
     return this.now;
   }
 }

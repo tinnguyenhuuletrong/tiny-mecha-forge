@@ -93,7 +93,7 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
       }
       void main() {
         vec2 way = bends ? texture2D(bent, at).xy * cell : vec2(0.0), from = floor(at / cell) * cell;
-        vec4 c = texture2D(light, clamp(at + way, from + 0.001, from + cell - 0.001));
+        vec4 c = texture2D(light, bends ? clamp(at + way, from + 0.001, from + cell - 0.001) : at);
         // Thick air is a prism too: red goes a little less far than blue.
         if (bends) { c.r = texture2D(light, clamp(at + way * 0.86, from + 0.001, from + cell - 0.001)).r; c.b = texture2D(light, clamp(at + way * 1.14, from + 0.001, from + cell - 0.001)).b; }
         vec3 glow = vec3(0.0);
@@ -124,7 +124,7 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
       renderer.setClearColor(0, 0);
       renderer.setRenderTarget(light);
       renderer.render(scene, cam);
-      if (bends) {
+      if (bends || bent) {
         const first = !bent;
         bent ??= new THREE.WebGLRenderTarget(x, y, { type: THREE.HalfFloatType, depthBuffer: false });
         bent.viewport.copy(light.viewport);
@@ -133,7 +133,8 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
         const seen = cam.layers.mask;
         cam.layers.set(BENDS);
         renderer.setRenderTarget(bent);
-        renderer.render(scene, cam);
+        if (bends) renderer.render(scene, cam);
+        else renderer.clear(); // the last bend is over
         cam.layers.mask = seen;
       }
       screen.material.uniforms.bends!.value = !!bent;

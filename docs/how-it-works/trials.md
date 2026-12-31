@@ -219,7 +219,9 @@ Still weak, say the judges: a wide cut looks like a flat bar when it has no brig
 | Fenwarden | "swamp stuff, plants, bites", one big special            | medium | 18      | a mouth of leaves out of the swamp that drinks in mud and water and snaps shut, mist that parts for him |
 | Cadenza   | "I want to SEE the sound"                                | large  | 18      | four strings behind the bow, and the sand on the floor jumps into the real figure of a note             |
 
-You can fight with all of them [in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html).
+![Nine moments of a fight: he bows, sound runs out as strings, the blue armour sings and bursts, and the sand lies in a flower](../assets/cadenza-duel.jpg)
+
+Cadenza's agent staged this fight by itself, to see its own hits. You can fight with all of them [in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html).
 
 All five used the new tools in the end. The medium agent read about them for Fenwarden and first made everything from plain layers, and it was good: a tool that you may leave out. It took them when the player asked for a pull and for walls.
 

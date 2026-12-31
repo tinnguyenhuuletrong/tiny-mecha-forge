@@ -12,6 +12,7 @@ import { withExtra } from "../fx/extra/gpu.ts";
 import { type Effect, check } from "../fx/format.ts";
 import { Queue } from "../fx/frame.ts";
 import { QUALITY } from "../fx/plan.ts";
+import { onProcessor } from "../fx/processor.ts";
 import { dress, validateEffect } from "../src/effects.ts";
 import { library } from "./lib.ts";
 
@@ -27,6 +28,7 @@ const lib = await library(),
     };
   },
   at: Pose = { pos: [0, 0, 0], rot: [0, 0, 0, 1] },
+  eye = { matrix: new Float32Array(16), eye: [0, 1, 4], right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], near: 0.1, far: 60, sun: [0, 1, 0] } as const, // prettier-ignore
   /** One layer, played for a while: the numbers of each that lives, and of its birth. */
   play = (layer: object, seconds: number, skin: Skin | undefined, e: object = {}) => {
     const effect = { fx: 1, name: "t", duration: 1, layers: [{ name: "a", spawn: { count: 60 }, life: 1, size: 0.1, draw: { as: "sprite", look: "disc" }, ...layer }], ...e } as Effect; // prettier-ignore
@@ -168,8 +170,7 @@ test("a burn lies under the smoke, and in the whole picture also when smoke has 
   const p = new Player(2, extra);
   p.play(dress(lib.effects!["laser-hit"]!), at);
   for (let i = 0; i < 20; i++) p.step(1 / 60);
-  const eye = { matrix: new Float32Array(16), eye: [0, 1, 4], right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], near: 0.1, far: 60, sun: [0, 1, 0] } as const, // prettier-ignore
-    list = withExtra(p, new Queue(p)).frame(eye, { ...QUALITY.high, half: true }),
+  const list = withExtra(p, new Queue(p)).frame(eye, { ...QUALITY.high, half: true }),
     draws = list.filter((c) => c.op === "draw").map((c) => c.pipeline),
     pixel = (name: string) => list.find((c) => c.op === "write" && c.buffer === "view" && p.batches[c.batch]!.layer.name === name)!.data![37];
   expect(draws.indexOf("mark")).toBeLessThan(draws.indexOf("combine"));
@@ -245,6 +246,34 @@ test("who moves pushes the air ahead of him and it comes back at his sides, a sh
   expect(wind(blown, [0, -3, 0])[1]).toBeLessThan(-0.5);
   expect(wind(blown, [0, -3, 0])[1]).toBeGreaterThan(-2);
 });
+
+test("whoever turns keeps his skin and the way to the wall, also between two pictures", () => {
+  const layer = { name: "a", spawn: { rate: 600 }, life: 1, size: 0.1, draw: { as: "sprite", look: "disc" }, extra: { from: "skin" } },
+    p = new Player(2, extra),
+    skin = wall(),
+    one = p.play({ fx: 1, name: "t", duration: 1, loop: true, layers: [layer] } as Effect, { ...at, skin } as Skinned);
+  for (let n = 1; n <= 30; n++) {
+    one.pose = { pos: [0, 0, 0], rot: [0, Math.sin(n * 0.05), 0, Math.cos(n * 0.05)], skin } as Skinned;
+    p.step(1 / 60);
+  }
+  const { data, count } = p.instances(p.batches[0]!);
+  expect(count).toBeGreaterThan(200);
+  for (let i = 0; i < count; i++) expect(data[i * INSTANCE + 2]!).toBeCloseTo(3, 1); // all on the wall, which stands at z = 3
+});
+
+test("everybody moves the air, not only the first", () => {
+  const p = new Player(4, extra),
+    layer = { name: "a", spawn: { count: 1 }, life: 1, size: 0.1, draw: { as: "sprite", look: "disc" } },
+    spots = new Float32Array(20 * 4 * SPOT);
+  for (let i = 0; i < 80; i++) spots.set([i % 4, Math.floor(i / 4), 0], i * SPOT);
+  for (let i = 0; i < 80; i++) spots[i * SPOT + 9] = Math.floor(i / 4); // twenty groups for each
+  const bodies = [0, 10, 20, 30].map((x): Skin => ({ spots, group: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1] }));
+  for (const skin of bodies) p.play({ fx: 1, name: "t", duration: 1, layers: [layer] } as Effect, { ...at, skin } as Skinned);
+  p.step(0);
+  const balls = new Air().step(p),
+    of = Array.from({ length: balls.length / 8 }, (_, i) => Math.floor(balls[i * 8]! / 10));
+  expect([0, 1, 2, 3].map((n) => of.filter((o) => o === n).length)).toEqual([8, 8, 8, 8]);
+});
 test("what has a memory does the same on the graphics chip, and nothing flies into the pillar there", async () => {
   const shot = { fx: 1, name: "jet", duration: 1, layers: [{ ...jet, extra: { sim: { many: 60, bounce: 0.4 } } }] } as Effect,
     many = effects.filter((e) => e.layers.some((l) => l.extra?.sim)),
@@ -305,3 +334,14 @@ test("the graphics chip works out the same as core.ts, and the shock bends the p
     await opened.close();
   }
 }, 60_000);
+
+test("without compute shaders the layers with extras are there too", () => {
+  const p = new Player(2, extra),
+    mark = { name: "a", spawn: { count: 1 }, life: 1, size: 0.5, draw: { as: "sprite", look: "disc" }, extra: { draw: { as: "mark" } } };
+  p.play({ fx: 1, name: "t", duration: 1, layers: [mark] } as Effect, at);
+  p.step(1 / 60);
+  const list = withExtra(p, onProcessor(p, new Queue(p))).frame(eye, QUALITY.high);
+  expect(list.some((c) => c.op === "dispatch")).toBe(false);
+  expect(list.some((c) => c.op === "draw" && c.pipeline === "mark")).toBe(true);
+  expect(list.find((c) => c.op === "write" && c.buffer === "args")!.data![1]).toBe(1);
+});

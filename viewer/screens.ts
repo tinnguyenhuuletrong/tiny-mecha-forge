@@ -30,6 +30,8 @@ export interface Screen {
   /** A piece that flies. The chip draws it with its robot. */
   loose(mesh: THREE.Mesh, there: boolean): void;
   size(w: number, h: number, sharp: number): void;
+  /** The graphics chip went away, and this picture stands still for ever. */
+  lost?: Promise<unknown>;
 }
 const HERE = new THREE.Matrix4().elements,
   PAINT = [
@@ -70,6 +72,7 @@ export async function chip(canvas: HTMLCanvasElement): Promise<Screen> {
   let from = new Map<Actor, [number, number]>();
   return {
     most: Infinity,
+    lost: host.device.lost,
     put(actors, walls) {
       const lists: Float32Array[] = [],
         owner: [Skin, number][] = [];
@@ -95,7 +98,7 @@ export async function chip(canvas: HTMLCanvasElement): Promise<Screen> {
     use: (player) => host.use(player),
     draw(cam, told, lined) {
       host.solids = told;
-      host.only = lined && from.get(lined);
+      host.only = (lined && from.get(lined)) ?? [0, 0]; // no line for nobody
       host.draw(camera(cam.position.toArray(), cam.getWorldDirection(ahead).add(cam.position).toArray(), cam.aspect), quality);
     },
     loose() {},
@@ -107,6 +110,8 @@ export async function chip(canvas: HTMLCanvasElement): Promise<Screen> {
 /** `lines`: the effects that have a line, as warp-in does. */
 export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen {
   const stage = makeStage(canvas, { ground: "#3a4552" }),
+    /** Everybody who was here once: he has his ink, and his shader with the line. */
+    known = new Map<Actor, Burn | undefined>(),
     burns = new Map<Actor, Burn | undefined>(),
     nobody = { playing: [] } as unknown as Player;
   let yard: THREE.Mesh | undefined, player: Player, particles: Particles | undefined;
@@ -117,11 +122,18 @@ export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen
       for (const a of burns.keys()) stage.scene.remove(a.mech.object);
       burns.clear();
       for (const a of actors) {
-        inkLines(a.mech);
-        burns.set(a, burnOf(a.mech, lines));
+        if (!known.has(a)) {
+          inkLines(a.mech);
+          known.set(a, burnOf(a.mech, lines));
+        }
+        burns.set(a, known.get(a));
         stage.scene.add(a.mech.object);
       }
-      if (yard) stage.scene.remove(yard);
+      if (yard) {
+        stage.scene.remove(yard);
+        yard.geometry.dispose();
+        (yard.material as THREE.Material).dispose();
+      }
       const data = new THREE.InterleavedBuffer(new Float32Array(walls.flatMap((w) => blocks(w, 0))), 10),
         shape = new THREE.BufferGeometry();
       for (const [name, at] of [["position", 0], ["normal", 3], ["color", 6]] as const) shape.setAttribute(name, new THREE.InterleavedBufferAttribute(data, 3, at)); // prettier-ignore
@@ -144,7 +156,10 @@ export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen
     },
     loose(mesh, there) {
       if (there) stage.scene.add(mesh);
-      else stage.scene.remove(mesh);
+      else {
+        stage.scene.remove(mesh);
+        mesh.geometry.dispose();
+      }
     },
     size(w, h, sharp) {
       stage.renderer.setPixelRatio(sharp);

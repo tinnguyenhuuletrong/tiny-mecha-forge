@@ -179,9 +179,9 @@ But for `sim`, still no particle has a memory. Where it is follows from its birt
 | `cloud`, `shield` | one flat piece in front of a ball, and each pixel looks along its line through it: `volume.wgsl`     | two pixel functions                                       |
 | `mark`            | the same flat piece: the depth says which place each pixel is, and what lies near its plane is burnt | one pixel function                                        |
 | `beam`            | a strip from the emitter to its end. How long it is stands in the word `carried` of the record       | one vertex and one pixel function                         |
-| `air`, `blow`     | at most 16 balls of air, 8 numbers each, behind the constants of the camera: `air.ts`                | a loop in the compute shader                              |
+| `air`, `blow`     | at most 32 balls of air, 8 numbers each, behind the constants of the camera: `air.ts`                | a loop in the compute shader                              |
 | `sim`             | one compute shader, and one buffer more: `sim.wgsl`. The reference is `sim.ts`                       | that shader, the buffer, and last picture's depth         |
-| walls             | one loop over 24 boxes and 16 balls: `solids.ts`                                                     | that loop, 192 numbers behind the constants of the camera |
+| walls             | one loop over 24 boxes and 32 balls: `solids.ts`                                                     | that loop, 192 numbers behind the constants of the camera |
 | `sweep`           | `lines(player)` gives height, width and colour, like a lamp                                          | a few lines in **your** shader of the robot               |
 
 ### The mesh emitter
@@ -200,7 +200,7 @@ Two things, and they work together:
 
 ```text
    1. what the GAME tells     walls, crates, tanks as boxes  --+
-      who plays something     his body as 16 balls           --+--> on its way in this picture? --> stop there, turn the speed
+      who plays something     his body as 16 balls at most   --+--> on its way in this picture? --> stop there, turn the speed
                                                                |
    2. what the CAMERA sees    depth of the last picture      --+    only for small sparks: the fine things, such as a gun barrel
 ```
@@ -234,7 +234,7 @@ The hangar and `bun run shot` have no compute shader. There `sim.ts` moves at mo
    a layer with "blow" --> a ball that blows ---------+
 ```
 
-Round a ball that moves, the flow of air has a formula: it goes ahead of it and comes back at its sides. So there is no grid of wind and no memory of it. The smoke has the memory, so his path stays open for a while. Whoever was put 50 metres away in one step makes no storm: 14 metres per second is the most.
+Round a ball that moves, the flow of air has a formula: it goes ahead of it and comes back at its sides. So there is no grid of wind and no memory of it. The smoke has the memory, so his path stays open for a while. There are 32 balls in all, and at most 16 for one body: of four robots each has his 8 largest pieces. Whoever was put 50 metres away in one step makes no storm: 14 metres per second is the most.
 
 ### The pass for `bend`
 
@@ -265,7 +265,7 @@ Look three times, for red at 0.86 of the way and for blue at 1.14, and the shock
 - Places inside the armour count too, so some births nobody sees.
 - `bend` moves everything behind it, and in the hangar also what stands in front of it. On WebGPU it looks at the depth.
 - A swirl shifts the particle. It does not push it: for that there is `sim.curl`.
-- A body is only 16 balls for the sparks behind his back, so there they turn a few centimetres early or late.
+- A body is 16 balls at most, and 8 if four robots are there, for the sparks behind his back, so there they turn a few centimetres early or late.
 - Only what has a `sim` hits something. All other layers know only their `floor`, and so do old phones without compute shaders.
 - Things are boxes that stand upright. A ramp or a round tower needs a few of them.
 - With `sim` it differs a little at 30 and at 144 pictures a second, so use it for looks and never for the rules of a game.
