@@ -13,11 +13,13 @@ import { WasmPlayer, readNames } from "../fx/wasm.ts";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature, inspectCreature } from "../src/body.ts";
 import { assemble, buildMech } from "../src/build.ts";
-import { bundleOf, bundleOfModule, cueFaults, dress, silent, validateEffect } from "../src/effects.ts";
+import { bundleOf, bundleOfModule, cueFaults, dress, silent, toShow, validateEffect } from "../src/effects.ts";
+import { middleOf } from "../src/mass.ts";
 import { clipsOf } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import type { Cue, Mech, Module, Recipe } from "../src/types.ts";
 import { poseOf } from "../viewer/particles.ts";
+import { openPage as openStudio } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 const lib = await library(),
@@ -211,6 +213,37 @@ test("a flame that moves with its engine stays there, however many shots are fir
     for (let i = 0; i < count; i++) expect(data[i * INSTANCE]).toBe(5);
   }
 });
+test("a trail thinner than a pixel does not shine", async () => {
+  const thread: Recipe = {
+    name: "thread",
+    title: "x",
+    concept: "x",
+    duration: 0.5,
+    layers: [{ name: "a", spawn: { rate: 60 }, life: 0.6, from: { shape: "cone", radius: 0.5, angle: 0 }, speed: 1.6, move: { orbit: 420 }, size: 0.004, color: "#802018", draw: { as: "trail", long: 0.3 } }], // prettier-ignore
+  };
+  const { page, close } = await openStudio("viewer/studio.ts");
+  try {
+    const most = await page.evaluate(
+      ([recipe]) => {
+        window.scenes(
+          { library: { modules: {}, mechs: {} } } as never,
+          [{ label: "", times: [0.2, 0.3, 0.4, 0.5], alone: { recipe, half: 1 } }],
+          300,
+        );
+        const from = document.querySelector("canvas")!,
+          to = Object.assign(document.createElement("canvas"), { width: from.width, height: from.height }),
+          pen = to.getContext("2d")!;
+        pen.drawImage(from, 0, 0);
+        return pen.getImageData(0, 0, to.width, to.height).data.reduce((n, v, i) => (i % 4 === 1 ? Math.max(n, v) : n), 0); // the most green
+      },
+      [thread] as const,
+    );
+    expect(most).toBeGreaterThan(20); // there is a picture
+    expect(most).toBeLessThan(130); // a dark red thread on a grey floor
+  } finally {
+    await close();
+  }
+}, 30_000);
 test("children that live longer than their parent are all born", () => {
   const e = tiny({ loop: true }, { spawn: { rate: 40 }, life: 0.2 }, { spawn: { onDeathOf: "l0", count: 1 }, life: 0.5 }),
     p = new Player(1);
@@ -395,10 +428,21 @@ test("a creature has effects too: in its own moves, at its own bones, and as big
     dust = bundleOf(a)!.cues.filter((c) => c.play === "dust");
   expect(dust.filter((c) => c.from === "fx_body_0").map((c) => [c.clip, c.at, c.size])).toEqual([
     ["bite", bite!.hit, 0.5 * monster.size!],
-    ["to-suitcase", falls!.fold![1], 0.5 * monster.size!],
+    ["to-suitcase", falls!.land, 0.5 * monster.size!],
     ["suitcase-hop", hop!.land, 0.5 * monster.size!],
   ] as never); // prettier-ignore
   expect(bundleOf(a)!.cues).toContainEqual({ play: "scrap", on: "break", size: monster.size });
+  // It lands when its weight is down, not when the last part has slid home. And its picture has a row for each cue.
+  expect(falls!.land!).toBeLessThan(falls!.fold![1] - 0.4);
+  const low = (t: number) => middleOf(a.body(), falls!.sample(t), a.rig!.joints as never).y;
+  expect(Math.abs(low(falls!.land!) - low(falls!.fold![1]))).toBeLessThan(1);
+  expect(low(falls!.land! - 0.2)).toBeGreaterThan(low(falls!.fold![1]) + 1);
+  const twice = as({ play: "dust", on: ["bite@hit"], bone: "claw.L", mirror: true }, { play: "dust", on: ["walk"] });
+  expect(toShow(bundleOf(assembleCreature(twice, body, lib.effects))!).map((r) => [r.cue.play, r.from.length, r.cue.clip])).toEqual([
+    ["dust", 2, "bite"],
+    ["dust", 1, "walk"],
+    ["scrap", 0, undefined],
+  ] as never); // prettier-ignore
   // The nodes sit on both hands, 4u under the bone, and a giant's u is longer.
   const { object } = buildMech(a);
   object.updateMatrixWorld(true);

@@ -19,8 +19,9 @@ import type { Bone, Loadout, Recipe, SlotName } from "../src/types.ts";
 import { PEEK } from "../src/free-form.ts";
 import { FPS } from "../src/pose.ts";
 import { clipsOf } from "../src/moves.ts";
-import { bundleOf, toShow, validateEffect } from "../src/effects.ts";
+import { bundleOf, recipeOf, toShow, validateEffect } from "../src/effects.ts";
 import { type Style, gameFiles } from "../src/game.ts";
+import { INSTANCE, Player } from "../fx/core.ts";
 import { rmSync } from "node:fs";
 import type { GameShot, Scene, Shot, Sheet, Subject } from "../viewer/studio.ts";
 import { wallOf } from "../viewer/colors.ts";
@@ -324,13 +325,19 @@ async function scenes(page: Page, w: string) {
     a = "creature" in subject ? assembled(f as typeof f & { kind: "creature" }, lib) : assemble(subject.mech, subject.loadout, lib),
     all = bundleOf(a),
     own = f.kind === "module" && f.module.effects?.map((c) => c.play),
-    [asked = "", side] = w.slice(3).split("@"),
+    [asked = "", from] = w.slice(3).split("@"),
+    side = from as Scene["side"],
     moves = clipsOf(a),
     // For a break: a piece at the side, and what everybody aims at.
     bits = [f.kind === "creature" ? a.chunks.map((c) => c.slot as string).filter((s) => s.endsWith(".R"))[0]! : "pauldron.R", "head"],
     list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
   if (asked && asked !== "break" && !moves[asked])
     return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}. Or fx:break: a piece comes off.`);
+  if (side && side !== "back" && side !== "front") return fail(`"@${side}": the sides are @front and @back.`);
+  for (const n of new Set(all?.cues.map((c) => recipeOf(lib.effects!, c.play)[0]?.name ?? c.play))) {
+    const { errors } = lib.effects![n] ? validateEffect(lib.effects![n]) : { errors: [] };
+    if (errors.length) console.error(`effects/${n}.ts is not right yet, so the picture may lie:\n  ${errors.join("\n  ")}`);
+  }
   if (!all || !(asked || list.length))
     return fail(
       `${name} has no effects. ${f.kind === "creature" ? `Give it one: effects: [{ play: "dust", on: ["${Object.keys(moves)[1]}"] }]` : 'Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]'}. Those we have: ${names("effects").join(", ")}.`,
@@ -341,6 +348,27 @@ async function scenes(page: Page, w: string) {
     /** The first layer may wait. */
     waits = (play: string) =>
       Math.min(...all.effects.find((e) => e.name === play)!.layers.flatMap(({ spawn }) => (spawn.onDeathOf ? [] : (spawn.at ?? 0)))),
+    /** What goes on and on, and winks now and then: five moments, each when the most of it is to be seen. */
+    alive = (play: string, on: number, last: number) => {
+      const p = new Player(1),
+        run = p.play(
+          all.effects.find((e) => e.name === play)!,
+          { pos: [0, 0, 0], rot: [0, 0, 0, 1] },
+          1,
+        ),
+        seen: number[] = [];
+      for (let t = 0; t < last; t += 1 / 60) {
+        p.step(1 / 60);
+        if (t >= on) run.stop();
+        seen.push(p.batches.reduce((n, b) => n + p.instances(b).data.subarray(0, p.instances(b).count * INSTANCE).filter((_, i) => i % INSTANCE === 7).reduce((a, v) => a + v, 0), 0)); // prettier-ignore
+      }
+      return after.map((_, i) => {
+        const [from, to] = [i, i + 1].map((k) => Math.floor((seen.length * k) / 5)) as [number, number],
+          usual = Math.floor(from + (to - from) * 0.7),
+          best = seen.indexOf(Math.max(...seen.slice(from, to)), from);
+        return ((seen[best]! > 1.5 * seen[usual]! ? best : usual) + 1) / 60;
+      });
+    },
     rows: Scene[] = list.map(({ cue: { play, on, clip, at: told = 0, until, from, slot } }) => {
       const at = told + waits(play);
       const blow =
@@ -353,7 +381,7 @@ async function scenes(page: Page, w: string) {
         ...(on === "hit" && { hit: on }),
         ...(on === "break" && { hit: on, blow: { at: 0, slot: slot ?? bits[0]! } }),
         times: until
-          ? after.map((_, i) => at + (until - at + fades(play)) * ((i + 0.7) / 5))
+          ? alive(play, until - told, until - told + fades(play)).map((t) => told + t)
           : on === "always"
             ? [0.2, 0.5, 0.8, 1.1, 1.4]
             : after.map((t) => at + t),
@@ -364,7 +392,7 @@ async function scenes(page: Page, w: string) {
       0.95,
       ...all.cues.flatMap(({ on, play }) => (on === "break" ? [all.effects.find((e) => e.name === play)!.duration + fades(play) - 0.1] : [])),
     );
-    for (const slot of bits) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, back: side === "back", times: [0.02, 0.07, 0.14, last * 0.32, last * 0.58, last] }); // prettier-ignore
+    for (const slot of bits) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, side, times: [0.02, 0.07, 0.14, last * 0.32, last * 0.58, last] }); // prettier-ignore
   } else if (asked) {
     // The whole move, with all that plays in it. A flash is short: the moment nearest to the start of an effect is that start.
     const step = moves[asked]!.time / 12,
@@ -373,7 +401,7 @@ async function scenes(page: Page, w: string) {
       const starts = at + waits(play);
       if (clip === asked && starts) times[Math.min(11, Math.floor(starts / step))] = starts + 0.03;
     }
-    for (const half of [times.slice(0, 6), times.slice(6)]) rows.push({ label: half[0] === times[0] ? asked : "", clip: asked, back: side === "back", times: half }); // prettier-ignore
+    for (const half of [times.slice(0, 6), times.slice(6)]) rows.push({ label: half[0] === times[0] ? asked : "", clip: asked, side, times: half }); // prettier-ignore
   }
   // Six rows in one picture: with more, it is made smaller for you, and small things are gone.
   for (let i = 0; i < rows.length; i += 6)

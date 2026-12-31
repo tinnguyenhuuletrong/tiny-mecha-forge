@@ -58,12 +58,12 @@ for (const n of want) {
     all = a && bundleOf(a),
     fx = all && all.cues.some((c) => c.play !== SCRAP) ? all : null, // what everybody has is no news
     quiet = a && fx ? silent(a, fx) : [],
-    changes = a && fx ? Object.keys(clipsOf(a)).filter((c) => /^(to|from)-/.test(c)) : [];
+    things = f.kind === "creature" ? Object.keys(f.creature.forms ?? {}).flatMap((t) => [`to-${t}`, t, `${t}-hop`, `from-${t}`]) : null,
+    played = new Set(fx?.cues.map((c) => c.clip)),
+    changes = a && fx ? (things?.filter((c) => played.has(c)) ?? Object.keys(clipsOf(a)).filter((c) => /^(to|from)-/.test(c))) : [];
   if (quiet.length) console.log(`  look   It fires, and nothing is to be seen: ${quiet.join(", ")}. A cue in that module: on: "shot".`);
-  for (const { cue, in: moves } of fx ? toShow(fx) : [])
-    console.log(
-      `  plays  ${cue.play} on ${cue.on}${cue.from || cue.slot ? ` at ${cue.from ?? cue.slot}` : ""}${moves.length ? `: ${moves.join(", ")}` : ""}`,
-    );
+  for (const { cue, in: moves, from } of fx ? toShow(fx) : [])
+    console.log(`  plays  ${cue.play} on ${cue.on}${from.length ? ` at ${from.join(", ")}` : ""}${moves.length ? `: ${moves.join(", ")}` : ""}`);
   if (!errors.length)
     console.log(
       `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${("mech" in f && f.mech.modes) || ("creature" in f && f.creature.forms) ? " mode" : ""}${fx ? ["", "fx", ...changes.map((c) => `fx:${c}`), "fx:break"].join(" ") : ""}`}`,

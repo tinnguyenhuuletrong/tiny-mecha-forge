@@ -64,8 +64,8 @@ function moments(xyz: ArrayLike<number>) {
 }
 export const massOf = (body: readonly Lump[]) => body.reduce((n, l) => n + l.mass, 0);
 /** The middle of all the mass, in a pose. */
-export function middleOf(body: readonly Lump[], pose: Sample): Vector3 {
-  const at = worldMatrices(pose);
+export function middleOf(body: readonly Lump[], pose: Sample, joints?: Parameters<typeof worldMatrices>[1]): Vector3 {
+  const at = worldMatrices(pose, joints);
   return body.reduce((v, l) => v.addScaledVector(l.middle.clone().applyMatrix4(at[l.bone]), l.mass), new Vector3()).divideScalar(massOf(body));
 }
 /** How hard it is to turn these lumps about a point, on each axis of the world. */

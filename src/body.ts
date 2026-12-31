@@ -352,7 +352,7 @@ export function inspectCreature(
       size: all.getSize(new Vector3()).toArray().map(Math.round), // in its own u, as every number here: a giant is drawn at size 1
       mass: +mass.toFixed(1),
       middle: middle.toArray().map(Math.round),
-      moves: Object.keys(moves),
+      moves: Object.keys(a.moves!()), // with those of its forms
       ...(c.forms && { forms }),
     },
   };

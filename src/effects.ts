@@ -122,7 +122,7 @@ export function bundleOfModule(m: Module, effects: Record<string, Recipe>, mech?
 }
 const dye = (c: Cue, colors?: Colors): Cue => (c.color && colors?.[c.color] ? { ...c, play: dyed(c.play, colors[c.color]!.color) } : c);
 /** The recipe of a name in a cue, and the colour in it: streak-ff6a3c. */
-const recipeOf = (effects: Record<string, Recipe>, n: string): [recipe?: Recipe, accent?: string] => {
+export const recipeOf = (effects: Record<string, Recipe>, n: string): [recipe?: Recipe, accent?: string] => {
   const [, name = n, hex] = effects[n] ? [] : (/^(.*)-([0-9a-f]{6})$/i.exec(n) ?? []);
   return [effects[name], hex && `#${hex}`];
 };
@@ -150,19 +150,23 @@ export function silent(a: Assembly, bundle: Bundle): string[] {
   return [...guns].map(([gun, clips]) => `${gun} (${clips.join(", ")})`);
 }
 /** One cue of each kind, in the move that shows it best: for a picture, and for the list of `inspect`. */
-export function toShow(bundle: Bundle): { cue: GameCue; in: string[] }[] {
+export function toShow(bundle: Bundle): { cue: GameCue; in: string[]; from: string[] }[] {
   const BEST = ["shoot", "slash", "run", "boost", "to-ship", "to-tank", "ship", "tank"],
     plays = (clip?: string) => new Set(bundle.cues.filter((c) => c.clip === clip).map((c) => c.play)).size,
     // Where the fewest others play too. Then the move that everybody knows.
     rank = (c: GameCue) => plays(c.clip) * 100 + (BEST.indexOf(c.clip ?? "") + 1 || 99) + (c.at ?? 0) / 100,
     groups = new Map<string, GameCue[]>();
   for (const c of bundle.cues) {
-    const key = [c.play, c.on, c.from?.replace(/_\d+$/, "")].join();
+    // Each cue of a body is one: a fall and a hop may play the same, at two places. But not the two nozzles of a pair.
+    const pair = (o: GameCue) => c.on === "move" && o.play === c.play && o.clip === c.clip && o.at === c.at && o.size === c.size,
+      from = c.on === "move" ? bundle.cues.find(pair)!.from : c.from?.replace(/_\d+$/, ""),
+      key = [c.play, c.on, from].join();
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   return [...groups.values()].map((all) => ({
     cue: all.reduce((a, b) => (rank(b) < rank(a) ? b : a)),
-    in: [...new Set(all.flatMap((c) => (c.clip ? [c.clip] : [])))],
+    in: [...new Set(all.flatMap((c) => (c.clip ? `${c.clip}${c.at ? ` ${+c.at.toFixed(2)} s` : ""}` : [])))],
+    from: [...new Set(all.flatMap((c) => c.from ?? c.slot ?? []))],
   }));
 }
 

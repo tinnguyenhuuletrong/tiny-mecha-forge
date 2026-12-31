@@ -46,7 +46,7 @@ export default defineEffect({
 });
 ```
 
-Metres, seconds, degrees. A robot is 2 to 3 metres high. `+z` is the way it points. [Every word is here](../reference/effect.md).
+Metres, seconds, degrees. A robot is 2 to 3 metres high, a beast 1.4. `+z` is the way it points. [Every word is here](../reference/effect.md).
 
 What reads well has three steps, in this order:
 
@@ -67,7 +67,9 @@ What reads well has three steps, in this order:
 - **One thing is big, the rest is small.** Ten large smoke balls and thirty tiny sparks, not forty things of one size.
 - **Light it.** A big flash with a layer `draw: { as: "light" }` makes the armour next to it shine.
 - **A cut is a sheet, not sparks.** `draw: { as: "ribbon" }` draws it through all places where the edge was, with a bright line at the tip: [how](../reference/effect.md#draw). A few drops or sparks beside it say what it is made of.
-- **Only what burns shines.** `glow` above 1 spreads light round it. If all of it shines, nothing does.
+- **Only what burns shines.** `glow` above 1 spreads light round it. If all of it shines, nothing does. Pure white shines in the sun too: paper is `#efe8d8`.
+- **Hot, then cold.** `glow` stays the same for a whole life. A coal that goes black is two layers: the hot one, and a dark one with `onDeathOf` the hot one and `count: 1`.
+- **Paper, cloth, fire.** Torn paper is small `card`s, a `shard` looks like glass. A thick `trail` without glow is a scarf or a streamer. Fire has no blue in its colour, or it turns pink.
 
 ## 2. Attach it
 
@@ -118,13 +120,13 @@ You never write a time. The harness knows when each move fires, when it hurts an
 
 **At a moment in a move?** `["thrust@hit"]` plays once when the blow lands or the first shot flies, `["jump@leap"]` when his feet leave the ground, `["jump@land"]` when they are back. A change of form, such as `to-ship`, has `@leap` and `@land` too. `["slash@swing", "chop@swing"]` is `"swing"` for those blows only: an arc suits a slash, a thrust wants something else.
 
-**A creature?** It has no weapons, so all its effects are in its own file. `on` is a list of its own moves: `inspect` writes them down, also those of the [thing it turns into](make-a-creature.md#make-it-turn-into-a-thing). `ram`, `bite`, `snip` and `tail-sweep` have `@swing` and `@hit`, `to-<form>` and `from-<form>` have `@leap` and `@land`, and so has `<form>-hop`. `bone` is a joint of its body. A creature with `size: 1.6` has effects 1.6 times as big. `@main`, `@second` and `@accent` are the first three colours of its palette.
+**A creature?** It has no weapons, so all its effects are in its own file. `on` is a list of its own moves: `inspect` writes them down, also those of the [thing it turns into](make-a-creature.md#make-it-turn-into-a-thing). `ram`, `bite`, `snip` and `tail-sweep` have `@swing` and `@hit`, `to-<form>` and `from-<form>` have `@leap`, when the change begins, and `@land`, when its weight comes to rest: there the dust flies. `<form>-hop` has both too. Nothing marks a single step or an opening mouth: use a `loop`, or let the layers wait with `spawn.at`. `bone` is a joint of its body. A creature with `size: 1.6` has effects 1.6 times as big. `@main`, `@second` and `@accent` are the first three colours of its palette.
 
-**A piece breaks off?** `+z` is the way it flies, and the effect rides on it: what comes at once (`count`) stays at the wound, what comes with a `rate` is a trail behind the piece. A big piece makes it bigger. Everybody has `effects/scrap.ts` until his mech has a `"break"` of its own: a lantern spills its oil, a tree loses its leaves.
+**A piece breaks off?** `+z` is the way it flies, and the effect rides on it: what comes at once (`count`) stays at the wound, what comes with a `rate` is a trail behind the piece. A big piece makes it bigger, up to 1.8 times: make it for the head, not for a finger. Everybody has `effects/scrap.ts` until his mech has a `"break"` of its own: a lantern spills its oil, a tree loses its leaves.
 
 **He turns into a ship or a tank?** That is the moment everybody looks at. `["to-ship"]` and `["from-ship"]` are moves like all others, `["ship", "ship-boost"]` are his moves in the air, and a gun that sits in a slot of the ship fires in `ship-fire` by itself.
 
-`at` is the place in u, like all that you build: 50 u are 1 metre. In a module it is in the module's own space; in a mech in the space of `bone` (the ground under him if you leave it out), just as for a part. `toward` is the way it points (`+z` if you leave it out), `mirror: true` puts a second one on the other side, also on the other foot, `size: 2` makes it twice as big. `color` is a key of the module's own palette: then `@accent` in the effect is the colour of **this blade**, not of the robot.
+`at` is the place in u, like all that you build: 50 u are 1 metre. In a module it is in the module's own space; in a mech in the space of `bone` (the ground under him if you leave it out), just as for a part. `toward` is the way it points (`+z` if you leave it out). Both turn with the bone: in a blow the head looks down, and so does `+z`. `mirror: true` puts a second one on the other side, also on the other foot, `size: 2` makes it twice as big. `color` is a key of the module's own palette: then `@accent` in the effect is the colour of **this blade**, not of the robot.
 
 ## 3. Look at it
 
@@ -140,7 +142,7 @@ bun run shot ink
 bun run shot tako fx
 ```
 
-`inspect` says which word is wrong, how many particles there are and how long it lasts. `shot ink` shows eight moments of the effect alone. **`shot tako fx` is the one that counts**: a row for each effect, on the robot, in the move that plays it, from before to after.
+`inspect` says which word is wrong, how long it lasts, how many particles there are at `most`, how many metres they `reach`, and how many square metres its pictures `cover`: above 60 is too much. For a robot or a creature it says where each cue plays, and at which second. `shot ink` shows eight moments of the effect alone. **`shot tako fx` is the one that counts**: a row for each cue, on the robot, in the move that plays it, from before to after.
 
 ```text
    shot tako fx
@@ -153,7 +155,7 @@ bun run shot tako fx
 `fx:shoot` shows one move from start to end, in twelve moments, with everything that plays in it. Look at `fx:to-ship` like that. `fx:break` shows two pieces that fly off. A weapon works too: `bun run shot ink-cannon fx` puts it on a robot first. Ask yourself:
 
 - Does it start **at** the barrel, and does it point the right way?
-- Can you still see the robot and his weapon? Look from behind too, with `fx:shoot@back`: there is the camera of the game.
+- Can you still see the robot and his weapon? Look from behind too, with `fx:shoot@back`: there is the camera of the game. And `fx:shoot@front`: is the face free?
 - Is it his colour, or the colour of the weapon?
 - Is it gone before the next blow?
 

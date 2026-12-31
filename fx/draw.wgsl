@@ -148,7 +148,7 @@ fn trail(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out 
 }
 @fragment
 fn trailPixel(i: Out) -> @location(0) vec4f {
-  let across = 1.0 - i.uv.x * i.uv.x;
+  let across = max(0.0, 1.0 - i.uv.x * i.uv.x); // thinner than a pixel, it is asked for beside itself
   return blended(vec4f(i.color.rgb * (1.0 + across), i.color.a * across * (1.0 - i.uv.y)));
 }
 
