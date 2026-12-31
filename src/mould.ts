@@ -438,7 +438,8 @@ interface Through {
   depth: number;
   at: number;
 }
-const STEPS = 14,
+// 14 were too few: an author with a script moved a clash of 15u to between two of them.
+const STEPS = 28,
   film = (at: (f: number) => Record<string, Matrix4>): Film => Array.from({ length: STEPS + 1 }, (_, i) => at(i / STEPS));
 /** Each part in each picture of the film, worked out once. */
 const placing = (shots: Film) => {
@@ -452,24 +453,18 @@ const placing = (shots: Film) => {
     return live[i]!.get(s)!;
   };
 };
-const bonesOf = (a: Measured, b: Measured) => [a.bone, b.bone].map((n) => n.replace(/\.[LR]$/, "")).join("|");
-/** What goes far through what, once for each two bones. What is in there at the start or at the end is no news. */
-function throughs(pairs: readonly (readonly [Measured, Measured])[], shots: Film): Map<string, Through> {
-  const get = placing(shots),
-    out = new Map<string, Through>();
-  for (const [a, b] of pairs) {
-    const deep = shots.map((m, i) => {
-        const [A, B] = [get(i, a), get(i, b)];
-        if (!A.box.intersectsBox(B.box)) return 0;
-        const { depth } = overlap(A, B);
-        return depth > LIMITS.pass && meet(a, A, m[a.bone]!, b, B, m[b.bone]!) ? depth : 0;
-      }),
-      top = Math.max(...deep);
-    if (top - Math.max(deep[0]!, deep[STEPS]!) < 2.5) continue;
-    const key = bonesOf(a, b);
-    if (top > (out.get(key)?.depth ?? 0)) out.set(key, { a, b, depth: top, at: deep.indexOf(top) / STEPS });
-  }
-  return out;
+const plainBone = (n: string) => n.replace(/\.[LR]$/, ""),
+  bonesOf = (a: Measured, b: Measured) => `${plainBone(a.bone)}|${plainBone(b.bone)}`;
+/** How far one goes through the other. What is in there at the start or at the end is no news. */
+function through([a, b]: readonly [Measured, Measured], shots: Film, get: ReturnType<typeof placing>): Through | undefined {
+  const deep = shots.map((m, i) => {
+      const [A, B] = [get(i, a), get(i, b)];
+      if (!A.box.intersectsBox(B.box)) return 0;
+      const { depth } = overlap(A, B);
+      return depth > LIMITS.pass && meet(a, A, m[a.bone]!, b, B, m[b.bone]!) ? depth : 0;
+    }),
+    depth = Math.max(...deep);
+  return depth - Math.max(deep[0]!, deep[STEPS]!) < 2.5 ? undefined : { a, b, depth, at: deep.indexOf(depth) / STEPS };
 }
 /** Small changes of `when` and `via` for the two bones of a clash, the smallest first. */
 function changes(form: FreeForm, { a, b }: Through): Record<string, Place>[] {
@@ -511,15 +506,23 @@ function onTheWay(
           a.bone === b.bone || up.get(a.bone) === b.bone || up.get(b.bone) === a.bone || packed(a) || packed(b) ? [] : [[a, b] as const],
         ),
     ),
-    through = throughs(pairs, shots),
+    clashes = new Map<string, Through>(), // the worst one of each two bones
     /** Tries the small changes. One counts if this clash is gone, and no other one is new or deeper. */
     cure = (key: string, t: Through) => {
-      const two = pairs.filter(([a, b]) => bonesOf(a, b) === key);
+      const rides = (bone: string): boolean =>
+          [t.a.bone, t.b.bone].some((n) => plainBone(n) === plainBone(bone)) || (!!up.get(bone) && rides(up.get(bone)!)),
+        // The worst first: most changes fail there, and then the rest need no look.
+        rank = ([a, b]: readonly [Measured, Measured]) => (a === t.a && b === t.b ? 2 : bonesOf(a, b) === key ? 1 : 0),
+        moved = pairs.filter(([a, b]) => rides(a.bone) || rides(b.bone)).sort((p, q) => rank(q) - rank(p));
       for (const edit of changes(form, t)) {
         const { pose } = foldOf({ ...form, joints: { ...form.joints, ...edit } }, joints, [], stands),
           tried = film((f) => worldMatrices(pose(f) as Turned & Sample, joints as never) as Record<string, Matrix4>);
-        if (throughs(two, tried).size) continue;
-        if ([...throughs(pairs, tried)].some(([k, n]) => n.depth > (through.get(k)?.depth ?? 0) + 0.5)) continue;
+        const near = placing(tried),
+          bad = moved.some((pair) => {
+            const [n, k] = [through(pair, tried, near), bonesOf(...pair)];
+            return n && (k === key || n.depth > (clashes.get(k)?.depth ?? 0) + 0.5);
+          });
+        if (bad) continue;
         return Object.entries(edit)
           .map(([n, p]) => {
             const old = (form.joints as Record<string, Place>)[n]!;
@@ -529,7 +532,11 @@ function onTheWay(
       }
       return undefined;
     };
-  for (const [key, t] of [...through].sort(([, p], [, q]) => q.depth - p.depth).slice(0, 4)) {
+  for (const pair of pairs) {
+    const [t, key] = [through(pair, shots, get), bonesOf(...pair)];
+    if (t && t.depth > (clashes.get(key)?.depth ?? 0)) clashes.set(key, t);
+  }
+  for (const [key, t] of [...clashes].sort(([, p], [, q]) => q.depth - p.depth).slice(0, 4)) {
     const does = cure(key, t);
     say(
       `on the way (${t.at.toFixed(2)} of the fold) "${plainId(t.a)}" on ${t.a.bone} goes ${t.depth.toFixed(0)}u through "${plainId(t.b)}" on ${t.b.bone}. ${does ? `Give ${does}: tried, and it clears this.` : "No small change of when or via clears it: tried. Change where one of them ends, or make it smaller."}`,
