@@ -222,11 +222,16 @@ export const FILMS: Record<string, Film> = {
     ],
   },
   "dinh-mui": {
-    tall: 2.4,
-    look: 0.86,
-    yaw: -0.75,
+    tall: 2.75,
+    look: 1.06,
+    yaw: -0.62,
     beats: [
-      { who: "dinh-mui", clip: "walk", time: 3, say: [{ at: 0, title: "2027", text: "Năm Đinh Mùi, the year of the goat." }] },
+      {
+        who: "dinh-mui",
+        clip: "walk",
+        time: 3,
+        say: [{ at: 0, title: "2027", text: "Năm Đinh Mùi, the year of the goat. It was asked to bring you a peach tree." }],
+      },
       { who: "dinh-mui", clip: "ram", time: 0, say: [{ at: 0, title: "Chúc mừng", text: "năm mới! Happy New Year!" }] },
       { who: "dinh-mui", clip: "idle", time: 2.4, say: [{ at: 0, title: "Chúc mừng", text: "năm mới! Happy New Year!" }] },
     ],

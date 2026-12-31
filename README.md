@@ -6,9 +6,9 @@
 
 **You say "a lighthouse that turns into a boat". Your AI agent builds it: a small 3D robot, or a creature, that walks, fights and breaks apart. Ready for your game or your video.**
 
-[<img src="docs/assets/dinh-mui.gif" alt="A white goat walks, then rams with its big curled horns. Its belly is a red lantern, its beard a red tassel, its tail a burning string of firecrackers. Words: Chúc mừng năm mới, 2027" width="100%">](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui)
+[<img src="docs/assets/dinh-mui.gif" alt="A white goat with big curled horns carries a flowering peach tree in a blue and white pot on its back, and a lit lantern. One branch is already in its mouth. It walks, then rams. Words: Chúc mừng năm mới, 2027" width="100%">](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui)
 
-**Chúc mừng năm mới! 2027 is Đinh Mùi, the year of the goat.** Đinh is the fire of a lamp, so its belly is a lantern. It is the partner of [Giao Thừa](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#giao-thua), our lion of the New Year. [Play with the goat](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui) in your browser.
+**Chúc mừng năm mới! 2027 is Đinh Mùi, the year of the goat.** Somebody asked it to carry the best peach tree of the market home. It was the wrong animal to ask. [Play with it in your browser](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui), next to [Giao Thừa](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#giao-thua), our lion of the New Year.
 
 ```text
    YOU                      YOUR AI AGENT               YOU GET
