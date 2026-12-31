@@ -1,6 +1,6 @@
 // The files for a game engine. Slow, so they have a file of their own, like the folds. The files of each design: tools/designs-game.test.ts.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { Box3, BoxGeometry, CylinderGeometry, type Object3D, Vector3 } from "three";
+import { Box3, BoxGeometry, CylinderGeometry, type Mesh, type Object3D, Vector3 } from "three";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { assemble, buildMech } from "../src/build.ts";
@@ -54,7 +54,16 @@ test("one form for a game without robots: few triangles, and the turret turns ab
   for (const t of [tank.triangles, ship.triangles]) expect(sum(t)).toBeLessThanOrEqual(1500);
   const [hull, turret, gun] = ["hull", "turret", "gun"].map((n) => box(tank.object.getObjectByName(n)!)) as [Box3, Box3, Box3];
   expect(hull.min.y).toBeCloseTo(0, 1);
-  expect(hull.max.y).toBeLessThan(turret.min.y + 0.03); // it turns freely
+  expect(turret.min.y).toBeLessThan(hull.max.y - 0.03); // its neck goes into the hull
+  const wide: number[] = [];
+  tank.object.getObjectByName("turret")!.traverse((o) => {
+    const p = (o as Mesh).geometry?.getAttribute("position");
+    for (let i = 0; i < (p?.count ?? 0); i++) {
+      const v = new Vector3().fromBufferAttribute(p!, i);
+      if (Math.hypot(v.x, v.z) > 0.25) wide.push(v.applyMatrix4(o.matrixWorld).y);
+    }
+  });
+  expect(hull.max.y).toBeLessThan(Math.min(...wide) + 0.03); // and all the rest turns above it
   expect(Math.abs(turret.max.x + turret.min.x)).toBeLessThan(0.02);
   expect(gun.max.z).toBeGreaterThan(turret.max.z + 0.3);
   await expect(formModel(assemble(mech("kestrel"), {}, lib), "tank", 1500)).rejects.toThrow("no form");

@@ -202,7 +202,7 @@ export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: 
 const inTurret = (bone: Bone | null): boolean => !!bone && (bone === "head" || bone === "back" || inTurret(BONE[bone].parent));
 /**
  * A game turns the turret all the way round, and no clip shows that. So this one does not turn it: at each distance from the
- * neck, the lowest point of the turret must be above the highest point of the hull.
+ * neck, the lowest point of the turret must be above the highest point of the hull. At the neck itself the two must touch.
  */
 function checkTurn(put: { s: Measured }[], m: Record<Bone, THREE.Matrix4>, say: Say) {
   const NECK = 12, // nearer than this the two are joined
@@ -228,20 +228,29 @@ function checkTurn(put: { s: Measured }[], m: Record<Bone, THREE.Matrix4>, say: 
               far = Math.hypot(p.x - neck.x, p.z - neck.z),
               ring = Math.floor(far / RING),
               now = to.get(ring);
-            if (far > NECK && (!now || (mine ? p.y < now.y : p.y > now.y))) to.set(ring, { y: p.y, s });
+            if (!now || (mine ? p.y < now.y : p.y > now.y)) to.set(ring, { y: p.y, s });
           }
       }
     }
   }
   const hits = new Map<Bone, { by: number; low: Measured; high: Measured }>();
+  let air = Infinity;
   for (const [ring, { y, s }] of hull) {
     const over = turret.get(ring),
       by = over ? y - over.y : 0;
+    if (ring * RING < NECK) {
+      if (over) air = Math.min(air, -by);
+      continue;
+    }
     if (by > LIMITS.turn && by > (hits.get(s.bone)?.by ?? 0)) hits.set(s.bone, { by, low: over!.s, high: s });
   }
   for (const [bone, { by, low, high }] of [...hits].sort((p, q) => q[1].by - p[1].by).slice(0, 3))
     say(
       `the turret cannot turn all the way round: "${plainId(high)}" on ${bone} stands ${by.toFixed(1)}u higher than the underside of "${plainId(low)}". Lay ${bone} lower, or lift the head and the pack.`,
+    );
+  if (air > LIMITS.loose && air < Infinity)
+    say(
+      `the turret floats: there are ${air.toFixed(1)}u of air between it and the hull. Give the head a round neck that goes down into the hull, less than ${NECK}u from its middle, or lower the head.`,
     );
 }
 

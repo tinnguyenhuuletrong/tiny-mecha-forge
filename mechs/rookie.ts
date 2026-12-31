@@ -37,7 +37,7 @@ export default defineMech({
     ship: {
       nose: "head",
       bones: {
-        head: { pos: [0, -4, 11] },
+        head: { pos: [0, -4, 11], via: { pos: [0, 14, 0] } },
         back: { pos: [0, -6, 4], via: { pos: [0, 0, -8] } },
         "shoulder.L": { pos: [-8, -14, -4], rot: [0, 0, -90] },
         "upperArm.L": { pos: [-4, 2, 0] },
@@ -48,7 +48,7 @@ export default defineMech({
     tank: {
       bones: {
         hips: { pos: [0, -20, 8] },
-        head: { pos: [0, -12, 15] },
+        head: { pos: [0, -12, 15], via: { pos: [0, 0, 8] } },
         back: { pos: [0, 12, 31], via: { pos: [0, 18, 0] } },
         "shoulder.L": { pos: [-5, -8, 2], rot: [90, 0, 0] },
         "upperArm.L": { pos: [3, 0, 0] },
@@ -76,6 +76,8 @@ export default defineMech({
         { y: 28, w: 26, d: 26, z: -1 },
       ],
     },
+    // The neck: as a tank it is the ring on which the turret turns, as a robot it is in his chest.
+    { name: "neck", bone: "head", shape: "cyl", color: "dark", r: 9.4, h: 6.5, sides: 16, pos: [0, -2.4, 0] },
     // As a tank he carries the gun on his chin, clear of the hull.
     { name: "chin", bone: "head", shape: "box", color: "dark", size: [10, 3, 9], chamfer: 0.8, pos: [0, 1.6, 20] },
     { name: "eyeslot", bone: "head", shape: "box", color: "dark", size: [25, 8, 4], chamfer: 1.4, pos: [0, 14, 17.4] },
