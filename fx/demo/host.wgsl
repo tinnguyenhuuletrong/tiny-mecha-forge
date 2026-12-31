@@ -15,7 +15,8 @@ struct Out { @builtin(position) at: vec4f, @location(0) world: vec3f, @location(
   return o;
 }
 /** fx/extra: a line goes over who stands there. What is above it is not there, what is just under it burns. */
-fn burn(p: vec3f) -> vec3f {
+fn burn(p: vec3f, group: f32) -> vec3f {
+  if (group < s.wide.z || group >= s.wide.w) { return vec3f(0.0); }
   let cell = fract(sin(dot(floor(p / 0.035), vec3f(12.9, 78.2, 37.7))) * 43758.5);
   let under = s.line.w - p.y - cell * s.wide.x;
   if (under < 0.0) { discard; }
@@ -41,13 +42,14 @@ fn floorAt(p: vec3f, sun: f32) -> vec4f {
 @fragment fn groundPixel(i: Out) -> @location(0) vec4f { return floorAt(i.world, 1.0); }
 
 @group(0) @binding(1) var<storage, read> bones: array<mat4x4f>;
-struct Figure { @builtin(position) at: vec4f, @location(0) world: vec3f, @location(1) normal: vec3f, @location(2) paint: vec3f };
+struct Figure { @builtin(position) at: vec4f, @location(0) world: vec3f, @location(1) normal: vec3f, @location(2) paint: vec3f, @location(3) @interpolate(flat) group: f32 };
 fn standing(pos: vec3f, normal: vec3f, paint: vec3f, group: f32) -> Figure {
   let m = bones[u32(group)];
   var o: Figure;
   o.world = (m * vec4f(pos, 1.0)).xyz;
   o.normal = (m * vec4f(normal, 0.0)).xyz;
   o.paint = paint;
+  o.group = group;
   o.at = s.matrix * vec4f(o.world, 1.0);
   return o;
 }
@@ -55,7 +57,7 @@ fn standing(pos: vec3f, normal: vec3f, paint: vec3f, group: f32) -> Figure {
   return standing(pos, normal, paint, group);
 }
 @fragment fn figurePixel(i: Figure) -> @location(0) vec4f {
-  let fire = burn(i.world);
+  let fire = burn(i.world, i.group);
   let n = normalize(i.normal);
   let rim = pow(1.0 - saturate(dot(n, normalize(s.eye - i.world))), 4.0) * 0.12;
   return aired(i.paint * (0.3 + 0.12 * n.y + 0.75 * saturate(dot(n, s.sun)) + lamps(i.world, n)) + rim * vec3f(0.6, 0.75, 1.0) + fire, i.world);
@@ -67,7 +69,7 @@ fn standing(pos: vec3f, normal: vec3f, paint: vec3f, group: f32) -> Figure {
   return o;
 }
 @fragment fn shadePixel(i: Figure) -> @location(0) vec4f {
-  _ = burn(i.world);
+  _ = burn(i.world, i.group);
   return floorAt(i.world - s.sun * (i.world.y / s.sun.y), 0.0);
 }
 @vertex fn full(@builtin(vertex_index) v: u32) -> @builtin(position) vec4f { return vec4f(f32(v & 1u) * 4.0 - 1.0, f32(v >> 1u) * 4.0 - 1.0, 0.0, 1.0); }

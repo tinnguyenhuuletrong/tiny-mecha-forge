@@ -15,11 +15,11 @@ import sceneCode from "./host.wgsl" with { type: "text" };
 
 declare global {
   interface Window {
-    EFFECTS: Effect[];
+    EFFECTS?: Effect[];
   }
 }
 /** page.ts puts them there. */
-export const { EFFECTS } = window;
+export const EFFECTS: Effect[] = window.EFFECTS ?? [];
 /** Where each one plays best. */
 export const PLACE: Record<string, Skinned> = {
   muzzle: aimed([-0.9, 0.9, 0], [1, 0.05, 0.15]),
@@ -101,6 +101,8 @@ export class Host {
   toon = false;
   /** The last line stays when its effect is over: who is ash stays ash. */
   hold = false;
+  /** The line goes only over these groups of who stands there: from, to. Left out: over all. */
+  only?: readonly [number, number];
   private line?: Line;
   /** Find and sort the living on the processor, as on a computer without compute shaders. */
   processor = false;
@@ -240,7 +242,7 @@ export class Host {
     device.queue.writeBuffer(
       this.uniform,
       96 + 256,
-      new Float32Array([...(line?.color ?? [0, 0, 0]), line?.y ?? 1e9, line?.wide ?? 0, bends ? 1 : 0, 0, 0]),
+      new Float32Array([...(line?.color ?? [0, 0, 0]), line?.y ?? 1e9, line?.wide ?? 0, bends ? 1 : 0, ...(this.only ?? [0, 1e9])]),
     );
     device.queue.writeBuffer(this.uniform, 0, new Float32Array([...cam.matrix, ...cam.sun, lamps.length, ...cam.eye, quality.bloom ? 1 : 0, ...lamps.flatMap((l) => [...l])])); // prettier-ignore
     const view: Record<Exclude<Target, "none" | "shadow">, GPUTextureView> = {

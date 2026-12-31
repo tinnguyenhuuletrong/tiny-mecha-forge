@@ -70,7 +70,7 @@ fn beamPixel(i: Out) -> @location(0) vec4f {
   let hit = select(0.0, exp(-behind * behind * 120.0), view.soft > 0.0) * edge * edge * 1.6;
   let sum = heart * 1.6 + threads * edge * 0.6 + edge * edge * edge * 0.28 + hit;
   let ends = smoothstep(0.0, 0.12, i.uv.y);
-  return blended(vec4f(i.color.rgb + vec3f(1.5) * (heart + hit * 0.5), i.color.a * sum * ends));
+  return blended(vec4f(i.color.rgb + vec3f(1.5 * layer.heat) * (heart + hit * 0.5), i.color.a * sum * ends));
 }
 
 struct Bent { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) lot: f32, @location(2) @interpolate(flat) way: vec2f };

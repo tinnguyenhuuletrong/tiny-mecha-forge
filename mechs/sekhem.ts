@@ -61,6 +61,11 @@ export default defineMech({
       at: SUN,
     },
     { play: "sunset", on: ["shutdown"], bone: "back", at: SUN },
+    // And goes dark: one black disc just before the sun and one just behind it.
+    { play: "sun-eclipse", on: ["shutdown"], bone: "back", at: [SUN[0], SUN[1], SUN[2] + 1.2] },
+    { play: "sun-eclipse", on: ["shutdown"], bone: "back", at: [SUN[0], SUN[1], SUN[2] - 1.2] },
+    // Destroyed: the sun breaks. The sand goes out along the ground, so the ring lies flat.
+    { play: "sun-fall", on: ["shutdown"], bone: "back", at: SUN, toward: [0, 1, 0] },
     {
       play: "sand-wake",
       on: ["walk", "run", "boost", "dodge-left", "dodge-right"],
@@ -72,6 +77,10 @@ export default defineMech({
     { play: "summoning", on: ["victory"], bone: "root", at: [0, 1, 0], toward: [0, 1, 0] },
     { play: "sunburst", on: ["victory"], bone: "back", at: SUN },
     { play: "sun-charge", on: ["chop"], bone: "back", at: SUN },
+    // The finishing move, on his heaviest blow only: the ray strikes down into the ground before him and brands it.
+    // "root" does not lean with him, so the ray goes the way he faces.
+    { play: "sun-verdict", on: ["chop"], bone: "root", at: [0, 34, 48], toward: [0, -0.36, 1] },
+    { play: "sun-brand", on: ["chop@hit"], bone: "root", at: [0, 1, 140], toward: [0, 1, 0] },
     { play: "sun-seal", on: "land", at: [0, 1, 0], toward: [0, 1, 0] },
   ],
   parts: [

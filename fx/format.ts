@@ -95,7 +95,7 @@ export interface Extra {
   /**
    * bolt: lightning to another place on the skin, about `long` metres away. bend: no light, it bends what is behind it, `push` times its size.
    * cloud: smoke with a volume, lit by the sun. With `fire` it burns while it is young: color is then [smoke, fire]. shield: a ball of cells, and a wave from where +z points.
-   * mark: a burn on whatever lies across z. With `heat` it has cracks that glow and get cold: color is then [soot, glow]. beam: along +z, `long` metres, and bright where it hits.
+   * mark: a burn on whatever lies across z. With `heat` it has cracks that glow and get cold: color is then [soot, glow]. beam: along +z, `long` metres, and bright where it hits. `heat`: how white its heart is, 1 if left out, 0 for its own colour.
    */
   draw?:
     | { as: "bolt"; long: number }
@@ -103,7 +103,7 @@ export interface Extra {
     | { as: "cloud"; fire?: number }
     | { as: "shield"; cells?: number }
     | { as: "mark"; heat?: number }
-    | { as: "beam"; long: number };
+    | { as: "beam"; long: number; heat?: number };
   /** Nothing is left of it without its extra: leave the whole layer out. */
   only?: boolean;
 }
@@ -250,7 +250,7 @@ const EXTRA: Record<string, Rule> = {
     cloud: record({ as: text }, { fire: num(0) }),
     shield: record({ as: text }, { cells: whole(1, 12) }),
     mark: record({ as: text }, { heat: num(0) }),
-    beam: record({ as: text, long: num(0.01) }),
+    beam: record({ as: text, long: num(0.01) }, { heat: num(0) }),
   },
   DRAW: Record<string, Rule> = {
     sprite: record({ as: text, look: word(...LOOKS) }, { blend: word("alpha", "add"), face: word(...FACES), stretch: num(0), soft: num(0) }),
@@ -394,7 +394,10 @@ export function check(e: unknown): string[] {
       say(`${name}: a shield is light: draw: { as: "sprite", blend: "add" }.`);
     if (sim) {
       const not = [back && "back", swirl && "swirl", other && other.as !== "cloud" && "draw", l.move?.wave && "move.wave", l.from?.even && "from.even", l.space === "local" && 'space: "local"'].filter(Boolean); // prettier-ignore
-      if (not.length) say(`${name} has a memory, and ${not.join(", ")} is for those without one: remove it. For curls it has sim.curl.`);
+      if (not.length)
+        say(
+          `${name} has a memory (extra.sim: each particle keeps its own place), and ${not.join(", ")} is for those without one: remove it. For curls it has sim.curl.`,
+        );
       if (layers.some((c) => c.spawn.onDeathOf === l.name))
         say(`${name} has a memory, so nobody knows today where it will die: nothing can start there.`);
       const all = mostAlive(e as Effect, l) * sim.many;

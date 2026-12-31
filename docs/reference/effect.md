@@ -63,7 +63,7 @@ Metres, seconds, degrees. `+z` of the emitter is where it points, `+y` of the wo
 
 ## Look over life
 
-A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 1 after 30% of its life, 0 at the end. Straight lines between.
+A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 1 after 30% of its life, 0 at the end. Straight lines between. It is kept as 32 steps, so in a life of 30 seconds nothing can change faster than in one second: give a quick change a layer of its own.
 
 | Word            | Meaning                                                                                                                                                                                                  |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -142,7 +142,7 @@ The pictures are a few lines in the shader. So an effect needs no image file, an
 
 ## Limits
 
-- **No collision** with walls or bodies. `floor` is one flat height.
+- A plain layer hits **no walls and no bodies**. `floor` is one flat height. [With `extra: { sim }`](effect-experiments.md#what-a-spark-bounces-off) it hits both.
 - **No picture files**, no film strips. Only the six looks.
 - Only one layer is sorted in itself, from far to near. Two layers lie on top of each other in the order of the list.
 - 2048 particles at most in one layer of one effect.

@@ -23,6 +23,8 @@ import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Library, Loadout, Mech, Module, Recipe, SlotName } from "../src/types.ts";
 import { Particles } from "./particles.ts";
+import type { Vec3 } from "../fx/format.ts";
+import { type Solid, ray as shot } from "../fx/extra/solids.ts";
 
 export interface Shot {
   view: keyof typeof VIEWS;
@@ -301,6 +303,10 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
   return { W, H };
 };
 /** Effects at exact moments: each row is played from its start, 60 steps a second. */
+/** Where a hit lands that no weapon of his makes: in front of him. */
+const HIT = [0, 1.1, 1.5] as const;
+/** Stands beside what plays by itself, if you ask for it. */
+const WALL: Solid = { pos: [1.35, 0.6, 0.3], half: [0.12, 0.6, 1.1] };
 window.scenes = (subject, rows, cell) => {
   const cols = Math.max(...rows.map((r) => r.times.length)),
     W = cols * cell,
@@ -330,6 +336,8 @@ window.scenes = (subject, rows, cell) => {
       const now = runs || clip;
       stand(mech, now ? sample(now, now.loop ? t % now.time : Math.min(t, now.time)) : standing(a, clips), a);
     };
+    const as = (what: string) => alone!.layers.some((l) => l.extra?.draw?.as === what),
+      ray: Vec3 = row.alone?.wall ? [1, -0.25, 0.05] : [0.75, -0.6, 0.3];
     const from = alone
       ? {
           pos: (row.alone!.at ?? [0, alone.loop || body || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0]) as unknown as readonly [
@@ -337,12 +345,15 @@ window.scenes = (subject, rows, cell) => {
             number,
             number,
           ],
-          rot: alone.layers.some((l) => l.extra?.draw?.as === "shield")
+          rot: as("shield")
             ? aimed([0, 0, 0], [-0.3, 0.3, 1]).rot
-            : alone.layers.some((l) => l.extra?.draw?.as === "beam")
-              ? aimed([0, 0, 0], [0.75, -0.6, 0.3]).rot // down to the floor, beside him
-              : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
+            : as("beam")
+              ? aimed([0, 0, 0], ray).rot // down to the floor beside him, or into the wall
+              : as("mark") && row.alone!.wall
+                ? aimed([0, 0, 0], [-1, 0, 0]).rot
+                : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
           skin: body && skinOf(body),
+          ...(row.alone!.wall && as("beam") && { reach: shot([WALL], row.alone!.at as unknown as Vec3, ray)?.reach }),
         }
       : null;
     /** The far end of the weapon. */
@@ -365,7 +376,7 @@ window.scenes = (subject, rows, cell) => {
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
         show = new Show({ ...bundle, cues }, new Player(24, extra), mech ? placeIn(mech, a) : () => undefined);
       if (alone) show.player.play(alone, from!, 1);
-      if (row.hit && !row.blow) show.tell(row.hit, { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
+      if (row.hit && !row.blow) show.tell(row.hit, { pos: HIT, rot: [0, 1, 0, 0] });
       let now = 0,
         struck = !row.blow;
       show.step(0, row.clip ?? "", 0);
@@ -389,8 +400,20 @@ window.scenes = (subject, rows, cell) => {
         visit(show.player, i);
       });
     };
+    // A burn needs something to lie on: a wall, right behind the place of the hit. Then we look from his back.
+    const burns =
+      row.hit === "hit" &&
+      bundle.cues.some(
+        (c) =>
+          c.on === "hit" &&
+          bundle.effects.some((e) => e.name === c.play && e.layers.some((l) => l.extra?.draw?.as === "mark")) &&
+          (!row.blow || !c.slot || c.slot === row.blow.slot),
+      );
+    if (burns && row.blow) pose(row.blow.at);
+    const [x, y, z] = burns && row.blow ? tip(row.blow.slot) : HIT,
+      wall: Solid | undefined = row.alone?.wall ? WALL : burns ? { pos: [x, Math.max(0.7, y), z + 0.1], half: [0.6, 0.7, 0.1] } : undefined;
     const node = row.from && mech?.object.getObjectByName(row.from),
-      behind = row.side ? row.side === "back" : !!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2,
+      behind = row.side ? row.side === "back" : burns || (!!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2),
       [yaw, up] = alone
         ? [-0.5, 0.2]
         : row.side === "front"
@@ -401,7 +424,7 @@ window.scenes = (subject, rows, cell) => {
               ? [-2.3, 0.22]
               : [-1.02, 0.17],
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
-      at = new THREE.Vector3(0, (row.alone?.half ?? 0) * 0.8, 0);
+      at = new THREE.Vector3(row.alone?.wall ? 0.6 : 0, (row.alone?.half ?? 0) * 0.8, 0);
     let half = row.alone?.half ?? 0;
     if (mech && !alone) {
       // He is in the picture, and so is what plays: up to 2.4 m on each side of the middle. A shot may fly out of it.
@@ -433,11 +456,10 @@ window.scenes = (subject, rows, cell) => {
     }
     const particles = new Particles();
     stage.scene.add(particles.group);
-    if (row.alone?.wall) {
-      const half = [0.12, 0.6, 1.1] as const,
-        block = new THREE.Mesh(new THREE.BoxGeometry(...half.map((h) => h * 2)), new THREE.MeshStandardMaterial({ color: "#8b95a3" }));
-      particles.around = [{ pos: [1.35, half[1], 0.3], half }];
-      block.position.set(...particles.around[0]!.pos);
+    if (wall) {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(...wall.half.map((h) => h * 2)), new THREE.MeshStandardMaterial({ color: "#8b95a3" }));
+      particles.around = [wall];
+      block.position.set(...wall.pos);
       block.castShadow = block.receiveShadow = true;
       particles.group.add(block);
     }

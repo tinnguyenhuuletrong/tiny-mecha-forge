@@ -91,7 +91,7 @@ Every layer can have a word `extra`. With it a particle can do much more. It is 
 - **Make it his own.** The files on the right are places to start, not the answer. An octopus does not shoot our blue laser: he squirts a ray of ink that eats into the floor.
 - **The plain layer comes first.** Leave `extra` out in your head: is it still a good layer? An old phone plays only that. What is nothing without its extra gets `only: true`.
 - **One or two wild layers** in an effect, and plain ones round them. If all of it is wild, nobody sees the robot.
-- Does it hit things? Look at it beside a wall: `bun run shot blast wall`.
+- Does it hit things? Look at it beside a wall: `bun run shot blast wall`. A ray ends there, a burn lies on it.
 
 [All words, what they cost, and what does not work yet](../reference/effect-experiments.md).
 
@@ -128,15 +128,15 @@ effects: [
 ],
 ```
 
-| `on`               | It plays                                                                     | Needs                    |
-| ------------------ | ---------------------------------------------------------------------------- | ------------------------ |
-| `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it          | `muzzles`                |
-| `"swing"`          | while the weapon falls and hurts. Only in a weapon                           | `at`                     |
-| `["run", "boost"]` | as long as one of [these moves](moves.md) plays                              | `at` in a weapon         |
-| `"always"`         | all the time. On an engine of a ship: as long as he is a ship                | `at`, and `loop: true`   |
-| `"land"`           | when he comes down: from a jump, as a tank, as a robot again. Only in a mech |                          |
-| `"hit"`            | when the game says so: a blow or a shot lands                                | the game knows the place |
-| `"break"`          | a piece of armour or a weapon breaks off                                     | the game knows the place |
+| `on`               | It plays                                                                          | Needs                    |
+| ------------------ | --------------------------------------------------------------------------------- | ------------------------ |
+| `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it               | `muzzles`                |
+| `"swing"`          | while the weapon falls and hurts. Only in a weapon                                | `at`                     |
+| `["run", "boost"]` | as long as one of [these moves](moves.md) plays                                   | `at` in a weapon         |
+| `"always"`         | all the time. On an engine of a ship: as long as he is a ship                     | `at`, and `loop: true`   |
+| `"land"`           | when he comes down: from a jump, as a tank, as a robot again. Only in a mech      |                          |
+| `"hit"`            | when the game says so: **his** blow or shot lands. `+z` comes out of what he hits | the game knows the place |
+| `"break"`          | a piece of armour or a weapon breaks off                                          | the game knows the place |
 
 You never write a time. The harness knows when each move fires, when it hurts and when he lands, and if a move changes, the effect moves with it.
 
@@ -147,6 +147,12 @@ You never write a time. The harness knows when each move fires, when it hurts an
 **A creature?** It has no weapons, so all its effects are in its own file. `on` is a list of its own moves: `inspect` writes them down, also those of the [thing it turns into](make-a-creature.md#make-it-turn-into-a-thing). `ram`, `bite`, `snip` and `tail-sweep` have `@swing` and `@hit`, `to-<form>` and `from-<form>` have `@leap`, when the change begins, and `@land`, when its weight comes to rest: there the dust flies. `<form>-hop` has both too. Nothing marks a single step or an opening mouth: use a `loop`, or let the layers wait with `spawn.at`. `bone` is a joint of its body. A creature with `size: 1.6` has effects 1.6 times as big: write them as if it were 1. `@main`, `@second` and `@accent` are the first three colours of its palette.
 
 **A piece breaks off?** `+z` is the way it flies, and the effect rides on it: what comes at once (`count`) stays at the wound, what comes with a `rate` is a trail behind the piece. A big piece makes it bigger, up to 1.8 times: make it for the head, not for a finger. Everybody has `effects/scrap.ts` until his mech has a `"break"` of its own: a lantern spills its oil, a tree loses its leaves.
+
+**His finishing move?** His heaviest blow: `["chop@hit"]`, or `"shot"` of his big gun. **He is destroyed?** `["shutdown"]`: the power fails, and he goes down on one knee.
+
+**A laser is two effects.** The ray, at the barrel (`on: "shot"`), and what it does where it lands (`on: "hit"`): a burn, sparks. If he also strikes with a blade, `"hit"` would burn at each blow: then put the burn on `["chop@hit"]`, at a place in front of him. The game knows how far it goes and where it ends. In the pictures nobody knows, so the ray leaves the sheet `shot <mech> fx`. With `wall` it ends there, and a burn lies on it: `bun run shot laser wall`, `bun run shot laser-hit wall`.
+
+**A special that only the game starts**, with no move of its own? Do not attach it. It is a file by itself, `bun run export <effect>`, and the game plays it where it wants.
 
 **He turns into a ship or a tank?** That is the moment everybody looks at. `["to-ship"]` and `["from-ship"]` are moves like all others, `["ship", "ship-boost"]` are his moves in the air, and a gun that sits in a slot of the ship fires in `ship-fire` by itself.
 

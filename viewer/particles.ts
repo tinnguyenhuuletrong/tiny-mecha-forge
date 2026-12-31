@@ -178,12 +178,12 @@ const MARK_PIXEL = /* glsl */ `${LINE}
     gl_FragColor = vec4(colorA * 0.5 * a + (colorB * 6.0 * crack * hot + colorB * 1.6 * hot * hot * (1.0 - r)) * color.a, a);
   }`;
 const BEAM_PIXEL = /* glsl */ `${NOISE}
-  uniform float now;
+  uniform float now, heat;
   void main() {
     float x = at.x, edge = 1.0 - x * x, y = at.y * k, heart = exp(-x * x * 60.0);
     float a = abs(x - 1.5 * (noise(vec2(y * 3.0 - now * 17.0, 0.5)) - 0.5)), b = abs(x - 1.1 * (noise(vec2(y * 5.0 - now * 23.0, 7.5)) - 0.5));
     float sum = heart * 1.6 + (exp(-a * a * 260.0) + exp(-b * b * 400.0) * 0.7) * edge * 0.6 + edge * edge * edge * 0.28;
-    vec4 c = vec4(color.rgb + vec3(1.5) * heart, color.a * sum * smoothstep(0.0, 0.12, y));${END}`;
+    vec4 c = vec4(color.rgb + vec3(1.5 * heat) * heart, color.a * sum * smoothstep(0.0, 0.12, y));${END}`;
 /** The processor does the sums here, so each layer with a memory has at most so many. On a graphics chip there are all of them. */
 const MOST = 6000;
 const SHADERS = {

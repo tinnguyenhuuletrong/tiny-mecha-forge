@@ -40,7 +40,7 @@ const numbers = ({ spawn, life, extra: { back, paint, swirl, sim, draw, blow } =
   ], // those of one birth come one after another, until the next
   ...[sim?.curl?.push ?? 0, sim?.curl?.wide ?? 1, sim?.curl?.drift ?? 0, sim?.pull?.force ?? 0],
   ...[sim?.pull?.spin ?? 0, sim?.pull?.hole ?? 0, draw?.as === "cloud" ? (draw.fire ?? 0) : 0, draw?.as === "shield" ? (draw.cells ?? 5) : 0],
-  ...[sim?.air ?? 0, draw?.as === "mark" ? (draw.heat ?? 0) : 0, sim?.body ?? 0, blow ?? 0],
+  ...[sim?.air ?? 0, draw?.as === "mark" ? (draw.heat ?? 0) : draw?.as === "beam" ? (draw.heat ?? 1) : 0, sim?.body ?? 0, blow ?? 0],
 ];
 
 /** A flow that never piles up: what comes in goes out (an ABC flow, twice, the second one finer). */

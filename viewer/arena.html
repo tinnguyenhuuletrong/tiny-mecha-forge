@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Effects arena</title>
+    <meta
+      name="claude:search"
+      content="A small playable 3D arena that shows the particle effects of Tiny Mecha Forge. Drive a toy robot or tank between white walls, shoot a laser, an explosion, a black hole or his own finishing ray, and see sparks, smoke and scrap bounce off walls and robots. Runs on WebGPU, and simpler without it."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --wall: #f3c64e;
+        --ink: #1a1c22;
+        --paper: #fffdf7;
+        --glass: #14191ed9;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: #2b353f;
+        color: var(--paper);
+        font:
+          16px/1.45 Archivo,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto auto;
+      }
+      a {
+        color: inherit;
+        font-weight: 600;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 22px;
+        padding: 12px max(16px, env(safe-area-inset-left, 0px));
+        background: var(--wall);
+        color: var(--ink);
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(22px, 3vw, 30px);
+        line-height: 1.05;
+        font-weight: 800;
+        font-stretch: 118%;
+      }
+      header p {
+        margin: 0;
+        flex: 1 1 260px;
+      }
+      nav {
+        display: flex;
+        gap: 18px;
+      }
+      nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+      #stage {
+        position: relative;
+        overflow: hidden;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      #wait,
+      #tip {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        margin: 0;
+      }
+      #tip {
+        inset: 14px 0 auto;
+      }
+      #tip span {
+        max-width: calc(100% - 32px);
+        text-align: center;
+        background: var(--glass);
+        border-radius: 8px;
+        padding: 7px 12px;
+      }
+      section {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 24px;
+        min-height: 46px;
+        padding: 6px max(16px, env(safe-area-inset-left, 0px));
+        background: #0f1316;
+        font-size: 15px;
+      }
+      #says p,
+      #meter {
+        margin: 0;
+      }
+      #meter {
+        flex: none;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      code {
+        font:
+          600 0.92em ui-monospace,
+          Menlo,
+          monospace;
+        color: #ffe08a;
+        overflow-wrap: anywhere;
+      }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 26px;
+        padding: 12px max(16px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-bottom, 0px));
+        background: #171c21;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      legend {
+        padding: 0 0 4px;
+        font-size: 14px;
+        color: #c3ccd3;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        line-height: 1.15;
+        min-height: 44px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 8px;
+        background: #2c353d;
+        color: var(--paper);
+        cursor: pointer;
+      }
+      button:hover {
+        background: #3a4650;
+      }
+      button[aria-pressed="true"] {
+        background: var(--wall);
+        color: var(--ink);
+      }
+      :focus-visible {
+        outline: 3px solid #6fd3ff;
+        outline-offset: 2px;
+      }
+      kbd {
+        font: inherit;
+        opacity: 0.6;
+        margin-right: 5px;
+      }
+      @media (max-width: 720px) {
+        header p,
+        kbd {
+          display: none;
+        }
+        footer {
+          gap: 8px 16px;
+          padding-block: 8px;
+          max-height: 42dvh;
+          overflow-y: auto;
+        }
+        button {
+          padding: 0 11px;
+          font-size: 15px;
+        }
+        section {
+          flex-wrap: wrap;
+          font-size: 14px;
+          padding-inline: 12px;
+        }
+        #says {
+          min-height: 60px;
+        }
+        #meter {
+          text-align: left;
+        }
+        #meter br {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Effects arena</h1>
+      <p>Sparks, smoke and scrap know the walls and the robots.</p>
+      <nav><a href="../play/index.html">Robots</a><a href="../docs/reference/effect-experiments">How it works</a></nav>
+    </header>
+    <div id="stage">
+      <canvas id="view" aria-label="An arena seen from above: your robot, three others, walls, and the effects that play"></canvas>
+      <p id="tip"><span>Drag, or use W A S D, to drive. Tap where you want to shoot.</span></p>
+      <div id="wait">Building the robots…</div>
+    </div>
+    <section>
+      <div id="says">
+        <p data-says="laser"><code>draw: { as: "beam" }</code> The ray ends at the first thing on its way, and leaves a burn there.</p>
+        <p data-says="blast" hidden><code>sim: { many: 30, bounce: 0.35 }</code> Shoot beside a wall: fire rolls along it, and sparks come back.</p>
+        <p data-says="own" hidden>His own move. Try Lantern and Sekhem: AI agents made their rays from one request.</p>
+        <p data-says="hole" hidden><code>sim: { pull }</code> It pulls sparks and robots, and bends the picture.</p>
+      </div>
+      <p id="meter">
+        <b id="many">0</b> particles, <b id="fps">0</b> fps, <b id="wrecks">0</b> wrecks<br />
+        <span id="chip"></span>
+      </p>
+    </section>
+    <footer>
+      <fieldset>
+        <legend>Weapon</legend>
+        <div class="row">
+          <button data-weapon="laser"><kbd>1</kbd>Laser</button><button data-weapon="blast"><kbd>2</kbd>Blast</button
+          ><button data-weapon="own"><kbd>3</kbd><span id="own">His gun</span></button><button data-weapon="hole"><kbd>4</kbd>Black hole</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>You are</legend>
+        <div class="row">
+          <button data-who="rookie">Rookie</button><button data-who="lantern">Lantern</button><button data-who="sekhem">Sekhem</button
+          ><button data-who="testudo">Testudo</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Particles</legend>
+        <div class="row">
+          <button data-told="true" aria-pressed="true">Know the walls</button><button data-told="false" aria-pressed="false">Do not</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Engine</legend>
+        <div class="row">
+          <button data-extras="true" aria-pressed="true">All tools</button><button data-extras="false" aria-pressed="false">Plain</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Time</legend>
+        <div class="row"><button id="slow" aria-pressed="false">Slow</button><button id="pause">Pause</button></div>
+      </fieldset>
+    </footer>
+    <!--SCRIPT-->
+  </body>
+</html>

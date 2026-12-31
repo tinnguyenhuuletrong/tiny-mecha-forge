@@ -41,6 +41,13 @@ export default defineMech({
     },
   },
   loose: { wing: 0.3 },
+  effects: [
+    // The finishing blow: the keeper turns the lamp down the blade. The burn stays where it lands.
+    { play: "lamp-ray", on: ["chop@hit"], bone: "head", at: [0, 15, 14], toward: [0, 0, 1] },
+    { play: "lamp-burn", on: "hit" },
+    // Power gone: the lamp flickers out, the glass and the oil come down by the walls.
+    { play: "lamp-wreck", on: ["shutdown"], bone: "head", at: [0, 12, 0] },
+  ],
   parts: [
     // ---- lamp room (head / wheelhouse)
     { name: "gallery", bone: "head", shape: "cyl", color: "navy", r: 14, r2: 17, h: 4, sides: 24, pos: [0, 0.5, 0] },

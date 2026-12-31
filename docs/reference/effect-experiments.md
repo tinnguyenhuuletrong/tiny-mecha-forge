@@ -52,22 +52,22 @@ export default defineEffect({
 });
 ```
 
-| Word in `extra`                 | Meaning                                                                                                                                                                                                                                   |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `from: "skin"`                  | **the mesh emitter.** Born on the skin of who plays it, and `+z` points straight out. A cue on a weapon: only on that weapon. A cue on a body: on all of him. Not on a piece that broke off. `from.shape` then counts from there          |
-| `from: "sweep"`                 | only where the line of the sweep is at that moment                                                                                                                                                                                        |
-| `paint: true`                   | its colour is times the paint of the armour there                                                                                                                                                                                         |
-| `back: true`                    | it runs its way backwards and ends where it would be born: an explosion becomes a robot                                                                                                                                                   |
-| `swirl: { size, wide, drift }`  | curls in the air. `size`: how far they carry it, `wide`: how wide one is, both in metres. `drift`: how fast they rise                                                                                                                     |
-| `draw: { as: "bolt", long }`    | lightning to another place on the skin, about `long` metres away. The plain layer is a `trail`                                                                                                                                            |
-| `draw: { as: "bend", push }`    | no light: it moves what is behind it, `push` times its size. The plain layer is a sprite with the look `ring` (a shock), `soft` (hot air) or `disc` (a lens: nothing is bent in its middle, 0.14 of its size, so a black disc fits there) |
-| `draw: { as: "cloud", fire }`   | smoke with a volume, and the sun lights it. With `fire`, about 1, it burns while it is young, and `color` is then `[smoke, fire]`. The plain layer is a sprite with the look `smoke`. Few and large: 5 to 10                              |
-| `draw: { as: "shield", cells }` | a ball of cells round the emitter. `+z` points to where it was hit, and the wave starts there. The plain layer is a sprite that adds light                                                                                                |
-| `draw: { as: "beam", long }`    | a line of light from the emitter along `+z`, `long` metres. It ends at the `reach` that the game gives, and is bright where it touches something. The plain layer is a `trail` that adds light                                            |
-| `draw: { as: "mark", heat }`    | a burn that lies on what is there, across `+z`. With `heat`, about 1, its cracks glow and get cold, and `color` is then `[soot, glow]`. The plain layer is a sprite with the look `smoke` and `face: "axis"`                              |
-| `blow: 20`                      | while it lives, it blows the air away: so many metres per second at half its size. Only what has `sim.air` feels it                                                                                                                       |
-| `sim: { many, ... }`            | **a memory**, see below                                                                                                                                                                                                                   |
-| `only: true`                    | nothing is left of the layer without its extra: another engine leaves it out                                                                                                                                                              |
+| Word in `extra`                    | Meaning                                                                                                                                                                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `from: "skin"`                     | **the mesh emitter.** Born on the skin of who plays it, and `+z` points straight out. A cue on a weapon: only on that weapon. A cue on a body: on all of him. Not on a piece that broke off. `from.shape` then counts from there                                               |
+| `from: "sweep"`                    | only where the line of the sweep is at that moment                                                                                                                                                                                                                             |
+| `paint: true`                      | its colour is times the paint of the armour there                                                                                                                                                                                                                              |
+| `back: true`                       | it runs its way backwards and ends where it would be born: an explosion becomes a robot                                                                                                                                                                                        |
+| `swirl: { size, wide, drift }`     | curls in the air. `size`: how far they carry it, `wide`: how wide one is, both in metres. `drift`: how fast they rise                                                                                                                                                          |
+| `draw: { as: "bolt", long }`       | lightning to another place on the skin, about `long` metres away. The plain layer is a `trail`                                                                                                                                                                                 |
+| `draw: { as: "bend", push }`       | no light: it moves what is behind it, `push` times its size. The plain layer is a sprite with the look `ring` (a shock), `soft` (hot air) or `disc` (a lens: nothing is bent in its middle, 0.14 of its size, so a black disc fits there)                                      |
+| `draw: { as: "cloud", fire }`      | smoke with a volume, and the sun lights it. With `fire`, about 1, it burns while it is young, and `color` is then `[smoke, fire]`. The plain layer is a sprite with the look `smoke`. Few and large: 5 to 10                                                                   |
+| `draw: { as: "shield", cells }`    | a ball of cells round the emitter. `+z` points to where it was hit, and the wave starts there. The plain layer is a sprite that adds light                                                                                                                                     |
+| `draw: { as: "beam", long, heat }` | a line of light from the emitter along `+z`, `long` metres. It ends at the `reach` that the game gives, and is bright where it touches something. `heat`: how white its heart is. 1 if you leave it out, 0 keeps your own colour. The plain layer is a `trail` that adds light |
+| `draw: { as: "mark", heat }`       | a burn that lies on what is there, across `+z`. With `heat`, about 1, its cracks glow and get cold, and `color` is then `[soot, glow]`. The plain layer is a sprite with the look `smoke` and `face: "axis"`                                                                   |
+| `blow: 20`                         | while it lives, it blows the air away: so many metres per second at half its size. Only what has `sim.air` feels it                                                                                                                                                            |
+| `sim: { many, ... }`               | **a memory**, see below                                                                                                                                                                                                                                                        |
+| `only: true`                       | nothing is left of the layer without its extra: another engine leaves it out                                                                                                                                                                                                   |
 
 ### `sim`: particles with a memory
 
@@ -104,6 +104,8 @@ export default defineEffect({
 | `air`                         | how soon it goes with the air, per second: 0 for sparks, 3 to 5 for smoke. All who play something and have a skin move the air. It goes round walls, and hits only what the game told, unless you give a `bounce` |
 | `curl: { push, wide, drift }` | turbulence: a push in curls so wide. `drift`: how fast they rise                                                                                                                                                  |
 | `pull: { force, spin, hole }` | to the emitter. An orbit there has the speed of the root of `force`. `spin` pushes it round. What comes nearer than `hole` is gone                                                                                |
+
+It has a place of its own, so it cannot have `back`, `swirl`, `move.wave`, `from.even` or `space: "local"`.
 
 More than 2048 must be light (`blend: "add"`), because nobody can sort so many. Fewer can be smoke. A `cloud` and a `mesh` can have a memory too, with `many: 1`: so fire rolls along a wall, and scrap bounces. Keep sparks small and not too bright: a thousand sparks with `glow: 7` are one white spot.
 
@@ -208,6 +210,8 @@ Two things, and they work together:
 
    walls = [{ pos: [2, 0.4, 0], half: [0.25, 0.4, 2.6], turn: 0 }, ...]    metres, turn in radians round y
 ```
+
+![The same blast in a lane between two walls. Left: fire and smoke stay in the lane, and sparks come out at its ends. Right: they go through both walls](../assets/particles-and-walls.jpg)
 
 - Give all your walls. Each layer takes the 24 that are nearest to it. A long wall is **one** box, not twenty blocks.
 - The whole way of a picture is tested, so a fast spark does not jump through a thin wall. In the test 772 sparks fly through a pillar when nobody told, and none when the game did.

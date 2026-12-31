@@ -11,7 +11,7 @@
 //   game            the files for a game, loaded back, at each level of detail
 //   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass). fx:break  a piece comes off
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
-// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>. wall  a wall stands beside it: does it bounce?
+// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>. wall  a wall stands beside it: does it bounce? A beam ends there, a burn lies on it
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { assemble } from "../src/build.ts";
 import { BONE } from "../src/skeleton.ts";
@@ -433,10 +433,13 @@ async function photographEffect(name: string) {
     { errors, report } = validateEffect(recipe);
   if (!report) return fail(`${name}:\n  ${errors.join("\n  ")}`);
   const has = (as: string) => recipe.layers.some((l) => l.extra?.draw?.as === as),
-    [shield, beam] = [has("shield"), has("beam")],
+    [shield, beam, mark] = [has("shield"), has("beam"), has("mark")],
     wall = rest.includes("wall"),
-    body = !!on || shield || beam || !!recipe.extra?.sweep || recipe.layers.some((l) => l.extra?.from || l.extra?.sim), // it needs somebody
-    who = on ?? (body ? "rookie" : undefined),
+    body = !!on || shield || beam || mark || !!recipe.extra?.sweep || recipe.layers.some((l) => l.extra?.from || l.extra?.sim), // it needs somebody
+    // He who plays it, or else the one that every game has.
+    own = (list?: readonly { play: string }[]) => !!list?.some((c) => c.play === name),
+    owner = values(lib.mechs).find((m) => own(m.effects) || Object.values(m.slots ?? {}).some((s) => own(lib.modules[s as string]?.effects))),
+    who = on ?? (body ? (owner?.name ?? "rookie") : undefined),
     mech = who ? (lib.mechs[who] ?? fail(`on:${who}: there is no such mech.`)) : undefined,
     airy = recipe.layers.some((l) => l.extra?.sim?.air),
     long = report.loop ? (airy ? 6 : 1.6) : (report.seconds as number),
@@ -446,7 +449,15 @@ async function photographEffect(name: string) {
     rows = [times.slice(0, 4), times.slice(4)].map((times, i): Scene => ({
       label: i ? "" : name,
       times,
-      alone: { recipe, half, body, wall, at: place ?? (wall ? [0.8, 0.3, 0.45] : shield ? [0, 1, 0] : beam ? [0.2, 0.95, 0.7] : undefined) },
+      alone: {
+        recipe,
+        half,
+        body,
+        wall,
+        at:
+          place ??
+          (beam ? [0.2, 0.95, 0.7] : wall ? (mark ? [1.23, 0.7, 0.75] : [0.8, 0.3, 0.45]) : shield ? [0, 1, 0] : mark ? [0.8, 0.01, 0.6] : undefined),
+      },
     })),
     { page, close } = await openPage("viewer/studio.ts");
   try {
