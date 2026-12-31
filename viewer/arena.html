@@ -193,6 +193,16 @@
       .film {
         grid-template-rows: 100%;
       }
+      /* In a small window the picture comes first. */
+      @media (max-width: 720px), (max-height: 840px) {
+        body:not(.more) #more ~ fieldset {
+          display: none;
+        }
+        #more {
+          display: block;
+          align-self: end;
+        }
+      }
       @media (max-width: 720px) {
         header {
           flex-wrap: nowrap;
@@ -203,13 +213,8 @@
           font-size: 19px;
         }
         header p,
-        kbd,
-        body:not(.more) #more ~ fieldset {
+        kbd {
           display: none;
-        }
-        #more {
-          display: block;
-          align-self: end;
         }
         footer {
           gap: 8px 16px;

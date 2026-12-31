@@ -42,7 +42,7 @@ const lib = window.ARENA,
     sekhem: { own: "chop", says: "Sun ray" },
     caboose: { own: "tank-fire", says: "Steam gun" },
     fenwarden: { own: "launch", says: "Swamp maw" },
-    cadenza: { own: "chop", says: "His sound" },
+    cadenza: { own: "chop", says: "A big chord" },
   },
   ALONG = { half: [5.75, 0.4, 0.25] as Vec3 },
   WALLS: Solid[] = [
@@ -72,6 +72,8 @@ interface Robot extends Actor {
   effects: ReadonlyMap<string, Effect>;
   show: Show<Effect, { play(effect: Effect, pose: Pose): Play; step(): void }>;
   tank: boolean;
+  /** Where a node of his is. Whatever starts there knows how far it can go: a ray ends at the first thing on its way. */
+  node: (name: string) => Skinned | undefined;
   pos: THREE.Vector3;
   yaw: number;
   /** Where his gun points, in the world. */
@@ -150,14 +152,14 @@ function make(name: string): Robot {
         return r.end?.step === "gone" ? undefined : raw.group(i);
       },
     },
-    // Whatever starts at him knows how far it can go: a ray ends at the first thing on its way.
-    // And his ray goes where he shoots, with its burn at the end, whatever place its author had in mind.
-    show: new Show(bundle, { play: (e, pose) => begin(r, e, pose), step() {} }, (node) => {
-      const pose = r.end?.step === "gone" ? undefined : place(node);
+    node(name) {
+      const pose = r.end?.step === "gone" ? undefined : place(name);
       if (!pose) return undefined;
       const first = hits(r, pose.pos, new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...pose.rot)).toArray());
       return { ...pose, skin: r.skin, reach: first.reach };
-    }),
+    },
+    // His ray goes where he shoots, with its burn at the end, whatever place its author had in mind.
+    show: new Show(bundle, { play: (e, pose) => begin(r, e, pose), step() {} }, (name) => r.node(name)),
   };
   return r;
 }
@@ -263,13 +265,19 @@ function hurt(r: Robot, much: number, from: THREE.Vector3) {
     return;
   }
   r.act = undefined;
-  const clip = [...r.show.bundle.cues].find((c) => c.clip === "shutdown") && "shutdown";
-  if (clip)
-    [r.act, r.end] = [
-      { clip, time: 0, at: 9 },
-      { left: 2.6, step: "falls" },
-    ];
-  else {
+  const last = r.show.bundle.cues.filter((c) => c.clip === "shutdown");
+  if (last.length && r.tank) {
+    // A tank does not go down on his knee, but his end is the same.
+    for (const c of last) {
+      const from = r.node(c.from!);
+      if (from) player.play(r.effects.get(c.play)!, from);
+    }
+    after(0.55, () => lose(r, 9));
+    r.end = { left: 1.5, step: "falls" };
+  } else if (last.length) {
+    r.act = { clip: "shutdown", time: 0, at: 9 };
+    r.end = { left: 2.6, step: "falls" };
+  } else {
     lose(r, 4);
     play("blast", aimed(at(r, 0.35), UP));
     leave(r);
@@ -336,7 +344,7 @@ function pose(r: Robot, dt: number) {
     s = c.sample(t);
   r.mech.object.position.copy(r.pos);
   r.mech.object.rotation.y = r.yaw;
-  stand(r.mech, r.tank ? turned(s, round(r.yaw, r.aim)) : s, r.a);
+  stand(r.mech, s.at.head && r.tank ? turned(s, round(r.yaw, r.aim)) : s, r.a);
   r.mech.object.updateMatrixWorld(true);
   return { clip, t };
 }
@@ -519,7 +527,7 @@ function look(dt: number) {
     d = (high / Math.tan((cam.fov * Math.PI) / 360)) * tall,
     room = Math.max(0, 5.9 - high * tall * cam.aspect);
   middle.lerp(
-    new THREE.Vector3(THREE.MathUtils.clamp(me.pos.x, -room, room), 0, THREE.MathUtils.clamp(me.pos.z * 0.6 + 0.1, -0.7, 1.3)),
+    new THREE.Vector3(THREE.MathUtils.clamp(me.pos.x, -room, room), 0, THREE.MathUtils.clamp(me.pos.z * 0.6 + 0.1, -1.1, 1.3)),
     Math.min(1, dt * 3),
   );
   cam.position.set(middle.x, d * 0.8, middle.z + d * 0.6);

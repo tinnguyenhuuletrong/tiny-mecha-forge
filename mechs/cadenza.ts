@@ -20,7 +20,7 @@ export default defineMech({
   name: "cadenza",
   title: "Cadenza",
   concept:
-    "A concert soloist who is also the cello: scroll for a crest, strings down the face between two f-hole eyes, evening tailcoat behind; it holds the line alone while the rest of the band reloads. Every plate repeats the cello's bout: a full curve pinched into a corner.",
+    "A concert soloist who is also the cello: scroll for a crest, strings down the face between two f-hole eyes, evening tailcoat behind; it fights with a bow as long as itself, and what it plays you see: four strings hang in the air behind a stroke, sand lies down in the figure of the note, and what it touches sings until it breaks. Every plate repeats the cello's bout: a full curve pinched into a corner.",
   palette: {
     varnish: "#8f3f10",
     ebony: { color: "#211c22" },
@@ -32,8 +32,18 @@ export default defineMech({
     eye: { color: "#1fd6ad", finish: "glow" },
   },
   omitFrame: ["neck"],
-  slots: { "hand.R": "bassoon", "arm.L": "soundboard" },
+  loose: { shoulder: 0.3 }, // his bow passes close behind the right one
+  slots: { "hand.R": "great-bow", "arm.L": "soundboard" },
   mounts: { crest: false, back: false, "arm.L": { pos: [3, 0, 2] } },
+  effects: [
+    { play: "sand-ripples", on: ["thrust@hit"], at: [0, 1, 66] },
+    { play: "sand-figure", on: ["chop@hit", "victory"], at: [0, 1, 22], toward: [0, 1, 0] },
+    { play: "sand-dance", on: ["guard"], at: [14, 1, 40], toward: [0, 1, 0] },
+    { play: "horn-breath", on: ["boost", "jump"], bone: "back", at: [6.6, -17, -9], toward: [0.17, -0.9, -0.4], mirror: true },
+    { play: "dust", on: "land", size: 1.4 },
+    { play: "snapped-string", on: ["shutdown"], bone: "head", at: [0, 30, 14] },
+    { play: "snapped-string", on: "break" },
+  ],
   parts: [
     // ---- head: a cello's front, seen as a face
     {

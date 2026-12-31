@@ -11,7 +11,7 @@
 //   game            the files for a game, loaded back, at each level of detail
 //   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass), @wide (from far: a big one fits). fx:break  a piece comes off
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
-// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>. wall  a wall stands beside it: does it bounce? A beam ends there, a burn lies on it
+// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>. to:<x>,<y>,<z>  the way it goes: what is shot at a wall is `wall to:1,0,0`. wall  a wall stands beside it: does it bounce? A beam ends there, a burn lies on it
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { assemble } from "../src/build.ts";
 import { BONE } from "../src/skeleton.ts";
@@ -37,10 +37,15 @@ const [name, ...rest] = process.argv.slice(2),
     .split(",")
     .map(Number),
   without = rest.filter((w) => w.startsWith("without:")).map((w) => w.slice(8)),
-  want = rest.filter((w) => !/^(on|at|without):/.test(w));
+  to = rest
+    .find((w) => w.startsWith("to:"))
+    ?.slice(3)
+    .split(",")
+    .map(Number),
+  want = rest.filter((w) => !/^(on|at|to|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|rts|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [at:<x>,<y>,<z>] [wall] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|rts|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [at:<x>,<y>,<z>] [to:<x>,<y>,<z>] [wall] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -463,6 +468,7 @@ async function photographEffect(name: string) {
         half,
         body,
         wall,
+        to,
         at:
           place ??
           (beam ? [0.2, 0.95, 0.7] : wall ? (mark ? [1.23, 0.7, 0.75] : [0.8, 0.3, 0.45]) : shield ? [0, 1, 0] : mark ? [0.8, 0.01, 0.6] : undefined),

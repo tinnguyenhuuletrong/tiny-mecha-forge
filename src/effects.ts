@@ -199,7 +199,9 @@ export function cueFaults(
     }
     const effect = effects?.[c.play];
     if (effects && !effect) {
-      say(`there is no effects/${c.play}.ts. There are: ${Object.keys(effects).join(", ")}. Or make it: bun run new effect ${c.play}`);
+      say(
+        `there is no effects/${c.play}.ts yet. Make it: bun run new effect ${c.play}. Or take one of the ${Object.keys(effects).length} that are there: ls effects`,
+      );
       continue;
     }
     const moves = Array.isArray(c.on),
@@ -296,7 +298,10 @@ export function validateEffect(r: Recipe): { errors: string[]; hints: string[]; 
       'Every layer has extra.only, so an engine without the experiments shows nothing at all. Give one layer a plain way: leave out its "only".',
     );
   if (seconds > 4 && !e.loop) hints.push(`It lasts ${seconds.toFixed(1)} s. Smoke that stays hides the next blow: 1 to 2 s is enough.`);
-  if (most > 300) hints.push(`${most} particles at once. Good for a victory or the end of a boss; for what plays all day stay under 100.`);
+  if (most > 300)
+    hints.push(
+      `${most} particles at once${e.loop ? ", if it goes on. In a swing it is over soon, and there are fewer" : ""}. Good for his big moment: a special, a victory, the end of a boss. What plays all day stays under 100.`,
+    );
   if (cover > 60)
     hints.push(
       `Its pictures cover ${cover.toFixed(0)} m2, one over the other, and each layer costs time. Fewer and smaller ones, or a shorter life.`,

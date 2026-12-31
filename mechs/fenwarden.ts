@@ -82,8 +82,30 @@ export default defineMech({
   },
   theme: { main: "leaf", second: "flesh", accent: "ivory" },
   omitFrame: ["neck"],
-  slots: { "hand.R": "pitcher-cannon", "arm.L": "trapdoor" },
-  mounts: { "arm.L": { pos: [0, -4, 5], rot: [22, -40, 0] } },
+  slots: { "hand.R": "pitcher-cannon", "arm.L": "trapdoor", hip: "seedpod" },
+  mounts: { "arm.L": { pos: [0, -4, 5], rot: [22, -40, 0] }, hip: { pos: [5, -5, 7] } },
+  effects: [
+    // the big one: `launch`. The ground ahead turns to bog, and a mouth as tall as he is snaps shut over it.
+    { play: "maw-bog", on: ["launch"], at: [0, 1, 125], toward: [0, 1, 0] },
+    { play: "swamp-maw", on: ["launch"], at: [0, 62, 125] },
+    // alive while he stands, guards and walks
+    { play: "marsh-life", on: ["idle", "guard", "walk"], at: [0, 55, 0] },
+    { play: "bog-mist", on: "always", at: [0, 6, 0], toward: [0, 1, 0] },
+    { play: "bog-wade", on: "always", bone: "hips", at: [0, -30, 0], toward: [0, 1, 0] },
+    {
+      play: "bog-step",
+      on: ["jump@land", "dodge-left", "dodge-right", "walk", "run"],
+      bone: "foot.L",
+      at: [0, -6, 2],
+      toward: [0, 1, 0],
+      mirror: true,
+    },
+    { play: "bog-step", on: "land", size: 1.8 },
+    { play: "leaf-flinch", on: ["hit"], bone: "chest", at: [0, 8, 9] },
+    { play: "bog-break", on: "break" },
+    { play: "wilt", on: ["shutdown"], at: [0, 62, 0], toward: [0, 1, 0] },
+    { play: "bloom", on: ["victory"], at: [0, 92, 0], toward: [0, 1, 0] },
+  ],
   parts: [
     // head
     { name: "gullet", bone: "head", shape: "ball", color: "ink", size: [34, 28, 26], pos: [0, 15, -2.6] },

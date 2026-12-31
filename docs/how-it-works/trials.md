@@ -207,6 +207,35 @@ Both judges chose the later version of every robot. They like best the ring of f
 
 Still weak, say the judges: a wide cut looks like a flat bar when it has no bright edge, and a jet of water leaves the nozzle when the arm kicks back.
 
+## The wilder tools, and nobody told them
+
+[The experiments](../reference/effect-experiments.md) are new: a ray that ends at a wall, sparks that bounce, smoke that parts. Do agents find them, and do they use them well? Five agents got a robot and a wish, as a player would write it. Nobody told them about the new tools: that is the job of the guide. After the first round the player said what was missing, and four of them went on.
+
+| Robot     | The wish, in short                                       | Agent  | Minutes | What came out                                                                                           |
+| --------- | -------------------------------------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------- |
+| Lantern   | a finishing move with his lamp, and a real end           | small  | 8       | a ray out of the lamp room, a burn on the wall, panes that break                                        |
+| Sekhem    | the power of the sun, for his big moment                 | medium | 9       | he gathers a small sun, a gold ray, a sun burnt into the wall, and sand when he falls                   |
+| Caboose   | "an old steam engine but there is no steam", also a tank | small  | 14      | steam, a fire in the box, a locomotive on tracks, a boiler that bursts                                  |
+| Fenwarden | "swamp stuff, plants, bites", one big special            | medium | 18      | a mouth of leaves out of the swamp that drinks in mud and water and snaps shut, mist that parts for him |
+| Cadenza   | "I want to SEE the sound"                                | large  | 18      | four strings behind the bow, and the sand on the floor jumps into the real figure of a note             |
+
+You can fight with all of them [in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html).
+
+All five used the new tools in the end. The medium agent read about them for Fenwarden and first made everything from plain layers, and it was good: a tool that you may leave out. It took them when the player asked for a pull and for walls.
+
+| We saw                                                                                               | So now                                                                                                             |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| The boiler was a white wall for a second. The agent looked at the picture, and said "very bright"    | `shot` counts: "52% of the picture is nearly white, so nobody sees the robot". Our good effects have less than 12% |
+| A ray in every colour had a white heart, and the agent found out why in the shader                   | `heat` of a beam says how white it is                                                                              |
+| The picture of a ray showed the ray in the air, and a burn in the air                                | there is a wall: the ray ends there, the burn lies on it. `wall to:1,0,0` for what flies at it                     |
+| The mouth was larger than the picture                                                                | `fx:launch@wide`                                                                                                   |
+| "It has a memory", said the checker, and no page said what that is                                   | the message says it                                                                                                |
+| "There is no effects/wolf-note.ts. There are:" and 140 names, for each one that was still to be made | one line, and how to make it                                                                                       |
+| Eleven times: "the layer starts at 0.2 s, but the effect is over after 0.05 s"                       | the first example in the guide says it                                                                             |
+| `"hit"` is his blow, and `["hit"]` is the move when he takes one                                     | the guide says it at that place                                                                                    |
+
+Not mended yet: a ribbon has no speed of its own, so a wave that runs out from a stroke has to be made of dots.
+
 ## Five animals, five things
 
 Five new authors had only the guide and the tools. Each took one creature and folded it into a thing: a dog into a mailbox, a bird into shears, an ox into a stove, a monster into a suitcase, a goat into a vase. 5 to 8 rounds of pictures each. Then two judges, who knew nothing, saw one picture of each and were asked what it is. 7 of 10 answers were right. The stove was a walking machine for one of them, and in the vase both still saw a goat: hooves, horns and round wool do not hide well.

@@ -78,7 +78,7 @@ export interface Scene {
   /** From where. `wide`: from the usual side, twice as far away. */
   side?: "back" | "front" | "rts" | "wide";
   /** Only the effect. `half` is how much to show, in metres. `body`: he stands there too, and it plays at `at`, for him at 0 0 0 if you say nothing. `wall`: one stands beside it. */
-  alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[]; wall?: boolean };
+  alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[]; to?: readonly number[]; wall?: boolean };
   label: string;
 }
 export interface Subject {
@@ -339,7 +339,7 @@ window.scenes = (subject, rows, cell) => {
       stand(mech, now ? sample(now, now.loop ? t % now.time : Math.min(t, now.time)) : standing(a, clips), a);
     };
     const as = (what: string) => alone!.layers.some((l) => l.extra?.draw?.as === what),
-      ray: Vec3 = row.alone?.wall ? [1, -0.25, 0.05] : [0.75, -0.6, 0.3];
+      ray: Vec3 = row.alone?.to ? (row.alone.to as unknown as Vec3) : row.alone?.wall ? [1, -0.25, 0.05] : [0.75, -0.6, 0.3];
     const from = alone
       ? {
           pos: (row.alone!.at ?? [0, alone.loop || body || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0]) as unknown as readonly [
@@ -347,13 +347,15 @@ window.scenes = (subject, rows, cell) => {
             number,
             number,
           ],
-          rot: as("shield")
-            ? aimed([0, 0, 0], [-0.3, 0.3, 1]).rot
-            : as("beam")
-              ? aimed([0, 0, 0], ray).rot // down to the floor beside him, or into the wall
-              : as("mark") && row.alone!.wall
-                ? aimed([0, 0, 0], [-1, 0, 0]).rot
-                : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
+          rot: row.alone!.to
+            ? aimed([0, 0, 0], row.alone!.to as unknown as Vec3).rot
+            : as("shield")
+              ? aimed([0, 0, 0], [-0.3, 0.3, 1]).rot
+              : as("beam")
+                ? aimed([0, 0, 0], ray).rot // down to the floor beside him, or into the wall
+                : as("mark") && row.alone!.wall
+                  ? aimed([0, 0, 0], [-1, 0, 0]).rot
+                  : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
           skin: body && skinOf(body),
           ...(row.alone!.wall && as("beam") && { reach: shot([WALL], row.alone!.at as unknown as Vec3, ray)?.reach }),
         }
@@ -423,7 +425,7 @@ window.scenes = (subject, rows, cell) => {
           : row.side === "rts"
             ? [-0.56, (VIEWS.rts[1] * Math.PI) / 180]
             : behind
-              ? [-2.3, 0.22]
+              ? [burns ? -1.95 : -2.3, 0.22]
               : [-1.02, 0.17],
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
       at = new THREE.Vector3(row.alone?.wall ? 0.6 : 0, (row.alone?.half ?? 0) * 0.8, 0);

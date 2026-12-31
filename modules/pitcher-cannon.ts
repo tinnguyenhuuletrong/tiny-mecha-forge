@@ -46,6 +46,10 @@ export default defineModule({
   size: "L",
   hold: "gun",
   muzzles: [[0, 3.4, 37]],
+  effects: [
+    { play: "nectar-spit", on: "shot" },
+    { play: "snap-bite", on: "hit" },
+  ],
   palette: {
     leaf: "@main",
     flesh: "@second",

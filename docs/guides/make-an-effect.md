@@ -39,7 +39,7 @@ export default defineEffect({
       speed: [2, 5],
       move: { gravity: 9.8, drag: 1, floor: 0.02 },
       size: [0.02, 0.05],
-      color: ["#ffffff", "@accent"], // a mix. "@accent" is the paint of the robot that plays it
+      color: ["#ffffff", "@accent"], // a mix. "@accent" is the third colour in the palette of him who plays it ("@main", "@second"). Another one of his? Write its hex
       draw: { as: "mesh", mesh: "shard", face: "velocity" },
     },
   ],
@@ -91,7 +91,7 @@ Every layer can have a word `extra`. With it a particle can do much more. It is 
 - **Make it his own.** The files on the right are places to start, not the answer. An octopus does not shoot our blue laser: he squirts a ray of ink that eats into the floor.
 - **The plain layer comes first.** Leave `extra` out in your head: is it still a good layer? An old phone plays only that. What is nothing without its extra gets `only: true`.
 - **One or two wild layers** in an effect, and plain ones round them. If all of it is wild, nobody sees the robot.
-- Does it hit things? Look at it beside a wall: `bun run shot blast wall`. A ray ends there, a burn lies on it.
+- Does it hit things? Look at it beside a wall: `bun run shot blast wall`. A ray ends there, a burn lies on it. What he shoots flies at it with `bun run shot nectar-spit wall to:1,0,0`.
 
 [All words, what they cost, and what does not work yet](../reference/effect-experiments.md).
 
