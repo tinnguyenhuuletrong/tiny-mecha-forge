@@ -95,6 +95,14 @@ const turn = ([x, y, z, w]: ArrayLike<number> & Iterable<number>, v: Vec3): Vec3
   return [a + w! * tx + y! * tz - z! * ty, b + w! * ty + z! * tx - x! * tz, c + w! * tz + x! * ty - y! * tx];
 };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const cross = ([a, b, c]: Vec3, [x, y, z]: Vec3): Vec3 => [b * z - c * y, c * x - a * z, a * y - b * x];
+/** One turn after another: first b, then a. */
+const times = ([a, b, c, d]: Pose["rot"], [x, y, z, w]: Pose["rot"]): Pose["rot"] => [
+  d * x + a * w + b * z - c * y,
+  d * y - a * z + b * w + c * x,
+  d * z + a * y - b * x + c * w,
+  d * w - a * x - b * y - c * z,
+];
 
 /**
  * Where a particle is at an age, how fast, and its look. The one function to port: motion.wgsl has the same lines.
@@ -253,8 +261,6 @@ interface Playing extends Play {
   seed: number;
   slot: number;
   was: Pose;
-  /** And the place before that. */
-  older: Vec3;
   born: number[];
 }
 export interface Lamp {
@@ -295,7 +301,6 @@ export class Player {
       effect,
       pose,
       was: pose,
-      older: pose.pos,
       seed: hash(seed),
       start: this.now,
       end: effect.loop ? Infinity : this.now + effect.duration,
@@ -312,7 +317,6 @@ export class Player {
     this.now += dt;
     for (const p of [...this.live]) {
       this.births(p, before, this.now);
-      p.older = p.was.pos;
       p.was = p.pose;
       if (p.end < this.now) this.live.splice(this.live.indexOf(p), 1);
     }
@@ -323,10 +327,7 @@ export class Player {
     const { effect, start } = p;
     this.poses[p.slot] = p.pose;
     const step = now - before,
-      // A blade goes round, not straight on: a curve through its last three places.
-      bend = p.pose.pos.map((v, i) => v - 2 * p.was.pos[i]! + p.older[i]!),
-      carried = (share: number) =>
-        (step ? p.pose.pos.map((v, i) => (v - p.was.pos[i]! + (share - 0.5) * bend[i]!) / step) : [0, 0, 0]) as unknown as Vec3,
+      way = between(p.was, p.pose),
       batches = this.of(effect);
     effect.layers.forEach((l, i) => {
       const { at = 0, count = 0, rate = 0, long = Infinity, onDeathOf } = l.spawn;
@@ -343,9 +344,9 @@ export class Player {
         const n = p.born[i]!,
           birth = start + at + (rate ? n / rate : Math.floor(n / count) * effect.duration),
           share = step ? Math.min(1, Math.max(0, (birth - before) / step)) : 1,
-          pose = between(p.was, p.pose, share),
-          pos = pose.pos.map((v, k) => v + ((share * share - share) / 2) * bend[k]!) as unknown as Vec3;
-        this.bear(batches, i, birth, hash((p.seed + Math.imul(i + 1, 7919) + n) >>> 0), { ...pose, pos }, carried(share), p.slot);
+          { pose, moved } = way(share),
+          carried = (step ? moved.map((v) => v / step) : [0, 0, 0]) as unknown as Vec3;
+        this.bear(batches, i, birth, hash((p.seed + Math.imul(i + 1, 7919) + n) >>> 0), pose, carried, p.slot);
       }
     });
   }
@@ -383,15 +384,34 @@ export const lampOf = (d: Float32Array): Lamp => ({
   color: [d[4]! * d[7]!, d[5]! * d[7]!, d[6]! * d[7]!],
   reach: d[3]!,
 });
-function between(a: Pose, b: Pose, t: number): Pose {
-  if (a === b || t >= 1) return b;
-  const near = a.rot.reduce((s, v, i) => s + v * b.rot[i]!, 0) < 0 ? -1 : 1,
-    rot = a.rot.map((v, i) => mix(v, b.rot[i]! * near, t)),
-    long = Math.hypot(...rot);
-  return {
-    scale: b.scale,
-    pos: a.pos.map((v, i) => mix(v, b.pos[i]!, t)) as unknown as Vec3,
-    rot: rot.map((v) => v / long) as unknown as Pose["rot"],
+/**
+ * The way from a to b, at any share of it. A blade goes round, not straight on: what turns while it moves turns round a
+ * hinge, and where that is follows from the two poses. `moved` is its speed: the way it would go in this whole step.
+ */
+function between(a: Pose, b: Pose): (share: number) => { pose: Pose; moved: Vec3 } {
+  const q = times(b.rot, [-a.rot[0], -a.rot[1], -a.rot[2], a.rot[3]]),
+    side = q[3] < 0 ? -1 : 1, // the short way round
+    sin = Math.hypot(q[0], q[1], q[2]),
+    angle = 2 * Math.atan2(sin, q[3] * side),
+    d = b.pos.map((v, i) => v - a.pos[i]!) as unknown as Vec3;
+  if (angle < 0.01) return (t) => ({ pose: { ...b, pos: a.pos.map((v, i) => v + d[i]! * t) as unknown as Vec3 }, moved: d });
+  const n = [q[0], q[1], q[2]].map((v) => (v * side) / sin) as unknown as Vec3,
+    slide = d.reduce((sum, v, i) => sum + v * n[i]!, 0),
+    flat = d.map((v, i) => v - slide * n[i]!) as unknown as Vec3,
+    cot = 1 / Math.tan(angle / 2),
+    up = cross(n, flat),
+    arm = flat.map((v, i) => -(v + cot * up[i]!) / 2) as unknown as Vec3, // from the hinge to a
+    out = cross(n, arm);
+  return (t) => {
+    const [c, s, h] = [Math.cos(t * angle), Math.sin(t * angle), Math.sin((t * angle) / 2)];
+    return {
+      pose: {
+        scale: b.scale,
+        pos: a.pos.map((v, i) => v + arm[i]! * (c - 1) + out[i]! * s + slide * t * n[i]!) as unknown as Vec3,
+        rot: times([n[0] * h, n[1] * h, n[2] * h, Math.cos((t * angle) / 2)], a.rot),
+      },
+      moved: n.map((v, i) => angle * (out[i]! * c - arm[i]! * s) + slide * v) as unknown as Vec3,
+    };
   };
 }
 /** An emitter at a place that points along a way. */

@@ -81,6 +81,19 @@ test("the same births at 30 and at 144 pictures a second", () => {
   }
   expect(compared).toBeGreaterThan(1000);
 });
+test("the edge of a fast blade draws an arc, not the corners between the pictures", () => {
+  const still: Effect = { fx: 1, name: "edge", duration: 1, layers: [{ name: "edge", spawn: { rate: 300 }, life: 1, size: 1, color: "#ffffff", draw: { as: "sprite", look: "soft", blend: "add" } }] }, // prettier-ignore
+    p = new Player(1),
+    at = (t: number): Pose => ({ pos: [2 * Math.cos(t * 30), 2 * Math.sin(t * 30), t], rot: [0, 0, Math.sin(t * 15), Math.cos(t * 15)] }), // 57 degrees in a picture
+    play = p.play(still, at(0));
+  for (let i = 1; i <= 6; i++) {
+    play.pose = at(i / 30);
+    p.step(1 / 30);
+  }
+  const { data, count } = p.instances(p.batches[0]!);
+  expect(count).toBeGreaterThan(50);
+  for (let i = 0; i < count; i++) expect(Math.hypot(data[i * INSTANCE]!, data[i * INSTANCE + 1]!)).toBeCloseTo(2, 3);
+});
 test("fx.wasm works out the same as core.ts, for every effect", async () => {
   const chip = await WasmPlayer.create(wasm, toBin(bundle()), 4),
     own = new Player(4);

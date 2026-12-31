@@ -3,6 +3,7 @@
 @_extern(c, "expf") func exp(_ x: Float) -> Float
 @_extern(c, "sinf") func sin(_ x: Float) -> Float
 @_extern(c, "cosf") func cos(_ x: Float) -> Float
+@_extern(c, "atan2f") func atan2(_ y: Float, _ x: Float) -> Float
 @_extern(c, "cbrtf") func cbrt(_ x: Float) -> Float
 
 typealias Vec = SIMD3<Float>
@@ -27,6 +28,11 @@ func lot(_ seed: UInt32, _ n: UInt32) -> Float { Float(hash(seed &+ n &* 0x9e37_
 func mix(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
 func cross(_ a: Vec, _ b: Vec) -> Vec {
     Vec(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+}
+/// One turn after another: first b, then a.
+func times(_ a: Turn, _ b: Turn) -> Turn {
+    let v = Vec(a.x, a.y, a.z), w = Vec(b.x, b.y, b.z)
+    return Turn(a.w * w + b.w * v + cross(v, w), a.w * b.w - (v * w).sum())
 }
 func turn(_ q: Turn, _ v: Vec) -> Vec {
     let axis = Vec(q.x, q.y, q.z), t = 2 * cross(axis, v)

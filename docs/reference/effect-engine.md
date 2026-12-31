@@ -370,7 +370,11 @@ Time is a whole number: 65536 in a second, i32, and it may wrap. Age is `(now - 
 
 - The seed of a play is `hash(number of the play)`. The seed of a particle is `hash(seed of the play + (layer + 1) * 7919 + n)`, layer from 0, `n` counts the births of that layer in this play.
 - `rate`: birth `n` is at `start + at + n / rate`, up to the end of the effect or `long`. `count`: all at `start + at`; in a loop again after each `duration`.
-- The exact moment counts, **not** the picture it falls into. Between two pictures the emitter goes along a curve through its last three places `a, b, c`: with `t` from 0 at `b` to 1 at `c` and `bend = c - 2b + a`, it is at `b + (c - b) t + bend (t² - t) / 2`, with the speed `(c - b + bend (t - 0.5)) / dt`. The turn goes straight and is made 1 long again. A sword needs this: at 60 pictures a second a cut is over in six of them.
+- The exact moment counts, **not** the picture it falls into. Between two pictures the emitter goes round, not straight on, because a blade does. With `share` from 0 at the last pose to 1 at this one, `d` the way between the two places, and `n`, `angle` the axis and angle of the turn between them (the short way round):
+  - `slide = d · n`, `flat = d - slide n`, `arm = -(flat + cot(angle / 2) n × flat) / 2` (from the hinge to the last place), `out = n × arm`;
+  - it is at `last + arm (cos a - 1) + out sin a + slide share n`, with `a = share * angle`, and turned by `a` round `n` from the last turn;
+  - its speed is `(angle (out cos a - arm sin a) + slide n) / dt`. Under 0.01 radians it goes straight, with the new turn.
+  - A sword needs this: at 60 pictures a second a cut is over in six of them.
 - `onDeathOf`: where the parent dies is known when it is born. So its children are written at once, with a birth in the future. Their seed is `hash(seed of the parent + (n + 1) * 104729)`, they start at its last place, and carry its last speed.
 - Stop: no births after this moment. Those who live end by themselves.
 

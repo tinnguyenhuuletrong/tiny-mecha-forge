@@ -33,7 +33,7 @@ struct Batch {
 }
 struct Play {
     let id: Int32, effect: Int
-    var pose: Pose, was: Pose, older: Vec
+    var pose: Pose, was: Pose
     let seed: UInt32, start: Double, slot: Int
     var end: Double
     /// How many of each layer are born, from `born` on in Player.born.
@@ -86,7 +86,7 @@ struct Player {
         let id = Int32(truncatingIfNeeded: count)
         live.append(
             Play(
-                id: id, effect: effect, pose: pose, was: pose, older: pose.pos, seed: hash(seed ?? UInt32(truncatingIfNeeded: count)),
+                id: id, effect: effect, pose: pose, was: pose, seed: hash(seed ?? UInt32(truncatingIfNeeded: count)),
                 start: now, slot: count % slots, end: e.loop ? .infinity : now + e.duration, born: born))
         count += 1
         births(live.count - 1, from: now)  // what comes at 0 is there in the first picture
@@ -97,7 +97,6 @@ struct Player {
         now += dt
         for i in live.indices {
             births(i, from: before)
-            live[i].older = live[i].was.pos
             live[i].was = live[i].pose
             if live[i].end < now { live[i].born.deallocate() }
         }
@@ -108,8 +107,7 @@ struct Player {
     private mutating func births(_ index: Int, from before: Double) {
         let p = live[index], e = effects[p.effect], step = now - before
         poses[p.slot] = p.pose
-        // A blade goes round, not straight on: a curve through its last three places.
-        let gone = p.pose.pos - p.was.pos, bend = gone - (p.was.pos - p.older)
+        let way = Way(p.was, p.pose)
         for i in 0..<e.count {
             let b = batches[e.first + i]
             if b.parent >= 0 { continue }
@@ -121,9 +119,7 @@ struct Player {
             while p.born[i] < all {
                 let n = p.born[i], birth = p.start + b.at + (b.rate > 0 ? Double(n) / b.rate : Double(n / b.count) * e.duration)
                 let share = step > 0 ? Float(min(1, max(0, (birth - before) / step))) : 1
-                var pose = between(p.was, p.pose, share)
-                pose.pos += (share * share - share) / 2 * bend
-                let carried = step > 0 ? (gone + (share - 0.5) * bend) / Float(step) : Vec()
+                let (pose, moved) = way.at(share), carried = step > 0 ? moved / Float(step) : Vec()
                 let seed = hash(p.seed &+ UInt32(truncatingIfNeeded: (i + 1) * 7919 + n))
                 bear(e.first + i, birth, seed, pose, carried, p.slot)
                 p.born[i] += 1
@@ -144,8 +140,32 @@ struct Player {
         }
     }
 }
-private func between(_ a: Pose, _ b: Pose, _ t: Float) -> Pose {
-    if t >= 1 { return b }
-    let near: Float = (a.rot * b.rot).sum() < 0 ? -1 : 1, rot = a.rot + (b.rot * near - a.rot) * t
-    return Pose(pos: a.pos + (b.pos - a.pos) * t, scale: b.scale, rot: rot / (rot * rot).sum().squareRoot())
+/// The way from one pose to the next. A blade goes round, not straight on: what turns while it moves turns round a hinge.
+private struct Way {
+    let from: Pose, to: Pose, moved: Vec
+    var angle: Float = 0, slide: Float = 0, axis = Vec(), arm = Vec(), out = Vec()
+
+    init(_ a: Pose, _ b: Pose) {
+        (from, to, moved) = (a, b, b.pos - a.pos)
+        let q = times(b.rot, Turn(-a.rot.x, -a.rot.y, -a.rot.z, a.rot.w)), v = Vec(q.x, q.y, q.z)
+        let side: Float = q.w < 0 ? -1 : 1, sine = (v * v).sum().squareRoot()
+        angle = 2 * atan2(sine, q.w * side)
+        if angle < 0.01 { return }
+        axis = v * side / sine
+        slide = (moved * axis).sum()
+        let flat = moved - slide * axis
+        arm = (flat + cos(angle / 2) / sin(angle / 2) * cross(axis, flat)) / -2  // from the hinge to a
+        out = cross(axis, arm)
+    }
+    /// `moved` is the speed there: the way it would go in this whole step.
+    func at(_ share: Float) -> (Pose, moved: Vec) {
+        if angle < 0.01 { return (Pose(pos: from.pos + moved * share, scale: to.scale, rot: to.rot), moved) }
+        let t = share * angle, c = cos(t), s = sin(t)
+        return (
+            Pose(
+                pos: from.pos + arm * (c - 1) + out * s + slide * share * axis, scale: to.scale,
+                rot: times(Turn(axis * sin(t / 2), cos(t / 2)), from.rot)),
+            angle * (out * c - arm * s) + slide * axis
+        )
+    }
 }
