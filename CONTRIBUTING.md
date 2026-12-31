@@ -71,7 +71,7 @@ Short sentences, common words. This goes for errors and commits too. If a drawin
 
 ### 5. The harness is the product
 
-- **A message says what to do:** which part, how far, which way. Try the advice in code before you print it.
+- **A message says what to do:** which part, how far, which way. Try the advice in code before you print it. Then `bun run advice` follows it on broken robots and counts how often it was true.
 - **No false alarms.** An agent tries to satisfy every line you print. If a check is not sure, it stays quiet. Do not print a number that you do not want as a goal.
 - **Never change `src/skeleton.ts` for one mech.** Every move and every exported file depends on it.
 

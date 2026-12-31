@@ -181,7 +181,14 @@ export function seat(tris: number[], others: Skin[]): { held: number; air: numbe
         for (const o of close) {
           const room = roomOf(o);
           for (let j = 0, k = 0; j < o.tris.length; j += 9, k += 6) {
-            if (hi[0]! < room[k]! || lo[0]! > room[k + 3]! || hi[1]! < room[k + 1]! || lo[1]! > room[k + 4]! || hi[2]! < room[k + 2]! || lo[2]! > room[k + 5]!)
+            if (
+              hi[0]! < room[k]! ||
+              lo[0]! > room[k + 3]! ||
+              hi[1]! < room[k + 1]! ||
+              lo[1]! > room[k + 4]! ||
+              hi[2]! < room[k + 2]! ||
+              lo[2]! > room[k + 5]!
+            )
               continue;
             corners(o.tris, j, a, b, c);
             if (ray.intersectTriangle(a, b, c, false, hit) && hit.distanceTo(p) < d) {

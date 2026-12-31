@@ -36,7 +36,8 @@ export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
       ["bun run site", "this project's website at http://localhost:3000"],
       ["bun run docs", "the pages and pictures that come from the code"],
       ["bun run film [name]", "the short films (needs ffmpeg)"],
-      ["bun run log <agent.jsonl>", "what an agent did: time, tokens, and which messages came back"],
+      ["bun run log <agent.jsonl>", "what an agent did: time, time it waited for tools, tokens, and which messages came back"],
+      ["bun run advice [seed] [cases]", "is the advice true? Breaks good robots, does what `inspect` says, and counts"],
     ],
   },
 };

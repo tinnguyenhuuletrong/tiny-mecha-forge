@@ -171,9 +171,37 @@ Both did very well. Their logs still had something for us:
 | The mouth of a long gun was cut off in the picture                                                     | the camera makes room for it                                                    |
 | "He has 29,000 triangles of 30,000, so a tank is impossible"                                           | the docs say that the parts of a form do not count                              |
 
+## The advice, tested without an agent
+
+The checker says "tried, and it clears this pair". Is that true? An agent needs minutes for one answer. So a script asks: `bun run advice`. It takes a good robot and moves one part, or makes it bigger. It reads what `inspect` says, **does** it, and looks again. A seed chooses the cases, so you can run the same ones again.
+
+```text
+   a good robot --> one part moved --> inspect --> do what it says --> inspect again
+                    (the seed says                                     the clash is gone?
+                     which, and how far)                               is there a new fault?
+```
+
+Of 800 broken robots, 77 got tried advice that the script could follow. The clash was always gone. But was the robot better?
+
+|                                           | Seed 1: we mended the checker with these | Seed 2: cases it had never seen |
+| ----------------------------------------- | ---------------------------------------- | ------------------------------- |
+| Cases with tried advice                   | 34                                       | 43                              |
+| First line followed, no new fault: before | 25                                       | 37                              |
+| The same, after                           | **31**                                   | **39**                          |
+| Every tried line followed at once: before | 23                                       | 35                              |
+| The same, after                           | **31**                                   | **39**                          |
+
+| We saw                                                                                                           | So we                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| "Move the mask 4u up." The clash was gone, and the eyes were inside the mask                                     | advice never pushes a part into the others                                                                     |
+| One shoulder met three things and got three moves. An agent in a hurry makes all three, and nobody tried the sum | one move for all of them. If there is none: one move, and the other lines say "do that first, then look again" |
+
+Seven cases are still wrong: the move opens a seam, shows the inner head, or cuts something in the other form. The script finds them, so the next person can start there.
+
 ## Be careful with these results
 
 - One run for each job. Another run can be better or worse. The upgrade set got more lines in round 4, because the claws are bigger.
+- The script for advice breaks robots in two ways only: it moves a part, or makes it bigger. An agent finds more ways.
 - The marks come from one judge at a time. Two judges differ by a few points, so 67 and 68 are the same.
 
 ## Do it yourself

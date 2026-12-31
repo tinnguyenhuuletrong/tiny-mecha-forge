@@ -642,6 +642,18 @@ function seams(solids: Shaped[], known: Set<Placed>, warn: Say) {
   }
 }
 
+/** The solids on one bone that hardly show, and how much of each does. A note says it is meant, and an inlay is sunk on purpose. */
+function buried(here: Measured[]): { s: Measured; open: number }[] {
+  const skins = here.map((s) => ({ tris: solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)]), box: boxOf(s.pts) }));
+  return here.flatMap((s, i) => {
+    if (s.frame || s.mirrored || s.part.note) return [];
+    const open = shown(
+      s,
+      skins.filter((_, k) => k !== i),
+    );
+    return open < (s.part.shape === "free" ? 0.04 : 0.12) ? [{ s, open }] : [];
+  });
+}
 /** A free shape in the middle of the body that is the same on both sides but for one place: that place and its mirror image, as its mesh has them. */
 function lopsided(s: Measured): [string, string] | null {
   if (s.part.shape !== "free" || s.part.weld || s.gear || s.part.note || /\.[LR]$/.test(s.bone)) return null;
@@ -1045,13 +1057,15 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
             ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.${c.left ? ` Do it first: ${c.left} more may need another change after it.` : ""}${c.calm ? ` Or ${c.calm}: tried too.` : ""}`
             : c.calm
               ? `${capital(c.calm)}: tried, and it clears this pair in every clip.`
-              : yours.length
-                ? `No small move helps: make ${yours.map(([s, i]) => `"${plainId(s)}" near [${c.spots![i].join(", ")}]`).join(" or ")} about ${big}u smaller.`
-                : bothOf(assembly.holds)
-                  ? `Neither is part of a module. The weapon leads both arms, so move its "second" a little along the bar.`
-                  : owner(c.a) === owner(c.b)
-                    ? `Both are armour of ${owner(c.a)}, and a refit cannot move it: mend it in mechs/${owner(c.a)}.ts, or take the armour of another mech for one of them.`
-                    : `Neither is part of a module. Take the armour of another mech for one of them.`
+              : c.after
+                ? `${capital(c.after)} ${c.after.includes(" and ") ? "move" : "moves"} already, for a line above. Do that first, then look again.`
+                : yours.length
+                  ? `No small move helps: make ${yours.map(([s, i]) => `"${plainId(s)}" near [${c.spots![i].join(", ")}]`).join(" or ")} about ${big}u smaller.`
+                  : bothOf(assembly.holds)
+                    ? `Neither is part of a module. The weapon leads both arms, so move its "second" a little along the bar.`
+                    : owner(c.a) === owner(c.b)
+                      ? `Both are armour of ${owner(c.a)}, and a refit cannot move it: mend it in mechs/${owner(c.a)}.ts, or take the armour of another mech for one of them.`
+                      : `Neither is part of a module. Take the armour of another mech for one of them.`
         }`,
       );
   }
@@ -1074,25 +1088,14 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
 
   const hints: string[] = [];
   if (!loadout.base) {
-    const groups = new Map<Bone, (Measured & { tris: number[]; box: Box })[]>();
-    for (const s of solids.filter((x) => !x.gear)) {
-      const g = groups.get(s.bone) ?? [];
-      g.push({ ...s, tris: solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)]), box: boxOf(s.pts) });
-      groups.set(s.bone, g);
-    }
-    for (const g of groups.values())
-      for (const s of g) {
-        if (s.frame || s.mirrored || s.part.note) continue; // a note says it is meant
-        const open = shown(
-          s,
-          g.filter((o) => o !== s),
+    for (const here of Map.groupBy(
+      solids.filter((x) => !x.gear),
+      (s) => s.bone,
+    ).values())
+      for (const { s, open } of buried(here))
+        warn(
+          `"${s.id}" is ${Math.round((1 - open) * 100)}% inside other solids, so it hardly shows. Move it 1-3u out of them or delete it; if it is meant, say why in its "note".`,
         );
-        if (open < (s.part.shape === "free" ? 0.04 : 0.12))
-          // an inlay is sunk on purpose
-          warn(
-            `"${s.id}" is ${Math.round((1 - open) * 100)}% inside other solids, so it hardly shows. Move it 1-3u out of them or delete it; if it is meant, say why in its "note".`,
-          );
-      }
     // What the finished mechs here have. A count is no proof of beauty, but a head of six solids has never had a face.
     const FULL: [RegionName, number, string][] = [
       ["head", 11, "brow, dark recess, eyes, cheeks, jaw and one odd feature"],
@@ -1173,6 +1176,8 @@ interface Clash {
   left?: number;
   /** Where they meet, in the numbers the two parts are written in. */
   spots?: [Vec3, Vec3];
+  /** No move was found, and one of the two moves already for a line above. */
+  after?: string;
 }
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
@@ -1309,6 +1314,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
       // A module's parts are written in the module's own directions, and a pair sits mirrored on the two sides.
       turned = (o: Measured, v: V) => (o.gear && !shield ? v.applyMatrix4(new THREE.Matrix4().extractRotation(strap(o.slot)!.at!)) : v);
     return {
+      what: shield ? `the mount of "${s.slot}"` : `${names.map((n) => `"${n}"`).join(" and ")}${s.gear ? ` of ${s.gear}` : ""}`,
       moves,
       by: (v: Vec3) => (o: Measured) =>
         !moves(o) ? null : held ? new THREE.Vector3(...v).applyMatrix4(held) : turned(o, new THREE.Vector3(o.mirrored ? -v[0] : v[0], v[1], v[2])),
@@ -1350,6 +1356,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
         }),
       adrift = !held([0, 0, 0]);
     return {
+      what: `the mount of "${s.gear}"`,
       moves,
       by,
       holds: (v: Vec3) => (adrift || held(v)) && (!v[0] || !!SLOTS[s.slot as SlotName].side), // a pack stays in the middle
@@ -1359,6 +1366,18 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
       },
     };
   };
+  /** Does a move of armour push a part into the others, so that it hardly shows? What was hidden before is told elsewhere. */
+  const was = new Map<Bone, Set<string>>(),
+    hides = (by: (o: Measured) => V | null) =>
+      [...new Set(solids.filter((o) => !o.gear && !o.frame && by(o)).map((o) => o.bone))].some((bone) => {
+        const here = solids.filter((o) => o.bone === bone && !o.gear);
+        if (!was.has(bone)) was.set(bone, new Set(buried(here).map(({ s }) => s.id)));
+        const now = here.map((o) => {
+          const d = by(o);
+          return d ? { ...o, matrix: new THREE.Matrix4().makeTranslation(d).multiply(o.matrix), pts: o.pts.map((q) => q.clone().add(d)) } : o;
+        });
+        return buried(now).some(({ s }) => !was.get(bone)!.has(s.id));
+      });
   const along = (sizes: number[]) =>
       sizes.flatMap((n) => [0, 1, 2].flatMap((k) => [n, -n].map((d) => [0, 1, 2].map((i) => (i === k ? d : 0)) as unknown as Vec3))),
     steps = along([1, 1.5, 2, 3, 4]),
@@ -1390,7 +1409,8 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
     }
   }
   // A module that meets things is in the wrong place, so first try to move all of it: the smallest move that ends most.
-  const settled = new Set<Clash>();
+  const settled = new Set<Clash>(),
+    moved = new Set<string>();
   for (const gear of new Set(found.flatMap((c) => [c.a.gear, c.b?.gear]).filter((g) => g))) {
     const its = found.filter((c) => c.b && !settled.has(c) && (c.a.gear === gear || c.b.gear === gear)),
       first = its.flatMap((c) => [c.a, c.b!]).find((s) => s.gear === gear),
@@ -1413,16 +1433,58 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
     best.ends[0]!.more = best.ends.length - 1;
     best.ends[0]!.left = its.length - best.ends.length;
     for (const c of its) settled.add(c);
+    moved.add(l.what);
+  }
+  // The same for a part of the armour that meets two things or more. A move for each pair is true for that pair alone:
+  // a person who makes them all adds them up, and the sum was never tried. Of two parts that can end as much, the one
+  // that moves less is told.
+  type Lever = NonNullable<ReturnType<typeof lever>>;
+  const jointly = (l: Lever) => {
+    const its = found.filter((c) => c.b && !settled.has(c) && (l.moves(c.a) || l.moves(c.b))),
+      mine = pairs.filter((p) => l.moves(p[0]) || l.moves(p[1])),
+      known = mine.filter((p) => found.some((o) => o.b && same(p, o))),
+      rest = mine.filter((p) => !known.includes(p));
+    let best = { l, its, v: null as Vec3 | null, ends: [] as Clash[] };
+    for (const v of its.length > 1 ? steps : []) {
+      if (best.ends.length === its.length) break;
+      if (!l.holds(v)) continue;
+      const by = l.by(v),
+        free = (list: typeof pairs) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, by))),
+        ends = its.filter((c) => free(known.filter((p) => same(p, c))));
+      if (ends.length > best.ends.length && ends.length > 1 && free(rest) && !hides(by)) best = { l, its, v, ends };
+    }
+    return best;
+  };
+  for (;;) {
+    const levers = new Map<string, Lever>();
+    for (const c of found.slice(0, 8))
+      for (const s of c.b && !settled.has(c) ? [c.a, c.b] : []) {
+        const l = s.gear || s.frame ? null : lever(s);
+        if (l && !moved.has(l.what)) levers.set(l.what, l);
+      }
+    const [best] = [...levers.values()]
+      .map(jointly)
+      .filter((o) => o.v)
+      .sort((p, q) => q.ends.length - p.ends.length || Math.hypot(...p.v!) - Math.hypot(...q.v!));
+    if (!best) break;
+    best.ends[0]!.fix = best.l.say(best.v!);
+    best.ends[0]!.more = best.ends.length - 1;
+    best.ends[0]!.left = best.its.length - best.ends.length;
+    for (const c of best.its) settled.add(c);
+    moved.add(best.l.what);
   }
   const told = found.filter((c) => c.fix || !settled.has(c));
   for (const c of told.slice(0, 8)) {
     if (!c.b || c.fix) continue;
+    // One move for one thing in one answer. A second one would be added to the first, and the two were tried apart.
     const both = [c.a, c.b] as const,
       mine = pairs.filter((p) => same(p, c)),
       tries = [
         ...steps.flatMap((v) => both.map(lever).flatMap((l) => (l ? [{ v, l }] : []))),
         ...slides.flatMap((v) => both.map(rail).flatMap((l) => (l ? [{ v, l }] : []))),
       ];
+    c.after = both.flatMap((s) => [lever(s), rail(s)]).find((l) => l && moved.has(l.what))?.what;
+    if (c.after) continue; // a move of the other one would be tried against a place that is given up
     for (const { v, l } of tries) {
       const by = l.by(v),
         clear = (list: [Measured, Measured][], move = by) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, move)));
@@ -1436,8 +1498,9 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
         move = (s: Measured) => (made.has(s) ? new THREE.Vector3() : by(s));
       if (real.size && !clear(now(mine), move)) continue;
       const others = pairs.filter((p) => !same(p, c) && (l.moves(p[0]) || l.moves(p[1])) && !found.some((o) => o.b && same(p, o)));
-      if (!clear(now(others), move)) continue;
+      if (!clear(now(others), move) || hides(by)) continue;
       c.fix = l.say(v);
+      moved.add(l.what);
       break;
     }
   }

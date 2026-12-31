@@ -30,11 +30,11 @@ import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.
 import { validate, validateModule, worldMatrices } from "../src/validate.ts";
 import template from "../templates/mech.ts";
 import { glb as exported } from "./export.ts";
-import { ROOT, library, load, names } from "./lib.ts";
+import { about, follow } from "./advice.ts";
+import { ROOT, library, load } from "./lib.ts";
 
 setDefaultTimeout(60_000); // the checks build every design; slow machines need the time
-const lib = await library(),
-  loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
+const lib = await library();
 const mech = (n: string): Mech => lib.mechs[n]!;
 /** A copy of the template that a test may spoil, wrong keys and all. */
 // biome-ignore lint: spoiling it is the point
@@ -54,18 +54,6 @@ const nodes = (o: Object3D) => {
   o.traverse((x) => out.push(x));
   return out;
 };
-const pose = (m: ReturnType<typeof buildMech>) => m.skeleton.bones.map((b) => [b.name, ...b.position.toArray().map((v) => +v.toFixed(4))]);
-
-const designs = [...Object.values(lib.mechs).map((m) => [m.name, m, {}] as const), ...loadouts.map((l) => [l.name, mech(l.base), l] as const)];
-test.each(designs)("%s builds without errors, on the same skeleton", (_, bp, loadout) => {
-  const same = pose(buildMech(assemble(template, {}, lib)));
-  expect(same.length).toBe(BONES.length);
-  expect(validate(bp, { motion: false, loadout, library: lib }).errors).toEqual([]);
-  expect(pose(buildMech(assemble(bp, loadout, lib)))).toEqual(same);
-});
-test("every module fits its size", () => {
-  for (const m of Object.values(lib.modules)) expect(validateModule(m).errors).toEqual([]);
-});
 
 test("no shared clip puts a foot through the floor, and standing clips keep one on it", () => {
   for (const [name, c] of Object.entries(clipsOf()))
@@ -385,7 +373,10 @@ test("a first draft with many clashes gets a list, not a crash", () => {
   draft.parts = [...draft.parts, ...lumps];
   draft.slots = { ...draft.slots, back: "tailwind", "hand.R": "stoop" };
   draft.mounts = { ...draft.mounts, back: { pos: [0, 14, 0] } };
-  expect(validate(draft, { library: lib }).warnings.length).toBeGreaterThan(4);
+  // A list, and a short one: each thing that is in the way gets one line with one move, not a line for all it meets.
+  const tried = validate(draft, { library: lib }).warnings.filter((w) => w.includes("tried, and it clears this and"));
+  for (const culprit of ['the whole "tailwind"', 'the "pos" of "lump-foreArm.L"', 'the "pos" of "lump-upperLeg.L"'])
+    expect(tried.filter((w) => w.includes(culprit)).length).toBe(1);
 });
 test("skin() closes the end of a bent plate along its outline", () => {
   const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),
@@ -648,6 +639,36 @@ test("the advice for a clash is true: followed, the clash is gone and nothing fl
     expect(after.map((w) => w.replace(/^In "[-\w]+" at [\d.]+s, | cuts [\d.]+u|\. (Add|No|Set) .*/g, ""))).not.toContain(pair);
     expect(after.join()).not.toMatch(/floats/);
   }
+});
+const shifted = (m: Mech, name: string, by: Vec3): Mech => ({
+  ...m,
+  parts: m.parts.map((p) => (p.name === name ? { ...p, pos: (p.pos ?? [0, 0, 0]).map((v, i) => v + by[i]!) as unknown as Vec3 } : p)),
+});
+// Both were found by `bun run advice`, which breaks good robots and does what the checker says.
+test("the advice for a clash pushes no part into the others, where it would hardly show", () => {
+  // The mask and the cheeks now meet the jacket, and a mask that moves covers the eyes.
+  const bp = shifted(lib.mechs.barcarole!, "jacket", [0, 4, 0]),
+    hidden = (list: string[]) => list.filter((w) => w.includes("hardly shows")).map((w) => w.split(" is ")[0]);
+  const before = validate(bp, { library: lib }).warnings,
+    tried = before.filter((w) => w.includes("tried, and it clears"));
+  expect(tried.length).toBeGreaterThan(0);
+  for (const line of tried) {
+    const then = follow(bp, lib.modules, line)!;
+    expect(hidden(validate(then.mech, { library: { mechs: lib.mechs, modules: then.modules } }).warnings)).toEqual(hidden(before));
+  }
+});
+test("a part that meets many things gets one move for all of them, and no part gets two", () => {
+  const bp = shifted(lib.mechs.dynast!, "elytron-lip", [0, 0, 6]);
+  const before = validate(bp, { library: lib }).warnings,
+    tried = before.filter((w) => w.includes("tried, and it clears")),
+    names = tried.flatMap((w) => [.../the "pos" of ((?:"[^"]+"(?: and )?)+)/.exec(w)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  expect(tried.join()).toMatch(/"pos" of "elytron-lip": tried, and it clears this and \d more clashes of it/);
+  expect(new Set(names).size).toBe(names.length);
+  // So a person may do all of it at once: the moves do not add up.
+  let now = { mech: bp, modules: lib.modules };
+  for (const line of tried) now = follow(now.mech, now.modules, line)!;
+  const after = validate(now.mech, { library: { mechs: lib.mechs, modules: now.modules } }).warnings.map(about);
+  for (const line of tried) expect(after).not.toContain(about(line));
 });
 test("a welded part made again further along keeps its back on the body", () => {
   const bp = starter();

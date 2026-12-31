@@ -37,20 +37,33 @@ export function read(text: string) {
     calls: Record<string, number> = {},
     said = new Map<string, number>(),
     usage = new Map<string, NonNullable<NonNullable<Line["message"]>["usage"]>>(),
-    source = new Set<string>();
+    source = new Set<string>(),
+    asked = new Map<string, { at: number; what: string }>();
   let looks = 0,
-    inspects = 0;
-  for (const { message, type } of lines) {
+    inspects = 0,
+    waited = 0,
+    verify = 0,
+    until = 0;
+  for (const { message, type, timestamp } of lines) {
     if (message?.usage && message.id) usage.set(message.id, message.usage); // the last line of a message has its full count
     for (const b of Array.isArray(message?.content) ? message.content : []) {
       if (b.type === "tool_use" && type === "assistant") {
         calls[b.name!] = (calls[b.name!] ?? 0) + 1;
         const what = b.input?.command ?? b.input?.file_path ?? "";
+        if (b.id && timestamp) asked.set(b.id, { at: Date.parse(timestamp), what });
         if (b.name === "Read" && /\.(png|jpg)$/.test(what)) looks++;
         if (/run inspect/.test(what)) inspects++;
         for (const m of what.matchAll(/\b(?:src|tools|viewer)\/[\w./*-]+/g)) source.add(m[0]);
       }
       if (b.type === "tool_result") {
+        // The time between a call and its answer is time the agent only waits. Calls that run side by side count once.
+        const call = asked.get(b.tool_use_id ?? ""),
+          now = timestamp ? Date.parse(timestamp) : 0;
+        if (call && now) {
+          waited += Math.max(0, now - Math.max(call.at, until));
+          until = Math.max(until, now);
+          if (/run verify|bun test/.test(call.what)) verify += now - call.at;
+        }
         const t = typeof b.content === "string" ? b.content : (b.content ?? []).map((c) => c.text ?? "").join("\n");
         for (const l of t.split("\n")) {
           const m = l.match(/^ {2}(error|warn|look) +(.+)/);
@@ -63,6 +76,9 @@ export function read(text: string) {
     sum = (f: (u: (typeof all)[number]) => number | undefined) => all.reduce((a, u) => a + (f(u) ?? 0), 0);
   return {
     minutes: +((Math.max(...times) - Math.min(...times)) / 60000).toFixed(1),
+    /** Minutes the agent waited for its tools, and how many of them for `verify` or the tests. */
+    waited: +(waited / 60000).toFixed(1),
+    verify: +(verify / 60000).toFixed(1),
     calls,
     looks,
     inspects,
@@ -81,7 +97,9 @@ if (import.meta.main)
     const r = read(await Bun.file(f).text()),
       k = (n: number) => `${Math.round(n / 1000)}k`;
     console.log(`\n${basename(f)}
-  ${r.minutes} min, ${Object.values(r.calls).reduce((a, b) => a + b, 0)} calls (${Object.entries(r.calls)
+  ${r.minutes} min, ${r.waited} of them waiting for tools (${r.verify} for verify or the tests), ${Object.values(r.calls).reduce((a, b) => a + b, 0)} calls (${Object.entries(
+    r.calls,
+  )
     .map(([n, c]) => `${n} ${c}`)
     .join(", ")})
   tokens: ${k(r.tokens.read)} read, ${k(r.tokens.again)} read again from the cache, ${k(r.tokens.wrote)} written

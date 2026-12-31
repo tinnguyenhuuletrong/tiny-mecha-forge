@@ -167,7 +167,7 @@ And each line says **what to do**:
    tried, and it clears this pair in every clip.                  it is sure to work
 ```
 
-"Tried" is true: the checker makes the change, plays all moves again, and prints it only if it works.
+"Tried" is true: the checker makes the change, plays all moves again, and prints it only if it works, hides no other part, and takes nothing off the body. One answer has one move for each part, so two moves never add up. A line for a part that moves already says: do that first, then look again. `bun run advice` [counts how often this is true](trials.md#the-advice-tested-without-an-agent).
 
 | When                      | The harness                                                  |
 | ------------------------- | ------------------------------------------------------------ |
