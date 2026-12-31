@@ -14,7 +14,7 @@ import { FORM_CLIPS, clipsOf } from "../src/moves.ts";
 import { BONES } from "../src/skeleton.ts";
 import { SLOT_TYPES } from "../src/slots.ts";
 import type { Bone, Fold, FormName, Loadout, SlotType } from "../src/types.ts";
-import { LIMITS } from "../src/validate.ts";
+import { LIMITS } from "../src/limits.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
 
@@ -163,7 +163,7 @@ const sources = readdirSync(`${ROOT}src`)
     .filter((f) => !f.endsWith(".d.ts"))
     .sort()
     .map((f) => `src/${f}`),
-  limits = [...(await Bun.file(`${ROOT}src/validate.ts`).text()).matchAll(/^ {2}(\w+): .*, \/\/ (.+)$/gm)]
+  limits = [...(await Bun.file(`${ROOT}src/limits.ts`).text()).matchAll(/^ {2}(\w+): .*, \/\/ (.+)$/gm)]
     .filter(([, key]) => key! in LIMITS)
     .map(([, key, why]) => [String(LIMITS[key as keyof typeof LIMITS]).replace(",", " to "), why!]);
 await fill(
@@ -317,7 +317,7 @@ await fill(
     .join("\n\n"),
 );
 await fill("how-it-works/tools.md", "sheets", table(["Sheet", "What it shows"], SHEETS.map(([s, what]) => [code(s), what]))); // prettier-ignore
-if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/validate.ts needs a comment on its line that says what it is.");
+if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/limits.ts needs a comment on its line that says what it is.");
 
 const args = process.argv.slice(2),
   everything = [...names("mechs"), ...names("modules"), ...names("loadouts")],

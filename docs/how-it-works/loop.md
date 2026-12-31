@@ -72,7 +72,7 @@ A limit is good when it takes away a choice that has one right answer.
 
 The numbers. A `u` is about 1/100 of the height of a robot:
 
-<!-- limits: written by `bun run docs` from src/validate.ts. Do not edit. -->
+<!-- limits: written by `bun run docs` from src/limits.ts. Do not edit. -->
 
 | Limit        | Of what                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------- |
