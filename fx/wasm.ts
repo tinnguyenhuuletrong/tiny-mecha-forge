@@ -55,6 +55,7 @@ const drawOf = (kind: number, packed: Float32Array): Layer["draw"] => {
   const as = KINDS[kind]!;
   if (as === "light") return { as };
   if (as === "trail") return { as, long: packed[41]! };
+  if (as === "ribbon") return { as };
   if (as === "sprite") return { as, look: LOOKS[packed[40]!]!, blend: packed[36] ? "add" : "alpha" };
   return { as: "mesh", mesh: as as (typeof MESHES)[number] };
 };

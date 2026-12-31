@@ -9,7 +9,7 @@ export type Curve = readonly (readonly [at: number, value: number])[];
 export type Gradient = readonly (readonly [at: number, color: string])[];
 
 export const SHAPES = ["point", "sphere", "cone", "ring", "box"] as const;
-export const DRAWS = ["sprite", "mesh", "trail", "light"] as const;
+export const DRAWS = ["sprite", "mesh", "trail", "ribbon", "light"] as const;
 export const LOOKS = ["soft", "disc", "ring", "star", "smoke", "spark"] as const;
 export const MESHES = ["rock", "shard", "box", "card"] as const;
 export const FACES = ["camera", "velocity", "axis"] as const;
@@ -29,7 +29,14 @@ export interface Layer {
   };
   life: Value;
   /** Where they are born and which way they go. point, sphere: all ways. cone: +z. ring: outward, across z. box: +z. */
-  from?: { shape: (typeof SHAPES)[number]; radius?: number; angle?: number; size?: Vec3; fill?: "volume" | "surface" };
+  from?: {
+    shape: (typeof SHAPES)[number];
+    radius?: number;
+    angle?: number;
+    size?: Vec3;
+    fill?: "volume" | "surface";
+    /** Evenly round the circle, not by chance. */ even?: boolean;
+  };
   speed?: Value;
   move?: {
     /** Metres per second, per second. 9.8 falls, -1 rises. */
@@ -63,8 +70,10 @@ export interface Layer {
   draw:
     | { as: "sprite"; look: (typeof LOOKS)[number]; blend?: "alpha" | "add"; face?: (typeof FACES)[number]; stretch?: number; soft?: number }
     | { as: "mesh"; mesh: (typeof MESHES)[number]; face?: "velocity" }
-    /** A ribbon behind each particle, `long` seconds of its own way. */
+    /** A tail behind each particle, `long` seconds of its own way. */
     | { as: "trail"; long: number; blend?: "alpha" | "add" }
+    /** One sheet through all of them, in the order of their birth: what an edge leaves in the air. The edge lies along z, `size` is half of it. */
+    | { as: "ribbon"; blend?: "alpha" | "add" }
     /** A lamp for the game: `size` is how far it shines. */
     | { as: "light" };
 }
@@ -178,6 +187,7 @@ const DRAW: Record<string, Rule> = {
     sprite: record({ as: text, look: word(...LOOKS) }, { blend: word("alpha", "add"), face: word(...FACES), stretch: num(0), soft: num(0) }),
     mesh: record({ as: text, mesh: word(...MESHES) }, { face: word("velocity") }),
     trail: record({ as: text, long: num(0.01) }, { blend: word("alpha", "add") }),
+    ribbon: record({ as: text }, { blend: word("alpha", "add") }),
     light: record({ as: text }),
   },
   layer = record(
@@ -189,7 +199,10 @@ const DRAW: Record<string, Rule> = {
       draw: (v, at, say) => (DRAW[(v as { as: string })?.as] ?? record({ as: word(...DRAWS) }))(v, at, say),
     },
     {
-      from: record({ shape: word(...SHAPES) }, { radius: num(0), angle: num(0, 180), size: list(3, num(0)), fill: word("volume", "surface") }),
+      from: record(
+        { shape: word(...SHAPES) },
+        { radius: num(0), angle: num(0, 180), size: list(3, num(0)), fill: word("volume", "surface"), even: yes },
+      ),
       speed: value(),
       move: record(
         {},
@@ -250,6 +263,16 @@ export function check(e: unknown): string[] {
     if ("stretch" in draw && draw.stretch && draw.face !== "velocity") say(`${name}: "stretch" goes along the way it flies: add face: "velocity".`);
     if (draw.as === "mesh" && (l.alpha !== undefined || l.alphaOverLife))
       say(`${name} is solid and cannot fade: let it shrink with "sizeOverLife", and remove "alpha" and "alphaOverLife".`);
+    if (l.from?.even && (!count || !["sphere", "cone", "ring"].includes(l.from.shape)))
+      say(`${name}: "even" shares a circle among a "count", so it needs that, and a ring, a cone or a sphere.`);
+    if (draw.as === "ribbon") {
+      const chance = (["from", "speed", "angle", "spin"] as const).filter((w) => l[w] !== undefined),
+        sway = (["orbit", "wave"] as const).filter((w) => l.move?.[w] !== undefined).map((w) => `move.${w}`);
+      if (!rate) say(`${name} is one sheet through all that are born one after another: give its spawn a "rate", 900 for a blade.`);
+      if (Array.isArray(l.life) || Array.isArray(l.size)) say(`${name} is one sheet: "life" and "size" are one number each.`);
+      if (chance.length || sway.length) say(`${name} is one sheet, and ${[...chance, ...sway].join(", ")} would tear it: remove that.`);
+      if (l.space === "local") say(`${name} is what stays behind an edge, and "local" would leave nothing behind: leave out "space".`);
+    }
     const most = mostAlive(e as Effect, l);
     if (most > MOST) say(`${name} can have ${most} particles at once. The most is ${MOST}: lower "count", "rate" or "life".`);
   });

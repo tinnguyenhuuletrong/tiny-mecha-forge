@@ -59,6 +59,16 @@ export const PIPELINES = {
     reads: "small",
   },
   trail: { stage: "transparent", file: "draw", entry: "trail", topology: "triangle-strip", cull: "none", depth: "test", blend: true, reads: "scene" },
+  ribbon: {
+    stage: "transparent",
+    file: "draw",
+    entry: "ribbon",
+    topology: "triangle-strip",
+    cull: "none",
+    depth: "test",
+    blend: true,
+    reads: "scene",
+  },
 } as const satisfies Record<string, Shape>;
 
 export interface Command {
@@ -186,8 +196,8 @@ export class Queue implements Source {
       view[37] = half.includes(i) ? 2 : 1;
       view[38] = quality.soft ? 1 : 0;
       write("view", i, view);
-      // The ring turns, so the new ones can lie in two pieces.
-      for (let from = Math.max(this.sent.get(i) ?? 0, b.tail); from < b.head;) {
+      // The ring turns, so the new ones can lie in two pieces. One that is gone comes too: a ribbon starts at the one before.
+      for (let from = Math.max(this.sent.get(i) ?? 0, b.tail - 1); from < b.head;) {
         const at = from % b.room,
           n = Math.min(b.head - from, b.room - at);
         write("records", i, b.records.subarray(at * RECORD, (at + n) * RECORD), at * RECORD * 4);

@@ -3,7 +3,7 @@ title: Make an effect
 description: Fire, smoke, sparks and streaks, made for one robot, checked on that robot, exported with him.
 ---
 
-![An octopus robot fires ink; a robot swings a sword that leaves a glowing streak](../assets/effects.jpg)
+![Six robots: a sword leaves a glowing crescent, a hare jumps out of the moon, a sun god lets his sun burst, a lion flies on fireworks, a falcon fires, an octopus shoots ink](../assets/effects.jpg)
 
 Tell your agent what you want to see: "When Tako shoots, a black cloud of ink. The sword leaves a red streak." This page says what it does then.
 
@@ -66,7 +66,8 @@ What reads well has three steps, in this order:
 - **What is it made of?** An octopus squirts ink, a castle throws stones and dust, a lantern robot burns warm. The same muzzle flash on everybody says nothing.
 - **One thing is big, the rest is small.** Ten large smoke balls and thirty tiny sparks, not forty things of one size.
 - **Light it.** A big flash with a layer `draw: { as: "light" }` makes the armour next to it shine.
-- **A cut is a sheet, not sparks.** Many thin sprites that lie in the way of the blade join into one: a high `rate`, `move: { inherit: 0.1 }`, `face: "velocity"` with a `stretch`, and a short life. `effects/streak.ts` does that.
+- **A cut is a sheet, not sparks.** `draw: { as: "ribbon" }` draws it through all places where the edge was, with a bright line at the tip: [how](../reference/effect.md#draw). A few drops or sparks beside it say what it is made of.
+- **Only what burns shines.** `glow` above 1 spreads light round it. If all of it shines, nothing does.
 
 ## 2. Attach it
 

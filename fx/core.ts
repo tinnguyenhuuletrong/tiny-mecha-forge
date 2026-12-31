@@ -66,7 +66,7 @@ export function pack(l: Layer): Float32Array {
     ...("soft" in draw ? [draw.soft ?? 0] : [0]),
     ...("stretch" in draw ? [draw.stretch ?? 0] : [0]),
     FACES.indexOf(("face" in draw && draw.face) || "camera"),
-    ...["look" in draw ? LOOKS.indexOf(draw.look) : 0, "long" in draw ? draw.long : 0, 0, 0],
+    ...["look" in draw ? LOOKS.indexOf(draw.look) : 0, "long" in draw ? draw.long : 0, from?.even ? 1 : 0, 0],
   ]);
   for (let i = 0; i < STEPS; i++) {
     const k = i / (STEPS - 1),
@@ -104,6 +104,13 @@ const times = ([a, b, c, d]: Pose["rot"], [x, y, z, w]: Pose["rot"]): Pose["rot"
   d * w - a * x - b * y - c * z,
 ];
 
+/** The curves of a layer at a share of life: times what it was born with. */
+export function over(L: Float32Array, k: number): { size: number; paint: readonly number[] } {
+  const f = k * (STEPS - 1),
+    i = Math.min(STEPS - 2, Math.floor(f)),
+    at = (from: number, step: number) => mix(L[from + i * step]!, L[from + (i + 1) * step]!, f - i);
+  return { size: at(SIZES, 1), paint: [0, 1, 2, 3].map((j) => at(OVER + j, 4)) };
+}
 /**
  * Where a particle is at an age, how fast, and its look. The one function to port: motion.wgsl has the same lines.
  * Writes an Instance: pos 3, size; colour 4; velocity 3, angle; share of life, lot, number of its record, life.
@@ -119,17 +126,14 @@ export function look(L: Float32Array, rec: Float32Array, at: number, now: number
   const home: Pose = L[27]
       ? pose(bits[13]!)
       : { pos: [rec[o]!, rec[o + 1]!, rec[o + 2]!], rot: rec.subarray(o + 4, o + 8) as unknown as Pose["rot"], scale: rec[o + 12]! },
-    { pos, vel } = motion(L, seed, age, home, [rec[o + 8]!, rec[o + 9]!, rec[o + 10]!]),
+    { pos, vel } = motion(L, seed, age, home, [rec[o + 8]!, rec[o + 9]!, rec[o + 10]!], rec[o + 15]!),
     k = age / life,
-    f = k * (STEPS - 1),
-    i = Math.min(STEPS - 2, Math.floor(f)),
-    part = f - i,
-    tint = lot(seed, 5),
-    over = (j: number) => mix(L[OVER + i * 4 + j]!, L[OVER + i * 4 + 4 + j]!, part);
+    { size, paint } = over(L, k),
+    tint = lot(seed, 5);
   out.set(pos, to);
-  out[to + 3] = (home.scale ?? 1) * mix(L[4]!, L[5]!, lot(seed, 2)) * mix(L[SIZES + i]!, L[SIZES + 1 + i]!, part);
-  for (let j = 0; j < 3; j++) out[to + 4 + j] = mix(L[28 + j]!, L[32 + j]!, tint) * over(j) * L[35]!;
-  out[to + 7] = L[31]! * over(3);
+  out[to + 3] = (home.scale ?? 1) * mix(L[4]!, L[5]!, lot(seed, 2)) * size;
+  for (let j = 0; j < 3; j++) out[to + 4 + j] = mix(L[28 + j]!, L[32 + j]!, tint) * paint[j]! * L[35]!;
+  out[to + 7] = L[31]! * paint[3]!;
   out.set(vel, to + 8);
   out[to + 11] = mix(L[6]!, L[7]!, lot(seed, 3)) + mix(L[8]!, L[9]!, lot(seed, 4)) * age;
   out[to + 12] = k;
@@ -138,12 +142,12 @@ export function look(L: Float32Array, rec: Float32Array, at: number, now: number
   out[to + 15] = life;
   return true;
 }
-/** Thrown, pulled, slowed, swayed: added up in one step for any age. */
-export function motion(L: Float32Array, seed: number, t: number, home: Pose, carried: Vec3): { pos: Vec3; vel: Vec3 } {
+/** Thrown, pulled, slowed, swayed: added up in one step for any age. `round`: where on the circle it is born, 0 to 1. */
+export function motion(L: Float32Array, seed: number, t: number, home: Pose, carried: Vec3, round: number): { pos: Vec3; vel: Vec3 } {
   // Born: a place and a way, before the emitter is turned.
   const shape = L[16]!,
     radius = L[17]!,
-    a = lot(seed, 6) * Math.PI * 2,
+    a = round * Math.PI * 2,
     u = lot(seed, 7),
     v = lot(seed, 8),
     speed = mix(L[2]!, L[3]!, lot(seed, 1));
@@ -166,7 +170,7 @@ export function motion(L: Float32Array, seed: number, t: number, home: Pose, car
     born = [way[0] * radius, way[1] * radius, 0];
   } else {
     way = [0, 0, 1];
-    born = [(lot(seed, 6) - 0.5) * L[20]!, (u - 0.5) * L[21]!, (v - 0.5) * L[22]!];
+    born = [(round - 0.5) * L[20]!, (u - 0.5) * L[21]!, (v - 0.5) * L[22]!];
   }
   // Drag: `glide` is how far a speed of 1 has come, `fall` how far a pull of 1 has.
   const drag = L[10]!,
@@ -200,12 +204,36 @@ export function motion(L: Float32Array, seed: number, t: number, home: Pose, car
   return { pos: pos as unknown as Vec3, vel: vel as unknown as Vec3 };
 }
 
+/**
+ * One edge of a ribbon: where the blade was when that record was born, and what is left of it. The sheet goes from the edge of
+ * each living record to that of the one before it. `ribbon` in draw.wgsl has the same lines.
+ */
+export function edge(L: Float32Array, rec: Float32Array, at: number, now: number): { tip: Vec3; end: Vec3; k: number; paint: readonly number[] } {
+  const o = at * RECORD,
+    bits = new Int32Array(rec.buffer, rec.byteOffset + o * 4, RECORD),
+    rot = rec.subarray(o + 4, o + 8) as unknown as Pose["rot"],
+    scale = rec[o + 12]!,
+    age = Math.min(((now - bits[3]!) | 0) / TICKS, L[0]!), // the last edge is as old as it can be
+    k = age / L[0]!,
+    { size, paint } = over(L, k),
+    { pos } = motion(L, bits[11]! >>> 0, age, { pos: [rec[o]!, rec[o + 1]!, rec[o + 2]!], rot, scale }, [rec[o + 8]!, rec[o + 9]!, rec[o + 10]!], 0),
+    z = turn(rot, [0, 0, scale * L[4]!]),
+    far = (d: number) => pos.map((v, j) => v + z[j]! * d) as unknown as Vec3;
+  return { tip: far(1), end: far(1 - 2 * size), k, paint }; // it shrinks towards its tip
+}
+/** Which record a sheet goes back to: the one before it, or itself, and then there is nothing to draw. */
+export const before = (rec: Float32Array, at: number): number => {
+  const bits = new Int32Array(rec.buffer, rec.byteOffset),
+    b = bits[at * RECORD + 14]!;
+  return ((bits[at * RECORD + 3]! - bits[b * RECORD + 3]!) | 0) >= 0 ? b : at; // younger: its place in the ring has a new owner
+};
+
 // ---- Play ----
 /** What a batch is, so that a game knows what it may draw in another way. `layer`: its place in the effect. */
 export interface Of {
   effect: string;
   layer: number;
-  look: (typeof LOOKS)[number] | (typeof MESHES)[number] | "trail" | "light";
+  look: (typeof LOOKS)[number] | (typeof MESHES)[number] | "trail" | "ribbon" | "light";
 }
 export const lookOf = (d: Layer["draw"]): Of["look"] => (d.as === "sprite" ? d.look : d.as === "mesh" ? d.mesh : d.as);
 
@@ -243,16 +271,19 @@ export class Batch {
     this.ends = new Float64Array(this.room);
   }
   life = (seed: number) => mix(this.packed[0]!, this.packed[1]!, lot(seed, 0));
-  add(birth: number, seed: number, { pos, rot, scale = 1 }: Pose, carried: Vec3, slot: number) {
+  /** `before`: the one born before it in the same play. The answer is its own place, for the next one. */
+  add(birth: number, seed: number, { pos, rot, scale = 1 }: Pose, carried: Vec3, slot: number, round: number, before?: number): number {
     const i = this.head++ % this.room,
       o = i * RECORD,
       bits = new Int32Array(this.records.buffer);
-    this.records.set([...pos, 0, ...rot, ...carried, 0, scale, 0, 0, 0], o);
+    this.records.set([...pos, 0, ...rot, ...carried, 0, scale, 0, 0, round], o);
     bits[o + 3] = Math.round(birth * TICKS) | 0;
     bits[o + 11] = seed | 0;
     bits[o + 13] = slot;
+    bits[o + 14] = before ?? i;
     this.ends[i] = birth + this.life(seed);
     if (this.head - this.tail > this.room) this.tail = this.head - this.room; // full: the oldest goes
+    return i;
   }
   tidy(now: number) {
     while (this.tail < this.head && this.ends[this.tail % this.room]! <= now) this.tail++;
@@ -272,7 +303,12 @@ interface Playing extends Play {
   seed: number;
   slot: number;
   was: Pose;
+  /** The way of the last step, and how long that was. */
+  gone?: Way;
+  took: number;
+  /** Of each layer: how many are born, and where the last one is in the ring. */
   born: number[];
+  last: (number | undefined)[];
 }
 export interface Lamp {
   pos: Vec3;
@@ -318,11 +354,13 @@ export class Player {
       effect,
       pose,
       was: pose,
+      took: 0,
       seed: hash(seed),
       start: this.now,
       end: effect.loop ? Infinity : this.now + Math.fround(effect.duration),
       slot,
       born: effect.layers.map(() => 0),
+      last: [],
       stop: () => (p.end = Math.min(p.end, this.now)),
     };
     this.count++;
@@ -348,8 +386,10 @@ export class Player {
     const { effect, start } = p;
     this.poses[p.slot] = p.pose;
     const step = now - before,
-      way = between(p.was, p.pose),
+      arc = between(p.was, p.pose),
+      way = p.gone && step ? rounded(p.gone, step / p.took, arc) : arc,
       batches = this.of(effect);
+    if (step) [p.gone, p.took] = [arc, step];
     effect.layers.forEach((l, i) => {
       if (l.spawn.onDeathOf) return;
       const { at, count, rate, long, every } = batches[i]!.spawn;
@@ -367,21 +407,34 @@ export class Player {
           share = step ? Math.min(1, Math.max(0, (birth - before) / step)) : 1,
           { pose, moved } = way(share),
           carried = (step ? moved.map((v) => v / step) : [0, 0, 0]) as unknown as Vec3;
-        this.bear(batches, i, birth, hash((p.seed + Math.imul(i + 1, 7919) + n) >>> 0), pose, carried, p.slot);
+        p.last[i] = this.bear(batches, i, birth, hash((p.seed + Math.imul(i + 1, 7919) + n) >>> 0), pose, carried, p.slot, n, p.last[i]);
       }
     });
   }
-  private bear(batches: Batch[], i: number, birth: number, seed: number, pose: Pose, carried: Vec3, slot: number) {
-    const b = batches[i]!;
-    if (this.share < 1 && b.room > MANY * this.plays && lot(seed, 15) >= this.share) return;
-    b.add(birth, seed, pose, carried, slot);
+  private bear(
+    batches: Batch[],
+    i: number,
+    birth: number,
+    seed: number,
+    pose: Pose,
+    carried: Vec3,
+    slot: number,
+    n: number,
+    before?: number,
+  ): number | undefined {
+    const b = batches[i]!,
+      { count } = b.spawn;
+    if (this.share < 1 && b.room > MANY * this.plays && b.of.look !== "ribbon" && lot(seed, 15) >= this.share) return before;
+    const round = b.packed[42] ? (n % count) / count : lot(seed, 6),
+      own = b.add(birth, seed, pose, carried, slot, round, before);
     // Where it dies is known today, so its children are written down today, for later.
     batches.forEach((child, j) => {
       if (child.layer.spawn.onDeathOf !== b.layer.name) return;
       const life = b.life(seed),
-        { pos, vel } = motion(b.packed, seed, life, pose, carried);
-      for (let n = 0; n < child.layer.spawn.count!; n++) this.bear(batches, j, birth + life, hash((seed + Math.imul(n + 1, 104729)) >>> 0), { ...pose, pos }, vel, slot); // prettier-ignore
+        { pos, vel } = motion(b.packed, seed, life, pose, carried, round);
+      for (let n = 0; n < child.layer.spawn.count!; n++) this.bear(batches, j, birth + life, hash((seed + Math.imul(n + 1, 104729)) >>> 0), { ...pose, pos }, vel, slot, n); // prettier-ignore
     });
+    return own;
   }
   /** Every living particle of a layer, worked out here: for engines without compute shaders, for tests, and for lamps. */
   instances(b: Batch, out: Float32Array<ArrayBufferLike> = new Float32Array((b.head - b.tail) * INSTANCE)): { data: Float32Array; count: number } {
@@ -405,11 +458,38 @@ export const lampOf = (d: Float32Array): Lamp => ({
   color: [d[4]! * d[7]!, d[5]! * d[7]!, d[6]! * d[7]!],
   reach: d[3]!,
 });
+type Way = (share: number) => { pose: Pose; moved: Vec3 };
+/**
+ * No corner between two steps: it leaves the way it came, and bends into the new arc. If it is suddenly slow, fast, or somewhere
+ * else, the corner stays. `longer`: this step over the last one.
+ */
+function rounded(last: Way, longer: number, arc: Way): Way {
+  const a = last(1).moved.map((v) => v * longer),
+    b = arc(0).moved,
+    dot = (x: readonly number[], y: readonly number[]) => x.reduce((sum, v, i) => sum + v * y[i]!, 0),
+    alike = Math.min(1, Math.max(0, dot(a, b) / Math.max(dot(a, a), dot(b, b), 1e-12)));
+  return (t) => {
+    const { pose, moved } = arc(t),
+      old = last(1 + t * longer),
+      w = alike * (1 - t) * (1 - t) * (1 + 2 * t),
+      side = pose.rot.reduce((sum, v, i) => sum + v * old.pose.rot[i]!, 0) < 0 ? -1 : 1,
+      rot = pose.rot.map((v, i) => mix(v, old.pose.rot[i]! * side, w)),
+      long = Math.hypot(...rot);
+    return {
+      pose: {
+        ...pose,
+        pos: pose.pos.map((v, i) => mix(v, old.pose.pos[i]!, w)) as unknown as Vec3,
+        rot: rot.map((v) => v / long) as unknown as Pose["rot"],
+      },
+      moved: moved.map((v, i) => mix(v, old.moved[i]! * longer, w)) as unknown as Vec3,
+    };
+  };
+}
 /**
  * The way from a to b, at any share of it. A blade goes round, not straight on: what turns while it moves turns round a
  * hinge, and where that is follows from the two poses. `moved` is its speed: the way it would go in this whole step.
  */
-function between(a: Pose, b: Pose): (share: number) => { pose: Pose; moved: Vec3 } {
+function between(a: Pose, b: Pose): Way {
   const q = times(b.rot, [-a.rot[0], -a.rot[1], -a.rot[2], a.rot[3]]),
     side = q[3] < 0 ? -1 : 1, // the short way round
     sin = Math.hypot(q[0], q[1], q[2]),

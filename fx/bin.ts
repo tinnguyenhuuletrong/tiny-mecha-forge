@@ -13,7 +13,7 @@ export const HEADER = 8,
   EFFECT = 12,
   PACKED = 8,
   CUE = 32;
-export const KINDS = ["sprite", "trail", "light", "rock", "shard", "box", "card"] as const;
+export const KINDS = ["sprite", "trail", "light", "rock", "shard", "box", "card", "ribbon"] as const;
 export const WHENS: readonly GameCue["on"][] = ["shot", "swing", "land", "move", "always", "hit", "break"];
 export const kindOf = ({ draw }: Layer) => KINDS.indexOf(draw.as === "mesh" ? draw.mesh : draw.as);
 

@@ -59,6 +59,13 @@ void trailPixel() {
   float across = 1.0 - uv.x * uv.x;
   blended(tint.rgb * (1.0 + across), tint.a * across * (1.0 - uv.y));
 }
+void ribbonPixel() {
+  float x = uv.x;
+  float lines = noise(vec2(x * 17.0, 0.5)) * 0.6 + noise(vec2(x * 41.0, 7.5)) * 0.4;
+  float body = smoothstep(0.0, 0.7, x) * mix(1.0, smoothstep(share - 0.15, share + 0.15, lines), smoothstep(0.0, 0.3, share));
+  float tip = smoothstep(0.86, 0.94, x) * (1.0 - share * share);
+  blended(mix(layer.colorB, layer.colorA, tip) * tint.rgb, tint.a * max(body, tip) * (1.0 - smoothstep(0.97, 1.0, x)));
+}
 void solidPixel() {
   float light = mix(0.42 + 0.75 * full(dot(normalize(side), view.sun)), 1.0, full(layer.glow - 1.0));
   result = vec4(finish(tint.rgb * light), 1.0);

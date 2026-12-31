@@ -396,7 +396,7 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
     sweep();
     if (mech) stage.scene.remove(mech.object);
   });
-  stage.show();
+  stage.show(cell);
   const names = document.querySelector<HTMLElement>("#names")!;
   names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:#fff`;
   names.replaceChildren(

@@ -23,11 +23,11 @@ struct Layer {
   colorA: vec3f, alpha: f32,
   colorB: vec3f, glow: f32,
   add: f32, soft: f32, stretch: f32, face: f32,
-  kind: f32, trail: f32, spare: vec2f,
+  kind: f32, trail: f32, even: f32, spare: f32,
   colorOver: array<vec4f, 32>,
   sizeOver: array<vec4f, 8>,
 };
-struct Record { pos: vec3f, birth: i32, rot: vec4f, carried: vec3f, seed: u32, scale: f32, slot: u32, spare: vec2f };
+struct Record { pos: vec3f, birth: i32, rot: vec4f, carried: vec3f, seed: u32, scale: f32, slot: u32, before: u32, round: f32 };
 struct Pose { pos: vec3f, scale: f32, rot: vec4f };
 /** 64 bytes: all that a shader needs to draw one. */
 struct Instance { pos: vec3f, size: f32, color: vec4f, vel: vec3f, angle: f32, k: f32, lot: f32, record: u32, life: f32 };
@@ -54,9 +54,12 @@ fn homeOf(r: Record) -> Pose {
   return Pose(r.pos, r.scale, r.rot);
 }
 fn sizeAt(i: u32) -> f32 { return layer.sizeOver[i / 4u][i % 4u]; }
+/** The curves at a share of life: times what it was born with. */
+fn sizeOver(k: f32) -> f32 { let i = min(30u, u32(k * 31.0)); return mix(sizeAt(i), sizeAt(i + 1u), k * 31.0 - f32(i)); }
+fn paintOver(k: f32) -> vec4f { let i = min(30u, u32(k * 31.0)); return mix(layer.colorOver[i], layer.colorOver[i + 1u], k * 31.0 - f32(i)); }
 
-fn motion(seed: u32, t: f32, home: Pose, carried: vec3f) -> Motion {
-  let a = lot(seed, 6u) * PI * 2.0;
+fn motion(seed: u32, t: f32, home: Pose, carried: vec3f, round: f32) -> Motion {
+  let a = round * PI * 2.0;
   let u = lot(seed, 7u);
   let v = lot(seed, 8u);
   let speed = mix(layer.speed.x, layer.speed.y, lot(seed, 1u));
@@ -76,7 +79,7 @@ fn motion(seed: u32, t: f32, home: Pose, carried: vec3f) -> Motion {
     way = vec3f(cos(a), sin(a), 0.0);
     born = way * layer.radius;
   } else {
-    born = (vec3f(lot(seed, 6u), u, v) - 0.5) * layer.box;
+    born = (vec3f(round, u, v) - 0.5) * layer.box;
   }
   let kt = layer.drag * t;
   let slow = exp(-kt);
@@ -109,15 +112,12 @@ fn motion(seed: u32, t: f32, home: Pose, carried: vec3f) -> Motion {
 fn ageOf(r: Record) -> f32 { return f32(view.now - r.birth) / TICKS; }
 fn look(at: u32, r: Record, age: f32, life: f32) -> Instance {
   let home = homeOf(r);
-  let m = motion(r.seed, age, home, r.carried);
+  let m = motion(r.seed, age, home, r.carried, r.round);
   let k = age / life;
-  let f = k * 31.0;
-  let i = min(30u, u32(f));
-  let part = f - f32(i);
-  let over = mix(layer.colorOver[i], layer.colorOver[i + 1u], part);
+  let over = paintOver(k);
   var o: Instance;
   o.pos = m.pos;
-  o.size = home.scale * mix(layer.size.x, layer.size.y, lot(r.seed, 2u)) * mix(sizeAt(i), sizeAt(i + 1u), part);
+  o.size = home.scale * mix(layer.size.x, layer.size.y, lot(r.seed, 2u)) * sizeOver(k);
   o.color = vec4f(mix(layer.colorA, layer.colorB, lot(r.seed, 5u)) * over.rgb * layer.glow, layer.alpha * over.a);
   o.vel = m.vel;
   o.angle = mix(layer.angle.x, layer.angle.y, lot(r.seed, 3u)) + mix(layer.spin.x, layer.spin.y, lot(r.seed, 4u)) * age;

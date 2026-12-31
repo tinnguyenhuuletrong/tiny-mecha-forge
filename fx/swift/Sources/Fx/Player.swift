@@ -1,5 +1,8 @@
 // Reads an .fxpack file, starts effects and writes down the births. The same as Batch and Player in core.ts.
 
+/// The kind in the file that is one sheet: no quality may leave a part of it out.
+private let ribbon: Int32 = 7
+
 /// All particles of one layer: a ring of birth records. One batch is one draw call.
 struct Batch {
     let effect: Int, kind: Int32
@@ -14,7 +17,8 @@ struct Batch {
     /// So many that a low quality may leave some out. Fewer than this is a flash or a ring: without it the effect is gone.
     let many: Bool
 
-    mutating func add(birth: Double, seed: UInt32, pose: Pose, carried: Vec, slot: Int) {
+    /// `before`: the one born before it in the same play, or -1. The answer is its own place, for the next one.
+    mutating func add(birth: Double, seed: UInt32, pose: Pose, carried: Vec, slot: Int, round: Float, before: Int) -> Int {
         let i = head % room, r = records + i * recordCount
         head += 1
         for j in 0..<3 {
@@ -26,8 +30,11 @@ struct Batch {
         r[11] = Float(bitPattern: seed)
         r[12] = pose.scale
         r[13] = Float(bitPattern: UInt32(slot))
+        r[14] = Float(bitPattern: UInt32(before < 0 ? i : before))
+        r[15] = round
         ends[i] = birth + Double(lifeOf(packed, seed))
         if head - tail > room { tail = head - room }  // full: the oldest goes
+        return i
     }
     mutating func tidy(_ now: Double) {
         while tail < head, ends[tail % room] <= now { tail += 1 }
@@ -38,8 +45,10 @@ struct Play {
     var pose: Pose, was: Pose
     let seed: UInt32, start: Double, slot: Int
     var end: Double
-    /// How many of each layer are born, from `born` on in Player.born.
-    let born: UnsafeMutablePointer<Int>
+    /// Of each layer: how many are born, and where the last one is in the ring, or -1.
+    let born: UnsafeMutablePointer<Int>, last: UnsafeMutablePointer<Int>
+    /// The way of the last step, and how long that was.
+    var gone: Way?, took = 0.0
 }
 struct Effect {
     let duration: Double, loop: Bool, first: Int, count: Int
@@ -93,13 +102,15 @@ struct Player {
                     Batch(
                         effect: i, kind: words[o], packed: packed, records: records, room: room, ends: .allocate(capacity: room),
                         count: Int(words[o + 1]), rate: Double(floats[o + 2]), at: Double(floats[o + 3]), long: Double(floats[o + 4]),
-                        parent: words[o + 5] < 0 ? -1 : effect.first + Int(words[o + 5]), many: words[o + 6] > 8))
+                        parent: words[o + 5] < 0 ? -1 : effect.first + Int(words[o + 5]), many: words[o + 6] > 8 && words[o] != ribbon))
             }
         }
     }
     mutating func play(_ effect: Int, _ pose: Pose, seed: UInt32?) -> Int32 {
         let e = effects[effect], born = UnsafeMutablePointer<Int>.allocate(capacity: e.count)
+        let last = UnsafeMutablePointer<Int>.allocate(capacity: e.count)
         born.initialize(repeating: 0, count: e.count)
+        last.initialize(repeating: -1, count: e.count)
         let id = Int32(truncatingIfNeeded: count)
         // The first that is free. If none is, the one that will be soonest.
         var slot = 0
@@ -108,7 +119,7 @@ struct Player {
         live.append(
             Play(
                 id: id, effect: effect, pose: pose, was: pose, seed: hash(seed ?? UInt32(truncatingIfNeeded: count)),
-                start: now, slot: slot, end: e.loop ? .infinity : now + e.duration, born: born))
+                start: now, slot: slot, end: e.loop ? .infinity : now + e.duration, born: born, last: last))
         count += 1
         births(live.count - 1, from: now)  // what comes at 0 is there in the first picture
         return id
@@ -122,6 +133,7 @@ struct Player {
             live[i].was = live[i].pose
             if live[i].end >= now { continue }
             live[i].born.deallocate()
+            live[i].last.deallocate()
             let e = effects[live[i].effect]
             free[live[i].slot] = live[i].end + Double((e.first..<e.first + e.count).map { batches[$0].packed[1] }.max() ?? 0)
         }
@@ -132,7 +144,8 @@ struct Player {
     private mutating func births(_ index: Int, from before: Double) {
         let p = live[index], e = effects[p.effect], step = now - before
         poses[p.slot] = p.pose
-        let way = Way(p.was, p.pose)
+        let arc = Way(p.was, p.pose), way = Rounded(arc, after: step > 0 ? p.gone : nil, longer: Float(step / p.took))
+        if step > 0 { (live[index].gone, live[index].took) = (arc, step) }
         for i in 0..<e.count {
             let b = batches[e.first + i]
             if b.parent >= 0 { continue }
@@ -146,28 +159,33 @@ struct Player {
                 let share = step > 0 ? Float(min(1, max(0, (birth - before) / step))) : 1
                 let (pose, moved) = way.at(share), carried = step > 0 ? moved / Float(step) : Vec()
                 let seed = hash(p.seed &+ UInt32(truncatingIfNeeded: (i + 1) * 7919 + n))
-                bear(e.first + i, birth, seed, pose, carried, p.slot)
+                p.last[i] = bear(e.first + i, birth, seed, pose, carried, p.slot, n, before: p.last[i])
                 p.born[i] += 1
             }
         }
     }
-    private mutating func bear(_ index: Int, _ birth: Double, _ seed: UInt32, _ pose: Pose, _ carried: Vec, _ slot: Int) {
-        if share < 1, batches[index].many, lot(seed, 15) >= share { return }
-        batches[index].add(birth: birth, seed: seed, pose: pose, carried: carried, slot: slot)
+    @discardableResult
+    private mutating func bear(
+        _ index: Int, _ birth: Double, _ seed: UInt32, _ pose: Pose, _ carried: Vec, _ slot: Int, _ n: Int, before: Int
+    ) -> Int {
+        if share < 1, batches[index].many, lot(seed, 15) >= share { return before }
+        let count = max(1, batches[index].count), round = batches[index].packed[42] > 0 ? Float(n % count) / Float(count) : lot(seed, 6)
+        let own = batches[index].add(birth: birth, seed: seed, pose: pose, carried: carried, slot: slot, round: round, before: before)
         // Where it dies is known today, so its children are written down today, for later.
         let b = batches[index], e = effects[b.effect]
         for j in e.first..<e.first + e.count where batches[j].parent == index {
-            let life = lifeOf(b.packed, seed), end = motion(b.packed, seed: seed, age: life, home: pose, carried: carried)
+            let life = lifeOf(b.packed, seed), end = motion(b.packed, seed: seed, age: life, home: pose, carried: carried, round: round)
             var there = pose
             there.pos = end.pos
             for n in 0..<batches[j].count {
-                bear(j, birth + Double(life), hash(seed &+ UInt32(truncatingIfNeeded: (n + 1) * 104_729)), there, end.vel, slot)
+                bear(j, birth + Double(life), hash(seed &+ UInt32(truncatingIfNeeded: (n + 1) * 104_729)), there, end.vel, slot, n, before: -1)
             }
         }
+        return own
     }
 }
 /// The way from one pose to the next. A blade goes round, not straight on: what turns while it moves turns round a hinge.
-private struct Way {
+struct Way {
     let from: Pose, to: Pose, moved: Vec
     var angle: Float = 0, slide: Float = 0, axis = Vec(), arm = Vec(), out = Vec()
 
@@ -193,5 +211,28 @@ private struct Way {
                 rot: times(Turn(axis * sin(t / 2), cos(t / 2)), from.rot)),
             angle * (out * c - arm * s) + slide * axis
         )
+    }
+}
+/// No corner between two steps: it leaves the way it came, and bends into the new arc. If it is suddenly slow, fast, or somewhere
+/// else, the corner stays. `longer`: this step over the last one.
+private struct Rounded {
+    let arc: Way, last: Way?, longer: Float
+    var alike: Float = 0
+
+    init(_ arc: Way, after last: Way?, longer: Float) {
+        (self.arc, self.last, self.longer) = (arc, last, longer)
+        guard let last else { return }
+        let a = last.at(1).moved * longer, b = arc.at(0).moved
+        alike = min(1, max(0, (a * b).sum() / max((a * a).sum(), (b * b).sum(), 1e-12)))
+    }
+    func at(_ t: Float) -> (Pose, moved: Vec) {
+        var (pose, moved) = arc.at(t)
+        guard let last else { return (pose, moved) }
+        let (old, came) = last.at(1 + t * longer), w = alike * (1 - t) * (1 - t) * (1 + 2 * t)
+        let side: Float = (pose.rot * old.rot).sum() < 0 ? -1 : 1, rot = pose.rot + (old.rot * side - pose.rot) * w
+        pose.pos += (old.pos - pose.pos) * w
+        pose.rot = rot / (rot * rot).sum().squareRoot()
+        moved += (came * longer - moved) * w
+        return (pose, moved)
     }
 }

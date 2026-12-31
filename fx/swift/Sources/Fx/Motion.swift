@@ -39,10 +39,10 @@ func turn(_ q: Turn, _ v: Vec) -> Vec {
     return v + q.w * t + cross(axis, t)
 }
 
-/// Thrown, pulled, slowed, swayed: added up in one step for any age. `l` is a packed layer.
-func motion(_ l: Numbers, seed: UInt32, age t: Float, home: Pose, carried: Vec) -> (pos: Vec, vel: Vec) {
+/// Thrown, pulled, slowed, swayed: added up in one step for any age. `l` is a packed layer, `round` where on the circle it is born, 0 to 1.
+func motion(_ l: Numbers, seed: UInt32, age t: Float, home: Pose, carried: Vec, round: Float) -> (pos: Vec, vel: Vec) {
     let shape = l[16], radius = l[17], whole = l[19] > 0
-    let a = lot(seed, 6) * 2 * Float.pi, u = lot(seed, 7), v = lot(seed, 8)
+    let a = round * 2 * Float.pi, u = lot(seed, 7), v = lot(seed, 8)
     let speed = mix(l[2], l[3], lot(seed, 1))
     var born = Vec(), way = Vec(0, 0, 1)
     if shape < 2 {
@@ -57,7 +57,7 @@ func motion(_ l: Numbers, seed: UInt32, age t: Float, home: Pose, carried: Vec) 
         way = Vec(cos(a), sin(a), 0)
         born = way * radius
     } else {
-        born = (Vec(lot(seed, 6), u, v) - 0.5) * Vec(l[20], l[21], l[22])
+        born = (Vec(round, u, v) - 0.5) * Vec(l[20], l[21], l[22])
     }
     let drag = l[10], kt = drag * t, slow = exp(-kt)
     let glide = kt < 0.02 ? t * (1 - kt / 2) : (1 - slow) / drag
@@ -96,7 +96,7 @@ func look(_ l: Numbers, _ records: Numbers, at: Int, now: Int32, poses: UnsafeMu
         l[27] > 0
         ? poses[Int(r[13].bitPattern)]
         : Pose(pos: Vec(r[0], r[1], r[2]), scale: r[12], rot: Turn(r[4], r[5], r[6], r[7]))
-    let (pos, vel) = motion(l, seed: seed, age: age, home: home, carried: Vec(r[8], r[9], r[10]))
+    let (pos, vel) = motion(l, seed: seed, age: age, home: home, carried: Vec(r[8], r[9], r[10]), round: r[15])
     let k = age / life, f = k * Float(steps - 1), i = min(steps - 2, Int(f)), part = f - Float(i)
     let tint = lot(seed, 5), curve = l + over + i * 4
     o[3] = home.scale * mix(l[4], l[5], lot(seed, 2)) * mix(l[sizes + i], l[sizes + i + 1], part)

@@ -1,7 +1,6 @@
 import { defineEffect } from "../src/forge.ts";
 
-// The box lies along the outer half of the bill (+z), so the crescent is a band that leaves his face open. Every birth
-// stays near where the blade was; a little of its speed lays each disc along the arc, so the band fades whole.
+// The edge is the outer half of the bill, so the crescent leaves his face open.
 export default defineEffect({
   name: "water-cut",
   title: "Water cut",
@@ -10,44 +9,23 @@ export default defineEffect({
   loop: true,
   layers: [
     {
-      name: "deep",
-      spawn: { rate: 600 },
-      life: [0.18, 0.22],
-      from: { shape: "box", size: [0.01, 0.01, 0.3] },
-      move: { inherit: 0.04 },
-      size: 0.085,
+      name: "water",
+      spawn: { rate: 900 },
+      life: 0.24,
+      move: { inherit: 0.03 },
+      size: 0.2,
       sizeOverLife: [
         [0, 1],
-        [1, 0.65],
+        [1, 0.5],
       ],
-      color: "#1466e0",
+      color: ["#f2feff", "#0f86f5"],
       alphaOverLife: [
-        [0, 0.85],
-        [0.45, 0.85],
-        [1, 0],
-      ],
-      glow: 1.3,
-      draw: { as: "sprite", look: "disc", face: "velocity", stretch: 0.14 },
-    },
-    {
-      name: "mid",
-      spawn: { rate: 600 },
-      life: [0.2, 0.25],
-      from: { shape: "box", size: [0.01, 0.01, 0.16] },
-      move: { inherit: 0.04 },
-      size: 0.095,
-      sizeOverLife: [
         [0, 1],
-        [1, 0.65],
-      ],
-      color: "#19b4ff",
-      alphaOverLife: [
-        [0, 0.85],
-        [0.45, 0.85],
+        [0.5, 0.85],
         [1, 0],
       ],
-      glow: 1.3,
-      draw: { as: "sprite", look: "disc", face: "velocity", stretch: 0.14 },
+      glow: 1.5,
+      draw: { as: "ribbon" },
     },
     {
       name: "drops",

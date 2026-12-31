@@ -1,7 +1,6 @@
 import { defineEffect } from "../src/forge.ts";
 
-// Discs are born in the middle of the club, and it leaves them behind. They shrink fast at first and then slowly: the trail is as wide
-// as the club at the club, and a long thin horn at the far end.
+// The sheet is as wide as the club at the club, and shrinks to its outer edge: a thin horn at the far end.
 export default defineEffect({
   name: "moonsweep",
   title: "Moon sweep",
@@ -12,37 +11,22 @@ export default defineEffect({
   layers: [
     {
       name: "crescent",
-      spawn: { rate: 1200 },
-      life: 0.24,
-      size: 0.14,
+      spawn: { rate: 900 },
+      life: 0.26,
+      move: { inherit: 0.03 },
+      size: 0.2,
       sizeOverLife: [
         [0, 1],
-        [0.12, 0.72],
-        [0.35, 0.3],
         [1, 0],
       ],
-      color: "#f2ae2e",
-      glow: 1.2,
-      draw: { as: "sprite", look: "disc" },
-    },
-    {
-      // It shoots 0.1 m out toward the tip and stops: the outer edge.
-      name: "edge",
-      spawn: { rate: 1200 },
-      life: 0.24,
-      from: { shape: "cone", angle: 0 },
-      speed: 20,
-      move: { drag: 200 },
-      size: 0.045,
-      sizeOverLife: [
+      color: ["#fff6d8", "#f2ae2e"],
+      alphaOverLife: [
         [0, 1],
-        [0.12, 0.72],
-        [0.35, 0.3],
+        [0.5, 0.85],
         [1, 0],
       ],
-      color: "#fff0c4",
       glow: 1.6,
-      draw: { as: "sprite", look: "disc" },
+      draw: { as: "ribbon" },
     },
     {
       name: "grains",

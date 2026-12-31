@@ -135,7 +135,7 @@ fn trail(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out 
   let r = records[p.record];
   let back = f32(v / 2u) / f32(JOINTS - 1u);
   // No history: where it was is asked for, like where it is.
-  let m = motion(r.seed, max(0.0, p.k * p.life - back * layer.trail), homeOf(r), r.carried);
+  let m = motion(r.seed, max(0.0, p.k * p.life - back * layer.trail), homeOf(r), r.carried, r.round);
   let side = normalize(cross(m.vel + vec3f(0.0, 1e-5, 0.0), m.pos - view.eye) + vec3f(1e-6, 0.0, 0.0));
   let x = f32(v & 1u) * 2.0 - 1.0;
   var o: Out;
@@ -150,6 +150,38 @@ fn trail(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out 
 fn trailPixel(i: Out) -> @location(0) vec4f {
   let across = 1.0 - i.uv.x * i.uv.x;
   return blended(vec4f(i.color.rgb * (1.0 + across), i.color.a * across * (1.0 - i.uv.y)));
+}
+
+/** From the edge of this birth to that of the one before it. */
+@vertex
+fn ribbon(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out {
+  let p = shown[order[n]];
+  var r = records[p.record];
+  let last = records[r.before];
+  if (v > 1u && r.birth - last.birth >= 0) { r = last; } // younger: its place in the ring has a new owner
+  let age = min(ageOf(r), p.life); // the last edge is as old as it can be
+  let k = age / p.life;
+  let home = homeOf(r);
+  let m = motion(r.seed, age, home, r.carried, r.round);
+  let x = f32(v & 1u); // 1: the tip. It shrinks towards that
+  var o: Out;
+  o.at = view.matrix * vec4f(m.pos + turn(home.rot, vec3f(0.0, 0.0, home.scale * layer.size.x * (1.0 - 2.0 * (1.0 - x) * sizeOver(k)))), 1.0);
+  o.uv = vec2f(x, 0.0);
+  o.color = paintOver(k) * vec4f(vec3f(layer.glow), layer.alpha);
+  o.k = k;
+  return o;
+}
+/** A bright line where the tip was, and behind it lines that tear apart as they get old. The first colour is the tip, the second the rest. */
+fn sheet(x: f32, k: f32) -> vec2f {
+  let lines = noise(vec2f(x * 17.0, 0.5)) * 0.6 + noise(vec2f(x * 41.0, 7.5)) * 0.4;
+  let body = smoothstep(0.0, 0.7, x) * mix(1.0, smoothstep(k - 0.15, k + 0.15, lines), smoothstep(0.0, 0.3, k));
+  let tip = smoothstep(0.86, 0.94, x) * (1.0 - k * k);
+  return vec2f(max(body, tip) * (1.0 - smoothstep(0.97, 1.0, x)), tip);
+}
+@fragment
+fn ribbonPixel(i: Out) -> @location(0) vec4f {
+  let p = sheet(i.uv.x, i.k);
+  return blended(vec4f(mix(layer.colorB, layer.colorA, p.y) * i.color.rgb, i.color.a * p.x * seen(i.at)));
 }
 
 @vertex
