@@ -42,6 +42,7 @@ export default defineModule({
   fits: ["tank-gun"],
   size: "L",
   muzzles: [[0, Y, END + 0.6]],
+  effects: [{ play: "dai-bac", on: "shot" }],
   palette: {
     red: "@main",
     gold: "@accent",

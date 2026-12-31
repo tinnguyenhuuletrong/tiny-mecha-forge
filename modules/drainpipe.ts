@@ -7,6 +7,7 @@ export default defineModule({
   fits: ["tank-gun", "ship-gun"],
   size: "M",
   muzzles: [[0, 6.4, 39]],
+  effects: [{ play: "drain-blast", on: "shot" }],
   palette: {
     pipe: "@second",
     mantle: "@main",

@@ -38,7 +38,7 @@ Metres, seconds, degrees. `+z` of the emitter is where it points, `+y` of the wo
 | `spawn.count`     | so many at once                                                                                                                                                  |
 | `spawn.rate`      | or so many in a second, `long` seconds at most (not in a loop)                                                                                                   |
 | `spawn.at`        | seconds after the start of the effect                                                                                                                            |
-| `spawn.onDeathOf` | `count` of them where each particle of that earlier layer dies: a rocket becomes a flower of sparks                                                              |
+| `spawn.onDeathOf` | `count` of them where each particle of that earlier layer dies: a rocket becomes a flower of sparks. They can wait in a row: rocket, seeds, petals               |
 | `life`            | value, seconds                                                                                                                                                   |
 | `from.shape`      | `point`, `sphere`: all ways. `cone`: along `+z`. `ring`: outward, flat across `+z`: a ring on the ground needs a cue with `toward: [0, 1, 0]`. `box`: along `+z` |
 | `from.radius`     | of the sphere, the ring, the foot of the cone                                                                                                                    |
@@ -80,13 +80,13 @@ A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 
 | `draw`             | What you see                                                                                                                                                                                                                                                                                                                |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `{ as: "sprite" }` | A flat picture. `look`: `soft`, `disc`, `ring`, `star`, `smoke`, `spark`. `blend`: `alpha` covers (if you leave it out), `add` only brings light. `face`: `camera`, `velocity` (along its way; `stretch`: longer when fast), `axis` (flat across the emitter). `soft`: metres over which it fades where it meets the ground |
-| `{ as: "mesh" }`   | A small solid: `rock`, `shard`, `box`, or `card`: flat, for paper, a petal, a leaf. With `face: "velocity"` it flies point first. It cannot fade: let it shrink. With `glow` above 1 it is flat and bright, without shadow                                                                                                  |
+| `{ as: "mesh" }`   | A small solid: `rock`, `shard`, `box`, or `card`: flat, like paper. With `face: "velocity"` it flies point first. It cannot fade: let it shrink. With `glow` above 1 it is flat and bright, without shadow                                                                                                                  |
 | `{ as: "trail" }`  | A ribbon behind each particle, `long` seconds of its way                                                                                                                                                                                                                                                                    |
 | `{ as: "light" }`  | A lamp. `size` is how far it shines                                                                                                                                                                                                                                                                                         |
 
 ![First row: soft, disc, ring, star, smoke, spark. Second row: the same, with face velocity and a stretch. Third row: a trail, a rock, a shard, a box, a card](../assets/looks.jpg)
 
-`add` mixes with what is behind it: orange over a blue-grey ground looks pink, so start from a yellower orange.
+A `star` has 6, 8 or 10 rays, as the dice say. `add` mixes with what is behind it: orange over a blue-grey ground looks pink, so start from a yellower orange.
 
 Layers that differ in one number: ``...each([0, 0.1, 0.2], (at, i) => ({ name: `ray-${i}`, spawn: { at, count: 12 }, ... }))``. `each` is in `src/forge.ts`, and it keeps the types, which `.map` does not.
 

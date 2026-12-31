@@ -10,7 +10,7 @@ export function solidMesh(name: (typeof MESHES)[number]): Float32Array {
         : name === "shard" // a long splinter, its tips on y
           ? [[0, 1, 0], [0, -1, 0], [0.16, 0, 0], [0, 0, 0.16], [-0.16, 0, 0], [0, 0, -0.16]] // prettier-ignore
           : [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-              const [x, y, z] = name === "card" ? [0.45, 0.8, 0.03] : [0.58, 0.58, 0.58]; // a card is flat: paper, a petal, a leaf
+              const [x, y, z] = name === "card" ? [0.45, 0.8, 0.03] : [0.58, 0.58, 0.58]; // a card is flat, like paper
               return [i & 1 ? x : -x, i & 2 ? y : -y, i & 4 ? z : -z] as P;
             }),
     faces =

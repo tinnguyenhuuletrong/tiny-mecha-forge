@@ -1,0 +1,76 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "solar-arc",
+  title: "Solar arc",
+  concept: "The sickle paints a crescent of noon light: a gold sheet, a white-hot edge and a few chips of sun.",
+  duration: 0.1,
+  loop: true,
+  layers: [
+    // The box runs along the edge: +z is along the blade.
+    {
+      name: "crescent",
+      spawn: { rate: 1200 },
+      life: [0.12, 0.2],
+      from: { shape: "box", size: [0.01, 0.02, 0.4] },
+      move: { inherit: 0.1 },
+      size: [0.035, 0.06],
+      color: ["#ffd000", "#ffa000"],
+      alpha: 0.55,
+      alphaOverLife: [
+        [0, 1],
+        [0.5, 0.7],
+        [1, 0],
+      ],
+      glow: 1.8,
+      draw: { as: "sprite", look: "soft", blend: "add", face: "velocity", stretch: 0.035 },
+    },
+    {
+      name: "edge",
+      spawn: { rate: 400 },
+      life: [0.08, 0.14],
+      from: { shape: "box", size: [0.01, 0.01, 0.1] },
+      move: { inherit: 0.1 },
+      size: [0.018, 0.028],
+      color: "#fff0b0",
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 3,
+      draw: { as: "sprite", look: "soft", blend: "add", face: "velocity", stretch: 0.04 },
+    },
+    {
+      name: "chips",
+      spawn: { rate: 45 },
+      life: [0.25, 0.45],
+      from: { shape: "box", size: [0.04, 0.04, 0.4] },
+      speed: [0.3, 1.2],
+      move: { inherit: 0.12, drag: 2, gravity: 5, floor: 0.02 },
+      size: [0.025, 0.045],
+      sizeOverLife: [
+        [0, 1],
+        [0.7, 1],
+        [1, 0],
+      ],
+      color: ["#ffb000", "#ffdf70"],
+      glow: 2,
+      angle: [0, 360],
+      spin: [-600, 600],
+      draw: { as: "mesh", mesh: "shard" },
+    },
+    {
+      name: "lamp",
+      spawn: { rate: 20 },
+      life: 0.14,
+      size: 1.8,
+      color: "#ffb347",
+      glow: 2,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "light" },
+    },
+  ],
+});

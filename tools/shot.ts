@@ -329,10 +329,14 @@ async function scenes(page: Page, w: string) {
             : after.map((t) => at + t),
       };
     });
-  if (asked === "break")
+  if (asked === "break") {
+    const last = Math.max(
+      0.95,
+      ...all.cues.flatMap(({ on, play }) => (on === "break" ? [all.effects.find((e) => e.name === play)!.duration + fades(play) - 0.1] : [])),
+    );
     // A piece of the arm, and what everybody aims at.
-    for (const slot of ["pauldron.R", "head"]) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, back: side === "back", times: [0.02, 0.07, 0.14, 0.3, 0.55, 0.95] }); // prettier-ignore
-  else if (asked) {
+    for (const slot of ["pauldron.R", "head"]) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, back: side === "back", times: [0.02, 0.07, 0.14, last * 0.32, last * 0.58, last] }); // prettier-ignore
+  } else if (asked) {
     // The whole move, with all that plays in it. A flash is short: the moment nearest to the start of an effect is that start.
     const step = moves[asked]!.time / 12,
       times = Array.from({ length: 12 }, (_, i) => (i + 0.5) * step);

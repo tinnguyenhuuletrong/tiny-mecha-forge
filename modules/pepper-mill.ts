@@ -7,6 +7,7 @@ export default defineModule({
   fits: ["tank-top-gun"],
   size: "M",
   muzzles: [[0, 7, 23]],
+  effects: [{ play: "pepper-spit", on: "shot" }],
   palette: { mill: "@main", ring: "@accent", steel: { color: "#59606b", finish: "metal" }, dark: { color: "#1d2027", finish: "matte" } },
   parts: [
     { name: "swivel", shape: "cyl", color: "steel", r: 4.4, h: 3.6, pos: [0, 0.4, 0], sides: 18, bevel: 0.6 },

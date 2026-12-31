@@ -190,6 +190,26 @@ export default defineMech({
     "tank-top-gun": { pos: [0, 0, -7] },
   },
   loose: { wing: 0.3 },
+  effects: [
+    // Peach on his right, mai on his left: a petal falls now and then.
+    { play: "canh-mai", on: "always", bone: "wing.L", at: [33, 22, -11] },
+    { play: "canh-dao", on: "always", bone: "wing.R", at: [-32, 24, -16] },
+    // The robot.
+    { play: "phao-chan", on: ["boost", "dodge-left", "dodge-right"], bone: "foot.L", at: [0, -4, -10], toward: [0, 0.25, -1], mirror: true },
+    { play: "coc-mai", on: ["jump@leap"], at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "xac-phao", on: "land", at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "nhip-trong", on: ["guard", "victory"], bone: "chest", at: [0, 3.4, 17] },
+    { play: "dem-giao-thua", on: ["victory"], at: [0, 40, -40], toward: [0, 1, -0.1] },
+    { play: "dut-phao", on: "break" },
+    // The boat.
+    { play: "song-hoa", on: ["to-ship"], at: [0, 2, 0], toward: [0, 1, 0] },
+    { play: "ben-nuoc", on: ["to-ship@land"], at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "song-hoa", on: ["from-ship"], at: [0, 135, 0], toward: [0, -1, 0] },
+    { play: "vong-phao", on: ["ship-roll"], bone: "wing.L", at: [36, 36, -9], mirror: true },
+    // The drum on wheels.
+    { play: "trong-dong", on: ["to-tank", "from-tank"], at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "tung", on: ["to-tank@land", "tank-ram@hit"], at: [0, 1, 0], toward: [0, 1, 0] },
+  ],
   parts: [
     // head
     { name: "skull", bone: "head", shape: "free", color: "son", mesh: free(skull) },

@@ -10,6 +10,7 @@ export default defineModule({
   concept: "The kumquat tree in its pot, full of fruit, that stands in every living room at Tết. More fruit, more luck: he brings his own.",
   fits: ["tank-top-gun"],
   size: "M",
+  effects: [{ play: "quat-rung", on: ["tank-fire@hit", "tank-ram@hit", "tank-hit", "to-tank@land"], at: [0, 12, 0], toward: [0, 1, 0] }],
   palette: {
     pot: { color: "#eef1ee", finish: "gloss" },
     glaze: { color: "#2456a6", finish: "gloss" },

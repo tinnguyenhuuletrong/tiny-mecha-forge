@@ -1,0 +1,87 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "sun-strike",
+  title: "Sun strike",
+  concept: "The blow lands like noon: a small sun bursts on the edge, with a gold ring, long rays and embers that fall.",
+  duration: 0.05,
+  layers: [
+    {
+      name: "ring",
+      spawn: { count: 1 },
+      life: 0.3,
+      size: 0.65,
+      sizeOverLife: [
+        [0, 0.2],
+        [0.4, 0.8],
+        [1, 1],
+      ],
+      color: "#ffc000",
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2.5,
+      draw: { as: "sprite", look: "ring", blend: "add" },
+    },
+    {
+      name: "rays",
+      spawn: { count: 12 },
+      life: [0.14, 0.24],
+      from: { shape: "ring", radius: 0.1 },
+      speed: [3.5, 6],
+      move: { drag: 7 },
+      size: [0.04, 0.06],
+      sizeOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      color: ["#ffb000", "#ffd040"],
+      glow: 3,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.1 },
+    },
+    {
+      name: "heart",
+      spawn: { count: 1 },
+      life: 0.13,
+      size: 0.2,
+      sizeOverLife: [
+        [0, 0.7],
+        [0.3, 1],
+        [1, 0],
+      ],
+      color: "#ffc830",
+      glow: 2.5,
+      draw: { as: "sprite", look: "disc", blend: "add" },
+    },
+    {
+      name: "embers",
+      spawn: { count: 20 },
+      life: [0.3, 0.7],
+      from: { shape: "cone", angle: 80 },
+      speed: [1.5, 4],
+      move: { gravity: 8, drag: 1.6, floor: 0.02 },
+      size: [0.02, 0.035],
+      sizeOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      color: ["#ffd040", "#ff6a00"],
+      glow: 3,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.05 },
+    },
+    {
+      name: "lamp",
+      spawn: { count: 1 },
+      life: 0.2,
+      size: 2.4,
+      color: "#ffb030",
+      glow: 4,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "light" },
+    },
+  ],
+});

@@ -16,6 +16,7 @@ export default defineModule({
   fits: ["ship-side-gun"],
   size: "L",
   muzzles: [[0, Y, 35]],
+  effects: [{ play: "phao-no", on: "shot" }],
   palette: {
     paper: { color: "#e0200f", finish: "gloss" },
     deep: { color: "#ee6d93", finish: "armor" },

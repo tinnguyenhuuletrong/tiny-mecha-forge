@@ -32,6 +32,11 @@ export default defineModule({
   fits: ["hand"],
   size: "L",
   hold: "blade",
+  effects: [
+    { play: "solar-arc", on: "swing", at: [0, -10, 47] },
+    { play: "sun-strike", on: "hit" },
+    { play: "sun-lance", on: ["thrust"], at: [0, -6, 50] },
+  ],
   palette: {
     bronze: { color: "#d99a4e", finish: "metal" },
     hilt: { color: "#22262e", finish: "matte" },

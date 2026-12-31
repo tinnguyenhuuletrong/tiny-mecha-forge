@@ -53,6 +53,12 @@ export default defineModule({
   size: "L",
   hold: "blade",
   muzzles: [[0, 0.5, 61]], // as the gun of a ship it fires from the tip
+  effects: [
+    { play: "moonsweep", on: "swing", at: [0, 0, 46] },
+    { play: "moonfire", on: "swing", at: [0, 0, -23.6], toward: [0, 0, -1] },
+    { play: "pestle-bloom", on: "hit" },
+    { play: "moonshot", on: "shot" },
+  ],
   second: { at: [0, 0, 13] },
   palette: {
     club: "@second",

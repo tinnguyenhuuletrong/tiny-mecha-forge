@@ -1,0 +1,83 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "harpoon",
+  title: "Water harpoon",
+  concept: "The bow gun throws a spear of water: a white core, a ring at the tip and spray behind.",
+  duration: 0.08,
+  layers: [
+    // +z is out of the tip of the bill.
+    {
+      name: "spear",
+      spawn: { rate: 500 },
+      life: [0.2, 0.3],
+      from: { shape: "cone", radius: 0.02, angle: 2 },
+      speed: [8, 14],
+      move: { drag: 3 },
+      size: [0.05, 0.075],
+      color: ["#ffffff", "#40d8ff"],
+      alphaOverLife: [
+        [0, 1],
+        [0.7, 0.8],
+        [1, 0],
+      ],
+      glow: 2.4,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.1 },
+    },
+    {
+      name: "ring",
+      spawn: { count: 1 },
+      life: 0.3,
+      space: "local",
+      size: 0.6,
+      sizeOverLife: [
+        [0, 0.2],
+        [0.4, 0.8],
+        [1, 1],
+      ],
+      color: "#7fe9ff",
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2,
+      draw: { as: "sprite", look: "ring", blend: "add", face: "axis" },
+    },
+    {
+      name: "flash",
+      spawn: { count: 1 },
+      life: 0.09,
+      space: "local",
+      size: 0.34,
+      angle: [0, 360],
+      color: "#e8fcff",
+      glow: 3,
+      draw: { as: "sprite", look: "star", blend: "add" },
+    },
+    {
+      name: "spray",
+      spawn: { count: 34 },
+      life: [0.25, 0.6],
+      from: { shape: "cone", radius: 0.05, angle: 35 },
+      speed: [1.5, 5],
+      move: { gravity: 6, drag: 3 },
+      size: [0.018, 0.04],
+      color: ["#ffffff", "#3fbfff"],
+      glow: 1.5,
+      draw: { as: "sprite", look: "disc" },
+    },
+    {
+      name: "lamp",
+      spawn: { count: 1 },
+      life: 0.18,
+      size: 3,
+      color: "#7fe9ff",
+      glow: 4,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "light" },
+    },
+  ],
+});

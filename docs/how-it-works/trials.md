@@ -171,6 +171,42 @@ Both did very well. Their logs still had something for us:
 | The mouth of a long gun was cut off in the picture                                                     | the camera makes room for it                                                    |
 | "He has 29,000 triangles of 30,000, so a tank is impossible"                                           | the docs say that the parts of a form do not count                              |
 
+## Effects, by the same three agents again and again
+
+Can an agent make effects too? Three agents, a small, a medium and a large model, each got a finished robot and one wish: effects made of what he is. This time each agent stayed for all rounds and remembered what it had learned. After two rounds each got a second robot, one that turns into a ship or a tank.
+
+```text
+   robot 1            the agents say       robot 1             robot 2, with      robot 2, better,
+   from nothing  -->  what is bad: we -->  better         -->  a ship or tank --> and a break that
+                      fix the harness      (fixes again)       (fixes again)      looks great
+```
+
+At the end two judges saw only pictures, without names or order, all made with the same harness. 30 is the most.
+
+| Robot     | Model  | First version | Last version |
+| --------- | ------ | ------------- | ------------ |
+| Tocsin    | small  | 11            | **21**       |
+| Sekhem    | medium | 17            | **23.5**     |
+| Perigee   | large  | 15            | **21**       |
+| Testudo   | small  | 9.5           | **19.5**     |
+| Riposte   | medium | 18.5          | **24.5**     |
+| Giao Thừa | large  | 19            | **23.5**     |
+
+Both judges chose the later version of every robot. They like best the ring of firecrackers that Giao Thừa draws in his roll, and the way Riposte breaks: a splash, scales, then bubbles.
+
+| We saw                                                                                           | So we                                                                            |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Every cut began in the middle of its arc. An agent measured the tip of the blade and told us why | `"swing"` starts one picture earlier. All swords of the forge look better now    |
+| Effects on the right side of a robot never played, and the checker said that they do             | fixed: a mirrored piece has a size below zero, and we took it for a folded one   |
+| Guns fired and showed nothing. The agent looked at the other moves and was happy                 | the checker names each gun that fires in silence                                 |
+| An agent wrote the second of a landing by hand, and it was wrong in the next move                | moments with a name: `jump@land`, `slash@swing`                                  |
+| A picture cut off the best part, or fell between two flashes                                     | the camera makes room for all that plays, and each effect shows its first moment |
+| "It should look cool", we said, and the small model let the broken plate **cool down**           | our words. Say what you mean: strong, spectacular                                |
+| A test failed as soon as an agent made that robot better                                         | tests use a robot of their own                                                   |
+| Paper made of splinters looked like needles, envelopes made of boxes like bricks                 | a flat `card`, and a [picture of every look](../reference/effect.md#draw)        |
+
+Still weak, say the judges: a wide cut looks like a flat bar when it has no bright edge, and a jet of water leaves the nozzle when the arm kicks back.
+
 ## The advice, tested without an agent
 
 The checker says "tried, and it clears this pair". Is that true? An agent needs minutes for one answer. So a script asks: `bun run advice`. It takes a good robot and moves one part, or makes it bigger. It reads what `inspect` says, **does** it, and looks again. A seed chooses the cases, so you can run the same ones again.
@@ -201,6 +237,7 @@ Seven cases are still wrong: the move opens a seam, shows the inner head, or cut
 ## Be careful with these results
 
 - One run for each job. Another run can be better or worse. The upgrade set got more lines in round 4, because the claws are bigger.
+- In the trial with effects the later version came from an agent that had practised. So the marks show the harness **and** the practice.
 - The script for advice breaks robots in two ways only: it moves a part, or makes it bigger. An agent finds more ways.
 - The marks come from one judge at a time. Two judges differ by a few points, so 67 and 68 are the same.
 
