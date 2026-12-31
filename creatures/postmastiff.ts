@@ -16,8 +16,10 @@ const arch = (w: number, low: number, spring: number, rise: number, long: number
 /** The same, pulled from side to side: round when you look from the side, as a street mailbox is. */
 const side = (...a: Parameters<typeof arch>) => put(arch(...a), [0, 0, 0], [0, 90, 0]);
 
-/** Eight spikes round the collar. The lowest place is for the padlock. */
-const spikes = group(...range(9, (_, t) => -140 + t * 280).map((a) => put(put(new ConeGeometry(2.2, 7, 8), [0, 18, 0]), [0, 0, 0], [0, 0, a])));
+/** Nine spikes round the collar. The lowest place is for the padlock, and none points straight to the side: there the mailbox has no room for it. */
+const spikes = group(
+  ...[-148, -116, -64, -32, 0, 32, 64, 116, 148].map((a) => put(put(new ConeGeometry(2.2, 6, 8), [0, 17.4, 0]), [0, 0, 0], [0, 0, a])),
+);
 /** The letter in his mouth: flat between the teeth, then the free end hangs down on his right. */
 const droop = (g: Parameters<typeof put>[0]) =>
   warp(g, ([x, y, z]) => {
@@ -28,15 +30,17 @@ const droop = (g: Parameters<typeof put>[0]) =>
       rest = Math.max(0, far - r * most);
     return [-9.5 - Math.sin(a) * (r + y) - Math.cos(a) * rest, y - (1 - Math.cos(a)) * (r + y) - Math.sin(a) * rest, z];
   });
-const onLetter = (g: Parameters<typeof put>[0]) => droop(put(g, [-7.6, 0.4, 16.5]));
+const onLetter = (g: Parameters<typeof put>[0]) => droop(put(g, [-7.6, 0.4, 13.5]));
 const letter = [
-  { geometry: onLetter(new BoxGeometry(35, 1.2, 17, 48, 1, 1)) },
+  { geometry: onLetter(put(new BoxGeometry(31, 1.2, 17, 48, 1, 1), [2, 0, 0])) },
   // The address, and the stamp in its corner. You read it from the tip of his nose.
   {
-    geometry: onLetter(group(...range(3, (i) => put(new BoxGeometry(1.1, 0.8, [8, 8, 5][i]!, 1, 1, 1), [-6.4 - i * 2.4, 0.6, [2.6, 2.6, 1.1][i]!])))),
+    geometry: onLetter(group(...range(3, (i) => put(new BoxGeometry(1.1, 0.8, [8, 8, 5][i]!, 1, 1, 1), [-4.2 - i * 2.2, 0.6, [2.6, 2.6, 1.1][i]!])))),
     color: "iron",
   },
-  { geometry: onLetter(put(new BoxGeometry(4.6, 1, 4.4, 8, 1, 1), [-13.8, 0.7, -5])), color: "red" },
+  { geometry: onLetter(put(new BoxGeometry(4.2, 1, 4.4, 8, 1, 1), [-10.8, 0.7, -5])), color: "red" },
+  // On its back, a second stamp: this side shows when the letter hangs out of the hatch of the mailbox.
+  { geometry: onLetter(put(new BoxGeometry(4.2, 1, 4.4, 8, 1, 1), [-10.4, -0.6, 5])), color: "red" },
 ] as const;
 
 export default defineCreature(BEAST, {
@@ -55,8 +59,15 @@ export default defineCreature(BEAST, {
   },
   parts: [
     // The box: a deep chest, a narrower rump.
-    { name: "chestbox", bone: "chest", shape: "free", pos: [0, 0, -3], mesh: free(arch(29, -12, 3, 13, 21, 1.4)), color: "blue" },
-    { name: "rumpbox", bone: "hips", shape: "free", pos: [0, 0, 0], mesh: free(arch(24, -10, 2, 10.5, 27, 1.4)), color: "blue" },
+    { name: "chestbox", bone: "chest", shape: "free", pos: [0, 0, -3.75], mesh: free(arch(31, -12, 8, 8, 22.5, 1.4)), color: "blue" },
+    { name: "rumpbox", bone: "hips", shape: "free", pos: [0, 0, 0], mesh: free(arch(24, -11, 3, 12, 27, 1.4)), color: "blue" },
+    // Under the belly: the plate of the box with its letter. When he sits up as a mailbox, this is the front.
+    { name: "bellyplate", bone: "chest", shape: "box", size: [19, 1.6, 15], chamfer: 0.6, pos: [0, -12.2, -7], color: "iron" },
+    { name: "bellyletter", bone: "chest", shape: "box", size: [14, 1.2, 9.6], chamfer: 0.4, pos: [0, -13, -7], color: "paper" },
+    { name: "bellyflap", bone: "chest", shape: "tube", path: [[-6.4, -13.6, -2.8], [0, -13.6, -7.4], [6.4, -13.6, -2.8]], r: 0.5, straight: true, color: "iron" }, // prettier-ignore
+    { name: "bellyseal", bone: "chest", shape: "cyl", axis: "y", r: 1.6, h: 1.2, sides: 12, pos: [0, -13.8, -7.6], color: "red" },
+    { name: "bellydoor", bone: "hips", shape: "box", size: [13, 1.4, 12.4], chamfer: 0.5, pos: [0, -11.1, -5.2], color: "iron" },
+    { name: "bellyhole", bone: "hips", shape: "cyl", axis: "y", r: 1.6, h: 1.4, sides: 10, pos: [4, -11.8, -4], color: "brass" },
     // Behind: the door of the postman, with its lock.
     { name: "reardoor", bone: "hips", shape: "box", size: [15, 11, 2], chamfer: 0.7, pos: [0, -3.4, -13.4], color: "iron" },
     { name: "rearlatch", bone: "hips", shape: "box", size: [2.2, 7, 1.8], chamfer: 0.5, pos: [5, -3.4, -14.8], color: "steel" },
@@ -83,7 +94,7 @@ export default defineCreature(BEAST, {
 
     // The head: the hood of a street mailbox.
     { name: "hood", bone: "head", shape: "free", pos: [0, 0, 4], mesh: free(cut(side(24, -4, 9, 12, 29, 1.4), put(new BoxGeometry(23, 9.4, 12), [0, 7.6, 12]))), color: "blue" }, // prettier-ignore
-    { name: "hoodrim", bone: "head", shape: "free", pos: [14.2, 0, 4], mesh: free(cut(side(26, -5, 9, 13, 2.8, 0.6), side(21.4, -2.8, 9, 10.7, 9))), mirror: true, color: "iron" }, // prettier-ignore
+    { name: "hoodrim", bone: "head", shape: "free", pos: [14.2, 0, 4], mesh: free(cut(side(28, -5, 9, 15, 2.8, 0.6), side(21.4, -2.8, 9, 10.7, 9))), mirror: true, color: "iron" }, // prettier-ignore
     // Its emblem: a letter with two ears, and the seal is the nose.
     { name: "badge", bone: "head", shape: "plate", outline: symmetric([[0, 4], [3.6, 4], [6.6, 7], [8, 3.4], [8, -6], [0, -6]]), depth: 1.6, bevel: 0.3, pos: [14.9, 7.6, 4], rot: [0, 90, 0], mirror: true, color: "paper" }, // prettier-ignore
     { name: "badgeflap", bone: "head", shape: "tube", path: [[15.6, 10.6, -3.2], [15.6, 6, 4], [15.6, 10.6, 11.2]], r: 0.6, straight: true, mirror: true, color: "iron" }, // prettier-ignore
@@ -101,14 +112,15 @@ export default defineCreature(BEAST, {
       mirror: true,
       color: "steel",
     },
-    { name: "ear", bone: "head", shape: "plate", outline: [[-5, -3], [5, -3], [4, 6], [1.5, 14], [-3, 6]], depth: 3, bevel: 0.6, pos: [9.2, 19.4, 1], rot: [-8, 18, -8], mirror: true, inset: { color: "paper", margin: 1.8, lift: 0.4, face: "front" }, color: "blue" }, // prettier-ignore
+    // Pinned back, as an angry dog has them. So they lie flat on the hood of the mailbox.
+    { name: "ear", bone: "head", shape: "plate", outline: [[-5, -3], [5, -3], [4, 6], [1.5, 14], [-3, 6]], depth: 3, bevel: 0.6, pos: [8, 20, 5], rot: [-76, 10, -4], mirror: true, inset: { color: "paper", margin: 1.8, lift: 0.4, face: "front" }, color: "blue" }, // prettier-ignore
 
     // The muzzle is a small mailbox, the nose its lock, the hatch its jaw.
-    { name: "muzzle", bone: "head", shape: "free", pos: [0, -0.5, 19], mesh: free(arch(18, -3, 0, 5.5, 14, 1.2)), color: "blue" },
-    { name: "nose", bone: "head", shape: "ball", size: [8, 5.6, 5], pos: [0, 3, 25.6], color: "iron" },
-    { name: "hatch", bone: "jaw", shape: "box", size: [19, 5, 21], chamfer: 1.4, pos: [0, -2.9, 13], color: "blue" },
-    { name: "handle", bone: "jaw", shape: "tube", path: [[-6, -2.6, 23], [-6, -2.6, 26], [6, -2.6, 26], [6, -2.6, 23]], r: 1, straight: true, color: "steel" }, // prettier-ignore
-    { name: "fang", bone: "jaw", shape: "cyl", r: 1.7, r2: 0.3, h: 7, sides: 8, pos: [7, 2.4, 22.4], mirror: true, color: "steel" },
+    { name: "muzzle", bone: "head", shape: "free", pos: [0, -0.5, 17], mesh: free(arch(18, -3, 0, 5.5, 12, 1.2)), color: "blue" },
+    { name: "nose", bone: "head", shape: "ball", size: [8, 5.6, 5], pos: [0, 3, 23], color: "iron" },
+    { name: "hatch", bone: "jaw", shape: "box", size: [19, 5, 22], chamfer: 1.4, pos: [0, -2.9, 10.5], color: "blue" },
+    { name: "handle", bone: "jaw", shape: "tube", path: [[-6, -2.6, 21], [-6, -2.6, 24], [6, -2.6, 24], [6, -2.6, 21]], r: 1, straight: true, color: "steel" }, // prettier-ignore
+    { name: "fang", bone: "jaw", shape: "cyl", r: 1.7, r2: 0.3, h: 7, sides: 8, pos: [7, 2.4, 20], mirror: true, color: "steel" },
     // The letter that he does not give to everybody.
     { name: "letter", bone: "jaw", shape: "free", mesh: free(letter), color: "paper" },
 
@@ -131,4 +143,37 @@ export default defineCreature(BEAST, {
     { name: "hindtoe", bone: "hindPaw.L", shape: "box", size: [2.4, 3, 3.4], chamfer: 0.7, pos: [-2.2, -3.2, 7.6], copies: { n: 3, step: [3.2, 0, 0] }, color: "steel" }, // prettier-ignore
     { name: "hindbolt", bone: "hindPaw.L", shape: "cyl", axis: "x", r: 2, h: 1.6, sides: 6, pos: [6.5, -2, 1], color: "steel" },
   ],
+  forms: {
+    mailbox: {
+      what: "The street mailbox he was: four feet on the pavement, a round hood, a hatch with a handle, and the red flag up.",
+      mould: [
+        { shape: "free", mesh: free(side(28, 6.5, 59, 15, 32, 1.2)), pos: [0, 0, 0] }, // the box and its round hood
+        { shape: "box", size: [11.5, 7, 30], pos: [9.5, 3.5, 0], mirror: true }, // its feet
+        { shape: "box", size: [19, 20, 7], pos: [0, 54, 16.5] }, // the hatch
+        {
+          shape: "free",
+          mesh: free(group(put(new BoxGeometry(3, 30, 4), [18.6, 51, -4]), put(new BoxGeometry(3, 11, 14), [18.6, 60, -11]))),
+          pos: [0, 0, 0],
+        }, // the flag on its arm
+        { shape: "box", size: [10, 17, 7], pos: [-15, 55, 17] }, // a letter hangs out
+      ],
+      joints: {
+        tail1: { at: [0, 24, 2], when: 0 },
+        tail2: { at: [0, 38, 5], when: 0, via: [0, 8, 0] },
+        tail3: { at: [18.6, 40, -4], when: 0.1, via: [6, -6, 0] },
+        "foreLeg.L": { at: [8.1, 17, 6], when: 0.2 },
+        "foreShin.L": { at: [10.4, 18, 6], when: 0.2 },
+        "forePaw.L": { at: [8.5, 5, 4.5], when: 0.2 },
+        "hindLeg.L": { at: [9, 17, -5.5], when: 0.2 },
+        "hindShin.L": { at: [10.4, 18, -5.5], when: 0.2 },
+        "hindPaw.L": { at: [9, 5, -8.5], when: 0.2 },
+        hips: { at: [0, 22, 2.5], turn: [-90, 0, 0], when: 0.2 },
+        chest: { at: [0, 38.5, 2], turn: [-90, 0, 0], when: 0.3 },
+        neck: { at: [0, 37, 1.5], turn: [0, 36, 0], when: 0.35 },
+        head: { at: [0, 50, -4], when: 0.35 },
+        jaw: { at: [0, 41.5, 14.6], turn: [-90, 0, 0], when: 0.55 },
+      },
+      peek: { jaw: [28, 0, 0], tail3: [-12, 0, 0] },
+    },
+  },
 });
