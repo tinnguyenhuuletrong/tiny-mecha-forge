@@ -144,3 +144,10 @@ test("a turret can turn all the way round when nothing on the hull is higher tha
   const mast = { name: "mast", bone: "hips", shape: "box", color: "dark", size: [3, 3, 30], pos: [0, 0, 20] } as const;
   expect(says({ ...rookie, parts: [...rookie.parts, mast] }).join()).toContain('"mast" on hips stands');
 });
+
+test("a turret must rest on its hull: without the neck there is air under it", () => {
+  const rookie = mech("rookie"),
+    says = (m: Mech) => validate(m, { motion: false, library: lib }).hints!.filter((h) => h.includes("the turret floats"));
+  expect(says(rookie)).toEqual([]);
+  expect(says({ ...rookie, parts: rookie.parts.filter((p) => p.name !== "neck") })).toHaveLength(1);
+});

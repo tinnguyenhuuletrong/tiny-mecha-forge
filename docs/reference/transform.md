@@ -212,7 +212,7 @@ One heavy part far from its joint makes the whole change slow. Is it too slow? M
 4. **A chain.** Something starts while the last thing is still moving. No more than three groups moving at once. You make the chain with `when`.
 5. **Hinge or slide, not both at once over a long way.** A part that must do both needs a `via`. If the route has to go wide, give the part a visible arm or hinge block that still points at the body, or it looks thrown.
 6. **Ship: hide the head, and lie flat.** Slide a cowl over it (`back` is best), keep it upright as a cabin (Lantern's lamp room), or say `nose: "head"` if the face is a figurehead. At least 1.6 times as long as it is tall.
-7. **Tank: the head is the turret.** Make it wide and low, like a helmet or a shell. It is the first thing one sees. Keep the feet narrower than the tracks. A game turns the turret all the way round: head, pack and gun together. So lay chest, shoulders and arms flat, lower than its underside: `inspect` says what stands in the way. `mechs/rookie.ts` is the plain example.
+7. **Tank: the head is the turret.** Make it wide and low, like a helmet or a shell. It is the first thing one sees. Keep the feet narrower than the tracks. A game turns the turret all the way round: head, pack and gun together. So lay chest, shoulders and arms flat, lower than its underside: `inspect` says what stands in the way. And give the head a round neck that goes down into the hull, or the turret floats: `inspect` says that too. `mechs/rookie.ts` is the plain example.
 8. **The body never changes size.** Only the parts of a form and what he carries do.
 
 ## Checking it
