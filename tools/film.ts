@@ -2,6 +2,7 @@
 //                           The films are listed in viewer/film.ts. Needs Playwright and ffmpeg.
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { basename } from "node:path";
 import type { Creature } from "../src/body.ts";
 import type { Loadout } from "../src/types.ts";
@@ -23,8 +24,10 @@ const ALL = [
     "tet",
     "dinh-mui",
     "suitcase",
+    "iron-plow",
   ],
   FPS = 30,
+  BROWSERS = Math.max(1, Math.min(4, availableParallelism() - 1)),
   [W, H] = [1280, 720],
   lib = await library(),
   all = async <T extends Creature | Loadout>(kind: "creatures" | "loadouts") =>
@@ -34,7 +37,7 @@ const ALL = [
 /** These also play where a video does not, such as on GitHub. Not the long ones: a GIF of them would be 5 MB. */
 const GIFS = ["one-skeleton", "transform", "tako", "break-and-refit", "two-hands", "dinh-mui", "suitcase"];
 /** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name> if there are any. */
-const WORDS = ["ship", "tank", "moves", "loose", "journey", "tet", "dinh-mui", "suitcase"];
+const WORDS = ["ship", "tank", "moves", "loose", "journey", "tet", "dinh-mui", "suitcase", "iron-plow"];
 const FONTS = `${ROOT}website/node_modules/@fontsource-variable/`,
   files: Record<string, string> = {};
 async function words(name: string) {
@@ -59,18 +62,32 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
     process.exit(1);
   }
   const frames = `${ROOT}out/film/${name}`,
-    to = `${ROOT}docs/assets/${name}`,
-    { page, close } = await openPage("viewer/film.ts");
+    to = `${ROOT}docs/assets/${name}`;
   await rm(frames, { recursive: true, force: true });
   await mkdir(frames, { recursive: true });
   if (WORDS.includes(name)) await words(name);
   const sharp = name === "tet" ? 1.5 : 1; // a chat is all small words
-  const n = await page.evaluate((a) => window.openFilm(a), { name, library: lib, creatures, loadouts, W: W * sharp, H: H * sharp, files });
-  for (let i = 0; i < n; i++) {
-    const url = await page.evaluate((k) => window.drawFrame(k), i);
-    await Bun.write(`${frames}/${String(i).padStart(4, "0")}.jpg`, Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));
-  }
-  await close();
+  // A browser draws on one core, so a few of them each draw a part. What came before its part, each only plays: the smoke must be the same.
+  const pages = await Promise.all(Array.from({ length: BROWSERS }, () => openPage("viewer/film.ts"))),
+    counts = await Promise.all(
+      pages.map(({ page }) =>
+        page.evaluate((a) => window.openFilm(a), { name, library: lib, creatures, loadouts, W: W * sharp, H: H * sharp, files }),
+      ),
+    ),
+    n = counts[0]!;
+  await Promise.all(
+    pages.map(async ({ page, close }, part) => {
+      const [first, end] = [part, part + 1].map((k) => Math.round((n * k) / BROWSERS)) as [number, number];
+      await page.evaluate((to) => {
+        for (let i = 0; i < to; i++) window.drawFrame(i, true);
+      }, first);
+      for (let i = first; i < end; i++) {
+        const url = await page.evaluate((k) => window.drawFrame(k), i);
+        await Bun.write(`${frames}/${String(i).padStart(4, "0")}.jpg`, Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));
+      }
+      await close();
+    }),
+  );
   const from = ["-framerate", String(FPS), "-i", `${frames}/%04d.jpg`];
   run(...from, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart", `${to}.mp4`);
   if (GIFS.includes(name))

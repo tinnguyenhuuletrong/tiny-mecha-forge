@@ -1,17 +1,23 @@
 // Runs inside headless Chromium for tools/film.ts. Each film is a list of beats; the same frame always gives the same picture.
 import * as THREE from "three";
 import { BODIES } from "../bodies/index.ts";
+import { Player } from "../fx/core.ts";
+import type { Effect } from "../fx/format.ts";
+import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
 import { type Clip, FORM_CLIPS, clipsOf, sample } from "../src/moves.ts";
+import { bundleOf } from "../src/effects.ts";
 import { BONES } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { FormName, Library, Loadout, SlotType } from "../src/types.ts";
-import { wallOf } from "./colors.ts";
+import { placeIn } from "./bits.ts";
+import { GRASS, wallOf } from "./colors.ts";
 import { type Story, TITLE, cardTime, drawCards } from "./cards.ts";
 import { type Chat, TET, chatTime, drawChat } from "./chat.ts";
+import { Particles } from "./particles.ts";
 import { stand } from "./stand.ts";
 import { TOCSIN } from "./stories.ts";
 
@@ -34,6 +40,12 @@ interface Beat {
   say?: Words[];
   /** The cards cover the robot, so there is no need to draw it. */
   covered?: true;
+  /** A page with words and a picture from docs/assets/<film>/ in place of the robot. */
+  card?: { title: string; lines: string[]; picture?: string };
+  /** Another camera or another colour behind him, for this beat only. */
+  shot?: Partial<Pick<Film, "tall" | "look" | "yaw" | "up" | "swing">> & { ground?: string };
+  /** He moves ahead through the picture, this many metres a second. */
+  go?: number;
 }
 interface Words {
   /** Seconds on screen, or how far the fold is: his mass says when that comes. */
@@ -52,6 +64,8 @@ interface Film {
   /** Where the camera stands, in radians from the front (minus is the gun side), and how far it swings. */
   yaw?: number;
   swing?: number;
+  /** How far it looks down, in radians. */
+  up?: number;
   /** Words and pictures on top. The robot moves to the right, and the last beat is the table of costs. */
   cards?: Story;
   /** The same robot with all plates bolted on stands beside him. */
@@ -59,7 +73,9 @@ interface Film {
   /** Or a chat. The robot comes before and after it. */
   chat?: Chat;
 }
-const CHANGE = 0.6;
+const BOX = ["3 forms, and every change between them", "18 effects made for him"];
+const CHANGE = 0.6,
+  DUSK = "#2c3350";
 const both = (who: string, mode: string): Beat[] => [
   { who, clip: "idle", time: CHANGE },
   { who, clip: `to-${mode}`, time: 0 },
@@ -258,6 +274,74 @@ export const FILMS: Record<string, Film> = {
       { who: "portmanteau", clip: "bite", time: 0, say: [{ at: 0, title: "Surprise!", text: "It was hungry." }] },
     ],
   },
+  "iron-plow": {
+    tall: 3.4,
+    look: 1.25,
+    yaw: -0.75,
+    swing: 0.15,
+    beats: [
+      ...[
+        {
+          title: "Iron Plow",
+          lines: ["The wish:", "“By day, a battered green tractor.", "At sundown, a towering mech.”", "For a strategy game."],
+          picture: "wish",
+        },
+        { title: "One farm,\nthree shapes", lines: ["Robot: the farmhand", "Tank: the tractor", "Airplane: the crop duster"], picture: "forms" },
+        {
+          title: "Small, and\nfrom above",
+          lines: ["This is how a player sees him.", "So: few big shapes, a cream roof,", "and a blue mark for the team."],
+          picture: "above",
+        },
+      ].map((card): Beat => ({ who: "iron-plow", clip: "tank", time: 4.5, card })),
+      { who: "iron-plow", clip: "tank", time: 2.2, say: [{ at: 0, title: "Iron Plow", text: "By day: a battered green tractor." }] },
+      { who: "iron-plow", clip: "tank-drive", time: 2.4, say: [{ at: 0, title: "Iron Plow", text: "It tills the soil and hauls the crops." }] },
+      ...(
+        [
+          ["from-tank", 0, "Sundown", "The hydraulics roar."],
+          ["guard", 2.2, "High beams", "He sees them in the dark."],
+          ["slash", 0, "Night share", "A plow-blade with a hot edge."],
+          ["slash", 0, "Night share", "A plow-blade with a hot edge."],
+          ["launch", 0, "Diesel fire", "His exhaust stacks are flamethrowers."],
+          ["launch", 0, "Diesel fire", "His exhaust stacks are flamethrowers."],
+          ["to-tank", 0, "Tank", "The tractor goes to war."],
+          ["tank-fire", 0, "Tank", "The stack on the hood fires too."],
+          ["tank-ram", 0, "Tank", "The plow goes first."],
+          ["from-tank", 0, "Tank", "And up again."],
+          ["to-ship", 0, "Airplane", "A crop duster."],
+          ["ship-boost", 2.6, "Airplane", "This spray is not for the corn."],
+          ["ship-fire", 0, "Airplane", "A gun in the nose."],
+          ["from-ship", 0, "Airplane", "Back to the ground."],
+          ["victory", 0, "Harvest home", "The farm is safe."],
+        ] as const
+      ).map(([clip, time, title, text]): Beat => ({
+        who: "iron-plow",
+        clip,
+        time,
+        say: [{ at: 0, title, text }],
+        shot: { ground: DUSK, ...(/^(to|from)-/.test(clip) && { tall: 4.6, look: 1.75 }) },
+      })),
+      ...(
+        [
+          ["run", 2.2],
+          ["tank-drive", 2.6],
+          ["ship-boost", 3],
+        ] as const
+      ).map(([clip, go]): Beat => ({
+        who: "iron-plow",
+        clip,
+        time: 2.4,
+        go,
+        say: [{ at: 0, title: "From above", text: "Three forms, three shapes. This is how your game sees him." }],
+        shot: { ground: GRASS, tall: 8, look: 0.6, up: 0.91, yaw: -0.9, swing: 0 },
+      })),
+      {
+        who: "iron-plow",
+        clip: "idle",
+        time: 6,
+        card: { title: "In the box", lines: BOX, picture: "wish" },
+      },
+    ],
+  },
   journey: {
     tall: 2.7,
     yaw: -0.35,
@@ -284,7 +368,8 @@ declare global {
       H: number;
       files: Record<string, string>;
     }) => Promise<number>;
-    drawFrame: (i: number) => string;
+    /** The picture, or nothing if this one is only passed on the way to a later one. */
+    drawFrame: (i: number, skip?: boolean) => string;
   }
 }
 
@@ -295,6 +380,8 @@ interface Actor {
   mech: BuiltMech;
   assembly: Assembly;
   clips: Record<string, Clip>;
+  show: Show<Effect, Player>;
+  particles: Particles;
   twin?: Actor;
 }
 interface Loose {
@@ -309,7 +396,9 @@ let film: Film,
   actors: Record<string, Actor> = {},
   loose: Loose[] = [],
   last = -1,
-  on: Actor | null = null;
+  on: Actor | null = null,
+  /** Where the camera looks now: how much it sees and how high. */
+  glide: { up: number; at: readonly number[] } | null = null;
 /** The same "random" numbers every time. */
 let seed = 7;
 const rnd = () => {
@@ -338,10 +427,17 @@ window.openFilm = async ({ name, library, creatures, loadouts, W, H, files }) =>
   for (const who of new Set(film.beats.map((b) => b.who))) {
     const l = loadouts[who],
       c = creatures[who],
-      a = c ? assembleCreature(c, BODIES[c.body]!) : assemble(library.mechs[l?.base ?? who]!, l ?? {}, library),
+      a = c ? assembleCreature(c, BODIES[c.body]!, library.effects) : assemble(library.mechs[l?.base ?? who]!, l ?? {}, library),
       mech = buildMech(a);
     inkLines(mech);
-    actors[who] = { ground: wallOf(who, library, l, c), mech, assembly: a, clips: clipsOf(a) };
+    actors[who] = {
+      ground: wallOf(who, library, l, c),
+      mech,
+      assembly: a,
+      clips: clipsOf(a),
+      show: new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24), placeIn(mech, a)),
+      particles: new Particles(),
+    };
     if (film.twin) {
       const stiff = buildMech(a);
       inkLines(stiff);
@@ -376,7 +472,20 @@ function fly(dt: number) {
   }
 }
 
-window.drawFrame = (i) => {
+/** What plays in this picture: the cues of the move, and the hit of a blow that lands. */
+function effects({ mech, clips, show, particles }: Actor, { clip }: Beat, time: number) {
+  const { hit, strikes, loop, time: long } = clips[clip]!,
+    slot = strikes?.find((s) => mech.pieces[s as Slot]);
+  if (slot && hit && time >= hit && time - 1 / FPS < hit) {
+    const box = new THREE.Box3().setFromObject(mech.pieces[slot as Slot]!.mesh, true),
+      [x, y, z] = box.getCenter(new THREE.Vector3()).toArray();
+    show.tell("hit", { pos: [x, y, (z + box.max.z) / 2], rot: [0, 1, 0, 0] }, slot);
+  }
+  show.step(1 / FPS, clip, loop ? time % long : time);
+  particles.update(show.player, cam.position);
+}
+
+window.drawFrame = (i, skip) => {
   if (i !== last + 1) throw new Error("Frames must be drawn in order: loose parts fall from one to the next.");
   last = i;
   let t = i / FPS,
@@ -384,15 +493,17 @@ window.drawFrame = (i) => {
   while (k < film.beats.length - 1 && t >= film.beats[k]!.time - 1e-6) t -= film.beats[k++]!.time;
   const b = film.beats[k]!,
     a = actors[b.who]!;
-  if (b.covered) return withCards(i / FPS);
+  if (b.card) return skip ? "" : drawCard(b.card);
+  if (b.covered) return skip ? "" : withCards(i / FPS);
   if (on !== a) {
-    if (on) stage.scene.remove(on.mech.object, ...(on.twin ? [on.twin.mech.object] : []));
+    if (on) stage.scene.remove(on.mech.object, on.particles.group, ...(on.twin ? [on.twin.mech.object] : []));
     for (const l of loose) stage.scene.remove(l.mesh);
     loose = [];
-    stage.scene.add(a.mech.object, ...(a.twin ? [a.twin.mech.object] : []));
-    stage.setGround(a.ground);
+    stage.scene.add(a.mech.object, a.particles.group, ...(a.twin ? [a.twin.mech.object] : []));
     on = a;
   }
+  const shot = { ...film, ...b.shot };
+  stage.setGround(shot.ground ?? a.ground);
   // The run keeps one clock across all mechs, so a change of armour lands in the middle of a stride.
   const loops = a.clips[b.clip]!.loop && film.beats.every((x) => x.clip === b.clip);
   const time = (b.from ?? 0) + (loops ? i / FPS : t * (b.speed ?? 1));
@@ -412,10 +523,13 @@ window.drawFrame = (i) => {
         stage.scene.add(mesh);
       }
   fly(1 / FPS);
-  const yaw = (film.yaw ?? -0.5) + (film.swing ?? 0) * Math.sin((i / FPS) * 0.7),
-    d = film.tall / 2 / Math.tan((cam.fov * Math.PI) / 360),
-    up = 0.16,
-    look = film.look ?? 1.12;
+  // The camera glides from one beat to the next, but not to another place: that is a cut.
+  const up = shot.up ?? 0.16,
+    want = [shot.tall, shot.look ?? 1.12] as const;
+  glide = glide && glide.up === up ? { up, at: glide.at.map((v, n) => v + (want[n]! - v) * 0.1) } : { up, at: want };
+  const [tall, look] = glide.at as [number, number],
+    yaw = (shot.yaw ?? -0.5) + (shot.swing ?? 0) * Math.sin((i / FPS) * 0.7),
+    d = tall / 2 / Math.tan((cam.fov * Math.PI) / 360);
   cam.position.set(Math.sin(yaw) * Math.cos(up) * d, look + Math.sin(up) * d, Math.cos(yaw) * Math.cos(up) * d);
   cam.lookAt(0, look, 0);
   // Side by side, and each turned so that the camera sees both from the same angle.
@@ -426,7 +540,13 @@ window.drawFrame = (i) => {
     who?.mech.object.position.set(x * Math.cos(yaw), 0, -x * Math.sin(yaw));
     who?.mech.object.rotation.set(0, -Math.atan2(x, d), 0);
   }
-  stage.renderer.render(stage.scene, cam);
+  if (!a.twin) a.mech.object.position.set(0, 0, b.go ? (t - b.time / 2) * b.go : 0);
+  a.mech.object.updateMatrixWorld(true);
+  effects(a, b, time);
+  if (skip) return "";
+  stage.shade(Math.max(2.6, tall * 0.8));
+  stage.draw(cam);
+  stage.show();
   if (film.twin) {
     pen.drawImage(stage.renderer.domElement, 0, 0);
     pen.fillStyle = "#1b1d22";
@@ -446,6 +566,23 @@ window.drawFrame = (i) => {
   return withCards(i / FPS);
 };
 const speaks = () => film.beats.some((b) => b.say);
+function drawCard({ title, lines, picture }: NonNullable<Beat["card"]>) {
+  pen.fillStyle = "#fffdf7";
+  pen.fillRect(0, 0, paper.width, paper.height);
+  pen.fillStyle = "#1b1d22";
+  let y = 150;
+  pen.font = '800 60px "Archivo"';
+  for (const line of title.split("\n")) pen.fillText(line, 64, (y += 64));
+  pen.font = '500 28px "Archivo"';
+  y += 24;
+  for (const line of lines) pen.fillText(line, 64, (y += 42));
+  if (picture) {
+    const p = pictures[picture]!,
+      k = Math.min(660 / p.width, 640 / p.height);
+    pen.drawImage(p, 1240 - p.width * k, (paper.height - p.height * k) / 2, p.width * k, p.height * k);
+  }
+  return paper.toDataURL("image/jpeg", 0.95);
+}
 /** Red for a slot that must be filled, blue for an extra: the same colours as the words say. */
 const TAGS = { must: "#c62f2f", extra: "#2b5fc4" };
 function drawWords({ title, text, tag }: Words) {
@@ -463,7 +600,8 @@ function drawWords({ title, text, tag }: Words) {
     pen.fillStyle = "#fff";
     pen.fillText(tag, x + 14, y - 65);
   }
-  pen.fillStyle = "#1b1d22";
+  const { r, g, b } = stage.scene.background as THREE.Color;
+  pen.fillStyle = r + g + b < 0.5 ? "#fff" : "#1b1d22";
   pen.font = '800 60px "Archivo"';
   pen.fillText(title, x, y);
   pen.font = '500 30px "Archivo"';

@@ -14,6 +14,7 @@ import { mouldOf } from "../src/mould.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { type Bit, fall, knock, placeIn } from "./bits.ts";
+import { GRASS } from "./colors.ts";
 import { stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
@@ -96,8 +97,6 @@ declare global {
 const stage = makeStage(document.querySelector("canvas")!, { ground: "#7d8b99", preserve: true }),
   cam = new THREE.PerspectiveCamera(12, 1, 0.5, 200),
   NARROW = Math.tan((6 * Math.PI) / 180);
-/** Smoke and mist look good on dark blue and vanish on this. */
-const GRASS = "#86b03c";
 const VIEWS = {
   front: [0, 6],
   left: [90, 4],

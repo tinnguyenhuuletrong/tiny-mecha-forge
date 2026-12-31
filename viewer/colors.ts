@@ -1,9 +1,12 @@
 import { Color } from "three";
 import type { Library, Loadout, Mech } from "../src/types.ts";
 
+/** The ground of a strategy game. Smoke and mist look good on dark blue and vanish on this. */
+export const GRASS = "#86b03c";
 /** Walls picked by eye. A design that is not here gets one from its own paint, see `wallOf`. */
 const GROUND: Record<string, string> = {
   kestrel: "#ef8f62",
+  "iron-plow": "#a9d3e6",
   rampart: "#4f9c94",
   fathom: "#f3c64e",
   caboose: "#8fb8d6",
