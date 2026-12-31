@@ -8,11 +8,12 @@ import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { bundleOf, dress } from "../src/effects.ts";
 import { READY } from "../src/pose.ts";
-import { FORMS, type Sample, posed, sizeOf } from "../src/modes.ts";
+import { FORMS, posed } from "../src/modes.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
-import { type Rig, rigOf } from "../src/rig.ts";
-import { type BONES, U, isFormBone, runtimeName } from "../src/skeleton.ts";
+import { stand } from "./stand.ts";
+import { rigOf } from "../src/rig.ts";
+import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Library, Loadout, Mech, Module, Recipe } from "../src/types.ts";
 import { Particles, poseOf } from "./particles.ts";
@@ -93,17 +94,6 @@ const VIEWS = {
   deck: [-38, 34],
 } as const;
 
-function apply(mech: BuiltMech, s: Sample | null, { rig }: { rig?: Rig }) {
-  const { u, joints } = rigOf({ rig });
-  for (const b of joints as typeof BONES) {
-    const o = mech.bones[b.name];
-    o.quaternion.copy(s?.q[b.name] ?? new THREE.Quaternion());
-    o.position.copy(s?.at[b.name] ?? new THREE.Vector3(...b.local)).multiplyScalar(u);
-    o.scale.copy(s?.size?.[b.name] ?? sizeOf(b.name));
-  }
-  mech.object.updateMatrixWorld(true);
-  mech.skeleton.update();
-}
 const designOf = ({ creature, mech, loadout, library }: Subject): Assembly => {
     if (creature) return assembleCreature(creature, BODIES[creature.body]!);
     if (mech) return assemble(mech, loadout, library);
@@ -172,7 +162,7 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
     const { object, mech, clips, a, lines, paint } = s.plain ? plain : full;
     stage.scene.remove(full.object, plain.object).add(object);
     if (mech && a) {
-      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? standing(a, clips) : sample(clips[s.pose.clip]!, s.pose.time), a);
+      stand(mech, s.pose === "rest" ? null : s.pose === "ready" ? standing(a, clips) : sample(clips[s.pose.clip]!, s.pose.time), a);
       const pieces = (Object.keys(mech.pieces) as (keyof BuiltMech["pieces"])[]).filter((k) => k !== "frame");
       for (const k of pieces) mech.attach(k);
       for (const k of pieces) if (s.broken?.includes(k)) mech.detach(k); // after the rest: a leg takes its shin module along
@@ -305,9 +295,9 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
       clip = row.clip && clips[row.clip];
     stage.scene.add(particles.group);
     if (mech && !alone) stage.scene.add(mech.object);
-    const stand = (t: number) =>
-      mech && apply(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : posed(READY, a.holds), a);
-    stand(0);
+    const pose = (t: number) =>
+      mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : posed(READY, a.holds), a);
+    pose(0);
     const from = alone
       ? { pos: [0, alone.loop || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const, rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const }
       : null;
@@ -331,7 +321,7 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
       while (now < t - 1e-6) {
         const dt = Math.min(1 / 60, t - now);
         now += dt;
-        stand(now);
+        pose(now);
         show.step(dt, row.clip ?? "", clip && clip.loop ? now % clip.time : now);
       }
       particles.update(show.player, cam.position);

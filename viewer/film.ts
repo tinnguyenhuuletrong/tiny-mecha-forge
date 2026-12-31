@@ -1,16 +1,18 @@
 // Runs inside headless Chromium for tools/film.ts. Each film is a list of beats; the same frame always gives the same picture.
 import * as THREE from "three";
-import { type BuiltMech, assemble, buildMech } from "../src/build.ts";
+import { BODIES } from "../bodies/index.ts";
+import { type Creature, assembleCreature } from "../src/body.ts";
+import { type Assembly, type BuiltMech, assemble, buildMech } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
-import { sizeOf } from "../src/modes.ts";
 import { type Clip, FORM_CLIPS, clipsOf, sample } from "../src/moves.ts";
-import { BONES, U } from "../src/skeleton.ts";
+import { BONES } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { FormName, Library, Loadout, SlotType } from "../src/types.ts";
 import { wallOf } from "./colors.ts";
 import { type Story, TITLE, cardTime, drawCards } from "./cards.ts";
 import { type Chat, TET, chatTime, drawChat } from "./chat.ts";
+import { stand } from "./stand.ts";
 import { TOCSIN } from "./stories.ts";
 
 export const FPS = 30;
@@ -219,6 +221,21 @@ export const FILMS: Record<string, Film> = {
       { who: "giao-thua", clip: "idle", time: 4 },
     ],
   },
+  "dinh-mui": {
+    tall: 2.75,
+    look: 1.06,
+    yaw: -0.62,
+    beats: [
+      {
+        who: "dinh-mui",
+        clip: "walk",
+        time: 3,
+        say: [{ at: 0, title: "2027", text: "Năm Đinh Mùi, the year of the goat. It brings a mai tree to your door." }],
+      },
+      { who: "dinh-mui", clip: "ram", time: 0, say: [{ at: 0, title: "Chúc mừng", text: "năm mới! Happy New Year!" }] },
+      { who: "dinh-mui", clip: "idle", time: 2.4, say: [{ at: 0, title: "Chúc mừng", text: "năm mới! Happy New Year!" }] },
+    ],
+  },
   journey: {
     tall: 2.7,
     yaw: -0.35,
@@ -239,6 +256,7 @@ declare global {
     openFilm: (a: {
       name: string;
       library: Library;
+      creatures: Record<string, Creature>;
       loadouts: Record<string, Loadout>;
       W: number;
       H: number;
@@ -253,6 +271,7 @@ const stage = makeStage(document.querySelector("canvas")!, { preserve: true }),
 interface Actor {
   ground: string;
   mech: BuiltMech;
+  assembly: Assembly;
   clips: Record<string, Clip>;
   twin?: Actor;
 }
@@ -276,7 +295,7 @@ const rnd = () => {
   return seed / 2147483647;
 };
 
-window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
+window.openFilm = async ({ name, library, creatures, loadouts, W, H, files }) => {
   film = FILMS[name]!;
   stage.renderer.setSize(W, H, true);
   cam.aspect = W / H;
@@ -296,10 +315,11 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
   actors = {};
   for (const who of new Set(film.beats.map((b) => b.who))) {
     const l = loadouts[who],
-      a = assemble(library.mechs[l?.base ?? who]!, l ?? {}, library),
+      c = creatures[who],
+      a = c ? assembleCreature(c, BODIES[c.body]!) : assemble(library.mechs[l?.base ?? who]!, l ?? {}, library),
       mech = buildMech(a);
     inkLines(mech);
-    actors[who] = { ground: wallOf(who, library, l), mech, clips: clipsOf(a) };
+    actors[who] = { ground: wallOf(who, library, l, c), mech, assembly: a, clips: clipsOf(a) };
     if (film.twin) {
       const stiff = buildMech(a);
       inkLines(stiff);
@@ -316,17 +336,9 @@ window.openFilm = async ({ name, library, loadouts, W, H, files }) => {
   return Math.round(film.beats.reduce((n, b) => n + b.time, 0) * FPS);
 };
 
-function pose({ mech, clips }: Actor, clip: string, time: number) {
-  const c = clips[clip]!,
-    s = sample(c, c.loop ? time % c.time : Math.min(time, c.time));
-  for (const b of BONES) {
-    const o = mech.bones[b.name];
-    o.quaternion.copy(s.q[b.name] ?? new THREE.Quaternion());
-    o.position.copy(s.at[b.name] ?? new THREE.Vector3(...b.local)).multiplyScalar(U);
-    o.scale.copy(s.size?.[b.name] ?? sizeOf(b.name));
-  }
-  mech.object.updateMatrixWorld(true);
-  mech.skeleton.update();
+function pose({ mech, clips, assembly }: Actor, clip: string, time: number) {
+  const c = clips[clip]!;
+  stand(mech, sample(c, c.loop ? time % c.time : Math.min(time, c.time)), assembly);
 }
 function fly(dt: number) {
   for (const l of loose) {
