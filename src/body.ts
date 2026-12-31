@@ -300,7 +300,10 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
   }
 
   const forms = Object.fromEntries(
-    Object.entries(c.forms ?? {}).map(([name, form]) => [name, checkForm(name, form, body.joints, solids, pairs, lumps, standsIn(moves), warn)]),
+    Object.entries(c.forms ?? {}).map(([name, form]) => [
+      name,
+      checkForm(name, form, body.joints, solids, pairs, lumps, standsIn(moves), warn, (t) => hints.push(t)),
+    ]),
   );
 
   // The same budgets, and the same eye for one lump of colour.

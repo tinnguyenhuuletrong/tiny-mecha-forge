@@ -57,7 +57,7 @@ export const SHEETS: Command[] = [
   ["head", "the head from four sides"],
   ["motion", "every move he has, at its key moment"],
   ["strip:<move>", "eight moments of one move, such as strip:thrust"],
-  ["mode", "robot, half-way, and the ship or tank from all sides"],
+  ["mode", "half-way, and the ship or the tank from all sides. Of a creature: its thing, with the mould over it"],
   ["break", "the armour comes off, piece by piece"],
   ["sockets", "where add-ons plug in on a mech"],
   ["close:<bone or slot>", "one place from near. In a form: close:head@tank"],

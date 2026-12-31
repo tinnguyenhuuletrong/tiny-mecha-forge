@@ -188,12 +188,14 @@ try {
                   robot
                     ? []
                     : modes.flatMap((m) =>
-                        (["front", "left", "back", "top"] as const).map((view): Shot => ({
-                          view,
-                          pose: { clip: m, time: 0 },
-                          label: `${m} and its mould, ${view}`,
-                          mould: m,
-                        })),
+                        (["front", "left", "back", "top"] as const)
+                          .map((view): Shot => ({
+                            view,
+                            pose: { clip: m, time: 0 },
+                            label: `${m} and its mould, ${view}`,
+                            mould: m,
+                          }))
+                          .concat({ view: "hero", pose: { clip: m, time: 2.35 }, label: `${m}, it peeks` }),
                       ),
                 ),
               { cols: 4, cell: 460 },

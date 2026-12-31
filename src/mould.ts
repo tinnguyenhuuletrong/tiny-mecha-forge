@@ -95,13 +95,12 @@ const range = (b: Box3, k: K) => `${k} ${b.min[k].toFixed(0)}..${b.max[k].toFixe
 
 /** The mould as solids, for the checks and for the picture that shows it over the creature. */
 export const mouldOf = (form: FreeForm): Pick<Placed, "part" | "matrix">[] =>
-  form.mould.map((m) => {
+  form.mould.flatMap((m) => {
     const [x, y, z] = m.pos ?? [0, 0, 0],
       [a, b, c] = (m.rot ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180) as [number, number, number];
-    return {
-      part: { ...m, name: "mould", color: "mould", pos: undefined, rot: undefined } as unknown as Placed["part"],
-      matrix: new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(a, b, c)), new Vector3(1, 1, 1)),
-    };
+    const matrix = new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(a, b, c)), new Vector3(1, 1, 1)),
+      part = { ...m, name: "mould", color: "mould", pos: undefined, rot: undefined, mirror: undefined } as unknown as Placed["part"];
+    return [matrix, ...(m.mirror ? [new Matrix4().makeScale(-1, 1, 1).multiply(matrix)] : [])].map((matrix) => ({ part, matrix }));
   });
 
 /** What is wrong with the way it is written. The other checks need these to be right. */
@@ -133,6 +132,7 @@ export function checkForm(
   mass: readonly Lump[],
   stands: Turned,
   warn: Say,
+  hint: Say,
 ) {
   const say: Say = (t) => warn(`Form "${name}": ${t}`),
     fold = foldOf(form, joints, solids, stands),
@@ -152,7 +152,8 @@ export function checkForm(
     could = new Map<string, number>(), // how much of each bone would show if nothing were in front of it, and how much does
     does = new Map<string, number>(),
     fit: Record<string, number> = {},
-    faults: { size: number; text: string }[] = [];
+    faults: { size: number; text: string }[] = [],
+    tips = new Map<string, { side: string; far: number; spot: Box3 }>(); // ears, spikes, corners: small, but a person sees them first
   for (const [side, way] of Object.entries(SIDES)) {
     const alone = new Map([...new Set(skins.map((s) => s.bone))].map((bone) => [bone, look(skins, room, way, bone)])),
       b = look(mould, room, way),
@@ -195,6 +196,27 @@ export function checkForm(
         seen: group.length,
         out: Math.max(...group.map((p) => a.out[p]! - behind(p)).filter(Number.isFinite), 0),
       });
+    }
+    // How far a point is from the outline of the mould.
+    const beyond = (p: number) => {
+        for (let r = 0; r < 20; r++)
+          for (let k = -r; k <= r; k++)
+            for (const [i, j] of [
+              [k, -r],
+              [k, r],
+              [-r, k],
+              [r, k],
+            ] as const)
+              // prettier-ignore
+              if ((p % a.wide) + i >= 0 && (p % a.wide) + i < a.wide && b.out[p + i + j * a.wide]! > -Infinity) return r;
+        return 20;
+      },
+      tip = new Uint8Array(a.out.map((d, p) => (d > -Infinity && beyond(p) > LIMITS.flat ? 1 : 0)));
+    for (const group of groupsOf(tip, a.wide)) {
+      const p = group.reduce((q, r) => (beyond(r) > beyond(q) ? r : q)),
+        { id, bone } = skins[a.who[p]!]!,
+        key = `"${id.replace(/'$/, "")}" on ${bone.replace(/\.R$/, ".L")}`;
+      if (group.length > 5 && beyond(p) > (tips.get(key)?.far ?? 0)) tips.set(key, { side, far: beyond(p), spot: spotOf(group) });
     }
     fit[side] = Math.round((good / all) * 100);
     if (side === "right side" && fit[side] === fit["left side"]) continue; // it is the same on both sides, so say it once
@@ -239,6 +261,11 @@ export function checkForm(
     for (const f of faults.sort((p, q) => q.size - p.size).slice(0, 6)) say(f.text);
   }
 
+  for (const [what, { side, far, spot }] of worst.length ? [] : [...tips].sort((p, q) => q[1].far - p[1].far).slice(0, 4))
+    hint(
+      `Form "${name}": ${what} stands ${far.toFixed(0)}u out of the mould, seen from the ${side} at ${range(spot, SIDES[side]!.u)}, ${range(spot, SIDES[side]!.v)}. It is small, but the eye goes there first. Does it belong to the thing? If not, move or turn it.`,
+    );
+
   // 2. What is packed inside stays inside.
   const frame = new Set(solids.filter((s) => s.frame).map((s) => `${s.bone} ${plainId(s)}`)),
     out = [...peeks].filter(([key]) => {
@@ -252,9 +279,13 @@ export function checkForm(
         .sort((p, q) => q.seen - p.seen),
       { side, spot, id, out: by } = mine[0]!,
       { u, v, w, from } = SIDES[side]!,
-      deeper = by ? `${bone} ${Math.ceil(by)}u ${WAYS[w][from > 0 ? 0 : 1]}` : `${bone} deeper`;
+      what = `"${id}" at the ${side}, ${range(spot, u)}, ${range(spot, v)}`,
+      deeper = by && by <= 10 ? `Move ${bone} ${Math.ceil(by)}u ${WAYS[w][from > 0 ? 0 : 1]}` : `Move ${bone} deeper`,
+      share = Math.round((does.get(bone)! / could.get(bone)!) * 100);
     say(
-      `${bone} is packed inside, but ${mine.map((p) => `"${p.id}"`).join(", ")} shows through. "${id}" at the ${side}, ${range(spot, u)}, ${range(spot, v)}. Move ${deeper}, turn it so that its long side has room, or cover the place.`,
+      mine.every((p) => frame.has(`${bone} ${p.id}`))
+        ? `the bare frame of ${bone} shows: ${what}. Nobody dressed it. ${deeper}, turn it so that its long side has room, or cover the place.`
+        : `only ${share}% of ${bone} shows, so it looks like a mistake: ${what}. ${deeper}, or cover the place. Or give it a job in the thing: ${LIMITS.packed * 100}% or more must show.`,
     );
   }
 
@@ -274,7 +305,7 @@ export function checkForm(
       if (middle[k] < ground.min[k] || middle[k] > ground.max[k])
         say(`it would fall over: the middle of its mass is at ${k} = ${middle[k].toFixed(0)}, and it stands on ${range(ground, k)}.`);
 
-  // 4. On the way: nothing goes far through another part, and nothing leaves the creature. What ends inside another part is packed there.
+  // 4. On the way: nothing goes far through another part, and nothing leaves the creature.
   const N = 14,
     film = Array.from({ length: N + 1 }, (_, i) => {
       const m = at(i / N),
@@ -291,7 +322,10 @@ export function checkForm(
       };
     }),
     through = new Map<string, { a: Measured; b: Measured; depth: number; at: number }>();
+  // What ends inside has to go in somewhere.
+  const packed = (s: Measured) => does.get(s.bone)! < could.get(s.bone)! * LIMITS.packed;
   for (const [a, b] of pairs) {
+    if (packed(a) || packed(b)) continue;
     const deep = film.map(({ m, get }) => {
         const [A, B] = [get(a), get(b)];
         if (!A.box.intersectsBox(B.box)) return 0;

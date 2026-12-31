@@ -187,36 +187,40 @@ forms: {
 },
 ```
 
-| Key      | Meaning                                                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mould`  | the finished thing in 1 to 5 plain solids, as you write a part, without a name and a colour. It is never drawn in the game                     |
-| `joints` | `at`: where the joint is in the finished thing, **counted from the floor**, not from its parent. A joint you leave out stays put on its parent |
-| `turn`   | how the bone is turned there, in degrees. `[0, 0, 0]` is how you wrote its parts, so a part with `pos: [0, -6, 0]` hangs 6u under `at`         |
-| `when`   | 0 to 0.6: when it starts. Each joint takes 0.4 of the fold. Left out: together with its parent                                                 |
-| `via`    | a way round, if the straight way goes through something: how far off it is at half way                                                         |
-| `peek`   | what opens a little while the thing waits, in degrees                                                                                          |
+| Key      | Meaning                                                                                                                                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mould`  | the finished thing in 1 to 5 plain solids, as you write a part, without a name and a colour. `mirror: true` and `shape: "free"` work too: a round hood needs a free shape. It is never drawn in the game                                                                                        |
+| `joints` | `at`: where the joint is in the finished thing, **counted from the floor**, not from its parent. A joint you leave out stays put on its parent. The right side follows the left one by itself, unless you give it a place of its own. A joint of the middle, such as a tail, may go to one side |
+| `turn`   | how the bone is turned there, in degrees round x, y, z. `[0, 0, 0]` is how you wrote its parts, so a part with `pos: [0, -6, 0]` hangs 6u under `at`. `[-90, 0, 0]` turns the nose up, so that the belly looks ahead                                                                            |
+| `when`   | 0 to 0.6: when it starts. Each joint takes 0.4 of the fold. Left out: together with its parent                                                                                                                                                                                                  |
+| `via`    | a way round, if the straight way goes through something: `[x, y, z]`, how far off it is at half way, in the directions of its parent. `[0, 8, 0]` is 8u higher                                                                                                                                  |
+| `peek`   | what opens a little while the thing waits, in degrees                                                                                                                                                                                                                                           |
 
 You get four moves for each form: `to-suitcase`, `suitcase` (it waits, and something moves), `suitcase-hop` and `from-suitcase`. They are in the game files too.
 
 ### What the forge asks
 
-| It asks                                 | How it knows                                                                                                                       |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Does it look like the thing?            | It holds the folded creature against the mould from the front, the back, both sides and the top, and tells each hole, pit and lump |
-| Does what is packed inside stay inside? | A bone that is nearly all hidden, and the bare frame, may not show at all                                                          |
-| Does it stand?                          | Its lowest part is where the mould begins, and the middle of its mass is over what it stands on                                    |
-| Can you follow the parts on their way?  | Nothing goes deep through another part, unless it ends inside it. Nothing flies away from the rest                                 |
+| It asks                                 | How it knows                                                                                                                                                    |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does it look like the thing?            | It holds the folded creature against the mould from the front, the back, both sides and the top, and tells each hole, pit and lump. Each side must be 80% right |
+| Does what is packed inside stay inside? | The bare frame may not show. And if a bone shows less than 12% of itself, that looks like a mistake: hide it all, or show more of it                            |
+| Does it stand?                          | Its lowest part is where the mould begins, and the middle of its mass is over what it stands on                                                                 |
+| Is there an ear left?                   | A `look` line names each small tip that stands out of the outline. It may be right: then draw it into the mould                                                 |
+| Can you follow the parts on their way?  | Nothing goes deep through another part, unless it ends hidden inside. Nothing flies away from the rest                                                          |
 
-`bun run inspect` says it with numbers: `seen from the back, "satchel" on hips stands 6u out of the mould at x -9..9, y 15..24. Bring it 6u ahead`. `bun run shot <name> mode` shows the fold, and the thing with its mould drawn over it in yellow lines.
+`bun run inspect` says it with numbers: `seen from the back, "satchel" on hips stands 6u out of the mould at x -9..9, y 15..24. Bring it 6u ahead`. `bun run shot <name> mode` shows the fold, and the thing with its mould drawn over it in yellow lines. `strip:suitcase` and `strip:suitcase-hop` show how it waits and hops. The numbers know the outline only. Whether a stranger says "a suitcase!" is for your eyes: a handle, a lock, a letter plate do more than two more percent.
+
+Each bone also has a bare frame, which you never wrote: the spine of a beast reaches 22u ahead of its hips, the first tail bone of a monster is 25u long. When a bone turns, its frame turns with it. The sizes are at the end of `bodies/<body>.ts`, under `frame`.
 
 ### How to begin
 
 1. **Choose the thing by its size.** All the parts must find room. Their boxes together are about as big as the thing.
 2. **Give each big part a job in the thing.** The two eyes of Portmanteau are the locks of the case, its handle is the handle, its legs are the sides.
-3. **Legs first.** They are often already as tall as the thing. Slide them out, and let the body come down between them.
-4. **What has no job goes inside.** A long tail goes into itself, the thinnest link first.
-5. **Now change the parts.** A round leg leaves holes in a flat side. Make it a block, and look that the creature still walks well: the checks of its moves go on.
-6. Give both sides of the seams the same colour, and let the bands and straps meet.
+3. **Let it sit up, or lie down.** `turn: [-90, 0, 0]` on the hips and the chest makes a tower of a long animal. Then its belly is the front of the thing: give it a door or a plate.
+4. **Legs first.** They are often already as tall as the thing. Slide them out, and let the body come down between them.
+5. **What has no job goes inside.** A long tail goes into itself, the thinnest link first.
+6. **Now change the parts.** A round leg leaves holes in a flat side. Make it a block, and look that the creature still walks well: the checks of its moves go on.
+7. Give both sides of the seams the same colour, and let the bands and straps meet.
 
 `creatures/portmanteau.ts` is the one to learn from.
 
