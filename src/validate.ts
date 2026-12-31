@@ -332,10 +332,23 @@ export function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) 
   }
   return out;
 }
+/** The shortest straight way that makes `solid` touch `from`. Tried, so it is true. */
+function wayTo(solid: Shaped, gap: number, from: Shaped): Vec3 | null {
+  for (let far = Math.ceil(gap); far <= gap + 6; far++)
+    for (const axis of [1, 2, 0])
+      for (const sign of [-1, 1]) {
+        const way: Vec3 = [0, 1, 2].map((i) => (i === axis ? sign * far : 0)) as unknown as Vec3,
+          by = new THREE.Vector3(...way),
+          moved = { ...solid, matrix: new THREE.Matrix4().makeTranslation(by).multiply(solid.matrix), pts: solid.pts.map((p) => p.clone().add(by)) };
+        if (touch(from, moved, boxOf(from.pts), boxOf(moved.pts))) return way;
+      }
+  return null;
+}
 /** "x floats 3.0u from y": what to do about it. */
-export const hanging = ({ solid, gap, from, all }: { solid: Placed; gap: number; from: Placed; all: Placed[] }) => {
-  const rest = [...new Set(all.filter((s) => !s.mirrored).map(plainId))].filter((n) => n !== plainId(solid));
-  return `"${solid.id}" floats ${gap.toFixed(1)}u from "${from.id}", the nearest solid that is held${rest.length ? `, and carries "${rest.join('", "')}"` : ""}. Move it ${(gap + 1).toFixed(0)}u closer, or make ${from.frame ? `it deep enough to reach "${from.id}", which is the inner frame` : `"${from.id}" long enough to reach it`}.`;
+export const hanging = ({ solid, gap, from, all }: { solid: Shaped; gap: number; from: Shaped; all: Shaped[] }) => {
+  const way = wayTo(solid, gap, from),
+    rest = [...new Set(all.filter((s) => !s.mirrored).map(plainId))].filter((n) => n !== plainId(solid));
+  return `"${solid.id}" floats ${gap.toFixed(1)}u from "${from.id}", the nearest solid that is held${rest.length ? `, and carries "${rest.join('", "')}"` : ""}. ${way ? `Add [${way.join(", ")}] to the "pos" of "${plainId(solid)}": tried, and it touches` : `Move it ${(gap + 1).toFixed(0)}u closer`}. Or make ${from.frame ? `it deep enough to reach "${from.id}", which is the inner frame` : `"${from.id}" long enough to reach it`}.`;
 };
 /**
  * Seams between solids of one bone. A part can touch in one point and still stand off its body like a loose sticker:

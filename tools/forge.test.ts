@@ -158,6 +158,21 @@ test("mistakes are explained", () => {
   hover.parts.push({ name: "lost", bone: "head", shape: "box", size: [2, 2, 2], pos: [0, 60, 0], color: "main" });
   expect(validate(hover, { motion: false }).warnings.join()).toMatch(/"lost".*floats/);
 });
+test("the advice for a part that floats says which way, and it is true", () => {
+  const said = (pos: Vec3) => {
+    const m = starter();
+    m.parts.push({ name: "lost", bone: "head", shape: "box", size: [2, 2, 2], pos, color: "main" });
+    return validate(m, { motion: false }).warnings.find((w) => w.includes('"lost') && w.includes("floats"));
+  };
+  for (const at of [
+    [0, 60, 0],
+    [40, 12, 0],
+    [0, 12, -30],
+  ] as Vec3[]) {
+    const way = /Add \[(.*?)\] to the "pos" of "lost": tried/.exec(said(at)!)![1]!.split(",").map(Number);
+    expect(said(at.map((x, i) => x + way[i]!) as unknown as Vec3)).toBeUndefined();
+  }
+});
 test("a hood that curves round the head is no clash, a wall through it is", () => {
   const cowl = (z: number) => ({
     name: "cowl",
