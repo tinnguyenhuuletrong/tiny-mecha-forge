@@ -1075,7 +1075,8 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   }
   if (clashes.length > 8) warn(`...and ${clashes.length - 8} more pairs clash in motion.`);
 
-  const modes: Record<string, unknown> = {};
+  const hints: string[] = [],
+    modes: Record<string, unknown> = {};
   for (const [form, mode] of Object.entries(bp.modes ?? {}) as [FormName, Mode][]) {
     const off = slotsOf(form, true).filter((slot) => !assembly.chunks.some((c) => c.slot === slot)),
       types = [...new Set(off.map((slot) => SLOTS[slot].type))];
@@ -1087,10 +1088,11 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         `Mode "${form}" is off: slot "${where}" is empty (${SLOT_TYPES[type].what}). ${fit.length ? `Fill it with ${fit.slice(0, 6).join(", ")}, or draw one: ` : "Draw one: "}bun run new module <name> ${type} M.`,
       );
     }
-    modes[form] = checkMode(form, mode, [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))], assembly.body(form), warn);
+    modes[form] = checkMode(form, mode, [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))], assembly.body(form), warn, (t) =>
+      hints.push(t),
+    );
   }
 
-  const hints: string[] = [];
   if (!loadout.base) {
     for (const here of Map.groupBy(
       solids.filter((x) => !x.gear),

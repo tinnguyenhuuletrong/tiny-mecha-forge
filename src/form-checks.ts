@@ -26,11 +26,11 @@ import {
 import { modeAt, modeBones, worldMatrices } from "./modes.ts";
 import { modeClips, sample } from "./moves.ts";
 import { floats } from "./shapes.ts";
-import { isFormBone } from "./skeleton.ts";
+import { BONE, isFormBone } from "./skeleton.ts";
 import type { ArmourBone, Bone, Fold, FormName, Mode, Vec3 } from "./types.ts";
 
 /** Does the folded mech read as the other thing? */
-export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: Lump[], warn: Say) {
+export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: Lump[], warn: Say, look: Say) {
   const m = worldMatrices(modeAt(form, mode)),
     say: Say = (t) => warn(`Mode "${form}": ${t}`);
   const put = solids
@@ -186,6 +186,7 @@ export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: 
         `${name} is ${Math.round((1 - open) * 100)}% inside the body, so it hardly shows. Make it bigger or taller, or slide it along the hull to a place with less armour: mounts: { "${slot}": { pos: [...] } }.`,
       );
   }
+  if (form === "tank") checkTurn(put, m, (t) => look(`Mode "tank": ${t}`));
   checkChange(form, mode, solids, body, say);
   // Where the big parts are now, so that shapes on different bones can be made to meet without sums by hand.
   const at: Record<string, string> = {};
@@ -195,6 +196,53 @@ export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: 
     .slice(0, 8))
     at[p.s.id] = (["x", "y", "z"] as const).map((k) => `${k} ${p.box.min[k].toFixed(0)}..${p.box.max[k].toFixed(0)}`).join(" ");
   return { size: z.toArray().map(Math.round), nose: want ?? lead, at };
+}
+
+/** The head, the pack and all that hangs from them. */
+const inTurret = (bone: Bone | null): boolean => !!bone && (bone === "head" || bone === "back" || inTurret(BONE[bone].parent));
+/**
+ * A game turns the turret all the way round, and no clip shows that. So this one does not turn it: at each distance from the
+ * neck, the lowest point of the turret must be above the highest point of the hull.
+ */
+function checkTurn(put: { s: Measured }[], m: Record<Bone, THREE.Matrix4>, say: Say) {
+  const NECK = 12, // nearer than this the two are joined
+    RING = 2,
+    neck = new THREE.Vector3().setFromMatrixPosition(m.head),
+    turret = new Map<number, { y: number; s: Measured }>(),
+    hull = new Map<number, { y: number; s: Measured }>();
+  for (const { s } of put) {
+    const mine = inTurret(s.bone),
+      to = mine ? turret : hull;
+    for (const { geometry } of solidGeometry(s)) {
+      const t = floats(geometry.applyMatrix4(m[s.bone]));
+      for (let i = 0; i < t.length; i += 9) {
+        const [a, b, c] = [0, 3, 6].map((k) => new THREE.Vector3().fromArray(t, i + k)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3],
+          n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / RING) || 1;
+        for (let u = 0; u <= n; u++)
+          for (let v = 0; v <= n - u; v++) {
+            const p = a
+                .clone()
+                .multiplyScalar(1 - (u + v) / n)
+                .addScaledVector(b, u / n)
+                .addScaledVector(c, v / n),
+              far = Math.hypot(p.x - neck.x, p.z - neck.z),
+              ring = Math.floor(far / RING),
+              now = to.get(ring);
+            if (far > NECK && (!now || (mine ? p.y < now.y : p.y > now.y))) to.set(ring, { y: p.y, s });
+          }
+      }
+    }
+  }
+  const hits = new Map<Bone, { by: number; low: Measured; high: Measured }>();
+  for (const [ring, { y, s }] of hull) {
+    const over = turret.get(ring),
+      by = over ? y - over.y : 0;
+    if (by > LIMITS.turn && by > (hits.get(s.bone)?.by ?? 0)) hits.set(s.bone, { by, low: over!.s, high: s });
+  }
+  for (const [bone, { by, low, high }] of [...hits].sort((p, q) => q[1].by - p[1].by).slice(0, 3))
+    say(
+      `the turret cannot turn all the way round: "${plainId(high)}" on ${bone} stands ${by.toFixed(1)}u higher than the underside of "${plainId(low)}". Lay ${bone} lower, or lift the head and the pack.`,
+    );
 }
 
 /** Would the change work as a machine? Films it from the leap to the landing and looks for parts that pass through each other. */

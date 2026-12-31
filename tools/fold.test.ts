@@ -136,3 +136,11 @@ test("a tank stands on its wheels, and its parts sit on the body and show", () =
     /on ship-gun is \d+% inside the body/,
   );
 });
+
+test("a turret can turn all the way round when nothing on the hull is higher than its underside", () => {
+  const rookie = mech("rookie"),
+    says = (m: Mech) => validate(m, { motion: false, library: lib }).hints!.filter((h) => h.includes("all the way round"));
+  expect(says(rookie)).toEqual([]);
+  const mast = { name: "mast", bone: "hips", shape: "box", color: "dark", size: [3, 3, 30], pos: [0, 0, 20] } as const;
+  expect(says({ ...rookie, parts: [...rookie.parts, mast] }).join()).toContain('"mast" on hips stands');
+});
