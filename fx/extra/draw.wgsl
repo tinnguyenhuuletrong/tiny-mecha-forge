@@ -37,19 +37,22 @@ fn simTrail(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> O
   o.color = p.color;
   return o;
 }
-/** A line of light from the emitter along its +z. The depth cuts it off where it hits. */
+/** A line of light from the emitter along its +z. Its birth says how long it is, and whether something stands at its end. */
 @vertex
 fn beam(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out {
   let p = shown[order[n]];
-  let home = homeOf(records[p.record]);
+  let r = records[p.record];
+  let home = homeOf(r);
   let way = turn(home.rot, vec3f(0.0, 0.0, 1.0));
-  let far = f32(v / 2u) / f32(JOINTS - 1u) * layer.long * home.scale;
+  let s = f32(v / 2u) / f32(JOINTS - 1u);
+  let far = s * r.carried.x;
   let at = home.pos + way * far;
   let x = f32(v & 1u) * 2.0 - 1.0;
   var o: Out;
   o.at = view.matrix * vec4f(at + normalize(cross(way, at - view.eye) + vec3f(1e-6, 0.0, 0.0)) * x * p.size, 1.0);
   o.uv = vec2f(x, far);
   o.color = p.color;
+  if (r.carried.y == 0.0) { o.color.a *= 1.0 - smoothstep(0.8, 1.0, s); }
   o.lot = p.lot;
   return o;
 }
@@ -66,7 +69,7 @@ fn beamPixel(i: Out) -> @location(0) vec4f {
   let behind = metres(textureLoad(scene, vec2i(i.at.xy), 0)) - metres(i.at.z);
   let hit = select(0.0, exp(-behind * behind * 120.0), view.soft > 0.0) * edge * edge * 1.6;
   let sum = heart * 1.6 + threads * edge * 0.6 + edge * edge * edge * 0.28 + hit;
-  let ends = smoothstep(0.0, 0.12, i.uv.y) * (1.0 - smoothstep(layer.long * 0.8, layer.long, i.uv.y));
+  let ends = smoothstep(0.0, 0.12, i.uv.y);
   return blended(vec4f(i.color.rgb + vec3f(1.5) * (heart + hit * 0.5), i.color.a * sum * ends));
 }
 

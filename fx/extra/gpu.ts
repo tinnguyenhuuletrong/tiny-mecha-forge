@@ -34,7 +34,7 @@ const changed = (text: string, from: string, to: string) => {
   many: f32, bounce: f32, grip: f32, spread: f32,
   curl: f32, curlWide: f32, curlDrift: f32, pull: f32,
   turns: f32, hole: f32, fire: f32, cells: f32,
-  air: f32, heat: f32, long: f32, blow: f32,`,
+  air: f32, heat: f32, spareF: f32, blow: f32,`,
       ],
       ["fn motion(", "fn plainMotion("],
       ["fn look(", "fn plainLook("],
@@ -106,9 +106,9 @@ export function withExtra(
           if (c.buffer === "view") {
             if (c.op === "buffer") return { ...c, size: c.size + old.byteLength };
             const data = new Float32Array([...c.data!, ...old]);
-            if (b.layer.extra!.draw?.as === "mark") data[37] = 1; // it covers, but in the whole picture: it is sharp
             const bits = new Int32Array(data.buffer);
             bits.set(new Int32Array(c.data!.buffer, c.data!.byteOffset, c.data!.length)); // some are whole numbers: bit by bit
+            if (b.layer.extra!.draw?.as === "mark") data[37] = 1; // it covers, but in the whole picture: it is sharp
             bits[c.data!.length + 19] = ticks;
             return { ...c, data, size: data.byteLength };
           }

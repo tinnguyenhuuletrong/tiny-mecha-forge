@@ -1,7 +1,7 @@
 // Draws a Player of fx/core.ts with three.js, for the hangar and the pictures. No compute shader here: core.ts works out
 // every particle, and each layer is one instanced draw call. So this is also the simplest kind of port. fx/webgpu.ts is the fast one.
 import * as THREE from "three";
-import { AIR, CELLS, FIRE, HEAT, LONG, PUSH, bolt } from "../fx/extra/core.ts";
+import { AIR, CELLS, FIRE, HEAT, PUSH, bolt } from "../fx/extra/core.ts";
 import { Air } from "../fx/extra/air.ts";
 import { Sim, hits, tail } from "../fx/extra/sim.ts";
 import type { Skinned } from "../fx/extra/skin.ts";
@@ -69,7 +69,7 @@ const TRAIL = /* glsl */ `${COMMON}
   uniform float bolt;
   void main() {
     vec3 side = normalize(cross(way.xyz + vec3(0.0, 1e-5, 0.0), place.xyz - cameraPosition) + vec3(1e-6, 0.0, 0.0));
-    at = position.xy; color = paint; k = 0.0; id = 0.0; lit = vec3(0.0);
+    at = position.xy; color = paint; k = length(way.xyz); id = 0.0; lit = vec3(0.0);
     gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + side * at.x * place.w * (1.0 - at.y * (1.0 - bolt)), 1.0);
   }`;
 const TRAIL_PIXEL = /* glsl */ `
@@ -176,12 +176,12 @@ const MARK_PIXEL = /* glsl */ `${LINE}
     gl_FragColor = vec4(colorA * 0.5 * a + (colorB * 6.0 * crack * hot + colorB * 1.6 * hot * hot * (1.0 - r)) * color.a, a);
   }`;
 const BEAM_PIXEL = /* glsl */ `${NOISE}
-  uniform float now, longest;
+  uniform float now;
   void main() {
-    float x = at.x, edge = 1.0 - x * x, y = at.y * longest, heart = exp(-x * x * 60.0);
+    float x = at.x, edge = 1.0 - x * x, y = at.y * k, heart = exp(-x * x * 60.0);
     float a = abs(x - 1.5 * (noise(vec2(y * 3.0 - now * 17.0, 0.5)) - 0.5)), b = abs(x - 1.1 * (noise(vec2(y * 5.0 - now * 23.0, 7.5)) - 0.5));
     float sum = heart * 1.6 + (exp(-a * a * 260.0) + exp(-b * b * 400.0) * 0.7) * edge * 0.6 + edge * edge * edge * 0.28;
-    vec4 c = vec4(color.rgb + vec3(1.5) * heart, color.a * sum * smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.8, 1.0, at.y)));${END}`;
+    vec4 c = vec4(color.rgb + vec3(1.5) * heart, color.a * sum * smoothstep(0.0, 0.12, y));${END}`;
 /** The processor does the sums here, so each layer with a memory has at most so many. On a graphics chip there are all of them. */
 const MOST = 6000;
 const SHADERS = {
@@ -276,7 +276,6 @@ export class Particles {
             now: { value: 0 },
             bolt: { value: as === "bolt" || as === "beam" ? 1 : 0 },
             heat: { value: b.packed[HEAT] ?? 0 },
-            longest: { value: b.packed[LONG] ?? 0 },
             fire: { value: b.packed[FIRE] ?? 0 },
             cells: { value: b.packed[CELLS] ?? 0 },
           },
@@ -387,13 +386,14 @@ export class Particles {
       const o = new Uint32Array(r.buffer, r.byteOffset)[14]! * RECORD,
         home = this.home(b, r, player);
       const at = b.part && b.layer.extra?.draw?.as === "bolt" ? Array.from({ length: JOINTS }, (_, j) => bolt(b.records, o / RECORD, j, player.ticks)) : undefined; // prettier-ignore
-      const way = b.part && b.layer.extra?.draw?.as === "beam" && new THREE.Vector3(0, 0, b.packed[LONG]! * (home.scale ?? 1)).applyQuaternion(new THREE.Quaternion(...home.rot)).toArray(); // prettier-ignore
+      const way = b.part && b.layer.extra?.draw?.as === "beam" && new THREE.Vector3(0, 0, b.records[o + 8]!).applyQuaternion(new THREE.Quaternion(...home.rot)).toArray(); // prettier-ignore
       for (let j = 0; j < JOINTS; j++) {
         const { pos, vel } = way ? { pos: home.pos.map((c, n) => c + (way[n]! * j) / (JOINTS - 1)), vel: way } : at ? { pos: at[j]!, vel: at[Math.min(j + 1, JOINTS - 1)]!.map((v, i) => v - at[Math.max(0, j - 1)]![i]!) } : b.part && b.layer.extra?.sim ? { pos: tail(b.packed, r, j / (JOINTS - 1), r[12]! * r[15]!), vel: r.subarray(8, 11) } : (b.part?.motion ?? motion)(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!], b.records[o + 15]!); // prettier-ignore
         for (const side of [0, 1]) {
           const v = ((i * JOINTS + j) * 2 + side) * 4;
           place!.array.set([...pos, r[3]!], v);
           paint!.array.set(r.subarray(4, 8), v);
+          if (way && !b.records[o + 9]) paint!.array[v + 3]! *= 1 - THREE.MathUtils.smoothstep(j / (JOINTS - 1), 0.8, 1); // nothing stands at its end
           along!.array.set(vel, v);
         }
       }

@@ -7,7 +7,10 @@ import { Air, wind } from "../fx/extra/air.ts";
 import { extra, lines } from "../fx/extra/core.ts";
 import { Sim, hits } from "../fx/extra/sim.ts";
 import { SPOT, type Skin, type Skinned, scatter, tall } from "../fx/extra/skin.ts";
+import { withExtra } from "../fx/extra/gpu.ts";
 import { type Effect, check } from "../fx/format.ts";
+import { Queue } from "../fx/frame.ts";
+import { QUALITY } from "../fx/plan.ts";
 import { dress, validateEffect } from "../src/effects.ts";
 import { library } from "./lib.ts";
 
@@ -159,6 +162,26 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(say({}, { layers: [parent, child] })).toMatch(/remove one of the two/);
   const { layers, ...rest } = lib.effects!.nova!;
   expect(validateEffect({ ...rest, layers: layers.filter((l) => l.extra?.only) }).errors.join()).toMatch(/shows nothing at all/);
+});
+test("a burn lies under the smoke, and in the whole picture also when smoke has half of it", () => {
+  const p = new Player(2, extra);
+  p.play(dress(lib.effects!["laser-hit"]!), at);
+  for (let i = 0; i < 20; i++) p.step(1 / 60);
+  const eye = { matrix: new Float32Array(16), eye: [0, 1, 4], right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], near: 0.1, far: 60, sun: [0, 1, 0] } as const, // prettier-ignore
+    list = withExtra(p, new Queue(p)).frame(eye, { ...QUALITY.high, half: true }),
+    draws = list.filter((c) => c.op === "draw").map((c) => c.pipeline),
+    pixel = (name: string) => list.find((c) => c.op === "write" && c.buffer === "view" && p.batches[c.batch]!.layer.name === name)!.data![37];
+  expect(draws.indexOf("mark")).toBeLessThan(draws.indexOf("combine"));
+  expect([pixel("mark"), pixel("smoke")]).toEqual([1, 2]);
+});
+test("a beam is as long as the game says, and no longer than its recipe", () => {
+  const long = (pose: Skinned) => {
+    const p = new Player(2, extra);
+    p.play({ fx: 1, name: "t", duration: 1, layers: [{ name: "a", spawn: { count: 1 }, life: 1, size: 0.1, draw: { as: "trail", long: 0.1, blend: "add" }, extra: { draw: { as: "beam", long: 30 } } }] }, pose); // prettier-ignore
+    p.step(0);
+    return [...p.batches[0]!.records.subarray(8, 10)];
+  };
+  expect([long(at), long({ ...at, reach: 4 }), long({ ...at, reach: 99 }), long({ ...at, scale: 2 })]).toEqual([[30, 0], [4, 1], [30, 0], [60, 0]]); // prettier-ignore
 });
 test("who moves pushes the air ahead of him and it comes back at his sides, a shock blows it away, and who is put elsewhere makes no storm", () => {
   let x = 0,

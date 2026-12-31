@@ -1,24 +1,27 @@
 ---
 title: Experiments
-description: Sparks that bounce, fire with a volume, shocks that bend the picture, births on the skin of a robot. An engine may leave all of it out.
+description: A laser, sparks that bounce, fire with a volume, smoke that feels who walks, shocks that bend the picture, births on the skin of a robot. An engine may leave all of it out.
 ---
 
 These are the wilder effects. They are **not** part of the plain [effect format](effect.md): an engine plays every robot without them. They live in one folder, `fx/extra/`, and in one word of a layer, `extra`.
 
 ![Blocks fly in and become a robot, he burns to ash from the top, lightning between his plates, and a nova](../assets/experiments.jpg)
 
-| Effect        | What you see                                                               | It uses                   |
-| ------------- | -------------------------------------------------------------------------- | ------------------------- |
-| `warp-in`     | a line of light climbs, blocks of his own paint rush in and become him     | sweep, back, paint, swirl |
-| `ash`         | he burns from the top down, and drifts off as flakes in his own colours    | sweep, paint, swirl, bend |
-| `overload`    | lightning from plate to plate, the air shakes                              | skin, bolt, bend          |
-| `nova`        | all light is pulled into one point, then a shock bends the picture         | back, swirl, bend         |
-| `blast`       | a shock bends the picture, fire rolls up into smoke, sparks bounce off him | bend, cloud, sim          |
-| `barrier`     | cells of light wake up where a shot lands, and a wave runs round the ball  | shield, bend              |
-| `fountain`    | a ring of sparks goes up and rains down on his shoulders                   | sim                       |
-| `singularity` | a hole bends the picture round itself, and a disc of light falls into it   | sim, bend                 |
+| Effect        | What you see                                                                     | It uses                   |
+| ------------- | -------------------------------------------------------------------------------- | ------------------------- |
+| `warp-in`     | a line of light climbs, blocks of his own paint rush in and become him           | sweep, back, paint, swirl |
+| `ash`         | he burns from the top down, and drifts off as flakes in his own colours          | sweep, paint, swirl, bend |
+| `overload`    | lightning from plate to plate, the air shakes                                    | skin, bolt, bend          |
+| `nova`        | all light is pulled into one point, then a shock bends the picture               | back, swirl, bend         |
+| `blast`       | a shock bends the picture, fire rolls up into smoke, sparks bounce off him       | bend, cloud, sim          |
+| `barrier`     | cells of light wake up where a shot lands, and a wave runs round the ball        | shield, bend              |
+| `fountain`    | a ring of sparks goes up and rains down on his shoulders                         | sim                       |
+| `singularity` | a hole bends the picture round itself, and a disc of light falls into it         | sim, bend                 |
+| `laser`       | light runs back into the barrel, then a white line holds, and ends where it hits | back, beam, bend          |
+| `laser-hit`   | metal boils: sparks bounce, and a burn stays with cracks that glow and get cold  | mark, sim                 |
+| `mist`        | low mist that parts before his legs, and a blast sweeps it away                  | sim with air              |
 
-![A blast in four moments, the shield, the fountain, and the hole, on WebGPU](../assets/experiments-2.jpg)
+![A blast in four moments, the shield, the fountain, the hole, mist after a blast, and the laser with its burn, on WebGPU](../assets/experiments-2.jpg)
 
 Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`, beside him: `bun run shot blast on:tako at:0.9,0.3,0.3`.
 
@@ -60,6 +63,9 @@ export default defineEffect({
 | `draw: { as: "bend", push }`    | no light: it moves what is behind it, `push` times its size. The plain layer is a sprite with the look `ring` (a shock), `soft` (hot air) or `disc` (a lens: nothing is bent in its middle, 0.14 of its size, so a black disc fits there) |
 | `draw: { as: "cloud", fire }`   | smoke with a volume, and the sun lights it. With `fire`, about 1, it burns while it is young, and `color` is then `[smoke, fire]`. The plain layer is a sprite with the look `smoke`. Few and large: 5 to 10                              |
 | `draw: { as: "shield", cells }` | a ball of cells round the emitter. `+z` points to where it was hit, and the wave starts there. The plain layer is a sprite that adds light                                                                                                |
+| `draw: { as: "beam", long }`    | a line of light from the emitter along `+z`, `long` metres. It ends at the `reach` that the game gives, and is bright where it touches something. The plain layer is a `trail` that adds light                                            |
+| `draw: { as: "mark", heat }`    | a burn that lies on what is there, across `+z`. With `heat`, about 1, its cracks glow and get cold, and `color` is then `[soot, glow]`. The plain layer is a sprite with the look `smoke` and `face: "axis"`                              |
+| `blow: 20`                      | while it lives, it blows the air away: so many metres per second at half its size. Only what has `sim.air` feels it                                                                                                                       |
 | `sim: { many, ... }`            | **a memory**, see below                                                                                                                                                                                                                   |
 | `only: true`                    | nothing is left of the layer without its extra: another engine leaves it out                                                                                                                                                              |
 
@@ -91,13 +97,32 @@ export default defineEffect({
 });
 ```
 
-| Word                          | Meaning                                                                                                                            |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `bounce`, `grip`              | how much speed it keeps when it hits something (0 lies still), and how much a surface holds what slides on it. Both 0 to 1         |
-| `curl: { push, wide, drift }` | turbulence: a push in curls so wide. `drift`: how fast they rise                                                                   |
-| `pull: { force, spin, hole }` | to the emitter. An orbit there has the speed of the root of `force`. `spin` pushes it round. What comes nearer than `hole` is gone |
+| Word                          | Meaning                                                                                                                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bounce`, `grip`              | how much speed it keeps when it hits something (0 lies still), and how much a surface holds what slides on it. Both 0 to 1                                                       |
+| `air`                         | how soon it goes with the air, per second: 0 for sparks, 3 to 5 for smoke. All who play something and have a skin move the air. It then hits nothing, unless you give a `bounce` |
+| `curl: { push, wide, drift }` | turbulence: a push in curls so wide. `drift`: how fast they rise                                                                                                                 |
+| `pull: { force, spin, hole }` | to the emitter. An orbit there has the speed of the root of `force`. `spin` pushes it round. What comes nearer than `hole` is gone                                               |
 
-It must be light (`blend: "add"`), because nobody can sort so many. Keep them small and not too bright: a thousand sparks with `glow: 7` are one white spot.
+More than 2048 must be light (`blend: "add"`), because nobody can sort so many. Fewer can be smoke. Keep sparks small and not too bright: a thousand sparks with `glow: 7` are one white spot.
+
+### A laser in your game
+
+Only your game knows what the shot hit. So there are two effects, and your ray gives one number:
+
+```text
+   0.0 s   play "laser" at the barrel, +z along the barrel      it gathers light, and goes with the barrel
+           your ray says how far away the thing is: pose = { ...barrel, reach }
+   0.6 s   the line is there, and ends at `reach`
+           play "laser-hit" there, +z straight out of the surface
+   1.3 s   the line is over. The burn stays for 4 s
+```
+
+Another colour or another time? They are two small recipes, `effects/laser.ts` and `effects/laser-hit.ts`: copy them.
+
+`reach` is asked once, when the line is born. If the target moves away in those 0.7 seconds, the line stays as long as it was: play the shot again.
+
+An engine without the extras draws the line as a trail, 40 metres long. It does not know `reach`, so behind a thin thing the line comes out again.
 
 ### `sweep`: a line over the body
 
@@ -119,7 +144,7 @@ What goes from top to feet makes him vanish, and he stays away only as long as t
 - The `.fxpack` file never has them, so `fx.wasm` and every port of today need no change. They play the plain layer.
 - The `.fx.json` file has them, as text.
 - `inspect` measures the plain layer: so an effect has to work without its extras too.
-- A quality without `soft` gives no depth to look at, so there a cloud and a shield are drawn the plain way. `low` is one.
+- A quality without `soft` gives no depth to look at, so there a cloud, a shield and a mark are drawn the plain way. `low` is one.
 
 In TypeScript it is one argument. Without it the engine is the plain one, number for number, and a test says so:
 
@@ -138,17 +163,20 @@ const fx = new FxRenderer(device, "rgba16float", "depth32float", {
 
 But for `sim`, still no particle has a memory. Where it is follows from its birth record and its age, also in a swirl and backwards. So each experiment fits in one place:
 
-| Word              | Where it is done                                                                                 | What a port must add                              |
-| ----------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| `from`            | the **birth record**: its place and its turn are those of the skin                               | nothing in the shaders                            |
-| `paint`           | three bytes in the word `before` of the record                                                   | 2 lines in `look()`                               |
-| `back`            | the age is counted from the other end                                                            | 1 line in `motion()`                              |
-| `swirl`           | a flow of sines, added to the place                                                              | 10 lines in `motion()`                            |
-| `bolt`            | the other end is in the word `carried`                                                           | one vertex function                               |
-| `bend`            | a small picture of "how far to look beside it"                                                   | one pipeline, one pass, 1 line at the end         |
-| `cloud`, `shield` | one flat piece in front of a ball, and each pixel looks along its line through it: `volume.wgsl` | two pixel functions                               |
-| `sim`             | one compute shader, and one buffer more: `sim.wgsl`. The reference is `sim.ts`                   | that shader, the buffer, and last picture's depth |
-| `sweep`           | `lines(player)` gives height, width and colour, like a lamp                                      | a few lines in **your** shader of the robot       |
+| Word              | Where it is done                                                                                     | What a port must add                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `from`            | the **birth record**: its place and its turn are those of the skin                                   | nothing in the shaders                            |
+| `paint`           | three bytes in the word `before` of the record                                                       | 2 lines in `look()`                               |
+| `back`            | the age is counted from the other end                                                                | 1 line in `motion()`                              |
+| `swirl`           | a flow of sines, added to the place                                                                  | 10 lines in `motion()`                            |
+| `bolt`            | the other end is in the word `carried`                                                               | one vertex function                               |
+| `bend`            | a small picture of "how far to look beside it"                                                       | one pipeline, one pass, 1 line at the end         |
+| `cloud`, `shield` | one flat piece in front of a ball, and each pixel looks along its line through it: `volume.wgsl`     | two pixel functions                               |
+| `mark`            | the same flat piece: the depth says which place each pixel is, and what lies near its plane is burnt | one pixel function                                |
+| `beam`            | a strip from the emitter to its end. How long it is stands in the word `carried` of the record       | one vertex and one pixel function                 |
+| `air`, `blow`     | at most 16 balls of air, 8 numbers each, behind the constants of the camera: `air.ts`                | a loop in the compute shader                      |
+| `sim`             | one compute shader, and one buffer more: `sim.wgsl`. The reference is `sim.ts`                       | that shader, the buffer, and last picture's depth |
+| `sweep`           | `lines(player)` gives height, width and colour, like a lamp                                          | a few lines in **your** shader of the robot       |
 
 ### The mesh emitter
 
@@ -173,6 +201,16 @@ So all that you see is a wall, and the game has nothing to do but to keep that d
 There is room for two plays of such a layer at once. With a third, the oldest sparks go.
 
 The hangar and `bun run shot` have no compute shader. There `sim.ts` moves at most 6000 of them, each a little larger, and they bounce off the places of the mesh emitter.
+
+### What moves the smoke
+
+```text
+   skin --once--> 16 balls: the large pieces of him --+
+                                                      +--> each picture: where is each, how fast? --> compute shader
+   a layer with "blow" --> a ball that blows ---------+
+```
+
+Round a ball that moves, the flow of air has a formula: it goes ahead of it and comes back at its sides. So there is no grid of wind and no memory of it. The smoke has the memory, so his path stays open for a while. Whoever was put 50 metres away in one step makes no storm: 14 metres per second is the most.
 
 ### The pass for `bend`
 
@@ -206,15 +244,18 @@ Look three times, for red at 0.86 of the way and for blue at 1.14, and the shock
 - With `sim`, what the camera does not see is not a wall: a spark behind his back flies through him. It also differs a little at 30 and at 144 pictures a second, so use it for looks and never for the rules of a game.
 - The hangar has no depth to look at: there a cloud is cut at its middle by what stands in it, and a shield has only its front.
 - A cloud costs much: 28 steps for each pixel. Use a quality with `half`. **Not measured yet on real phones.**
+- A mark lies on what is flat. Over an edge it is cut off, 12 cm above and under its plane.
+- Air has no walls: the wind of a robot goes through a house.
+- The hangar has no depth, so there the end of a laser has no bright spot, and a mark is a flat plate.
 - The old phones with WebGL2 play the plain layers.
 
 ## What could come next
 
-| Idea                                    | Why it waits                                                                       |
-| --------------------------------------- | ---------------------------------------------------------------------------------- |
-| Smoke that a robot pushes away          | it needs a grid of wind, one more compute shader                                   |
-| Burns and tracks that stay on the floor | they are decals, a step of [the picture](render-order.md) that belongs to the game |
-| The experiments in Swift, for Treadline | when you say which ones are good                                                   |
+| Idea                                            | Why it waits                                                                                                          |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Burns that stay for the whole match, and tracks | a burn is a particle here, so 2048 are the most, and each has an end. A game can keep them in a picture of the ground |
+| Shadows of a cloud, and its light on the robot  | one more look through the cloud for each                                                                              |
+| The experiments in Swift, for Treadline         | when you say which ones are good                                                                                      |
 
 ## Where the ideas come from
 

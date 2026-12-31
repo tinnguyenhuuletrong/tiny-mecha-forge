@@ -27,7 +27,6 @@ export const MANY = LAYER + 8,
   CELLS = LAYER + 19,
   AIR = LAYER + 20,
   HEAT = LAYER + 21,
-  LONG = LAYER + 22,
   BLOW = LAYER + 23;
 const numbers = ({ spawn, life, extra: { back, paint, swirl, sim, draw, blow } = {} }: Layer) => [
   ...[back ? 1 : 0, paint ? 1 : 0, swirl?.size ?? 0, swirl?.wide ?? 1],
@@ -40,7 +39,7 @@ const numbers = ({ spawn, life, extra: { back, paint, swirl, sim, draw, blow } =
   ], // those of one birth come one after another, until the next
   ...[sim?.curl?.push ?? 0, sim?.curl?.wide ?? 1, sim?.curl?.drift ?? 0, sim?.pull?.force ?? 0],
   ...[sim?.pull?.spin ?? 0, sim?.pull?.hole ?? 0, draw?.as === "cloud" ? (draw.fire ?? 0) : 0, draw?.as === "shield" ? (draw.cells ?? 5) : 0],
-  ...[sim?.air ?? 0, draw?.as === "mark" ? (draw.heat ?? 0) : 0, draw?.as === "beam" ? draw.long : 0, blow ?? 0],
+  ...[sim?.air ?? 0, draw?.as === "mark" ? (draw.heat ?? 0) : 0, 0, blow ?? 0],
 ];
 
 /** A flow that never piles up: what comes in goes out (an ABC flow, twice, the second one finer). */
@@ -96,7 +95,11 @@ export const extra: Parts = (layer, effect) => {
     motion: moved,
     plays: x.sim && 2,
     born(at: Skinned, seed, since) {
-      const { skin } = at;
+      const { skin, scale = 1, reach = Infinity } = at;
+      if (x.draw?.as === "beam") {
+        const most = x.draw.long * scale;
+        return { pose: at, carried: [Math.min(reach, most), reach < most ? 1 : 0, 0], stamp: WHITE };
+      }
       if (!skin || !x.from) return { pose: at, stamp: WHITE };
       let line = 0;
       if (x.from === "sweep") {
