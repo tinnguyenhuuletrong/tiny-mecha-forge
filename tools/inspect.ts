@@ -3,7 +3,8 @@
 // "error" and "warn" are measured faults; "look" is a hint about how it will read, to be settled by looking at a picture.
 // Types are `bun check`'s job. This looks at the built thing: does it fit, touch, balance and clear itself in motion?
 import { availableParallelism } from "node:os";
-import { bundleOf, toShow, validateEffect } from "../src/effects.ts";
+import { clipsOf } from "../src/moves.ts";
+import { SCRAP, bundleOf, silent, toShow, validateEffect } from "../src/effects.ts";
 import type { Recipe } from "../src/types.ts";
 import { KINDS, assembled, find, isEffect, judge, library, load, names } from "./lib.ts";
 import { touched } from "./touched.ts";
@@ -53,14 +54,19 @@ for (const n of want) {
   for (const w of warnings) console.log(`  warn   ${w}`);
   for (const h of hints) console.log(`  look   ${h}`);
   if (report) console.log(`  ${JSON.stringify(report)}`);
-  const fx = f.kind !== "module" && !errors.length && bundleOf(assembled(f, lib));
+  const a = f.kind !== "module" && !errors.length && assembled(f, lib),
+    all = a && bundleOf(a),
+    fx = all && all.cues.some((c) => c.play !== SCRAP) ? all : null, // what everybody has is no news
+    quiet = a && fx ? silent(a, fx) : [],
+    changes = a && fx ? Object.keys(clipsOf(a)).filter((c) => /^(to|from)-/.test(c)) : [];
+  if (quiet.length) console.log(`  look   It fires, and nothing is to be seen: ${quiet.join(", ")}. A cue in that module: on: "shot".`);
   for (const { cue, in: moves } of fx ? toShow(fx) : [])
     console.log(
       `  plays  ${cue.play} on ${cue.on}${cue.from || cue.slot ? ` at ${cue.from ?? cue.slot}` : ""}${moves.length ? `: ${moves.join(", ")}` : ""}`,
     );
   if (!errors.length)
     console.log(
-      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${("mech" in f && f.mech.modes) || ("creature" in f && f.creature.forms) ? " mode" : ""}${fx ? " fx" : ""}`}`,
+      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${("mech" in f && f.mech.modes) || ("creature" in f && f.creature.forms) ? " mode" : ""}${fx ? ["", "fx", ...changes.map((c) => `fx:${c}`), "fx:break"].join(" ") : ""}`}`,
     );
   bad += errors.length;
 }

@@ -45,7 +45,95 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
     key.position.set(2.6, 5, 4).multiplyScalar(Math.max(1, r / 3));
     key.shadow.camera.updateProjectionMatrix();
   };
-  return { renderer, scene, floor, key, setGround, shade };
+  // What is see-through mixes right only in linear light: mixed as screen colours, a soft gold glow turns lemon yellow. So the
+  // picture is made as light first, over nothing, and `show` puts it on the ground colour and on the screen.
+  // In between, what is brighter than white goes into a picture of half the size, and smaller and smaller copies of that are its glow.
+  let light: THREE.WebGLRenderTarget | undefined, bright: THREE.WebGLRenderTarget | undefined;
+  const size = new THREE.Vector2(),
+    whole = (uniforms: THREE.ShaderMaterialParameters["uniforms"], fragment: string) =>
+      new THREE.Mesh(
+        new THREE.PlaneGeometry(2, 2),
+        new THREE.ShaderMaterial({
+          uniforms: { light: { value: null as THREE.Texture | null }, ...uniforms },
+          vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+          fragmentShader: `varying vec2 at; uniform sampler2D light; ${fragment}`,
+          depthTest: false,
+          depthWrite: false,
+        }),
+      ),
+    filter = whole(
+      {},
+      `void main() {
+        vec3 c = texture2D(light, at).rgb;
+        float top = max(c.r, max(c.g, c.b));
+        gl_FragColor = vec4(c * min(1.0, 12.0 / max(top, 12.0)) * smoothstep(1.0, 1.8, top), 1.0); // no more than 12: one hot pixel is not a sun
+      }`,
+    ),
+    screen = whole(
+      {
+        bright: { value: null as THREE.Texture | null },
+        ground: { value: new THREE.Color() },
+        wide: { value: 0 },
+        cell: { value: new THREE.Vector2(1, 1) },
+      },
+      `uniform sampler2D bright; uniform vec3 ground; uniform float wide; uniform vec2 cell;
+      vec3 blurred(float level) {
+        vec2 d = exp2(level) / vec2(textureSize(bright, 0)); vec2 from = floor(at / cell) * cell; vec3 sum = vec3(0.0);
+        vec2 edge = 1.5 * exp2(ceil(level)) / vec2(textureSize(bright, 0)); // no light from the cell next to it, also not from the coarser picture
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 p = at + d * vec2(x, y), q = clamp(p, from + edge, from + cell - edge), past = abs(p - q) / edge;
+          sum += textureLod(bright, q, level).rgb * float((2 - abs(x)) * (2 - abs(y))) * max(0.0, 1.0 - max(past.x, past.y)); // it fades out at the border
+        }
+        return sum / 16.0;
+      }
+      void main() {
+        vec4 c = texture2D(light, at);
+        vec3 glow = vec3(0.0);
+        for (float i = 0.0; i < 4.0; i++) glow += blurred(max(0.0, wide - i));
+        gl_FragColor = vec4(c.rgb + glow * 0.1, 1.0);
+        #include <tonemapping_fragment>
+        gl_FragColor.rgb += ground * (1.0 - min(c.a, 1.0));
+        #include <colorspace_fragment>
+      }`,
+    ),
+    flat = new THREE.Camera(),
+    /** Draws the scene as light, all of it or one cell: x and y from the bottom left, width, height. */
+    draw = (cam: THREE.Camera, cell?: readonly [number, number, number, number]) => {
+      const { x, y } = renderer.getDrawingBufferSize(size),
+        ground = scene.background;
+      if (light?.width !== x || light.height !== y) {
+        light?.dispose();
+        bright?.dispose();
+        light = new THREE.WebGLRenderTarget(x, y, { type: THREE.HalfFloatType, samples: 4 });
+        bright = new THREE.WebGLRenderTarget(x >> 1, y >> 1, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false }); // prettier-ignore
+      }
+      light.viewport.set(...(cell ?? [0, 0, x, y]));
+      light.scissor.copy(light.viewport);
+      light.scissorTest = !!cell;
+      scene.background = null;
+      renderer.setClearColor(0, 0);
+      renderer.setRenderTarget(light);
+      renderer.render(scene, cam);
+      renderer.setRenderTarget(null);
+      scene.background = ground;
+    },
+    /** `tall`: the height of one cell, if there are many. The glow is as wide as a part of that. */
+    show = (tall?: number) => {
+      const { uniforms } = screen.material;
+      filter.material.uniforms.light!.value = light!.texture;
+      renderer.setRenderTarget(bright!);
+      renderer.render(filter, flat);
+      renderer.setRenderTarget(null);
+      uniforms.light!.value = light!.texture;
+      uniforms.bright!.value = bright!.texture;
+      uniforms.wide!.value = Math.log2((tall ?? light!.height) / 40);
+      uniforms.cell!.value.set(tall ? tall / light!.width : 1, tall ? tall / light!.height : 1);
+      uniforms.ground!.value.copy(scene.background);
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, renderer.domElement.width / renderer.getPixelRatio(), renderer.domElement.height / renderer.getPixelRatio());
+      renderer.render(screen, flat);
+    };
+  return { renderer, scene, floor, key, setGround, shade, draw, show };
 }
 
 /** Panel lines along every hard edge, riding on the bones. Each piece keeps its own, so they leave with it. */

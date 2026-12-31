@@ -1,6 +1,6 @@
 import { defineEffect } from "../src/forge.ts";
 
-// The box is as long as the edge: put "at" in its middle. Sparks are born all along it, so the swing paints a sheet of light.
+// The edge is 0.7 m long, along z: put "at" in its middle. The sheet goes through all places where it was.
 export default defineEffect({
   name: "streak",
   title: "Blade streak",
@@ -10,19 +10,23 @@ export default defineEffect({
   layers: [
     {
       name: "sheet",
-      spawn: { rate: 2400 },
-      life: [0.07, 0.2],
-      from: { shape: "box", size: [0.01, 0.01, 0.7] },
-      move: { inherit: 0.12 },
-      size: [0.022, 0.04],
-      color: "@accent",
-      alpha: 0.5,
+      spawn: { rate: 900 },
+      life: 0.22,
+      move: { inherit: 0.03 },
+      size: 0.35,
+      sizeOverLife: [
+        [0, 1],
+        [1, 0.45],
+      ],
+      color: ["#fff6dc", "@accent"],
+      alpha: 0.85,
       alphaOverLife: [
         [0, 1],
+        [0.5, 0.8],
         [1, 0],
       ],
-      glow: 1.8,
-      draw: { as: "sprite", look: "soft", blend: "add", face: "velocity", stretch: 0.03 },
+      glow: 1.6,
+      draw: { as: "ribbon" },
     },
     {
       name: "sparks",

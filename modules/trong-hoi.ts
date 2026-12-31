@@ -62,6 +62,10 @@ export default defineModule({
   concept: "Festival drums that roll: the big one behind, the small one in front, hung on one bamboo pole. Every turn of the wheels is a beat.",
   fits: ["tank-wheel"],
   size: "L",
+  effects: [
+    { play: "nhip-trong", on: ["tank-drive"], at: [16, 14, -14], toward: [1, 0, 0], size: 0.8 },
+    { play: "lan-trong", on: ["tank-drive"], at: [8, 2, -26], toward: [0.15, 0.6, -1] },
+  ],
   palette: {
     lacquer: "@main",
     skin: "@second",

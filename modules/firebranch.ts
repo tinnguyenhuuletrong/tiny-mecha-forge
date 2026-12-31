@@ -14,6 +14,7 @@ export default defineModule({
   size: "L",
   hold: "gun",
   muzzles: [[0, AXIS, 32.8]],
+  effects: [{ play: "hose-jet", on: "shot" }],
   palette: {
     shell: "@main",
     coat: "@second",

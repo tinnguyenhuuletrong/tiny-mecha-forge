@@ -14,6 +14,7 @@ export default defineModule({
   title: "Double bit",
   concept: "A double-bitted fire axe as tall as a door: it opens the way in, then stands between the fire and whoever is being carried out.",
   fits: ["arm"],
+  effects: [{ play: "axe-scrape", on: ["run", "boost"], at: [0, -24, 0], toward: [0, -1, 0] }],
   size: "L",
   palette: {
     shell: "@main",

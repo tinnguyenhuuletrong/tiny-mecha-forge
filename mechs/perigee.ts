@@ -163,6 +163,9 @@ const leafPlate = (w: number, h: number): [number, number][] => [
   [-w, -h * 0.3],
 ];
 
+const JETS = ["boost", "to-ship", "ship", "ship-boost", "ship-roll", "ship-fire"];
+const HORN_TIP: Vec3 = [17.9, 41, -12]; // of the moon, from the wing joint
+
 export default defineMech({
   name: "perigee",
   title: "Perigee",
@@ -199,6 +202,25 @@ export default defineMech({
     },
   },
   loose: { wing: 0.6 },
+  // All he throws falls as it does on the moon: a sixth of our weight. "at" is in the space of the bone.
+  effects: [
+    { play: "stardust", on: "always", bone: "wing.L", at: HORN_TIP, mirror: true },
+    { play: "full-moon", on: ["guard", "chop", "victory"], bone: "back", at: [0, 22, -16], toward: [0, 0, -1] },
+    { play: "paw-dust", on: ["run", "dodge-left", "dodge-right"], bone: "foot.L", at: [0, -6, -8], toward: [0, 0.6, -1], mirror: true },
+    { play: "moondust", on: "land" },
+    { play: "moondust", on: "break", size: 0.6 },
+    // The leap, and the leap that is the change.
+    { play: "moon-pool", on: ["jump"], at: [0, 1, 0], toward: [0, 1, 0], size: 0.8 },
+    { play: "moon-pool", on: ["to-ship", "from-ship"], at: [0, 1, 0], toward: [0, 1, 0], size: 1.2 },
+    { play: "winding", on: ["to-ship"], at: [0, 2, 0], toward: [0, 1, 0] },
+    { play: "winding", on: ["from-ship"], at: [0, 130, 0], toward: [0, -1, 0] },
+    // The jets.
+    { play: "moonfire", on: JETS, bone: "lowerLeg.L", at: [0, -14, -10], toward: [0, -1, 0], mirror: true },
+    { play: "moonfire", on: JETS, bone: "skirtB", at: [0, -14.4, -8.8], toward: [0, -1, 0], size: 1.5 },
+    // The ship.
+    { play: "moon-wake", on: ["ship-boost"], bone: "skirtB", at: [0, -20, -8.8], toward: [0, -1, 0] },
+    { play: "horn-line", on: ["ship-roll"], bone: "wing.L", at: HORN_TIP, mirror: true },
+  ],
   parts: [
     // ---- head
     { name: "skull", bone: "head", shape: "free", color: "fur", mesh: free(open) },

@@ -24,8 +24,8 @@ Pose homeOf(int at) {
   }
   return Pose(uintBitsToFloat(row(records, at * 4).xyz), uintBitsToFloat(row(records, at * 4 + 3).x), uintBitsToFloat(row(records, at * 4 + 1)));
 }
-Motion motion(uint seed, float t, Pose home, vec3 carried) {
-  float a = lot(seed, 6u) * PI * 2.0;
+Motion motion(uint seed, float t, Pose home, vec3 carried, float round) {
+  float a = round * PI * 2.0;
   float u = lot(seed, 7u);
   float v = lot(seed, 8u);
   float speed = mix(layer.speed.x, layer.speed.y, lot(seed, 1u));
@@ -45,7 +45,7 @@ Motion motion(uint seed, float t, Pose home, vec3 carried) {
     way = vec3(cos(a), sin(a), 0.0);
     born = way * layer.radius;
   } else {
-    born = (vec3(lot(seed, 6u), u, v) - 0.5) * layer.box;
+    born = (vec3(round, u, v) - 0.5) * layer.box;
   }
   float kt = layer.drag * t;
   float slow = exp(-kt);
@@ -114,11 +114,33 @@ void trail() {
   int at = int(rest.z);
   float back = float(gl_VertexID / 2) / 11.0;
   uvec4 r = row(records, at * 4 + 2);
-  Motion m = motion(r.w, max(0.0, uintBitsToFloat(rest.x) * uintBitsToFloat(rest.w) - back * layer.trail), homeOf(at), uintBitsToFloat(r.xyz));
+  Motion m = motion(r.w, max(0.0, uintBitsToFloat(rest.x) * uintBitsToFloat(rest.w) - back * layer.trail), homeOf(at), uintBitsToFloat(r.xyz), uintBitsToFloat(row(records, at * 4 + 3).w));
   vec3 across = normalize(cross(m.vel + vec3(0.0, 1e-5, 0.0), m.pos - view.eye) + vec3(1e-6, 0.0, 0.0));
   float x = float(gl_VertexID & 1) * 2.0 - 1.0;
   put(m.pos + across * x * posSize.w * (1.0 - back));
   uv = vec2(x, back);
+}
+float sizeAt(int i) { return layer.sizeOver[i / 4][i % 4]; }
+/** From the edge of this birth to that of the one before it. */
+void ribbon() {
+  int at = int(rest.z);
+  int last = int(row(records, at * 4 + 3).z);
+  bool mine = row(records, at * 4 + 3).y == row(records, last * 4 + 3).y;
+  if (gl_VertexID > 1 && mine && int(row(records, at * 4).w) - int(row(records, last * 4).w) >= 0) at = last; // if not, its place in the ring has a new owner
+  uvec4 r = row(records, at * 4 + 2);
+  float life = uintBitsToFloat(rest.w);
+  float age = min(float(view.now - int(row(records, at * 4).w)) / 65536.0, life); // the last edge is as old as it can be
+  float k = age / life;
+  int i = min(30, int(k * 31.0));
+  float part = k * 31.0 - float(i);
+  Pose home = homeOf(at);
+  Motion m = motion(r.w, age, home, uintBitsToFloat(r.xyz), 0.0);
+  float x = float(gl_VertexID & 1); // 1: the tip. It shrinks towards that
+  float size = mix(sizeAt(i), sizeAt(i + 1), part);
+  put(m.pos + turn(home.rot, vec3(0.0, 0.0, home.scale * layer.size.x * (1.0 - 2.0 * (1.0 - x) * size))));
+  uv = vec2(x, 0.0);
+  tint = mix(layer.colorOver[i], layer.colorOver[i + 1], part) * vec4(vec3(layer.glow), layer.alpha);
+  share = k;
 }
 void solid() {
   vec4 q;

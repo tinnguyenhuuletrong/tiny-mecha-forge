@@ -23,7 +23,11 @@ export default defineModule({
   concept: "The firework of midnight on New Year's Eve, caught in the moment it opens. It leaves the tube to the back, so the boat goes forward.",
   fits: ["ship-engine"],
   size: "L",
-  effects: [{ play: "sparkler", on: "always", at: [0, 20, 0], toward: [0, 1, 0] }],
+  effects: [
+    { play: "sparkler", on: "always", at: [0, 20, 0], toward: [0, 1, 0] },
+    { play: "phun-hoa", on: ["ship-boost"], at: [0, 20, 0], toward: [0, 1, 0] },
+    { play: "hoa-troi", on: "always", at: [0, 20, 0], toward: [0, 1, 0] },
+  ],
   palette: {
     tube: { color: "#b80f0a", finish: "gloss" },
     gold: "@accent",

@@ -9,7 +9,7 @@ extern "C" {
 /// Room for a file. Write the .fxpack there, then call fx_load.
 void *fx_room(int32_t bytes);
 /// Reads the file and gives the memory back. `plays`: how many of one effect can be on at once.
-/// The answer is the number of batches, one for each layer of each effect; -1: no .fxpack file.
+/// The answer is the number of batches, one for each layer of each effect; -1: no .fxpack file, or a damaged one.
 int32_t fx_load(void *file, int32_t bytes, int32_t plays);
 
 /// Starts effect number `effect` of the file. `seed` below 0: another look each time. The answer is the number of the play.
@@ -20,6 +20,8 @@ void fx_move(int32_t play, float x, float y, float z, float qx, float qy, float 
 void fx_stop(int32_t play);
 /// Once for each picture, after the moves.
 void fx_step(double seconds);
+/// 0 to 1: this share of the particles, in layers with many of them. For a low quality.
+void fx_share(float share);
 
 /// For the shaders: the clock (View.now), and 8 numbers for each pose (pos 3, scale, rot 4).
 int32_t fx_ticks(void);

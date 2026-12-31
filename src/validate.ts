@@ -55,7 +55,21 @@ import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
 import { inside, seat, skinOf } from "./seam.ts";
 import { READY } from "./pose.ts";
-import { REGIONS, REGION_OF, SIZES, SLOTS, SLOT_TYPES, roomOf, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
+import {
+  isGun,
+  REGIONS,
+  REGION_OF,
+  SIZES,
+  SLOTS,
+  SLOT_TYPES,
+  roomOf,
+  mountOf,
+  regionNames,
+  regionUnder,
+  slotNames,
+  slotsOf,
+  spread,
+} from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "weld"]);
 const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "loose", "hp", "effects", "parts"]);
@@ -701,7 +715,7 @@ function checkMuzzles(m: Module, solids: (Shaped & { box: Box })[], warn: Say) {
       ),
     all = solids.reduce((b, s) => b.union(s.box), new THREE.Box3());
   if (!m.muzzles?.length) {
-    if (m.hold !== "gun" && !m.fits.some((f) => f.endsWith("-gun") && f !== "tank-top-gun")) return; // a lamp or a hatch may sit on the turret
+    if (!isGun(m)) return;
     const [x, y] = new THREE.Box3()
       .setFromPoints(solids.flatMap((s) => s.pts.filter((p) => p.z > all.max.z - 1)))
       .getCenter(new THREE.Vector3())

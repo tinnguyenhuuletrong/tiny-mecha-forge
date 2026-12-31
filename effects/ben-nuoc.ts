@@ -1,0 +1,86 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "ben-nuoc",
+  title: "Bến nước",
+  concept: "The flower boat touches the river: rings run over water that is not there, and petals float away on them.",
+  duration: 0.4,
+  layers: [
+    {
+      name: "ripple-0",
+      spawn: { at: 0, count: 1 },
+      life: 1,
+      size: 2,
+      sizeOverLife: [
+        [0, 0.2],
+        [0.4, 0.68],
+        [1, 1],
+      ],
+      color: "#a9ead6",
+      alpha: 0.8,
+      alphaOverLife: [
+        [0, 0.6],
+        [0.2, 1],
+        [1, 0],
+      ],
+      draw: { as: "sprite", look: "ring", face: "axis" },
+    },
+    {
+      name: "ripple-1",
+      spawn: { at: 0.16, count: 1 },
+      life: 1,
+      size: 1.65,
+      sizeOverLife: [
+        [0, 0.2],
+        [0.4, 0.68],
+        [1, 1],
+      ],
+      color: "#a9ead6",
+      alpha: 0.8,
+      alphaOverLife: [
+        [0, 0.6],
+        [0.2, 1],
+        [1, 0],
+      ],
+      draw: { as: "sprite", look: "ring", face: "axis" },
+    },
+    {
+      name: "ripple-2",
+      spawn: { at: 0.34, count: 1 },
+      life: 1,
+      size: 1.25,
+      sizeOverLife: [
+        [0, 0.2],
+        [0.4, 0.68],
+        [1, 1],
+      ],
+      color: "#a9ead6",
+      alpha: 0.8,
+      alphaOverLife: [
+        [0, 0.6],
+        [0.2, 1],
+        [1, 0],
+      ],
+      draw: { as: "sprite", look: "ring", face: "axis" },
+    },
+    {
+      name: "petals",
+      spawn: { count: 46 },
+      life: [1, 1.9],
+      from: { shape: "ring", radius: 0.35 },
+      speed: [0.5, 3],
+      move: { drag: 1.8, orbit: 14 },
+      size: [0.05, 0.075],
+      sizeOverLife: [
+        [0, 1],
+        [0.8, 1],
+        [1, 0],
+      ],
+      angle: [0, 360],
+      spin: [-60, 60],
+      color: ["#ffd21c", "#ff7fa6"],
+      glow: 1.25,
+      draw: { as: "sprite", look: "spark" },
+    },
+  ],
+});

@@ -9,6 +9,7 @@ export default defineModule({
     "A duel card held up as a wall: a tall gold frame with a flared top, a lapis picture field, and one sign of its own, a sun rising over three steps.",
   fits: ["arm"],
   size: "L",
+  effects: [{ play: "card-ward", on: ["guard"], at: [0, -2, 8] }],
   palette: {
     frame: "@accent",
     field: { color: "#1f4e9a", finish: "gloss" },

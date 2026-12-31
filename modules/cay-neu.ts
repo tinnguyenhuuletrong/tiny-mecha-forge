@@ -15,6 +15,16 @@ export default defineModule({
   fits: ["hand"],
   size: "L",
   hold: "staff",
+  effects: [
+    // Dark while the pole folds, and dark when he sleeps.
+    {
+      play: "den-long",
+      on: ["idle", "walk", "run", "boost", "jump", "dodge-left", "dodge-right", "slash", "chop", "guard", "hit", "victory"],
+      at: [LANTERN[0], LANTERN[1], LANTERN[2] - 15],
+    },
+    { play: "day-phao", on: "swing", at: [0, -4, 54] },
+    { play: "mai-no", on: "hit" },
+  ],
   palette: {
     bamboo: "#8fa63a",
     node: "#5f7a24",

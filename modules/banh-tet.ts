@@ -36,6 +36,7 @@ export default defineModule({
   fits: ["ship-gun"],
   size: "L",
   muzzles: [[0, AXIS, 45]],
+  effects: [{ play: "banh-tet-ban", on: "shot" }],
   palette: {
     leaf: { color: "#1d5a24", finish: "armor" },
     fold: { color: "#2f7a2c", finish: "armor" },

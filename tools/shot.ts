@@ -8,7 +8,7 @@
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
-//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot
+//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back. fx:break  a piece comes off
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
 // An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx.
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
@@ -18,6 +18,7 @@ import { SLOTS } from "../src/slots.ts";
 import type { Bone, Loadout, Recipe, SlotName } from "../src/types.ts";
 import { PEEK } from "../src/free-form.ts";
 import { FPS } from "../src/pose.ts";
+import { clipsOf } from "../src/moves.ts";
 import { bundleOf, toShow, validateEffect } from "../src/effects.ts";
 import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
@@ -322,27 +323,58 @@ async function scenes(page: Page, w: string) {
     a = assemble(subject.mech, subject.loadout, lib),
     all = bundleOf(a),
     own = f.kind === "module" && f.module.effects?.map((c) => c.play),
-    clip = w.slice(3),
-    list = all ? toShow(all, clip || undefined).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
-  if (!list.length)
+    [asked = "", side] = w.slice(3).split("@"),
+    moves = clipsOf(a),
+    list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
+  if (asked && asked !== "break" && !moves[asked])
+    return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}. Or fx:break: a piece comes off.`);
+  if (!all || !(asked || list.length))
     return fail(
-      clip
-        ? `${name} has no effect in "${clip}". He has some in: ${[...new Set(all?.cues.flatMap((c) => c.clip ?? []))].join(", ") || "no move"}.`
-        : `${name} has no effects. Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]. Those we have: ${names("effects").join(", ")}.`,
+      `${name} has no effects. Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]. Those we have: ${names("effects").join(", ")}.`,
     );
   const after = [0.02, 0.07, 0.16, 0.35, 0.7],
-    rows = list.map(({ cue: { play, on, clip, at = 0, until, from, slot } }): Scene => ({
-      label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
-      ...(clip && { clip }),
-      from,
-      ...(on === "hit" || on === "break" ? { hit: on } : {}),
-      times: until
-        ? after.map((_, i) => at + (until - at) * ((i + 0.7) / 5))
-        : on === "always"
-          ? [0.2, 0.5, 0.8, 1.1, 1.4]
-          : after.map((t) => at + t),
-    }));
-  await photograph(page, subject, rows, 420, `${ROOT}out/${id}/${w.replace(":", "-")}${on ? `.on-${on}` : ""}.png`);
+    /** Until the last particle is gone, but no longer than half a second: the eye wants to see how it fades. */
+    fades = (play: string) => Math.min(0.5, Math.max(...all.effects.find((e) => e.name === play)!.layers.map((l) => [l.life].flat().at(-1)!))),
+    /** The first layer may wait. */
+    waits = (play: string) =>
+      Math.min(...all.effects.find((e) => e.name === play)!.layers.flatMap(({ spawn }) => (spawn.onDeathOf ? [] : (spawn.at ?? 0)))),
+    rows: Scene[] = list.map(({ cue: { play, on, clip, at: told = 0, until, from, slot } }) => {
+      const at = told + waits(play);
+      const blow = on === "hit" && Object.entries(moves).find(([, m]) => m.hit && m.strikes?.includes(slot as SlotName));
+      if (blow) return { label: `${play}: hit, ${blow[0]}`, clip: blow[0], hit: on, blow: { at: blow[1].hit!, slot: slot! }, times: after.map((t) => blow[1].hit! + at + t) }; // prettier-ignore
+      return {
+        label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
+        ...(clip && { clip }),
+        from,
+        ...(on === "hit" && { hit: on }),
+        ...(on === "break" && { hit: on, blow: { at: 0, slot: slot ?? "pauldron.R" } }),
+        times: until
+          ? after.map((_, i) => at + (until - at + fades(play)) * ((i + 0.7) / 5))
+          : on === "always"
+            ? [0.2, 0.5, 0.8, 1.1, 1.4]
+            : after.map((t) => at + t),
+      };
+    });
+  if (asked === "break") {
+    const last = Math.max(
+      0.95,
+      ...all.cues.flatMap(({ on, play }) => (on === "break" ? [all.effects.find((e) => e.name === play)!.duration + fades(play) - 0.1] : [])),
+    );
+    // A piece of the arm, and what everybody aims at.
+    for (const slot of ["pauldron.R", "head"]) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, back: side === "back", times: [0.02, 0.07, 0.14, last * 0.32, last * 0.58, last] }); // prettier-ignore
+  } else if (asked) {
+    // The whole move, with all that plays in it. A flash is short: the moment nearest to the start of an effect is that start.
+    const step = moves[asked]!.time / 12,
+      times = Array.from({ length: 12 }, (_, i) => (i + 0.5) * step);
+    for (const { clip, at = 0, play } of all.cues) {
+      const starts = at + waits(play);
+      if (clip === asked && starts) times[Math.min(11, Math.floor(starts / step))] = starts + 0.03;
+    }
+    for (const half of [times.slice(0, 6), times.slice(6)]) rows.push({ label: half[0] === times[0] ? asked : "", clip: asked, back: side === "back", times: half }); // prettier-ignore
+  }
+  // Six rows in one picture: with more, it is made smaller for you, and small things are gone.
+  for (let i = 0; i < rows.length; i += 6)
+    await photograph(page, subject, rows.slice(i, i + 6), 420, `${ROOT}out/${id}/${w.replace(/[:@]/g, "-")}${i ? `-${i / 6 + 1}` : ""}${on ? `.on-${on}` : ""}.png`); // prettier-ignore
 }
 async function photographEffect(name: string) {
   const recipe = await load<Recipe>("effects", name),

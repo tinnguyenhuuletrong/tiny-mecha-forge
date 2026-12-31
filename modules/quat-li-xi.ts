@@ -37,6 +37,7 @@ export default defineModule({
     "The fan that every family folds from lucky-money envelopes and hangs on the wall for Tết. Here it is a wing: red and yellow envelopes for feathers, bamboo for bones, and a new banknote looking out of each.",
   fits: ["ship-wing"],
   size: "L",
+  effects: [{ play: "li-xi", on: ["ship-boost"], at: [0, 34, 0], toward: [0, 0, -1] }],
   palette: {
     red: { color: "#d01a0c", finish: "gloss" },
     yellow: { color: "#f7c800", finish: "armor" },

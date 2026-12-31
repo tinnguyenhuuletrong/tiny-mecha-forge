@@ -97,6 +97,56 @@ export default defineMech({
       },
     },
   },
+  // The sea goes with him. "lowerLeg.L" carries the calf jets, "back" the sail, "wing.L" the pectoral fins,
+  // "head" is the bow of the ship, where +y looks ahead.
+  effects: [
+    // The fastest fish: from the calf jets all the more when he dashes, and the air parts before him.
+    { play: "hydro-jet", on: ["boost", "ship-boost"], bone: "lowerLeg.L", at: [0, -13, -9.4], toward: [0, -1, 0], mirror: true, size: 1.8 },
+    { play: "bow-wave", on: ["boost"], bone: "chest", at: [0, 4, 24], toward: [0, 0, 1], size: 1.2 },
+    // Victory: the sea stands up round him.
+    { play: "waterspout", on: ["victory"], at: [0, 1, 0], toward: [0, 1, 0] },
+    // Armour that breaks off him does it as a wave does.
+    { play: "breaker", on: "break" },
+    {
+      play: "sea-wake",
+      on: ["walk", "run", "dodge-left", "dodge-right", "boost"],
+      bone: "foot.L",
+      at: [0, -7, -8],
+      toward: [0, 0.6, -1],
+      mirror: true,
+    },
+    { play: "gill-breath", on: ["idle", "walk", "guard"], bone: "shoulder.L", at: [5.4, 11, 0], toward: [0, 1, 0], mirror: true },
+    {
+      play: "hydro-jet",
+      on: ["jump", "ship", "ship-roll", "ship-fire", "ship-fire-side"],
+      bone: "lowerLeg.L",
+      at: [0, -13, -9.4],
+      toward: [0, -1, 0],
+      mirror: true,
+    },
+    ...sailRays.flatMap(([a, b, c, d], i) => ({
+      play: "sail-flash",
+      on: ["guard", "slash", "sweep", "thrust", "chop", "victory", "ship", "ship-boost"],
+      bone: "back" as const,
+      at: [1.8, b, -a] as Vec3,
+      toward: [0, d - b, a - c] as Vec3,
+      mirror: true,
+      size: [1, 1.23, 1.45, 1.72][i]!,
+    })),
+    {
+      play: "fin-trail",
+      on: ["ship", "ship-roll", "ship-boost", "ship-fire"],
+      bone: "wing.L",
+      at: [18.7, -45.3, -2],
+      toward: [0, -1, 0],
+      mirror: true,
+    },
+    { play: "bow-wave", on: ["ship-boost"], bone: "head", at: [0, 46, 14], toward: [0, 1, 0] },
+    { play: "sea-splash", on: ["jump@leap", "to-ship@leap"], at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "sea-splash", on: "land", at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "waterspout", on: ["to-ship", "from-ship"], at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "shed", on: ["to-ship@land", "from-ship@land"], bone: "chest", at: [0, 6, 0], toward: [0, 1, 0] },
+  ],
   parts: [
     // ---- head: fish outside, fencing mask inside
     { name: "helmet", bone: "head", shape: "free", color: "cobalt", mesh: free(cut(fishhead, face(0))) },

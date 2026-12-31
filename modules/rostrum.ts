@@ -34,6 +34,12 @@ export default defineModule({
   hold: "blade",
   muzzles: [[0, -0.5, 62]], // as the gun of a ship it fires from the tip
   second: { at: [0, 0, -9] },
+  effects: [
+    { play: "water-cut", on: ["slash@swing", "sweep@swing", "chop@swing"], at: [0, -1, 52] },
+    { play: "needle", on: ["thrust@swing"], at: [0, -0.5, 62] },
+    { play: "scale-burst", on: "hit", size: 1.6 },
+    { play: "harpoon", on: "shot" },
+  ],
   palette: {
     jaw: "@second",
     lip: "@main",

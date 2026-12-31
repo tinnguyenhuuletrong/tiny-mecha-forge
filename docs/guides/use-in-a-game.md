@@ -95,6 +95,8 @@ A command that makes a short film of your robot by itself is [on the roadmap](..
 
 If he has [effects](make-an-effect.md), you get two more files: `kestrel-parts.fx.json`, and the same packed as `kestrel-parts.fxpack`. They say what the fire and smoke look like, and **when and where** each one plays: "`muzzle`, in `shoot`, at 0.267 s, at the node `muzzle_hand_R_0`".
 
+`"hit"` and `"break"` have no time in the file: only your game knows when a blow lands or a piece comes off. Start them there. Keep a `"break"` on the piece while it flies, then its fire and smoke are a trail.
+
 - **On the web with WebGPU** the player is ready: `fx/fx.wasm` and `fx/webgpu.ts`.
 - **On the web with three.js and WebGL**: `viewer/particles.ts`. Our hangar uses it.
 - **In Unity, Unreal, Godot or your own engine** somebody has to write a small player once. [The spec](../reference/effect-engine.md) says how, and has a test for it. Until then the file still helps: play your engine's own effect at that time and place.

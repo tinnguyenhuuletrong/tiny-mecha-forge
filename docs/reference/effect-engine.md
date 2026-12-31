@@ -58,7 +58,7 @@ Everything is in the folder `fx/`. It does not need the rest of the forge: copy 
 | ------------------------------------------ | ----------------------------------------------------------------------- |
 | `core.ts`                                  | **the reference**: births, movement, look. No graphics. 400 lines       |
 | `bin.ts`                                   | writes the `.fxpack` file                                               |
-| `swift/`, `swift/fx.h`, `fx.wasm`          | the same core in Swift with C functions: WebAssembly (38 KB) and native |
+| `swift/`, `swift/fx.h`, `fx.wasm`          | the same core in Swift with C functions: WebAssembly (45 KB) and native |
 | `motion.wgsl`, `compute.wgsl`, `draw.wgsl` | the shaders. `motion.wgsl` has the same lines as `core.ts`              |
 | `frame.ts`                                 | the list of commands for one picture. No graphics API                   |
 | `plan.ts`                                  | the order of the whole picture, and what a slow computer leaves out     |
@@ -166,7 +166,7 @@ Shadows, sky, bloom, tone and UI belong to your game. [The order of a picture](r
 
 ### Pipelines
 
-There are seven. Make them at the start. `PIPELINES` in `frame.ts` is this table as data.
+There are eight. Make them at the start. `PIPELINES` in `frame.ts` is this table as data.
 
 | Pipeline  | Shader            | Corners              | Depth          | Blend |
 | --------- | ----------------- | -------------------- | -------------- | ----- |
@@ -175,31 +175,48 @@ There are seven. Make them at the start. `PIPELINES` in `frame.ts` is this table
 | `solid`   | `draw`, `solid`   | list, cull back      | test and write | no    |
 | `sprite`  | `draw`, `sprite`  | strip of 4           | test           | yes   |
 | `half`    | `draw`, `sprite`  | strip of 4           | none           | yes   |
-| `combine` | `draw`, `combine` | 3, the whole picture | none           | yes   |
+| `combine` | `draw`, `combine` | 3, the whole picture | no test        | yes   |
 | `trail`   | `draw`, `trail`   | strip of 24          | test           | yes   |
+| `ribbon`  | `draw`, `ribbon`  | strip of 4           | test           | yes   |
 
-The pixel shader has the same name with `Pixel` behind it, or the name in `pixel`. Test is `less`. `sprite`, `half` and `trail` read the depth of the scene, `combine` also the half-size picture.
+The pixel shader has the same name with `Pixel` behind it, or the name in `pixel`. Test is `less`. `sprite`, `half`, `trail` and `ribbon` read the depth of the scene, `combine` also the half-size picture.
 
 Blend is **one** state for all: `one, one-minus-src-alpha`, for colour and for alpha. The colours are multiplied by alpha already. A layer that only brings light writes alpha 0. So `alpha` and `add` layers need no change of state. Draw into a target with floats if you have one, bloom after it.
 
 ### Buffers
 
-| Buffer    | Bytes       | Where                           | Kind                                       |
-| --------- | ----------- | ------------------------------- | ------------------------------------------ |
-| `view`    | 160         | group 0, 0                      | constants, each picture                    |
-| `layer`   | 816         | group 0, 1                      | constants, once                            |
-| `records` | 64 x `room` | group 0, 2                      | read only. Only the new births are written |
-| `poses`   | 32 x poses  | group 0, 3. One for all batches | read only, each picture                    |
-| `living`  | 64 x `room` | group 1, 0                      | compute writes, vertex step reads          |
-| `order`   | 4 x `room`  | group 1, 1                      | the same                                   |
-| `args`    | 16          | group 1, 2, only in compute     | compute writes the count, then indirect    |
-| `mesh`    | 24 a corner | vertex buffer. One for all      | place 3, normal 3, once                    |
+| Buffer    | Bytes       | Where                           | Kind                                                                                                            |
+| --------- | ----------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `view`    | 160         | group 0, 0                      | constants, each picture                                                                                         |
+| `layer`   | 816         | group 0, 1                      | constants, once                                                                                                 |
+| `records` | 64 x `room` | group 0, 2                      | read only. Only the new births are written, also those that are gone already: a ribbon starts at the one before |
+| `poses`   | 32 x poses  | group 0, 3. One for all batches | read only, each picture                                                                                         |
+| `living`  | 64 x `room` | group 1, 0                      | compute writes, vertex step reads                                                                               |
+| `order`   | 4 x `room`  | group 1, 1                      | the same                                                                                                        |
+| `args`    | 16          | group 1, 2, only in compute     | compute writes the count, then indirect                                                                         |
+| `mesh`    | 24 a corner | vertex buffer. One for all      | place 3, normal 3, once                                                                                         |
 
 Group 2, 0 is the depth of the scene, group 3, 0 the half-size picture.
 
 `view` is 40 words: `matrix` (16, column by column), `eye` 3, `near`, `right` 3, `far`, `up` 3, `now` (i32), `sun` 3, `first`, `ahead` 3, `room`, `count`, `pixel`, `soft`, 0. You fill in the camera, `frame()` the rest. `sun` is the way **to** the sun.
 
 `sort` puts 2048 pairs in order inside one group, with 16 KB of group memory. That is what every WebGPU device has, and D3D12, Vulkan and Metal chips have more.
+
+### Trail and ribbon
+
+Both are strips without a mesh and without a vertex buffer: the vertex step works each corner out from its number.
+
+```text
+   trail    one record = one strip       where was it 0.1 s ago? Ask motion()
+   ribbon   one record = one piece       from its own edge to the edge of `before`
+
+        tip  o-----o-----o-----o   corner 1, 3
+             |     |     |     |
+        end  o-----o-----o-----o   corner 0, 2
+             now      older
+```
+
+The edge of a record is its emitter's `z`: the tip at `place + z * scale * size`, the other end `2 * size * (size over life)` behind the tip. Age stops at the end of life, so the last piece fades to nothing. If `before` is younger than the record itself, or has another `slot`, the ring gave its place away: then use the record itself, and the piece is empty. `edge()` and `before()` in `core.ts` are that in plain code.
 
 ## Make it your own
 
@@ -233,7 +250,7 @@ const fx = new FxRenderer(device, "rgba16float", "depth32float", {
 fx.prepare(encoder, mine, camera); // `mine` goes everywhere where `queue` went
 ```
 
-- `look` is `soft`, `disc`, `ring`, `star`, `smoke`, `spark`, `trail`, or the name of a mesh. For one layer of one effect ask for `c.of.effect` and `c.of.layer`.
+- `look` is `soft`, `disc`, `ring`, `star`, `smoke`, `spark`, `trail`, `ribbon`, or the name of a mesh. For one layer of one effect ask for `c.of.effect` and `c.of.layer`.
 - With `half` on, the smoke comes with the stage `half` and wants a pipeline made from `PIPELINES.half`. [`fx/demo/host.ts`](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/blob/main/fx/demo/host.ts) has both.
 - In your pixel shader `seen(i.at)` does the soft edge and the half size for you.
 - Make `mine` once and keep it. The renderer remembers its buffers by it.
@@ -270,7 +287,7 @@ old.draw(source, "transparent");
 |              500 |    0.5 ms |    0.1 ms |
 |             2500 |    2.1 ms |    0.5 ms |
 
-An old phone is slower than that, and we do not know yet how much. `share: 0.5` halves it.
+An old phone is slower than that, and we do not know yet how much. `share: 0.5` halves it: in a layer that can have more than 8 alive in one play, half of the particles are not born. A flash or a ring stays. `frame()` tells the player.
 
 **`webgl.ts`** draws the same shapes and the same smoke in **one pass, straight to the screen**. That is the cheapest there is: 4 bytes for each pixel, against 12 for `low` in WebGPU.
 
@@ -370,15 +387,30 @@ Time is a whole number: 65536 in a second, i32, and it may wrap. Age is `(now - 
 
 - The seed of a play is `hash(number of the play)`. The seed of a particle is `hash(seed of the play + (layer + 1) * 7919 + n)`, layer from 0, `n` counts the births of that layer in this play.
 - `rate`: birth `n` is at `start + at + n / rate`, up to the end of the effect or `long`. `count`: all at `start + at`; in a loop again after each `duration`.
-- The exact moment counts, **not** the picture it falls into. Between two pictures the emitter goes along a curve through its last three places `a, b, c`: with `t` from 0 at `b` to 1 at `c` and `bend = c - 2b + a`, it is at `b + (c - b) t + bend (t² - t) / 2`, with the speed `(c - b + bend (t - 0.5)) / dt`. The turn goes straight and is made 1 long again. A sword needs this: at 60 pictures a second a cut is over in six of them.
+- The exact moment counts, **not** the picture it falls into. Between two pictures the emitter goes round, not straight on, because a blade does. With `share` from 0 at the last pose to 1 at this one, `d` the way between the two places, and `n`, `angle` the axis and angle of the turn between them (the short way round):
+  - `slide = d · n`, `flat = d - slide n`, `arm = -(flat + cot(angle / 2) n × flat) / 2` (from the hinge to the last place), `out = n × arm`;
+  - it is at `last + arm (cos a - 1) + out sin a + slide share n`, with `a = share * angle`, and turned by `a` round `n` from the last turn;
+  - its speed is `(angle (out cos a - arm sin a) + slide n) / dt`. Under 0.01 radians it goes straight, with the new turn.
+  - A sword needs this: at 60 pictures a second a cut is over in six of them.
+  - Two arcs meet in a corner, and a ribbon shows it. So the last arc goes on into this step, and fades out: `mix(this arc, last arc, w)` for place, turn and speed, with `w = alike * (1 - share)^2 * (1 + 2 share)`. `alike` is the dot product of the two speeds where they meet over the larger of their squares, 0 to 1: a blade that stops does not swing on.
+    - The last arc is asked at `1 + share * r`, where `r` is the time of this step over the time of the last one. Its speed is times `r` too, also in `alike`: then both are metres in this step.
+    - The turn is not a slerp: mix the four numbers, with the sign of the last one turned round if their dot product is below 0, and bring it back to length 1.
 - `onDeathOf`: where the parent dies is known when it is born. So its children are written at once, with a birth in the future. Their seed is `hash(seed of the parent + (n + 1) * 104729)`, they start at its last place, and carry its last speed.
+  Speed is taken along only where the layer says `inherit`.
+- Birth 0 comes in the call to `play` itself, so a flash is in the first picture. A layer with a `rate` has `floor(time * rate) + 1` births so far, with `time` no longer than `long`. Compute with `at`, `rate`, `long` and `duration` as 32-bit numbers, as they are in the file. Otherwise one port has one particle more.
 - Stop: no births after this moment. Those who live end by themselves.
+- The ring of a layer has room for "the most alive in one play" times the plays you allow. Birth `n` is at `n % room`; when it is full, the oldest goes.
+- `share` below 1: leave a birth out if `lot(seed, 15) >= share`, in layers with "the most alive" above 8. Children of one that is left out are left out too. A ribbon is never thinned: it is one sheet, and cheap.
+- A play has a slot, its place in the list of poses. There are 4 for each play you allow. Take the first that is free, and it is free again when the play is over and its longest life has passed. Too early, and a flame that moves with its engine jumps to where the next shot is fired.
+- A step of 0, below 0 or of no number does nothing.
 
 ### A birth record, 16 numbers
 
-| 0-2   | 3          | 4-7           | 8-10                 | 11        | 12    | 13        | 14, 15 |
-| ----- | ---------- | ------------- | -------------------- | --------- | ----- | --------- | ------ |
-| place | birth, i32 | turn, x y z w | speed of the emitter | seed, u32 | scale | slot, u32 | 0      |
+| 0-2   | 3          | 4-7           | 8-10                 | 11        | 12    | 13        | 14            | 15      |
+| ----- | ---------- | ------------- | -------------------- | --------- | ----- | --------- | ------------- | ------- |
+| place | birth, i32 | turn, x y z w | speed of the emitter | seed, u32 | scale | slot, u32 | `before`, u32 | `round` |
+
+`before` is the place in the ring of the one born before it in the same play, or its own place for the first one: a ribbon goes there. `round` is where on the circle it is born, 0 to 1 (in a box: along x): `lot(seed, 6)`, or `n % count / count` if the layer says `even`.
 
 `slot` is the place in the list of poses. A layer with `space: "local"` takes its place and turn from there, all others from the record. A pose is 8 numbers: place 3, scale, turn 4.
 
@@ -390,15 +422,15 @@ Time is a whole number: 65536 in a second, i32, and it may wrap. Age is `(now - 
 
 ### A packed layer, 204 numbers
 
-| At    | What                                                                             | At      | What                                                               |
-| ----- | -------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------ |
-| 0, 1  | life, least and most                                                             | 24-27   | wave: size, speed times 2 pi; floor; 1 if local                    |
-| 2, 3  | speed                                                                            | 28-31   | first colour, alpha                                                |
-| 4-7   | size, angle                                                                      | 32-35   | second colour, glow                                                |
-| 8-11  | spin, drag, gravity                                                              | 36-39   | 1 if add; soft; stretch; face (camera, velocity, axis)             |
-| 12-15 | wind, inherit                                                                    | 40-43   | look (soft, disc, ring, star, smoke, spark); long of a trail; 0, 0 |
-| 16-19 | shape (point, sphere, cone, ring, box), radius, cosine of the cone, 1 if surface | 44-171  | colour and alpha over life, 32 steps                               |
-| 20-23 | box, orbit                                                                       | 172-203 | size over life, 32 steps                                           |
+| At    | What                                                                             | At      | What                                                                       |
+| ----- | -------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------- |
+| 0, 1  | life, least and most                                                             | 24-27   | wave: size, speed times 2 pi; floor; 1 if local                            |
+| 2, 3  | speed                                                                            | 28-31   | first colour, alpha                                                        |
+| 4-7   | size, angle                                                                      | 32-35   | second colour, glow                                                        |
+| 8-11  | spin, drag, gravity                                                              | 36-39   | 1 if add; soft; stretch; face (camera, velocity, axis)                     |
+| 12-15 | wind, inherit                                                                    | 40-43   | look (soft, disc, ring, star, smoke, spark); long of a trail; 1 if even; 0 |
+| 16-19 | shape (point, sphere, cone, ring, box), radius, cosine of the cone, 1 if surface | 44-171  | colour and alpha over life, 32 steps                                       |
+| 20-23 | box, orbit                                                                       | 172-203 | size over life, 32 steps                                                   |
 
 Colours are linear, angles are radians. In the size row, the third and fourth number are the angle.
 
@@ -427,7 +459,8 @@ Little endian. Everything is a word of 4 bytes, `f32` or `i32`. Names are UTF-8 
 | 3      | rock   | move   |
 | 4      | shard  | always |
 | 5      | box    | hit    |
-| 6      |        | break  |
+| 6      | card   | break  |
+| 7      | ribbon |        |
 
 `room` of a batch is "the most alive in one play" times how many plays you allow. `long` in the file is final already: a loop has a very large number there.
 
@@ -438,12 +471,17 @@ Each picture, after the animation, with the clip that plays and its clock:
 ```text
    cue has until?   start it when at <= time < until, move it with its node,
                     stop it when that ends, or the clip, or the node is gone
-   cue has none?    start it when the clock passes `at`
+   cue has none?    start it when the clock passes `at`,
+                    also when the clip starts again in between.
+                    Move it with its node while the clip plays.
+                    Not a shot: the barrel kicks up, the shot does not
    clock went back? the clip began again: count from its start
-   on hit, break?   the game starts it, where the blow lands
+   on hit?          the game starts it, where the blow lands
+   on break?        the game starts it in the middle of the piece, +z the way it flies,
+                    and moves it with the piece. Its scale: the piece from corner to corner, in metres
 ```
 
-`show.ts` has these 40 lines. A node that was shot off does not play.
+`show.ts` does this in one page. A node that was shot off does not play.
 
 ## The exam
 

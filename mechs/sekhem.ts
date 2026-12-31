@@ -52,6 +52,28 @@ export default defineMech({
   slots: { "hand.R": "khopesh", "arm.L": "stela-shield" },
   mounts: { arm: { pos: [4, -3, 6] } },
   loose: { back: 0.3 },
+  // The sun behind him is the spell that called him: it burns in every move but "shutdown", where it runs out.
+  effects: [
+    {
+      play: "sun-corona",
+      on: ["idle", "walk", "run", "boost", "jump", "dodge-left", "dodge-right", "slash", "sweep", "thrust", "chop", "guard", "hit", "victory"],
+      bone: "back",
+      at: SUN,
+    },
+    { play: "sunset", on: ["shutdown"], bone: "back", at: SUN },
+    {
+      play: "sand-wake",
+      on: ["walk", "run", "boost", "dodge-left", "dodge-right"],
+      bone: "foot.L",
+      at: [0, -5, -6],
+      toward: [0, 0.5, -1],
+      mirror: true,
+    },
+    { play: "summoning", on: ["victory"], bone: "root", at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "sunburst", on: ["victory"], bone: "back", at: SUN },
+    { play: "sun-charge", on: ["chop"], bone: "back", at: SUN },
+    { play: "sun-seal", on: "land", at: [0, 1, 0], toward: [0, 1, 0] },
+  ],
   parts: [
     // Headcloth: one cloth that falls from the crown and flares to the shoulders, with gold folds.
     { name: "cloth", bone: "head", shape: "free", color: "main", mesh: free(cloth) },

@@ -24,7 +24,7 @@ layout(std140) uniform Layer {
   vec3 colorA; float alpha;
   vec3 colorB; float glow;
   float add, soft, stretch, face;
-  float kind, trail; vec2 spare;
+  float kind, trail, even, spare;
   vec4 colorOver[32];
   vec4 sizeOver[8];
 } layer;

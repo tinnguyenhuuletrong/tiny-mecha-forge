@@ -27,9 +27,14 @@ vec2 picture() {
   if (kind == 1) return vec2(1.0 - smoothstep(1.0 - 2.0 * edge, 1.0, r), 1.0);
   if (kind == 2) { float d = full(1.0 - abs(r - 0.84) / 0.16); return vec2(d * d, 1.0); }
   if (kind == 3) {
-    float a = atan(uv.y, uv.x) * (3.0 + floor(id * 3.0));
-    float tip = mix(0.42, 1.0, pow(abs(cos(a)), 3.0));
-    return vec2(1.0 - smoothstep(tip - 0.12, tip, r), 1.0 + 2.0 * full(1.0 - r * 2.2));
+    float gap = 3.14159265 / (3.0 + floor(id * 3.0));
+    float turn = atan(uv.y, uv.x) / gap;
+    float ray = floor(turn + 0.5);
+    float off = (turn - ray) * gap;
+    float along = r * cos(off) / (fract(ray * 0.5) < 0.25 ? 1.0 : 0.62);
+    float thin = full(1.0 - abs(r * sin(off)) / max(0.12 * (1.0 - along), 1e-4));
+    float core = full(1.0 - r / 0.42);
+    return vec2(min(1.0, thin * 1.6 + core * core * 2.0), 1.0 + 2.0 * core);
   }
   if (kind == 4) {
     vec2 q = uv * 2.3 + id * 97.0;
@@ -53,6 +58,13 @@ void spritePixel() {
 void trailPixel() {
   float across = 1.0 - uv.x * uv.x;
   blended(tint.rgb * (1.0 + across), tint.a * across * (1.0 - uv.y));
+}
+void ribbonPixel() {
+  float x = uv.x;
+  float lines = noise(vec2(x * 17.0, 0.5)) * 0.6 + noise(vec2(x * 41.0, 7.5)) * 0.4;
+  float body = smoothstep(0.0, 0.7, x) * mix(1.0, smoothstep(share - 0.15, share + 0.15, lines), smoothstep(0.0, 0.3, share));
+  float tip = smoothstep(0.86, 0.94, x) * (1.0 - share * share);
+  blended(mix(layer.colorB, layer.colorA, tip) * tint.rgb, tint.a * max(body, tip) * (1.0 - smoothstep(0.97, 1.0, x)));
 }
 void solidPixel() {
   float light = mix(0.42 + 0.75 * full(dot(normalize(side), view.sun)), 1.0, full(layer.glow - 1.0));

@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { INSTANCE, type Pose, Player, RECORD, TICKS, aimed } from "../fx/core.ts";
+import * as THREE from "three";
+import { INSTANCE, type Play, type Pose, Player, RECORD, TICKS, aimed, before, edge, pack } from "../fx/core.ts";
 import { toBin } from "../fx/bin.ts";
-import { type Bundle, type Effect, check } from "../fx/format.ts";
+import { type Bundle, type Effect, type Vec3, check } from "../fx/format.ts";
 import { type Camera, Queue, STAGES, cook } from "../fx/frame.ts";
 import { QUALITY, type Quality, STEPS, type Step, plan, traffic } from "../fx/plan.ts";
 import { onProcessor } from "../fx/processor.ts";
@@ -10,20 +11,27 @@ import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
 import { assemble } from "../src/build.ts";
-import { bundleOf, bundleOfModule, cueFaults, dress, validateEffect } from "../src/effects.ts";
+import { bundleOf, bundleOfModule, cueFaults, dress, silent, validateEffect } from "../src/effects.ts";
 import { clipsOf } from "../src/moves.ts";
-import type { Cue, Recipe } from "../src/types.ts";
-import { ROOT, library, load, names, values } from "./lib.ts";
+import { FPS } from "../src/pose.ts";
+import type { Cue, Mech, Module, Recipe } from "../src/types.ts";
+import { poseOf } from "../viewer/particles.ts";
+import { ROOT, library, load, names } from "./lib.ts";
 
 const lib = await library(),
-  effects = values(lib.effects!).map((e) => dress(e)),
+  /** Those of the forge. A new effect of somebody is checked by `inspect`, and cannot break these tests. */
+  OURS = ["clang", "dust", "explosion", "firework", "ink", "ink-trail", "jet", "muzzle", "power-up", "scrap", "sparkler", "streak"],
+  effects = OURS.map((name) => dress(lib.effects![name]!)),
   wasm = readFileSync(`${ROOT}fx/fx.wasm`),
   /** An emitter that flies, turns and is big: so births between two pictures are tested too. */
   moving = (t: number): Pose => ({ ...aimed([Math.sin(t * 3) * 0.4, 1, t * 0.5], [Math.sin(t), 0.6, Math.cos(t)]), scale: 1.5 }),
   bundle = (...cues: Bundle["cues"]): Bundle => ({ fx: 1, effects, cues });
 
 test("every effect is right, and no name is used twice", async () => {
-  for (const n of names("effects")) expect(validateEffect(await load<Recipe>("effects", n)).errors, n).toEqual([]);
+  const faults = await Promise.all(
+    names("effects").map(async (n) => validateEffect(await load<Recipe>("effects", n)).errors.map((e) => `${n}: ${e}`)),
+  );
+  expect(faults.flat()).toEqual([]);
   const all = (["mechs", "modules", "loadouts", "effects"] as const).flatMap(names);
   expect(all.filter((n, i) => all.indexOf(n) !== i)).toEqual([]);
 });
@@ -36,18 +44,30 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(bad({ wobble: 1 })).toMatch(/no word "wobble"/);
   expect(bad({ spawn: { count: 1, rate: 2 } })).toMatch(/make it two layers/);
   expect(bad({ spawn: { count: 1, onDeathOf: "ghost" } })).toMatch(/no layer has that name/);
+  expect(bad({ spawn: { count: 2.5 } })).toMatch(/whole number/);
+  expect(bad({ spawn: { count: 1, at: 9 } })).toMatch(/is over after/);
+  expect(bad({ draw: { as: "sprite", look: "spark", stretch: 1 } })).toMatch(/add face: "velocity"/);
+  expect(bad({ draw: { as: "mesh", mesh: "rock" }, alphaOverLife: [[0, 1], [1, 0]] })).toMatch(/cannot fade/); // prettier-ignore
+  expect(bad({ from: { shape: "ring", even: true }, spawn: { rate: 9 } })).toMatch(/so it needs that/);
+  const sheet = { spawn: { rate: 900 }, life: 0.2, size: 0.4, draw: { as: "ribbon" }, from: undefined, speed: undefined, move: undefined, angle: undefined, spin: undefined }; // prettier-ignore
+  expect(check(tiny({}, JSON.parse(JSON.stringify(sheet))))).toEqual([]);
+  expect(check(tiny({}, { ...JSON.parse(JSON.stringify(sheet)), life: [0.1, 0.2], speed: 1, space: "local" })).join("\n")).toMatch(/one number each[^]*speed would tear[^]*nothing behind/); // prettier-ignore
   expect(bad({ spawn: { count: 2000 }, life: 1 })).toEqual("");
   expect(bad({ spawn: { count: 3000 } })).not.toEqual("");
 });
 test("a wrong cue gets one too", () => {
-  const say = (c: object, owner: Parameters<typeof cueFaults>[1] = { muzzles: [[0, 0, 1]], palette: { edge: "#ffffff" } }) =>
+  const say = (c: object, owner: Parameters<typeof cueFaults>[1] = { muzzles: [[0, 0, 1]], palette: { edge: "#ffffff" }, fits: ["hand"] }) =>
     cueFaults([c as Cue], owner, lib.effects).join("\n");
   expect(say({ play: "muzzle", on: "shot" })).toEqual("");
   expect(say({ play: "muzle", on: "shot" })).toMatch(/there is no effects\/muzle.ts/);
-  expect(say({ play: "muzzle", on: "shot" }, { palette: {} })).toMatch(/this module has none/);
+  expect(say({ play: "muzzle", on: "shot" }, { palette: {}, fits: ["hand"] })).toMatch(/this module has none/);
   expect(say({ play: "muzzle", on: "always", at: [0, 0, 0] })).toMatch(/needs loop: true/);
   expect(say({ play: "jet", on: "shot" })).toMatch(/would never end/);
   expect(say({ play: "jet", on: ["fly"], at: [0, 0, 0] })).toMatch(/no move "fly"/);
+  expect(say({ play: "dust", on: ["thrust@hit", "shoot@hit", "jump@leap", "to-ship@land"], at: [0, 0, 0] })).toEqual("");
+  expect(say({ play: "dust", on: ["jump@hit"], at: [0, 0, 0] })).toMatch(/It has @leap, @land/);
+  expect(say({ play: "dust", on: ["run@top"], at: [0, 0, 0] })).toMatch(/write the move alone/);
+  expect(say({ play: "jet", on: ["thrust@hit"], at: [0, 0, 0] })).toMatch(/would never end/);
   expect(say({ play: "streak", on: "swing", at: [0, 0, 9], color: "glow" })).toMatch(/own palette: edge/);
   expect(say({ play: "streak", on: "swing" })).toMatch(/needs "at"/);
   expect(say({ play: "dust", on: "swing" }, null)).toMatch(/for a weapon/);
@@ -79,18 +99,144 @@ test("the same births at 30 and at 144 pictures a second", () => {
       }
     });
   }
-  expect(compared).toBeGreaterThan(1000);
+  expect(compared).toBeGreaterThan(800);
+});
+test("the edge of a fast blade draws an arc, not the corners between the pictures", () => {
+  const still: Effect = { fx: 1, name: "edge", duration: 1, layers: [{ name: "edge", spawn: { rate: 300 }, life: 1, size: 1, color: "#ffffff", draw: { as: "sprite", look: "soft", blend: "add" } }] }, // prettier-ignore
+    p = new Player(1),
+    at = (t: number): Pose => ({ pos: [2 * Math.cos(t * 30), 2 * Math.sin(t * 30), t], rot: [0, 0, Math.sin(t * 15), Math.cos(t * 15)] }), // 57 degrees in a picture
+    play = p.play(still, at(0));
+  for (let i = 1; i <= 6; i++) {
+    play.pose = at(i / 30);
+    p.step(1 / 30);
+  }
+  const { data, count } = p.instances(p.batches[0]!);
+  expect(count).toBeGreaterThan(50);
+  for (let i = 0; i < count; i++) expect(Math.hypot(data[i * INSTANCE]!, data[i * INSTANCE + 1]!)).toBeCloseTo(2, 3);
+});
+/** An effect of one layer, or of the layers that differ from it. */
+const tiny = (more: Partial<Effect>, ...layers: object[]) =>
+  ({ fx: 1, name: "tiny", duration: 1, ...more, layers: layers.map((l, i) => ({ name: `l${i}`, spawn: { count: 1 }, life: 1, size: 1, draw: { as: "sprite", look: "soft" }, ...l })) }) as Effect; // prettier-ignore
+test("a ribbon has all it needs on the graphics chip, and never goes over to another blade", () => {
+  const sheet = tiny({ duration: 5 }, { spawn: { rate: 100 }, life: 0.2, draw: { as: "ribbon" } }),
+    whole = (from: Float32Array, at: number) => [...new Int32Array(from.buffer, at * RECORD * 4, RECORD)],
+    fly = (many: number, room: number, dt: number, drawn: number) => {
+      const p = new Player(room),
+        queue = new Queue(p),
+        plays = Array.from({ length: many }, (_, x) => p.play(sheet, { pos: [x, 0, 0], rot: [0, 0, 0, 1] })),
+        b = p.batches[0]!,
+        chip = new Float32Array(b.records.length);
+      let joined = 0;
+      for (let i = 1; i <= 40; i++) {
+        plays.forEach((play, x) => (play.pose = { pos: [x, i * dt, 0], rot: [0, 0, 0, 1] }));
+        p.step(dt);
+        if (i % drawn) continue;
+        for (const c of queue.frame(lens)) if (c.op === "write" && c.buffer === "records") chip.set(c.data as Float32Array, c.at / 4);
+        for (let n = b.tail; n < b.head; n++) {
+          const at = n % b.room,
+            last = before(b.records, at);
+          expect(whole(chip, last)).toEqual(whole(b.records, last));
+          expect(b.records[last * RECORD]).toBe(b.records[at * RECORD]!);
+          joined += +(last !== at);
+        }
+      }
+      expect(joined).toBeGreaterThan(0);
+    };
+  fly(2, 2, 1 / 30, 10); // ten steps without a picture
+  fly(40, 16, 0.1, 1); // far more plays than there is room for
+});
+test("a ribbon goes from each birth to the one before it in the same play, in every quality", async () => {
+  const sheet = tiny({}, { spawn: { rate: 100 }, life: 0.2, size: 0.4, draw: { as: "ribbon" } }),
+    file = toBin({ fx: 1, effects: [sheet], cues: [] });
+  for (const p of [new Player(2), await WasmPlayer.create(wasm, file, 2)]) {
+    p.share = 0.5;
+    const plays = [0, 10].map((x) => p.play(sheet, { pos: [x, 0, 0], rot: [0, 0, 0, 1] }));
+    for (let i = 1; i <= 12; i++) {
+      plays.forEach((play, k) => (play.pose = { pos: [k * 10, i / 30, 0], rot: [0, 0, 0, 1] }));
+      p.step(1 / 30);
+    }
+    const { records, room, head, tail } = p.batches[0]!;
+    expect(head - tail).toBeGreaterThan(38);
+    for (let n = tail + 6; n < head; n++) {
+      // before those, the ring has new owners and the sheet ends
+      const [now, last] = [n % room, before(records, n % room)].map((at) => edge(pack(sheet.layers[0]!), records, at, p.ticks)) as [ReturnType<typeof edge>, ReturnType<typeof edge>]; // prettier-ignore
+      expect(last.tip[0]).toBe(now.tip[0]!); // never over to the other blade
+      expect(now.tip[1]! - last.tip[1]!).toBeCloseTo(0.01, 3);
+      expect([now.tip[2], now.end[2]]).toEqual([expect.closeTo(0.4, 5), expect.closeTo(-0.4, 5)]);
+    }
+  }
+});
+test("a blade that goes on leaves no corner between two pictures, and one that stops does not swing on", () => {
+  const dots = tiny({}, { spawn: { rate: 600 } }),
+    path = (...stops: Vec3[]) => {
+      const p = new Player(1),
+        play = p.play(dots, { pos: stops[0]!, rot: [0, 0, 0, 1] });
+      for (const pos of stops.slice(1)) {
+        play.pose = { ...play.pose, pos };
+        p.step(1 / 30);
+      }
+      const { data, count } = p.instances(p.batches[0]!);
+      return Array.from({ length: count }, (_, i) => [...data.subarray(i * INSTANCE, i * INSTANCE + 2)] as [number, number]);
+    },
+    bends = path([0, 0, 0], [1, 0, 0], [1.7, 0.7, 0]),
+    ways = bends.slice(1).map(([x, y], i) => Math.atan2(y - bends[i]![1], x - bends[i]![0]));
+  expect(Math.max(...ways.slice(1).map((v, i) => Math.abs(v - ways[i]!)))).toBeLessThan(0.3); // 0.79 in one step without
+  expect(Math.max(...path([0, 0, 0], [1, 0, 0], [1, 0, 0]).map(([x]) => x))).toBeLessThan(1.001);
+});
+test("even: the rays of a sun have the same gap, also those of a child", () => {
+  const ring = { from: { shape: "ring", radius: 1, even: true } },
+    p = new Player(1);
+  p.play(tiny({}, { spawn: { count: 5 }, ...ring }, { spawn: { count: 1 }, life: 0.1 }, { spawn: { onDeathOf: "l1", count: 5 }, ...ring }), { pos: [0, 0, 0], rot: [0, 0, 0, 1] }); // prettier-ignore
+  p.step(0.2);
+  for (const b of [0, 2]) {
+    const { data, count } = p.instances(p.batches[b]!),
+      turns = Array.from({ length: count }, (_, i) => (Math.atan2(data[i * INSTANCE + 1]!, data[i * INSTANCE]!) / Math.PI / 2 + 1) % 1);
+    expect(turns.map((t) => t.toFixed(3))).toEqual(["0.000", "0.200", "0.400", "0.600", "0.800"]);
+  }
+});
+test("a flame that moves with its engine stays there, however many shots are fired", async () => {
+  const flame = tiny({ loop: true, duration: 1 }, { space: "local", spawn: { rate: 20 } }),
+    flash = tiny({ duration: 0.05 }, { space: "local", life: 0.1 }),
+    file = toBin({ fx: 1, effects: [{ ...flame, name: "flame" }, { ...flash, name: "flash" }], cues: [] }); // prettier-ignore
+  for (const p of [new Player(2), await WasmPlayer.create(wasm, file, 2)]) {
+    p.play({ ...flame, name: "flame" }, { pos: [5, 0, 0], rot: [0, 0, 0, 1] });
+    for (let i = 0; i < 40; i++) {
+      p.play({ ...flash, name: "flash" }, { pos: [-20, 0, 0], rot: [0, 0, 0, 1] });
+      p.step(0.05);
+    }
+    const { data, count } = p.instances(p.batches[0] as never);
+    expect(count).toBeGreaterThan(15);
+    for (let i = 0; i < count; i++) expect(data[i * INSTANCE]).toBe(5);
+  }
+});
+test("children that live longer than their parent are all born", () => {
+  const e = tiny({ loop: true }, { spawn: { rate: 40 }, life: 0.2 }, { spawn: { onDeathOf: "l0", count: 1 }, life: 0.5 }),
+    p = new Player(1);
+  expect(check(e)).toEqual([]);
+  p.play(e, moving(0));
+  for (let i = 0; i < 90; i++) p.step(1 / 30);
+  expect(p.instances(p.batches[1]!).count).toBeGreaterThan(18);
+});
+test("a file that is cut off is refused, and so is a name that is not in it", async () => {
+  const file = toBin(bundle());
+  for (const bytes of [40, 4000, file.length - 4000, file.length - 2])
+    expect(WasmPlayer.create(wasm, file.slice(0, bytes))).rejects.toThrow(/damaged/);
+  const player = await WasmPlayer.create(wasm, file);
+  expect(() => player.play({ name: "ghost" }, moving(0))).toThrow(/no effect "ghost"/);
+  player.step(Number.NaN);
+  expect(player.ticks).toBe(0);
 });
 test("fx.wasm works out the same as core.ts, for every effect", async () => {
   const chip = await WasmPlayer.create(wasm, toBin(bundle()), 4),
     own = new Player(4);
   let particles = 0;
+  const STEP = 0.03337; // no life ends in this very moment, or the last bit of a number says if it counts
   for (const [i, e] of effects.entries()) {
     const [a, b] = [own.play(e, moving(0), i), chip.play(e, moving(0), i)];
     for (let t = 0; t < 40; t++) {
-      a.pose = b.pose = moving(t / 30);
-      own.step(1 / 30);
-      chip.step(1 / 30);
+      a.pose = b.pose = moving(t * STEP);
+      own.step(STEP);
+      chip.step(STEP);
       expect(chip.ticks).toBe(own.ticks);
       if (t % 5) continue;
       for (const [j, layer] of own.batches.filter((x) => x.effect === e).entries()) {
@@ -99,7 +245,6 @@ test("fx.wasm works out the same as core.ts, for every effect", async () => {
           got = chip.instances(twin),
           name = `${e.name}/${layer.layer.name} at ${t}`;
         expect([twin.room, twin.head, twin.tail], name).toEqual([layer.room, layer.head, layer.tail]);
-        // One more or one less can live when a life ends in this very moment.
         expect(got.count, name).toBe(want.count);
         for (let k = 0; k < want.count * INSTANCE; k++)
           if (k % INSTANCE !== 14 && Math.abs(got.data[k]! - want.data[k]!) > 0.002 * Math.max(1, Math.abs(want.data[k]!)))
@@ -110,7 +255,7 @@ test("fx.wasm works out the same as core.ts, for every effect", async () => {
     a.stop();
     b.stop();
   }
-  expect(particles).toBeGreaterThan(4000);
+  expect(particles).toBeGreaterThan(3000);
   expect(TICKS).toBe(65536);
 });
 test("the graphics chip works out the same as core.ts, and sorts from far to near", async () => {
@@ -198,6 +343,51 @@ test("a robot's file says when and where, as text and packed", () => {
   expect(saber.effects.map((e) => e.name)).toEqual(["clang", "streak-ff6a3c"]);
   expect(JSON.stringify(saber.effects)).not.toMatch(/"@/);
 });
+test("a piece that breaks off has the effect of the mech, or everybody's, and the game can move it", () => {
+  const cues = (effects?: Mech["effects"]) => bundleOf(assemble({ ...lib.mechs.testudo!, effects }, {}, lib))!.cues.filter((c) => c.on === "break");
+  expect(cues()).toEqual([{ play: "scrap", on: "break" }]);
+  expect(cues([{ play: "ink", on: "break" }])).toEqual([{ play: "ink", on: "break" }]);
+  const show = new Show({ effects, cues: cues() }, new Player(1), () => undefined),
+    [play] = show.tell("break", moving(0), "head"),
+    fire = show.player.batches.find((b) => b.layer.name === "fire")!;
+  play!.pose = { ...moving(0), pos: [0, 0, 9] };
+  show.player.step(0.2);
+  const { data, count } = show.player.instances(fire);
+  expect(Math.max(...Array.from({ length: count }, (_, i) => data[i * INSTANCE + 2]!))).toBeGreaterThan(8);
+});
+test("a gun that fires and shows nothing is named", () => {
+  const says = (effects: Module["effects"]) => {
+    const a = assemble(lib.mechs.kestrel!, {}, { ...lib, modules: { ...lib.modules, thermal: { ...lib.modules.thermal!, effects } } });
+    return silent(a, bundleOf(a)!);
+  };
+  expect(says([{ play: "muzzle", on: "shot" }])).toEqual([]);
+  expect(says([])).toEqual(["thermal (shoot, burst)"]);
+});
+test("a moment in a move is the second at which it happens", () => {
+  const cue = { play: "dust", on: ["chop@hit", "jump@leap", "from-ship@land"], at: [0, 0, 0] as const },
+    a = assemble({ ...lib.mechs.perigee!, effects: [cue] }, {}, lib),
+    { chop, jump, "from-ship": back } = clipsOf(a);
+  expect(bundleOf(a)!.cues.filter((c) => c.play === "dust").map((c) => [c.clip, c.at])).toEqual([
+    ["jump", jump!.leap],
+    ["chop", chop!.hit],
+    ["from-ship", back!.fold![1]],
+  ] as never); // prettier-ignore
+  // A weapon that is also the gun of the ship swings only in the hand.
+  const pestle = { ...lib.modules["moon-pestle"]!, effects: [{ play: "streak", on: ["slash@swing"], at: [0, 0, 9] as const }] },
+    [falls, stops] = clipsOf(a).slash!.danger!,
+    swings = bundleOf(
+      assemble({ ...lib.mechs.perigee!, effects: [] }, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }),
+    )!.cues.filter((c) => c.clip);
+  expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", expect.closeTo(falls - 1 / FPS, 2), stops]]);
+});
+test("a mirrored piece has a place, and a folded one has none", () => {
+  const at = (...size: [number, number, number]) => {
+    const o = new THREE.Object3D();
+    o.scale.set(...size);
+    return poseOf(o);
+  };
+  expect([at(-1, 1, 1)?.pos, at(0.001, 0.001, 0.001)]).toEqual([[0, 0, 0], undefined]);
+});
 test("a show plays a shot once in each round of the move, and stops what goes on", () => {
   const started: string[] = [],
     stopped: string[] = [],
@@ -217,10 +407,29 @@ test("a show plays a shot once in each round of the move, and stops what goes on
     };
   run("shoot", 1.5, 0.5);
   expect(started).toEqual(["flash", "flash", "flash"]);
+  // Pictures do not fall on the end of a round. What comes in its last moment is played all the same.
+  show.bundle.cues[0]!.at = 0.499;
+  for (let i = 1; i < 100; i++) show.step(1 / 60, "shoot", (i / 60) % 0.5);
+  expect(started.splice(3).length).toBe(4); // with the one that the last round still owed
   run("run", 1, 0.4);
   expect(started.slice(3)).toEqual(["flame"]);
   run("idle", 0.1, 1);
   expect(stopped).toEqual(["flame"]);
+});
+test("what plays once goes with its node, but a shot stays where it was fired", () => {
+  let now = aimed([0, 0, 0], [0, 0, 1]);
+  const first = now,
+    plays: Play[] = [],
+    cue = { play: "water", clip: "shoot", at: 0, from: "nozzle" },
+    show = new Show(
+      { effects: [{ name: "water" }], cues: [{ ...cue, on: "shot" }, { ...cue, on: "move" }] }, // prettier-ignore
+      { play: (_, pose) => (plays.push({ pose, stop: () => {} }), plays.at(-1)!), step: () => {} },
+      () => now,
+    );
+  show.step(0.1, "shoot", 0);
+  now = aimed([0, 1, 0], [0, 1, 0]);
+  show.step(0.1, "shoot", 0.1);
+  expect(plays.map((p) => p.pose.pos)).toEqual([first.pos, now.pos]);
 });
 test("the plan: no step for nothing, one pass for neighbours, the depth only if somebody reads it", () => {
   const all = Object.keys(STEPS) as Step[],

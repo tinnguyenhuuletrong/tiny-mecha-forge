@@ -17,6 +17,7 @@ interface Core {
   fx_move: Numbers;
   fx_stop: Numbers;
   fx_step: Numbers;
+  fx_share: Numbers;
   fx_ticks: Numbers;
   fx_batch: Numbers;
   fx_poses: Numbers;
@@ -25,12 +26,15 @@ interface Core {
   fx_out: Numbers;
 }
 /** The names in an .fxpack file with the number of their first layer, and its cues: what Show needs. The rest of the file is for the core. */
+const DAMAGED = "This .fxpack file is cut off or damaged.";
 export function readNames(file: Uint8Array): { effects: { name: string; first: number }[]; cues: GameCue[] } {
+  if (file.length % 4) throw new Error(DAMAGED);
   const bytes = file.slice(),
     ints = new Int32Array(bytes.buffer),
     floats = new Float32Array(bytes.buffer),
     text = (at: number) => new TextDecoder().decode(bytes.subarray(at * 4, bytes.indexOf(0, at * 4)));
   if (text(0).slice(0, 4) !== "FXP1") throw new Error("This is no .fxpack file of version 1.");
+  if ((ints[6]! + ints[3]! * CUE) * 4 > bytes.length) throw new Error(DAMAGED);
   const effects = Array.from({ length: ints[1]! }, (_, i) => ({ name: text(HEADER + i * EFFECT), first: ints[HEADER + i * EFFECT + 10]! })),
     cues = Array.from({ length: ints[3]! }, (_, i): GameCue => {
       const o = ints[6]! + i * CUE,
@@ -51,6 +55,7 @@ const drawOf = (kind: number, packed: Float32Array): Layer["draw"] => {
   const as = KINDS[kind]!;
   if (as === "light") return { as };
   if (as === "trail") return { as, long: packed[41]! };
+  if (as === "ribbon") return { as };
   if (as === "sprite") return { as, look: LOOKS[packed[40]!]!, blend: packed[36] ? "add" : "alpha" };
   return { as: "mesh", mesh: as as (typeof MESHES)[number] };
 };
@@ -98,8 +103,18 @@ export class WasmPlayer {
     const { effects } = readNames(file),
       room = core.fx_room(file.length);
     new Uint8Array(core.memory.buffer).set(file, room);
-    return new WasmPlayer(core, effects, core.fx_load(room, file.length, plays));
+    const count = core.fx_load(room, file.length, plays);
+    if (count < 0) throw new Error(DAMAGED);
+    return new WasmPlayer(core, effects, count);
   }
+  /** 0 to 1, as in core.ts. `Queue.frame` sets it from the quality. */
+  get share() {
+    return this.part;
+  }
+  set share(share: number) {
+    this.core.fx_share((this.part = share));
+  }
+  private part = 1;
   get ticks() {
     return this.core.fx_ticks();
   }
@@ -114,11 +129,9 @@ export class WasmPlayer {
   }
   play({ name }: { name: string }, pose: Pose, seed = -1): Play {
     const { core } = this,
-      id = core.fx_play(
-        this.effects.findIndex((e) => e.name === name),
-        seed,
-        ...flat(pose),
-      );
+      number = this.effects.findIndex((e) => e.name === name);
+    if (number < 0) throw new Error(`There is no effect "${name}" in this file. There are: ${this.effects.map((e) => e.name).join(", ")}.`);
+    const id = core.fx_play(number, seed, ...flat(pose));
     let now = pose;
     return {
       get pose() {

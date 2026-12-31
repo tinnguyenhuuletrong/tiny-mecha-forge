@@ -1,12 +1,12 @@
 // Draws a Player of fx/core.ts with three.js, for the hangar and the pictures. No compute shader here: core.ts works out
 // every particle, and each layer is one instanced draw call. So this is also the simplest kind of port. fx/webgpu.ts is the fast one.
 import * as THREE from "three";
-import { type Batch, INSTANCE, type Player, type Pose, RECORD, motion } from "../fx/core.ts";
+import { type Batch, INSTANCE, type Player, type Pose, RECORD, before, edge, motion } from "../fx/core.ts";
 import { solidMesh } from "../fx/meshes.ts";
 
 const JOINTS = 12,
   /** Names of the numbers in a packed layer that the shaders need. */
-  AT = { alpha: 31, glow: 35, add: 36, stretch: 38, face: 39, look: 40, long: 41, moves: 27 };
+  AT = { alpha: 31, glow: 35, add: 36, stretch: 38, face: 39, look: 40, long: 41, moves: 27, colorA: 28, colorB: 32 };
 const COMMON = /* glsl */ `
   attribute vec4 place; attribute vec4 paint; attribute vec4 way; attribute vec4 more; attribute vec4 home;
   varying vec2 at; varying vec4 color; varying float id, k; varying vec3 lit;
@@ -29,29 +29,27 @@ const SPRITE = /* glsl */ `${COMMON}
     gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + (x * at.x + y * at.y * tall) * place.w, 1.0);
   }`;
 const END = /* glsl */ `
-    float hot = max(c.r, max(c.g, c.b)); // no bloom here: what is brighter than white keeps its colour, and only the hottest turns white
-    if (hot > 1.0) c.rgb = mix(c.rgb / hot, vec3(1.0), 1.0 - 1.0 / (1.0 + 0.12 * (hot - 1.0)));
-    gl_FragColor = vec4(c.rgb * c.a, c.a * (1.0 - add));
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    gl_FragColor = vec4(c.rgb * c.a, c.a * (1.0 - add)); // as light: stage.show() lets it glow and makes the screen colours
   }`;
 // The looks of fx/draw.wgsl, line by line.
-const PICTURE = /* glsl */ `
+const NOISE = /* glsl */ `
   varying vec2 at; varying vec4 color; varying float id, k; varying vec3 lit; uniform float add, look;
   uint hash(uint n) { uint v = n * 747796405u + 2891336453u; uint w = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u; return (w >> 22u) ^ w; }
   float spot(ivec2 q) { return float(hash(uint(q.x + 512) + uint(q.y + 512) * 1031u) >> 8u) / 16777216.0; }
   float noise(vec2 p) {
     ivec2 i = ivec2(floor(p)); vec2 f = fract(p), s = f * f * (3.0 - 2.0 * f);
     return mix(mix(spot(i), spot(i + ivec2(1, 0)), s.x), mix(spot(i + ivec2(0, 1)), spot(i + ivec2(1, 1)), s.x), s.y);
-  }
+  }`;
+const PICTURE = /* glsl */ `${NOISE}
   void main() {
     float r = length(at), edge = fwidth(r); vec2 p;
     if (look == 0.0) { float s = clamp(1.0 - r * r, 0.0, 1.0); p = vec2(s * s, 1.0); }
     else if (look == 1.0) p = vec2(1.0 - smoothstep(1.0 - 2.0 * edge, 1.0, r), 1.0);
     else if (look == 2.0) { float d = clamp(1.0 - abs(r - 0.84) / 0.16, 0.0, 1.0); p = vec2(d * d, 1.0); }
     else if (look == 3.0) {
-      float tip = mix(0.42, 1.0, pow(abs(cos(atan(at.y, at.x) * (3.0 + floor(id * 3.0)))), 3.0));
-      p = vec2(1.0 - smoothstep(tip - 0.12, tip, r), 1.0 + 2.0 * clamp(1.0 - r * 2.2, 0.0, 1.0));
+      float gap = 3.14159265 / (3.0 + floor(id * 3.0)), turn = atan(at.y, at.x) / gap, ray = floor(turn + 0.5), off = (turn - ray) * gap;
+      float along = r * cos(off) / mix(1.0, 0.62, mod(ray, 2.0)), thin = clamp(1.0 - abs(r * sin(off)) / max(0.12 * (1.0 - along), 1e-4), 0.0, 1.0), core = clamp(1.0 - r / 0.42, 0.0, 1.0);
+      p = vec2(min(1.0, thin * 1.6 + core * core * 2.0), 1.0 + 2.0 * core);
     } else if (look == 4.0) {
       vec2 q = at * 2.3 + id * 97.0;
       float bumps = noise(q) * 0.65 + noise(q * 2.1) * 0.35, body = 1.0 - r + (bumps - 0.5) * 0.55, eaten = smoothstep(0.45, 1.0, k) * 0.7;
@@ -68,9 +66,18 @@ const TRAIL = /* glsl */ `${COMMON}
     at = position.xy; color = paint; k = 0.0; id = 0.0; lit = vec3(0.0);
     gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + side * at.x * place.w * (1.0 - at.y), 1.0);
   }`;
-const RIBBON = /* glsl */ `
+const TRAIL_PIXEL = /* glsl */ `
   varying vec2 at; varying vec4 color; uniform float add;
   void main() { float across = 1.0 - at.x * at.x; vec4 c = vec4(color.rgb * (1.0 + across), color.a * across * (1.0 - at.y));${END}`;
+const RIBBON = /* glsl */ `${COMMON}
+  void main() { at = position.xy; color = paint; k = place.w; id = 0.0; lit = vec3(0.0); gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz, 1.0); }`;
+const RIBBON_PIXEL = /* glsl */ `${NOISE}
+  uniform vec3 colorA, colorB;
+  void main() {
+    float x = at.x * 0.5 + 0.5, lines = noise(vec2(x * 17.0, 0.5)) * 0.6 + noise(vec2(x * 41.0, 7.5)) * 0.4, tip = smoothstep(0.86, 0.94, x) * (1.0 - k * k);
+    float body = smoothstep(0.0, 0.7, x) * mix(1.0, smoothstep(k - 0.15, k + 0.15, lines), smoothstep(0.0, 0.3, k));
+    vec4 c = vec4(mix(colorB, colorA, tip) * color.rgb, color.a * max(body, tip) * (1.0 - smoothstep(0.97, 1.0, x)));${END}`;
+const SHADERS = { sprite: [SPRITE, PICTURE], trail: [TRAIL, TRAIL_PIXEL], ribbon: [RIBBON, RIBBON_PIXEL] } as const;
 
 interface Drawn {
   object: THREE.Mesh;
@@ -89,8 +96,10 @@ export class Particles {
     const { draw } = b.layer,
       g = new THREE.InstancedBufferGeometry(),
       number = (i: number) => ({ value: b.packed[i]! }),
+      color = (i: number) => ({ value: new THREE.Vector3(...b.packed.subarray(i, i + 3)) }),
       data: Drawn["data"] = {};
     let object: THREE.Mesh;
+    if (draw.as === "light") throw new Error("A lamp has no shape.");
     if (draw.as === "mesh") {
       const xyz = new THREE.InterleavedBuffer(solidMesh(draw.mesh), 6),
         solid = new THREE.BufferGeometry(),
@@ -100,17 +109,18 @@ export class Particles {
       object = new THREE.InstancedMesh(solid, glow ? new THREE.MeshBasicMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.5 }), b.room);
       object.castShadow = !glow;
     } else {
-      const trail = draw.as === "trail",
-        joints = trail ? JOINTS : 2,
+      const strip = draw.as !== "sprite",
+        joints = draw.as === "trail" ? JOINTS : 2,
+        [vertexShader, fragmentShader] = SHADERS[draw.as],
         corners: number[] = [],
         index: number[] = [];
       for (let j = 0; j < joints; j++) {
-        const y = trail ? j / (joints - 1) : j * 2 - 1;
+        const y = strip ? j / (joints - 1) : j * 2 - 1;
         corners.push(-1, y, 0, 1, y, 0);
         if (j) index.push(j * 2 - 2, j * 2 - 1, j * 2, j * 2, j * 2 - 1, j * 2 + 1);
       }
-      if (trail) {
-        // Each joint of each ribbon has a place of its own, so this one is a plain mesh.
+      if (strip) {
+        // Each joint of each strip has a place of its own, so this one is a plain mesh.
         const many = b.room * joints * 2,
           at = new Float32Array(many * 3),
           all: number[] = [];
@@ -131,9 +141,16 @@ export class Particles {
       object = new THREE.Mesh(
         g,
         new THREE.ShaderMaterial({
-          vertexShader: trail ? TRAIL : SPRITE,
-          fragmentShader: trail ? RIBBON : PICTURE,
-          uniforms: { stretch: number(AT.stretch), face: number(AT.face), add: number(AT.add), look: number(AT.look) },
+          vertexShader,
+          fragmentShader,
+          uniforms: {
+            colorA: color(AT.colorA),
+            colorB: color(AT.colorB),
+            stretch: number(AT.stretch),
+            face: number(AT.face),
+            add: number(AT.add),
+            look: number(AT.look),
+          },
           transparent: true,
           depthWrite: false,
           side: THREE.DoubleSide,
@@ -164,7 +181,8 @@ export class Particles {
         far = (r: Float32Array) => (r[0]! - eye.x) ** 2 + (r[1]! - eye.y) ** 2 + (r[2]! - eye.z) ** 2;
       if (b.layer.draw.as === "sprite" && !b.packed[AT.add]) rows.sort((x, y) => far(y) - far(x));
       if (b.layer.draw.as === "mesh") this.solids(d.object as THREE.InstancedMesh, rows, b);
-      else if (b.layer.draw.as === "trail") this.ribbons(d, rows, b, player);
+      else if (b.layer.draw.as === "trail") this.trails(d, rows, b, player);
+      else if (b.layer.draw.as === "ribbon") this.ribbon(d, rows, b, player);
       else {
         const { place, paint, way, more, home } = d.data;
         rows.forEach((r, i) => {
@@ -218,14 +236,14 @@ export class Particles {
     object.instanceMatrix.needsUpdate = true;
     object.instanceColor!.needsUpdate = true;
   }
-  private ribbons({ object, data }: Drawn, rows: Float32Array[], b: Batch, player: Player) {
+  private trails({ object, data }: Drawn, rows: Float32Array[], b: Batch, player: Player) {
     const { place, paint, way } = data,
       bits = new Uint32Array(b.records.buffer);
     rows.forEach((r, i) => {
       const o = new Uint32Array(r.buffer, r.byteOffset)[14]! * RECORD,
         home = this.home(b, r, player);
       for (let j = 0; j < JOINTS; j++) {
-        const { pos, vel } = motion(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!]); // prettier-ignore
+        const { pos, vel } = motion(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!], b.records[o + 15]!); // prettier-ignore
         for (const side of [0, 1]) {
           const v = ((i * JOINTS + j) * 2 + side) * 4;
           place!.array.set([...pos, r[3]!], v);
@@ -235,6 +253,22 @@ export class Particles {
       }
     });
     object.geometry.setDrawRange(0, rows.length * (JOINTS - 1) * 6);
+  }
+  private ribbon({ object, data }: Drawn, rows: Float32Array[], b: Batch, player: Player) {
+    const { place, paint } = data,
+      light = b.packed[AT.glow]!;
+    rows.forEach((r, i) => {
+      const own = new Uint32Array(r.buffer, r.byteOffset)[14]!;
+      for (const [j, at] of [own, before(b.records, own)].entries()) {
+        const { tip, end, k, paint: p } = edge(b.packed, b.records, at, player.ticks);
+        for (const [side, pos] of [end, tip].entries()) {
+          const v = ((i * 2 + j) * 2 + side) * 4;
+          place!.array.set([...pos, k], v);
+          paint!.array.set([p[0]! * light, p[1]! * light, p[2]! * light, p[3]! * b.packed[AT.alpha]!], v);
+        }
+      }
+    });
+    object.geometry.setDrawRange(0, rows.length * 6);
   }
   dispose() {
     this.group.removeFromParent();
@@ -248,8 +282,10 @@ export class Particles {
 export function poseOf(o: THREE.Object3D | undefined): Pose | undefined {
   if (!o) return undefined;
   const pos = new THREE.Vector3(),
-    rot = new THREE.Quaternion();
+    rot = new THREE.Quaternion(),
+    scale = new THREE.Vector3();
   o.updateWorldMatrix(true, false);
-  o.matrixWorld.decompose(pos, rot, new THREE.Vector3());
+  o.matrixWorld.decompose(pos, rot, scale);
+  if (Math.abs(scale.x) < 0.01) return undefined; // folded away, like the hands of a ship. Below 0 it is a mirrored piece
   return { pos: pos.toArray(), rot: [rot.x, rot.y, rot.z, rot.w] };
 }

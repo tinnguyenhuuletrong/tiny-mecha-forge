@@ -1,0 +1,110 @@
+import { defineEffect } from "../src/forge.ts";
+
+// "loop" with a long duration, and only "count" layers: it still plays once in the move, but it follows the node it sits on.
+// Without "loop" it would stay where the node was when the move began.
+// Only for "thrust". The 0.36 s is when the point goes forward in the one-handed stab: change it if that move changes.
+export default defineEffect({
+  name: "sun-lance",
+  title: "Sun lance",
+  concept: "The stab goes on past the point: a lance of noon light thrown straight ahead.",
+  duration: 10,
+  loop: true,
+  layers: [
+    {
+      name: "shaft-36",
+      spawn: { at: 0.36, count: 9 },
+      life: [0.1, 0.18],
+      from: { shape: "cone", radius: 0.04, angle: 4 },
+      speed: [3, 5.5],
+      move: { drag: 6, inherit: 0.08 },
+      size: [0.045, 0.065],
+      color: ["#ffd000", "#fff0b0"],
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2.2,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.15 },
+    },
+    {
+      name: "shaft-40",
+      spawn: { at: 0.4, count: 9 },
+      life: [0.1, 0.18],
+      from: { shape: "cone", radius: 0.04, angle: 4 },
+      speed: [3, 5.5],
+      move: { drag: 6, inherit: 0.08 },
+      size: [0.045, 0.065],
+      color: ["#ffd000", "#fff0b0"],
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2.2,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.15 },
+    },
+    {
+      name: "shaft-44",
+      spawn: { at: 0.44, count: 9 },
+      life: [0.1, 0.18],
+      from: { shape: "cone", radius: 0.04, angle: 4 },
+      speed: [3, 5.5],
+      move: { drag: 6, inherit: 0.08 },
+      size: [0.045, 0.065],
+      color: ["#ffd000", "#fff0b0"],
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2.2,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.15 },
+    },
+    {
+      name: "shaft-48",
+      spawn: { at: 0.48, count: 9 },
+      life: [0.1, 0.18],
+      from: { shape: "cone", radius: 0.04, angle: 4 },
+      speed: [3, 5.5],
+      move: { drag: 6, inherit: 0.08 },
+      size: [0.045, 0.065],
+      color: ["#ffd000", "#fff0b0"],
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2.2,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.15 },
+    },
+    {
+      name: "tip",
+      spawn: { at: 0.38, count: 1 },
+      life: 0.2,
+      space: "local",
+      size: 0.26,
+      sizeOverLife: [
+        [0, 0.3],
+        [0.4, 1],
+        [1, 0.6],
+      ],
+      color: "#ffc000",
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2.5,
+      draw: { as: "sprite", look: "ring", blend: "add", face: "axis" },
+    },
+    {
+      name: "lamp",
+      spawn: { at: 0.36, count: 1 },
+      life: 0.22,
+      size: 2,
+      color: "#ffb030",
+      glow: 3,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "light" },
+    },
+  ],
+});

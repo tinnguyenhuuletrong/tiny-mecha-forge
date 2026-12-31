@@ -3,6 +3,7 @@
 @_extern(c, "expf") func exp(_ x: Float) -> Float
 @_extern(c, "sinf") func sin(_ x: Float) -> Float
 @_extern(c, "cosf") func cos(_ x: Float) -> Float
+@_extern(c, "atan2f") func atan2(_ y: Float, _ x: Float) -> Float
 @_extern(c, "cbrtf") func cbrt(_ x: Float) -> Float
 
 typealias Vec = SIMD3<Float>
@@ -28,15 +29,20 @@ func mix(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
 func cross(_ a: Vec, _ b: Vec) -> Vec {
     Vec(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
 }
+/// One turn after another: first b, then a.
+func times(_ a: Turn, _ b: Turn) -> Turn {
+    let v = Vec(a.x, a.y, a.z), w = Vec(b.x, b.y, b.z)
+    return Turn(a.w * w + b.w * v + cross(v, w), a.w * b.w - (v * w).sum())
+}
 func turn(_ q: Turn, _ v: Vec) -> Vec {
     let axis = Vec(q.x, q.y, q.z), t = 2 * cross(axis, v)
     return v + q.w * t + cross(axis, t)
 }
 
-/// Thrown, pulled, slowed, swayed: added up in one step for any age. `l` is a packed layer.
-func motion(_ l: Numbers, seed: UInt32, age t: Float, home: Pose, carried: Vec) -> (pos: Vec, vel: Vec) {
+/// Thrown, pulled, slowed, swayed: added up in one step for any age. `l` is a packed layer, `round` where on the circle it is born, 0 to 1.
+func motion(_ l: Numbers, seed: UInt32, age t: Float, home: Pose, carried: Vec, round: Float) -> (pos: Vec, vel: Vec) {
     let shape = l[16], radius = l[17], whole = l[19] > 0
-    let a = lot(seed, 6) * 2 * Float.pi, u = lot(seed, 7), v = lot(seed, 8)
+    let a = round * 2 * Float.pi, u = lot(seed, 7), v = lot(seed, 8)
     let speed = mix(l[2], l[3], lot(seed, 1))
     var born = Vec(), way = Vec(0, 0, 1)
     if shape < 2 {
@@ -51,7 +57,7 @@ func motion(_ l: Numbers, seed: UInt32, age t: Float, home: Pose, carried: Vec) 
         way = Vec(cos(a), sin(a), 0)
         born = way * radius
     } else {
-        born = (Vec(lot(seed, 6), u, v) - 0.5) * Vec(l[20], l[21], l[22])
+        born = (Vec(round, u, v) - 0.5) * Vec(l[20], l[21], l[22])
     }
     let drag = l[10], kt = drag * t, slow = exp(-kt)
     let glide = kt < 0.02 ? t * (1 - kt / 2) : (1 - slow) / drag
@@ -90,7 +96,7 @@ func look(_ l: Numbers, _ records: Numbers, at: Int, now: Int32, poses: UnsafeMu
         l[27] > 0
         ? poses[Int(r[13].bitPattern)]
         : Pose(pos: Vec(r[0], r[1], r[2]), scale: r[12], rot: Turn(r[4], r[5], r[6], r[7]))
-    let (pos, vel) = motion(l, seed: seed, age: age, home: home, carried: Vec(r[8], r[9], r[10]))
+    let (pos, vel) = motion(l, seed: seed, age: age, home: home, carried: Vec(r[8], r[9], r[10]), round: r[15])
     let k = age / life, f = k * Float(steps - 1), i = min(steps - 2, Int(f)), part = f - Float(i)
     let tint = lot(seed, 5), curve = l + over + i * 4
     o[3] = home.scale * mix(l[4], l[5], lot(seed, 2)) * mix(l[sizes + i], l[sizes + i + 1], part)

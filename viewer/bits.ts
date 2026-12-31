@@ -1,0 +1,41 @@
+// Pieces that broke off: they fly, spin and roll, and the effect of the break rides on them.
+import * as THREE from "three";
+import { type Play, type Pose, aimed } from "../fx/core.ts";
+import type { BuiltMech } from "../src/build.ts";
+import type { SlotName } from "../src/types.ts";
+
+export interface Bit {
+  mesh: THREE.Mesh;
+  v: THREE.Vector3;
+  spin: THREE.Vector3;
+  half: number;
+  plays: Play[];
+}
+/** Breaks a piece off, with all that it carries. `lot` gives numbers from 0 to 1. */
+export function knock(mech: BuiltMech, slot: string, show: { tell(on: "break", pose: Pose, slot: string): Play[] }, lot = Math.random): Bit[] {
+  mech.object.updateMatrixWorld(true);
+  return mech.detach(slot as SlotName).map((mesh, i) => {
+    const size = mesh.geometry.boundingBox!.getSize(new THREE.Vector3()),
+      away = mesh.position.clone().sub(mech.object.position).setY(0).normalize(),
+      v = away.multiplyScalar(1.8 + 1.4 * lot()).add(new THREE.Vector3(0, 2.8 + 1.2 * lot(), 0.6)),
+      spin = new THREE.Vector3(lot() - 0.5, lot() - 0.5, lot() - 0.5).normalize().multiplyScalar(9),
+      half = Math.max(0.03, Math.min(size.x, size.y, size.z) / 2),
+      scale = THREE.MathUtils.clamp(size.length(), 0.6, 1.8), // the bigger the piece, the bigger the bang: 1 is a piece of a metre from corner to corner
+      pose = { ...aimed(mesh.position.toArray(), v.toArray()), scale };
+    return { mesh, v, spin, half, plays: i ? [] : show.tell("break", pose, slot) };
+  });
+}
+export function fall(bits: readonly Bit[], dt: number) {
+  for (const b of bits) {
+    b.v.y -= 9 * dt;
+    b.mesh.position.addScaledVector(b.v, dt);
+    const w = b.spin.length();
+    if (w > 0.01) b.mesh.rotateOnWorldAxis(b.spin.clone().normalize(), w * dt);
+    if (b.mesh.position.y < b.half) {
+      b.mesh.position.y = b.half;
+      b.v.set(b.v.x * 0.55, Math.abs(b.v.y) > 0.5 ? -b.v.y * 0.32 : 0, b.v.z * 0.55);
+      b.spin.multiplyScalar(0.5);
+    }
+    for (const p of b.plays) p.pose = { ...p.pose, pos: b.mesh.position.toArray() };
+  }
+}

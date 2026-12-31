@@ -9,6 +9,7 @@ export default defineModule({
   hold: "gun",
   second: { at: [0, -1.5, 16], along: "y" },
   muzzles: [[0, 8, 37]],
+  effects: [{ play: "kettle-steam", on: "shot" }],
   palette: { pipe: "@second", trim: "@main", steel: { color: "#4d535d", finish: "metal" }, coal: { color: "#ff7a33", finish: "glow" } },
   parts: [
     { name: "grip", shape: "box", color: "steel", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] },

@@ -23,6 +23,16 @@ export default defineMech({
   },
   mounts: { crest: false },
   modes: { tank: {} },
+  effects: [
+    { play: "sand-step", on: ["walk", "run"], bone: "foot.L", at: [0, -6, 4], toward: [0, 1, -0.3], mirror: true },
+    { play: "snorkel-spout", on: ["idle"], bone: "head", at: [-20.4, 33, -13], toward: [0, 1, 0] },
+    { play: "tank-exhaust", on: ["tank", "tank-drive", "tank-turn"], bone: "back", at: [10.4, 14, -9], toward: [0, 1, 0], mirror: true },
+    { play: "shell-lift", on: ["to-tank@leap", "from-tank@leap"], at: [0, 0, 0], toward: [0, 1, 0] },
+    { play: "tread-slam", on: ["to-tank@land"], at: [0, 0, 0], toward: [0, 1, 0] },
+    { play: "sand-slam", on: ["from-tank@land"], at: [0, 0, 0], toward: [0, 1, 0], size: 1.5 },
+    { play: "cooling-break", on: "break" },
+    { play: "sand-slam", on: "hit", toward: [0, 1, 0] },
+  ],
   parts: [
     {
       name: "dome",

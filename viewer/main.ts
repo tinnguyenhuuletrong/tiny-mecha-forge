@@ -19,6 +19,7 @@ import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
 import { runtimeName } from "../src/skeleton.ts";
 import { validate } from "../src/validate.ts";
+import { type Bit, fall, knock } from "./bits.ts";
 import { wallOf } from "./colors.ts";
 import { Particles, poseOf } from "./particles.ts";
 
@@ -65,13 +66,6 @@ interface Shown {
   acts: Record<string, THREE.AnimationClip>;
   action?: THREE.AnimationAction;
 }
-interface Bit {
-  mesh: THREE.Mesh;
-  v: THREE.Vector3;
-  spin: THREE.Vector3;
-  half: number;
-}
-
 const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T;
 const LIB = window.FORGE,
   mechNames = Object.keys(LIB.mechs),
@@ -268,42 +262,17 @@ function rearm(s: Shown) {
   s.action = undefined;
   act(state.clip);
 }
-function knock(s: Shown, slot: string) {
-  s.mech.object.updateMatrixWorld(true);
-  const from = s.mech.object.position,
-    broke = poseOf(s.mech.object.getObjectByName(`socket_${runtimeName(slot)}`));
-  if (broke) s.show.tell("break", broke, slot);
-  for (const mesh of s.mech.detach(slot as SlotName)) {
-    if (calm) {
-      mesh.geometry.dispose();
-      continue;
+function breakOff(s: Shown, slot: string) {
+  const fresh = knock(s.mech, slot, s.show);
+  if (calm) for (const b of fresh) b.mesh.geometry.dispose();
+  else
+    for (const b of fresh) {
+      bits.push(b);
+      stage.scene.add(b.mesh);
     }
-    const size = mesh.geometry.boundingBox!.getSize(new THREE.Vector3()),
-      away = mesh.position.clone().sub(from).setY(0).normalize();
-    bits.push({
-      mesh,
-      v: away.multiplyScalar(1 + Math.random()).add(new THREE.Vector3(0, 2 + Math.random(), 0.6)),
-      spin: new THREE.Vector3().randomDirection().multiplyScalar(6),
-      half: Math.max(0.03, Math.min(size.x, size.y, size.z) / 2),
-    });
-    stage.scene.add(mesh);
-  }
   rearm(s);
   while (bits.length > 90) stage.scene.remove(bits.shift()!.mesh);
   dock();
-}
-function fall(dt: number) {
-  for (const b of bits) {
-    b.v.y -= 9 * dt;
-    b.mesh.position.addScaledVector(b.v, dt);
-    const w = b.spin.length();
-    if (w > 0.01) b.mesh.rotateOnWorldAxis(b.spin.clone().normalize(), w * dt);
-    if (b.mesh.position.y < b.half) {
-      b.mesh.position.y = b.half;
-      b.v.set(b.v.x * 0.55, Math.abs(b.v.y) > 0.5 ? -b.v.y * 0.32 : 0, b.v.z * 0.55);
-      b.spin.multiplyScalar(0.5);
-    }
-  }
 }
 // --- the pointer: point at a part to see its name, click it to change it, or knock it off with the hammer ----------
 const ray = new THREE.Raycaster();
@@ -377,7 +346,7 @@ $("view").addEventListener("pointerup", (e) => {
   down = null;
   if (!still) return;
   const hit = under(e);
-  if (hit && state.hammer) knock(s0(), hit);
+  if (hit && state.hammer) breakOff(s0(), hit);
   else {
     state.at = hit;
     if (hit && state.tab !== "mix") open("set");
@@ -621,7 +590,7 @@ function ownSet(bp: Mech | null, s: Shown) {
     el("strong", { textContent: k ? nice(k) : mixed() ? "What he wears now" : l ? "A refit, as designed" : "As designed" }),
     ...(k
       ? [
-          ...(piece ? [button(off ? "Put back" : "Break off", null, () => (off ? mend(k) : knock(s, k)))] : []),
+          ...(piece ? [button(off ? "Put back" : "Break off", null, () => (off ? mend(k) : breakOff(s, k)))] : []),
           ...(bp ? [button("Swap it \u2192", null, () => open("mix"))] : []),
         ]
       : [
@@ -1087,9 +1056,9 @@ function tick() {
   const dt = Math.min(0.05, clock.getDelta()),
     s = s0();
   if (state.play) s.mixer.update(dt);
-  if (state.play && !calm && s.action) s.show.step(dt, state.clip, s.action.time);
+  if ((state.play || bits.length) && !calm && s.action) s.show.step(dt, state.clip, s.action.time);
   s.particles.update(s.show.player, cam.position);
-  fall(dt);
+  fall(bits, dt);
   if (state.play && s.action) $<HTMLInputElement>("scrub").value = `${s.action.time / s.action.getClip().duration}`;
   // A one-shot rests a moment and plays again so it can be studied; a transform carries on into what it leads to.
   if (state.play && s.action?.paused && !s.clips[state.clip]?.loop) {
@@ -1100,7 +1069,8 @@ function tick() {
     else if (restAt > 0.7) act(state.clip);
   }
   orbit.update();
-  stage.renderer.render(stage.scene, cam);
+  stage.draw(cam);
+  stage.show();
 }
 const start = (old: Partial<State> = {}) => {
   Object.assign(state, old);
