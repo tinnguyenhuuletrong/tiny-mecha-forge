@@ -3,6 +3,7 @@
 //   review          the default for a mech: shape, face, back, and your round before, on one sheet
 //   turn            front, left, back, hero (a module: top too)       clay   the same without paint: judge the shapes
 //   silhouette      black on white                head   the head from four sides
+//   rts             small and from above, on grass, turned eight ways, in each form: is it known at once in a strategy game?
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
@@ -34,7 +35,7 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|rts|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -141,6 +142,21 @@ try {
           turn: [four("ready"), { cols: 4, cell: 520 }],
           clay: [four("ready"), { cols: 4, cell: 520, look: "clay" }],
           silhouette: [four("ready"), { cols: 4, cell: 360, look: "silhouette" }],
+          rts: [
+            (["paint", "silhouette"] as const).flatMap((look) =>
+              [null, ...modes].flatMap((m) =>
+                [...Array(8).keys()].map((i): Shot => ({
+                  view: "rts",
+                  pose: m ? { clip: m, time: 0 } : "ready",
+                  look,
+                  turned: i * 45,
+                  ground: "#86b03c",
+                  label: i ? "" : (m ?? (robot ? "robot" : id)),
+                })),
+              ),
+            ),
+            { cols: 8, cell: 160, same: true },
+          ],
           ...(faced && { head: [four("rest", "head"), { cols: 4, cell: 520 }] }),
           motion: [
             Object.keys(clips)

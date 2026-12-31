@@ -35,6 +35,8 @@ export interface Shot {
   look?: Look;
   /** The mech without its refit. */
   plain?: boolean;
+  /** Turned on the spot by so many degrees. */
+  turned?: number;
   /** The colour behind it; grey if left out. */
   ground?: string;
   /** A finished picture to put here instead (a data URL). */
@@ -103,6 +105,7 @@ const VIEWS = {
   top: [0, 89],
   low: [28, -2],
   deck: [-38, 34],
+  rts: [0, 52],
 } as const;
 
 const designOf = ({ creature, mech, loadout, library }: Subject): Assembly => {
@@ -201,7 +204,7 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
           ? mech.object.getObjectByName(`socket_${runtimeName(s.focus)}`)!.getWorldPosition(new THREE.Vector3()) // where the part sits on the hull
           : mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3 * big, 0))
         : box.getCenter(new THREE.Vector3());
-    const yaw = (VIEWS[s.view][0] * Math.PI) / 180,
+    const yaw = ((VIEWS[s.view][0] - (s.turned ?? 0)) * Math.PI) / 180,
       up = (VIEWS[s.view][1] * Math.PI) / 180,
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
     // Fit what this camera sees, not the box's longest side: a long blade held at a slant needs more room.
