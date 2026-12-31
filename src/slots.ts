@@ -3,7 +3,7 @@
 // REGIONS are the mech's own armour, cut into pieces that break off or swap with another mech's.
 // SLOTS are hardpoints where a module (gun, shield, rocket pod...) plugs in.
 
-import type { Bone, FormName, FormSlot, Hold, Loadout, Mech, Mount, RegionName, Size, SlotName, SlotType, Vec3 } from "./types.ts";
+import type { Bone, FormName, FormSlot, Hold, Loadout, Mech, Module, Mount, RegionName, Size, SlotName, SlotType, Vec3 } from "./types.ts";
 
 /** region -> the bones whose armour belongs to it. Hardpoints in `carries` fall with it. */
 type Region = { bones: Bone[]; carries: SlotName[]; hp: number };
@@ -439,6 +439,9 @@ export const slotsOf = (form: FormName, must = false) =>
     const t = SLOT_TYPES[SLOTS[s].type];
     return t.form === form && (!must || !!t.must);
   });
+/** A sword can be one too, as the gun of a ship. A lamp or a hatch may sit on the turret. */
+export const isGun = ({ hold, fits }: Pick<Module, "hold" | "fits">) =>
+  hold === "gun" || fits.some((f) => f.endsWith("-gun") && f !== "tank-top-gun");
 export const regionNames = Object.keys(REGIONS) as RegionName[];
 /** The armour a hardpoint is bolted to, if any. */
 export const regionUnder = (slot: SlotName): RegionName | undefined => regionNames.find((r) => REGIONS[r].carries.includes(slot));

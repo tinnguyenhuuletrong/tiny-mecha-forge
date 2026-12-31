@@ -84,6 +84,8 @@ A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 
 | `{ as: "trail" }`  | A ribbon behind each particle, `long` seconds of its way                                                                                                                                                                                                                                                                    |
 | `{ as: "light" }`  | A lamp. `size` is how far it shines                                                                                                                                                                                                                                                                                         |
 
+![First row: soft, disc, ring, star, smoke, spark. Second row: the same, with face velocity and a stretch. Third row: a trail, a rock, a shard, a box](../assets/looks.jpg)
+
 `add` mixes with what is behind it: orange over a blue-grey ground looks pink, so start from a yellower orange.
 
 Layers that differ in one number: ``...each([0, 0.1, 0.2], (at, i) => ({ name: `ray-${i}`, spawn: { at, count: 12 }, ... }))``. `each` is in `src/forge.ts`, and it keeps the types, which `.map` does not.

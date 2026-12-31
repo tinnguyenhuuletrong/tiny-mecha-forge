@@ -12,7 +12,7 @@ import { WasmPlayer, readNames } from "../fx/wasm.ts";
 import { assemble } from "../src/build.ts";
 import { bundleOf, bundleOfModule, cueFaults, dress, silent, validateEffect } from "../src/effects.ts";
 import { clipsOf } from "../src/moves.ts";
-import type { Cue, Mech, Recipe } from "../src/types.ts";
+import type { Cue, Mech, Module, Recipe } from "../src/types.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 const lib = await library(),
@@ -25,7 +25,10 @@ const lib = await library(),
   bundle = (...cues: Bundle["cues"]): Bundle => ({ fx: 1, effects, cues });
 
 test("every effect is right, and no name is used twice", async () => {
-  for (const n of names("effects")) expect(validateEffect(await load<Recipe>("effects", n)).errors, n).toEqual([]);
+  const faults = await Promise.all(
+    names("effects").map(async (n) => validateEffect(await load<Recipe>("effects", n)).errors.map((e) => `${n}: ${e}`)),
+  );
+  expect(faults.flat()).toEqual([]);
   const all = (["mechs", "modules", "loadouts", "effects"] as const).flatMap(names);
   expect(all.filter((n, i) => all.indexOf(n) !== i)).toEqual([]);
 });
@@ -46,11 +49,11 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(bad({ spawn: { count: 3000 } })).not.toEqual("");
 });
 test("a wrong cue gets one too", () => {
-  const say = (c: object, owner: Parameters<typeof cueFaults>[1] = { muzzles: [[0, 0, 1]], palette: { edge: "#ffffff" } }) =>
+  const say = (c: object, owner: Parameters<typeof cueFaults>[1] = { muzzles: [[0, 0, 1]], palette: { edge: "#ffffff" }, fits: ["hand"] }) =>
     cueFaults([c as Cue], owner, lib.effects).join("\n");
   expect(say({ play: "muzzle", on: "shot" })).toEqual("");
   expect(say({ play: "muzle", on: "shot" })).toMatch(/there is no effects\/muzle.ts/);
-  expect(say({ play: "muzzle", on: "shot" }, { palette: {} })).toMatch(/this module has none/);
+  expect(say({ play: "muzzle", on: "shot" }, { palette: {}, fits: ["hand"] })).toMatch(/this module has none/);
   expect(say({ play: "muzzle", on: "always", at: [0, 0, 0] })).toMatch(/needs loop: true/);
   expect(say({ play: "jet", on: "shot" })).toMatch(/would never end/);
   expect(say({ play: "jet", on: ["fly"], at: [0, 0, 0] })).toMatch(/no move "fly"/);
@@ -269,12 +272,12 @@ test("a piece that breaks off has the effect of the mech, or everybody's, and th
   expect(Math.max(...Array.from({ length: count }, (_, i) => data[i * INSTANCE + 2]!))).toBeGreaterThan(8);
 });
 test("a gun that fires and shows nothing is named", () => {
-  const says = (name: string) => {
-    const a = assemble(lib.mechs[name]!, {}, lib);
+  const says = (effects: Module["effects"]) => {
+    const a = assemble(lib.mechs.kestrel!, {}, { ...lib, modules: { ...lib.modules, thermal: { ...lib.modules.thermal!, effects } } });
     return silent(a, bundleOf(a)!);
   };
-  expect(says("tako")).toEqual([]);
-  expect(says("testudo")).toContain("drainpipe (tank-fire)");
+  expect(says([{ play: "muzzle", on: "shot" }])).toEqual([]);
+  expect(says([])).toEqual(["thermal (shoot, burst)"]);
 });
 test("a moment in a move is the second at which it happens", () => {
   const cue = { play: "dust", on: ["chop@hit", "jump@leap", "from-ship@land"], at: [0, 0, 0] as const },

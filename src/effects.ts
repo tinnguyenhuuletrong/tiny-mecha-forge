@@ -9,7 +9,7 @@ import { type Assembly, type Colors, STOCK, effectName, modulePalette, placesOf 
 import { CLIPS } from "./clips.ts";
 import { type Clip, FORM_CLIPS, clipsOf } from "./moves.ts";
 import { muzzleName } from "./skeleton.ts";
-import { SLOTS, SLOT_TYPES } from "./slots.ts";
+import { SLOTS, SLOT_TYPES, isGun } from "./slots.ts";
 import type { Cue, Mech, Module, Recipe, SlotName } from "./types.ts";
 
 type Owner = Pick<Mech, "palette" | "theme">;
@@ -49,7 +49,7 @@ const HAS: Record<string, readonly string[]> = {
   swing: ["danger", "hit"],
 };
 /** The moves in which a cue plays, when it starts there, and when it stops if it goes on and on. */
-const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, Clip>): [string, number, number?][] => {
+const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, Clip>, twice = false): [string, number, number?][] => {
   const form = slot && SLOT_TYPES[SLOTS[slot].type].form;
   return Object.entries(clips).flatMap(([name, c]): [string, number, number?][] => {
     if (on === "swing") return c.danger && slot && c.strikes?.includes(slot) ? [[name, ...c.danger]] : [];
@@ -58,7 +58,7 @@ const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, C
       return at === undefined ? [] : [[name, at]];
     }
     if (on === "always") return form && c.group === form && !c.fold ? [[name, 0, c.time]] : []; // it is hidden on the robot
-    if (!Array.isArray(on) || (form && c.group !== form)) return []; // the gun of a ship is hidden while he is a robot
+    if (!Array.isArray(on) || (form && (c.group !== form || (twice && c.fold)))) return []; // the gun of a ship is hidden while he is a robot
     return (on as readonly string[]).flatMap((said): [string, number, number?][] => {
       const [move, moment] = said.split("@"),
         [at, until] = moment ? (MOMENTS[moment]?.(c) ?? []) : [0, c.time];
@@ -73,7 +73,7 @@ export function bundleOf(a: Assembly): Bundle | null {
   if (!a.mech) return null; // a creature
   const cues: GameCue[] = [],
     clips = clipsOf(a),
-    add = (own: readonly Cue[] | undefined, slot?: SlotName, colors?: Colors) => {
+    add = (own: readonly Cue[] | undefined, slot?: SlotName, colors?: Colors, twice?: boolean) => {
       const list = own?.map((c) => dye(c, colors));
       for (const c of list ?? []) {
         if (c.on === "hit" || c.on === "break") cues.push({ play: c.play, on: c.on, ...(slot && { slot }), ...sized(c) });
@@ -91,11 +91,12 @@ export function bundleOf(a: Assembly): Bundle | null {
         } else if (c.on === "always" && !(slot && SLOT_TYPES[SLOTS[slot].type].form)) cues.push(rest);
         else {
           const goesOn = recipeOf(a.effects, c.play)[0]?.loop;
-          for (const [clip, at, until] of runs(c.on, slot, clips)) cues.push({ ...rest, clip, at, ...(goesOn && until && { until }) });
+          for (const [clip, at, until] of runs(c.on, slot, clips, twice)) cues.push({ ...rest, clip, at, ...(goesOn && until && { until }) });
         }
       });
     };
-  for (const c of a.chunks) if (c.module) add(c.module.effects, c.slot as SlotName, c.palette);
+  // The sword that is also the gun of the ship: while he changes, it is the one in his hand.
+  for (const c of a.chunks) if (c.module) add(c.module.effects, c.slot as SlotName, c.palette, a.chunks.some((o) => o !== c && o.module === c.module && !SLOT_TYPES[SLOTS[o.slot as SlotName].type].form)); // prettier-ignore
   add(a.mech.effects);
   // Something flies when a piece breaks off, on everybody.
   if (a.effects[SCRAP] && !a.mech.effects?.some((c) => c.on === "break")) add([{ play: SCRAP, on: "break" }]);
@@ -167,7 +168,11 @@ export function toShow(bundle: Bundle): { cue: GameCue; in: string[] }[] {
 // ---- The check ----
 const ONS = ["shot", "swing", "land", "always", "hit", "break"];
 /** What is wrong with a list of cues. `effects`: those that exist; left out, the names are not looked up. */
-export function cueFaults(list: unknown, owner: Pick<Module, "muzzles" | "palette" | "hold"> | null, effects?: Record<string, Recipe>): string[] {
+export function cueFaults(
+  list: unknown,
+  owner: Pick<Module, "muzzles" | "palette" | "hold" | "fits"> | null,
+  effects?: Record<string, Recipe>,
+): string[] {
   if (list === undefined) return [];
   if (!Array.isArray(list)) return ['"effects" must be a list, such as [{ play: "muzzle", on: "shot" }].'];
   const vec = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(n)),
@@ -208,7 +213,7 @@ export function cueFaults(list: unknown, owner: Pick<Module, "muzzles" | "palett
     if (goesOn && !c.at && owner)
       say(`it needs "at": the place in u where it comes out${c.on === "swing" ? ", such as the middle of the edge" : ""}.`);
     // A gun without a muzzle gets a better line from the checker: it has measured where the muzzle should be.
-    if (c.on === "shot" && owner && owner.hold !== "gun" && !c.at && !owner.muzzles?.length)
+    if (c.on === "shot" && owner && !isGun(owner) && !c.at && !owner.muzzles?.length)
       say('"shot" plays at a muzzle, and this module has none: muzzles: [[x, y, z]].');
     if ((c.on === "shot" || c.on === "swing") && !owner)
       say(
