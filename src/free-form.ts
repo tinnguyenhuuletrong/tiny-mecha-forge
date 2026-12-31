@@ -1,0 +1,172 @@
+// The other thing a creature can be: a suitcase, a mailbox, a stove. Any thing at all, on any body.
+// The author says where each joint is in the finished thing. This file makes the fold, the way back, and what it does in between.
+//
+//   forms: {
+//     suitcase: {
+//       what: "A big old suitcase.",
+//       mould: [{ shape: "box", size: [64, 58, 32], pos: [0, 29, 0] }],   the finished thing in plain blocks: mould.ts compares
+//       joints: { hips: { at: [0, 10, 0], when: 0.4 } },                  from the floor, not from the parent
+//     },
+//   }
+import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import type { Placed } from "./build.ts";
+import { type Lump, massOf } from "./mass.ts";
+import { pointsOf } from "./measure.ts";
+import { type Sample, clamp, smooth, worldMatrices } from "./modes.ts";
+import type { Clip } from "./moves.ts";
+import type { Joint, Turned } from "./rig.ts";
+import type { Solid, Vec3 } from "./types.ts";
+
+export interface Place {
+  /** Where the joint is in the finished thing: x to its left, y up from the floor, z ahead. */
+  at: Vec3;
+  /** How the bone is turned there, in degrees. All zero is how it stands at rest: the way its parts are written. */
+  turn?: Vec3;
+  /** When it starts, 0 to 0.6 of the fold. As its parent, if left out. Each joint takes 0.4 of the fold. */
+  when?: number;
+  /** A way round, if the straight way goes through something: how far off it is at half way, along the axes of its parent. */
+  via?: Vec3;
+}
+type Plain<S> = S extends unknown ? Omit<S, "name" | "color"> : never;
+export interface FreeForm<B extends string = string> {
+  what: string;
+  /** The finished thing in 1 to 5 plain blocks, on the floor. The checks hold the folded creature against it from every side. */
+  mould: readonly Plain<Solid<"mould">>[];
+  /** A ".L" joint gets its ".R" twin by itself. A joint that is left out stays where it is on its parent. */
+  joints: Partial<Record<B, Place>>;
+  /** What opens a little while it waits, and how far, in degrees: a lid, one lock. */
+  peek?: Partial<Record<B, Vec3>>;
+}
+export type FreeForms<B extends string = string> = Readonly<Record<string, FreeForm<B>>>;
+
+const DEG = Math.PI / 180,
+  /** The share of the fold that one joint takes. */
+  LONG = 0.4,
+  quat = (r: Vec3) => new Quaternion().setFromEuler(new Euler(r[0] * DEG, r[1] * DEG, r[2] * DEG)),
+  twin = (j: string) => j.replace(/\.L$/, ".R"),
+  wave = (t: number) => Math.sin(t * Math.PI * 2),
+  /** 0, up to 1 at `top`, and 0 again: a thing that opens and shuts. */
+  bump = (t: number, from: number, top: number, to: number) => (t < top ? smooth((t - from) / (top - from)) : 1 - smooth((t - top) / (to - top))),
+  /** Struck at 0, it rocks and comes to rest. */
+  rock = (t: number) => (t <= 0 ? 0 : Math.exp(-6 * t) * Math.sin(t * 21) * (1 - smooth((t - 0.45) / 0.15)));
+
+/** What the author wrote, with both sides. */
+export const placesOf = (form: FreeForm): Record<string, Place> => {
+  const out: Record<string, Place> = {};
+  for (const [j, p] of Object.entries(form.joints) as [string, Place][]) {
+    out[j] = p;
+    if (j.endsWith(".L") && !(form.joints as Record<string, Place>)[twin(j)])
+      out[twin(j)] = {
+        ...p,
+        at: [-p.at[0], p.at[1], p.at[2]],
+        ...(p.turn && { turn: [p.turn[0], -p.turn[1], -p.turn[2]] as Vec3 }),
+        ...(p.via && { via: [-p.via[0], p.via[1], p.via[2]] as Vec3 }),
+      };
+  }
+  return out;
+};
+/** Each joint in the finished thing, seen from its parent, and when it goes there. */
+function goalsOf(form: FreeForm, joints: readonly Joint[]) {
+  const said = placesOf(form),
+    world = new Map<string, Matrix4>(),
+    out = new Map<string, { q: Quaternion; at: Vector3; when: number; via?: Vec3 }>();
+  for (const j of joints) {
+    const up = (j.parent && world.get(j.parent)) || new Matrix4(),
+      p = said[j.name],
+      M = p
+        ? new Matrix4().compose(new Vector3(...p.at), quat(p.turn ?? [0, 0, 0]), new Vector3(1, 1, 1))
+        : up.clone().multiply(new Matrix4().makeTranslation(...j.local)),
+      [at, q] = [new Vector3(), new Quaternion()];
+    up.clone().invert().multiply(M).decompose(at, q, new Vector3());
+    world.set(j.name, M);
+    out.set(j.name, { q, at, when: Math.min(1 - LONG, p?.when ?? (j.parent ? out.get(j.parent)!.when : 0)), via: p?.via });
+  }
+  return out;
+}
+
+/** The lowest armour in a pose, in u. */
+const lowOf = (body: Map<string, Vector3[]>, m: Record<string, Matrix4>) => {
+  let low = Infinity;
+  for (const [bone, pts] of body) {
+    const e = m[bone]!.elements;
+    for (const p of pts) low = Math.min(low, e[1]! * p.x + e[5]! * p.y + e[9]! * p.z + e[13]!);
+  }
+  return low;
+};
+/**
+ * How the creature is on its way: 0 it stands, 1 it is the thing. The joints go one after the other, so between the two the
+ * legs would leave the floor. The whole creature is lifted or lowered so that its lowest point goes straight from start to end.
+ */
+export function foldOf(form: FreeForm, joints: readonly Joint[], solids: readonly Placed[], from: Turned) {
+  const goals = goalsOf(form, joints),
+    body = new Map<string, Vector3[]>();
+  for (const s of solids) if (!s.frame) body.set(s.bone, [...(body.get(s.bone) ?? []), ...pointsOf(s).pts]);
+  const pose = (f: number): Turned => {
+      const q: Turned["q"] = {},
+        at: Record<string, Vector3> = {};
+      for (const j of joints) {
+        const g = goals.get(j.name)!,
+          e = smooth((f - g.when) / LONG);
+        q[j.name] = from.q[j.name]!.clone().slerp(g.q, e);
+        at[j.name] = (from.at[j.name] ?? new Vector3(...j.local)).clone().lerp(g.at, e);
+        if (g.via) at[j.name]!.addScaledVector(new Vector3(...g.via), 4 * e * (1 - e));
+      }
+      return { q, at };
+    },
+    lowest = (t: Turned) => lowOf(body, worldMatrices(t as Turned & Sample, joints as never)),
+    [start, end] = [lowest(pose(0)), lowest(pose(1))];
+  return (f: number): Turned => {
+    f = clamp(f);
+    const t = pose(f);
+    if (f > 0 && f < 1) t.at[joints[0]!.name]!.y += start + (end - start) * smooth(f) - lowest(t);
+    return t;
+  };
+}
+
+/** What a creature with forms can do more: to-<form>, <form> (it waits), <form>-hop, from-<form>. */
+export function formMoves(
+  forms: FreeForms,
+  joints: readonly Joint[],
+  solids: () => readonly Placed[],
+  mass: () => readonly Lump[],
+  stands: () => Turned,
+) {
+  const out: Record<string, Clip> = {},
+    root = joints[0]!.name;
+  for (const [name, form] of Object.entries(forms)) {
+    let made: ReturnType<typeof foldOf> | undefined;
+    const fold = (f: number) => (made ??= foldOf(form, joints, solids(), stands()))(f),
+      /** The finished thing, moved as one piece about the middle of its floor. */
+      whole = (f: number, { up = 0, tip = 0, roll = 0 }: { up?: number; tip?: number; roll?: number }, open = 0) => {
+        const t = fold(f),
+          turn = quat([tip, 0, roll]),
+          at = t.at[root]!;
+        at.applyQuaternion(turn).add(new Vector3(0, up, 0));
+        t.q[root]!.premultiply(turn);
+        if (open)
+          for (const [j, r] of Object.entries(form.peek ?? {}) as [string, Vec3][])
+            for (const [b, turned] of [[j, r], ...(j.endsWith(".L") ? [[twin(j), [r[0], -r[1], -r[2]]]] : [])] as [string, Vec3][])
+              t.q[b]!.multiply(quat([turned[0] * open, turned[1] * open, turned[2] * open]));
+        return t;
+      },
+      slow = Math.min(1.6, Math.max(0.8, Math.cbrt(massOf(mass()) / 110))), // a heavy one takes longer
+      n = (s: number) => Math.round(s * slow * 30) / 30,
+      [go, there, still] = [n(0.1), n(1.5), n(1.5) + 0.6],
+      [burst, back] = [n(0.25), n(1.1)],
+      clip = (c: Omit<Clip, "group" | "sample">, pose: (t: number) => Turned) => ({ ...c, group: name, sample: pose }) as unknown as Clip;
+    out[`to-${name}`] = clip({ what: `It folds up. ${form.what}`, time: still, fold: [go, there] }, (t) =>
+      whole((t - go) / (there - go), { tip: 2.4 * rock(t - there) }),
+    );
+    out[name] = clip({ what: `${form.what} It waits. Did it move?`, time: 4, loop: true }, (t) =>
+      whole(1, { roll: 0.9 * wave(t * 6) * bump(t, 1.7, 2, 2.2) }, bump(t, 2, 2.35, 2.9)),
+    );
+    out[`${name}-hop`] = clip({ what: "It hops ahead when nobody looks.", time: 0.8, loop: true, speed: 24 }, (t) => {
+      const u = clamp((t - 0.2) / 0.36);
+      return whole(1, { up: 4 * 9 * u * (1 - u), tip: -5 * bump(t, 0, 0.18, 0.4) + 5 * bump(t, 0.3, 0.52, 0.66) });
+    });
+    out[`from-${name}`] = clip({ what: "Surprise: it is itself again.", time: back + 0.25, fold: [burst, back], free: back }, (t) =>
+      whole(1 - (t - burst) / (back - burst), { roll: 1.6 * wave(t * 9) * bump(t, 0, burst * 0.6, burst) }),
+    );
+  }
+  return out;
+}

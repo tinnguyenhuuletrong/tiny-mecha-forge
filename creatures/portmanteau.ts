@@ -56,7 +56,7 @@ export default defineCreature(MONSTER, {
     { name: "neckbellows", bone: "neck", shape: "cyl", r: 9.5, r2: 8.6, h: 3, sides: 12, bevel: 1, pos: [0, -4.4, -4.4], rot: [38, 0, 0], copies: { n: 4, step: [0, 2.7, 2.1] }, color: "strap" }, // prettier-ignore
 
     // The body: a trunk on top, the biggest case under it.
-    { name: "trunk", bone: "chest", shape: "box", size: [32, 20, 24], chamfer: 3, pos: [0, 3.6, 1.6], rot: [6, 0, 0], color: "canvas" },
+    { name: "trunk", bone: "chest", shape: "box", size: [32, 20, 26], chamfer: 2, pos: [0, 3.6, 1.6], rot: [6, 0, 0], color: "hide" },
     {
       name: "trunkstrap",
       bone: "chest",
@@ -94,22 +94,22 @@ export default defineCreature(MONSTER, {
     { name: "sticker", bone: "chest", shape: "cyl", axis: "z", r: 4.6, h: 1.2, sides: 18, pos: [0, 3.6, 13.9], rot: [6, 0, 0], color: "paper" },
     { name: "stickersun", bone: "chest", shape: "cyl", axis: "z", r: 2.4, h: 0.9, sides: 14, pos: [0, 3.6, 14.6], rot: [6, 0, 0], color: "velvet" },
     // Small bags that ride on its back: the row of spines. Each is smaller than the one before it.
-    { name: "backcase", bone: "chest", shape: "box", size: [18, 11, 9], chamfer: 2, pos: [0, 12.4, -10.4], rot: [-24, 0, 0], color: "velvet" },
-    { name: "backstrap", bone: "chest", shape: "box", size: [3.4, 12, 10], chamfer: 2, pos: [0, 12.4, -10.4], rot: [-24, 0, 0], color: "paper" },
+    { name: "backcase", bone: "neck", shape: "box", size: [18, 11, 9], chamfer: 2, pos: [0, 0.4, -17], rot: [-24, 0, 0], color: "velvet" },
+    { name: "backstrap", bone: "neck", shape: "box", size: [3.4, 12, 10], chamfer: 2, pos: [0, 0.4, -17], rot: [-24, 0, 0], color: "paper" },
     {
       name: "backhandle",
-      bone: "chest",
+      bone: "neck",
       shape: "ring",
       axis: "z",
       r: 3.4,
       thick: 1.1,
       arc: 180,
-      pos: [0, 17.2, -12.6],
+      pos: [0, 5.2, -19.2],
       rot: [-24, 0, 0],
       color: "strap",
     },
 
-    { name: "wardrobe", bone: "hips", shape: "box", size: [34, 25, 30], chamfer: 4, pos: [0, 3, 1], color: "hide" },
+    { name: "wardrobe", bone: "hips", shape: "box", size: [32, 25, 29], chamfer: 2, pos: [0, 3, 1], color: "hide" },
     { name: "wardrobestrap", bone: "hips", shape: "box", size: [4.8, 26, 31], chamfer: 4, pos: [9.4, 3, 1], mirror: true, color: "strap" },
     {
       name: "wardrobecorner",
@@ -122,8 +122,8 @@ export default defineCreature(MONSTER, {
       color: "brass",
     },
     { name: "wardrobebuckle", bone: "hips", shape: "box", size: [7, 5.4, 1.6], chamfer: 0.6, pos: [9.4, 3, 16.6], mirror: true, color: "brass" },
-    { name: "satchel", bone: "hips", shape: "box", size: [17, 12, 9], chamfer: 2, pos: [0, 8.6, -16.4], rot: [-34, 0, 0], color: "canvas" },
-    { name: "satchelstrap", bone: "hips", shape: "box", size: [3.4, 13, 10], chamfer: 2, pos: [0, 8.6, -16.4], rot: [-34, 0, 0], color: "strap" },
+    { name: "satchel", bone: "tail1", shape: "box", size: [17, 12, 9], chamfer: 2, pos: [0, 9, -5], rot: [-34, 0, 0], color: "canvas" },
+    { name: "satchelstrap", bone: "tail1", shape: "box", size: [3.4, 13, 10], chamfer: 2, pos: [0, 9, -5], rot: [-34, 0, 0], color: "strap" },
 
     // The tail: four cases, one behind the other.
     { name: "case1", bone: "tail1", shape: "box", size: [20, 16, 18], chamfer: 2.6, pos: [0, -3, -6], rot: [-30, 0, 0], color: "canvas" },
@@ -136,21 +136,51 @@ export default defineCreature(MONSTER, {
     { name: "tailcap", bone: "tail4", shape: "box", size: [9.8, 8.2, 4.4], chamfer: 1.8, pos: [0, -0.8, -9.6], color: "brass" },
 
     // Arms: a rolled strap, and three brass hooks.
-    { name: "shoulder", bone: "upperArm.L", shape: "box", size: [11, 11, 12], chamfer: 2.4, pos: [1.6, -1.4, 0.4], color: "hide" },
-    { name: "shouldercap", bone: "upperArm.L", shape: "box", size: [5, 5, 5], chamfer: 1.6, pos: [5.4, 2.4, 4.8], color: "brass" },
-    { name: "sleeve", bone: "upperArm.L", shape: "box", size: [8, 8, 8.6], chamfer: 1.6, pos: [2, -8.2, 1.6], color: "strap" },
-    { name: "cuff", bone: "foreArm.L", shape: "box", size: [9.4, 9, 10], chamfer: 1.8, pos: [0, -5.4, 1], color: "canvas" },
-    { name: "cuffband", bone: "foreArm.L", shape: "box", size: [10.2, 2.4, 10.8], chamfer: 0.8, pos: [0, -8, 1.4], color: "brass" },
+    { name: "shoulder", bone: "upperArm.L", shape: "box", size: [15.4, 21, 14.6], chamfer: 2, pos: [2.8, -2, 0.4], color: "canvas" },
+    { name: "shouldercap", bone: "upperArm.L", shape: "box", size: [6, 6, 6], chamfer: 2, pos: [8, 6.4, 5.4], color: "brass" },
+    { name: "sleeve", bone: "upperArm.L", shape: "box", size: [16, 2.4, 15.2], chamfer: 0.8, pos: [2.8, -8.6, 0.4], color: "strap" },
+    { name: "cuff", bone: "foreArm.L", shape: "box", size: [15.4, 17.6, 14.6], chamfer: 2, pos: [0.6, -4.4, 1], color: "canvas" },
+    { name: "cuffband", bone: "foreArm.L", shape: "box", size: [16, 2.4, 15.2], chamfer: 0.8, pos: [0.6, -8, 1], color: "strap" },
     { name: "fist", bone: "claw.L", shape: "box", size: [8, 5, 8], chamfer: 1.6, pos: [0, -1.4, 0.6], color: "strap" },
     { name: "hook", bone: "claw.L", shape: "tube", path: [[-2.6, -2.4, 1], [-2.6, -6, 2.4], [-2.6, -8.6, 5.6]], r: [1.4, 1.2, 0.5], copies: { n: 3, step: [2.6, 0, 0] }, color: "brass" }, // prettier-ignore
 
     // Legs: two thick hat boxes, and shoes with a brass toe.
-    { name: "thigh", bone: "thigh.L", shape: "box", size: [15, 18, 21], chamfer: 3, pos: [2.6, -6.4, 0], color: "canvas" },
-    { name: "thighstrap", bone: "thigh.L", shape: "box", size: [16, 19, 4], chamfer: 3, pos: [2.6, -6.4, 0], color: "strap" },
+    { name: "thigh", bone: "thigh.L", shape: "box", size: [15.4, 18, 28], chamfer: 2, pos: [2.6, -6.4, 0], color: "canvas" },
+    { name: "thighstrap", bone: "thigh.L", shape: "box", size: [16, 18.6, 3.6], chamfer: 2, pos: [2.6, -6.4, 0], color: "strap" },
     { name: "thighstud", bone: "thigh.L", shape: "box", size: [1.6, 5, 6], chamfer: 0.6, pos: [10.8, -6.4, 0], color: "brass" },
-    { name: "knee", bone: "shin.L", shape: "box", size: [12, 6, 6], chamfer: 1.6, pos: [0, -1, 5.4], color: "brass" },
-    { name: "shin", bone: "shin.L", shape: "box", size: [13, 12, 14], taper: [0.92, 0.92], chamfer: 2.4, pos: [0, -6.4, -1], color: "hide" },
-    { name: "boot", bone: "foot.L", shape: "box", size: [16, 6.7, 24], taper: [0.86, 0.8], chamfer: 1.8, pos: [0, -2.35, 4], color: "strap" },
-    { name: "toecap", bone: "foot.L", shape: "box", size: [17, 5.4, 7], taper: [0.86, 0.7], chamfer: 1.4, pos: [0, -3.3, 14], color: "brass" },
+    { name: "knee", bone: "shin.L", shape: "box", size: [16, 2.4, 28.6], chamfer: 0.8, pos: [0.2, -1.2, -1], color: "strap" },
+    { name: "shin", bone: "shin.L", shape: "box", size: [15.4, 10.6, 26], taper: [1, 0.96], chamfer: 2, pos: [0.2, -5.8, -1.6], color: "canvas" },
+    { name: "boot", bone: "foot.L", shape: "box", size: [15.4, 6.6, 27], chamfer: 1.6, pos: [0.2, -2.7, 1], color: "strap" },
+    { name: "toecap", bone: "foot.L", shape: "box", size: [16.2, 5.8, 6], chamfer: 1.6, pos: [0.2, -2.9, 13], color: "brass" },
   ],
+  forms: {
+    suitcase: {
+      what: "One big old suitcase on the platform, and nobody near it.",
+      mould: [
+        { shape: "box", size: [64, 58, 31], pos: [0, 29, 0] },
+        { shape: "box", size: [5, 7, 20], pos: [0, 61, 0] },
+      ],
+      joints: {
+        // The tail cases go into each other, the smallest first, and all of them into the wardrobe.
+        tail4: { at: [0, 12, 2], when: 0 },
+        tail3: { at: [0, 13, 2], when: 0.06 },
+        tail2: { at: [0, 14, 3], when: 0.12 },
+        tail1: { at: [0, 14, -3.5], turn: [120, 0, 0], when: 0.18 },
+        // The legs go to the sides and the body comes down between them.
+        "thigh.L": { at: [21.2, 34.4, 0], when: 0.24 },
+        "shin.L": { at: [23.6, 19.4, 1], when: 0.24 },
+        "foot.L": { at: [23.6, 6, -1], when: 0.24 },
+        hips: { at: [0, 10, -0.6], when: 0.36 },
+        chest: { at: [0, 23.6, -1], turn: [-6, 0, 0], when: 0.44 },
+        neck: { at: [0, 31, 1], turn: [-90, 0, 0], when: 0.5 },
+        head: { at: [0, 45, -8], when: 0.5 },
+        jaw: { at: [0, 44.6, -6], when: 0.5 },
+        // The arms are the two upper corners.
+        "upperArm.L": { at: [21, 49.4, 6.4], when: 0.44 },
+        "foreArm.L": { at: [23.2, 52.6, -8.6], when: 0.4 },
+        "claw.L": { at: [23.6, 48, -8.6], when: 0.3 },
+      },
+      peek: { head: [-13, 0, 0] },
+    },
+  },
 });

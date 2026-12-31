@@ -1,7 +1,7 @@
 // The moves: every clip a robot can play, from what he carries, what he can become, and what he weighs.
 import { AnimationClip, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from "three";
 import { kindOf } from "./both.ts";
-import { CLIPS, type Need, type SharedClip } from "./clips.ts";
+import { CLIPS, type Need, type SharedClip, formOf } from "./clips.ts";
 import { fromForm, toForm } from "./flight.ts";
 import { type Looseness, swinging } from "./loose.ts";
 import type { Lump } from "./mass.ts";
@@ -36,7 +36,8 @@ export interface Shot {
 }
 /** A move of one robot: what CLIPS or a form says, and what follows from what he carries. */
 export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shots" | "sideways"> {
-  group: SharedClip["group"] | FormName;
+  /** A kind of move, or the form it belongs to: a creature gives its forms names of its own. */
+  group: SharedClip["group"] | FormName | (string & {});
   shots?: Shot[];
   /** The slots whose parts do the hurting. */
   strikes?: SlotName[];
@@ -228,8 +229,10 @@ export const sample = (clip: Pick<Clip, "sample">, t: number): Sample => clip.sa
 export function makeClips(mover: Mover = {}): AnimationClip[] {
   const { modes } = mover,
     { u } = rigOf(mover),
-    joints = rigOf(mover).joints as typeof BONES;
-  return Object.entries(clipsOf(mover)).map(([name, c]) => {
+    joints = rigOf(mover).joints as typeof BONES,
+    clips = clipsOf(mover),
+    folds = !!modes || Object.values(clips).some(formOf);
+  return Object.entries(clips).map(([name, c]) => {
     const n = Math.round(c.time * FPS),
       times: number[] = [],
       rot: Partial<Record<Bone, number[]>> = {},
@@ -244,8 +247,8 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
           v = s.q[b.name];
         if (i && v.x * a.at(-4)! + v.y * a.at(-3)! + v.z * a.at(-2)! + v.w * a.at(-1)! < 0) v.set(-v.x, -v.y, -v.z, -v.w);
         a.push(v.x, v.y, v.z, v.w);
-        // Shared clips slide only the hips. On a mech with a form they also state every joint a form moves, and what hides, so blending back is clean.
-        const at = s.at[b.name] ?? (modes ? new Vector3(...b.local) : null);
+        // Shared clips slide only the hips. On one that has a form they also state every joint a form moves, and what hides, so blending back is clean.
+        const at = s.at[b.name] ?? (folds ? new Vector3(...b.local) : null);
         if (modes && (/^(grip|shield)/.test(b.name) || isFormBone(b.name)))
           (size[b.name] ??= []).push(...(s.size?.[b.name] ?? sizeOf(b.name)).toArray());
         if (at) (pos[b.name] ??= []).push(...at.clone().multiplyScalar(u).toArray());
@@ -265,7 +268,7 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
       ...(c.shots && { shots: c.shots }),
       ...(c.free && { free: c.free }),
       ...(c.needs && { needs: c.needs }),
-      ...(c.group in FORM_CLIPS && { form: c.group }),
+      ...(formOf(c) && { form: formOf(c) }),
       ...(c.fold && { fold: c.fold.map((t) => +t.toFixed(3)) }),
     };
     return clip;

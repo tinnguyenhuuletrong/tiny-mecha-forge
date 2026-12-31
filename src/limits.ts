@@ -14,6 +14,10 @@ export const LIMITS = {
   sunk: 0.2, // share of a part that must show outside the body in a form, such as the gun of a tank
   neck: 4, // u of air between the head and the body when the robot stands still. More, and the head floats
   loose: 1.5, // u that armour may be away from everything else in a fold. More looks thrown, not hinged
+  flat: 3.5, // u that a side of a folded creature may be off its mould, in or out
+  fit: 80, // percent of each side of a folded creature that must be as flat as that
+  packed: 0.12, // share of a bone of a folded creature that shows: with less it is packed inside, and none of it should show
+  thrown: 4, // u that a part of a creature may be away from everything else in a fold
   stuck: 0.05, // share of a shield that may sit inside other parts when the robot stands still
   mask: 0.35, // share of the eyes that a weapon may hide
 };

@@ -1,0 +1,341 @@
+// Does the folded creature look like the thing it says it is? The author drew that thing as a mould, 1 to 5 plain blocks.
+// Both are looked at from five sides. At each point of a side we ask how deep the eye goes before it meets something, and compare.
+//
+//   the mould   |‾‾‾‾‾‾‾‾|      the creature  |‾‾‾\_/‾‾|__       a pit where it is deeper, or where there is nothing
+//                                                   pit    sticks out
+import { Box3, Euler, Matrix4, Quaternion, Vector3 } from "three";
+import type { Placed } from "./build.ts";
+import { solidGeometry } from "./build.ts";
+import { type FreeForm, type Place, foldOf } from "./free-form.ts";
+import { LIMITS } from "./limits.ts";
+import type { Lump } from "./mass.ts";
+import { massOf } from "./mass.ts";
+import { type Measured, type Say, apart, axesOf, boxOf, gapOf, meet, overlap, plainId } from "./measure.ts";
+import { type Sample, worldMatrices } from "./modes.ts";
+import type { Joint, Turned } from "./rig.ts";
+import { floats } from "./shapes.ts";
+
+type K = "x" | "y" | "z";
+/** right and up on the picture, and the axis the eye looks along. `from` 1: the eye is on its + side. */
+const SIDES: Record<string, { u: K; v: K; w: K; from: 1 | -1 }> = {
+  front: { u: "x", v: "y", w: "z", from: 1 },
+  back: { u: "x", v: "y", w: "z", from: -1 },
+  "left side": { u: "z", v: "y", w: "x", from: 1 },
+  "right side": { u: "z", v: "y", w: "x", from: -1 },
+  top: { u: "x", v: "z", w: "y", from: 1 },
+};
+const WAYS: Record<K, [string, string]> = { x: ["to its right", "to its left"], y: ["down", "up"], z: ["back", "ahead"] };
+interface Skin {
+  id: string;
+  bone: string;
+  /** Triangles in the world, nine numbers each. */
+  xyz: number[];
+}
+/** What the eye meets at each point of one side: how far out it is, and which skin. One point is one u. */
+function look(skins: readonly Skin[], room: Box3, { u, v, w, from }: (typeof SIDES)[string]) {
+  const I = { x: 0, y: 1, z: 2 },
+    wide = Math.ceil(room.max[u] - room.min[u]),
+    high = Math.ceil(room.max[v] - room.min[v]),
+    out = new Float32Array(wide * high).fill(-Infinity),
+    who = new Int32Array(wide * high).fill(-1);
+  skins.forEach(({ xyz }, n) => {
+    for (let i = 0; i < xyz.length; i += 9) {
+      const [au, av, aw, bu, bv, bw, cu, cv, cw] = [0, 3, 6].flatMap((k) => [
+          xyz[i + k + I[u]]! - room.min[u],
+          xyz[i + k + I[v]]! - room.min[v],
+          xyz[i + k + I[w]]! * from,
+        ]) as [number, number, number, number, number, number, number, number, number],
+        area = (bu - au) * (cv - av) - (cu - au) * (bv - av);
+      if (Math.abs(area) < 1e-6) continue;
+      for (let y = Math.max(0, Math.ceil(Math.min(av, bv, cv) - 0.5)); y < high && y + 0.5 <= Math.max(av, bv, cv); y++)
+        for (let x = Math.max(0, Math.ceil(Math.min(au, bu, cu) - 0.5)); x < wide && x + 0.5 <= Math.max(au, bu, cu); x++) {
+          const b = ((x + 0.5 - au) * (cv - av) - (cu - au) * (y + 0.5 - av)) / area,
+            c = ((bu - au) * (y + 0.5 - av) - (x + 0.5 - au) * (bv - av)) / area;
+          if (b < -1e-6 || c < -1e-6 || b + c > 1 + 1e-6) continue;
+          const d = aw + b * (bw - aw) + c * (cw - aw);
+          if (d > out[y * wide + x]!) {
+            out[y * wide + x] = d;
+            who[y * wide + x] = n;
+          }
+        }
+    }
+  });
+  return { wide, high, out, who };
+}
+/** Leaves out what is thinner than 4 u: a seam between two parts is no hole, and a rivet is no lump. */
+function broad(bad: Uint8Array, wide: number): Uint8Array {
+  const out = new Uint8Array(bad.length),
+    n = [...Array(16).keys()].map((k) => (k % 4) + Math.floor(k / 4) * wide);
+  for (let p = 0; p + 3 * wide + 3 < bad.length; p++) if (p % wide <= wide - 4 && n.every((d) => bad[p + d])) for (const d of n) out[p + d] = 1;
+  return out;
+}
+/** Points that lie side by side, the biggest group first. */
+function groupsOf(bad: Uint8Array, wide: number): number[][] {
+  const out: number[][] = [];
+  for (let s = 0; s < bad.length; s++) {
+    if (!bad[s]) continue;
+    const group = [s];
+    bad[s] = 0;
+    for (const p of group)
+      for (const q of [p % wide ? p - 1 : -1, (p + 1) % wide ? p + 1 : -1, p - wide, p + wide])
+        if (bad[q]) {
+          bad[q] = 0;
+          group.push(q);
+        }
+    out.push(group);
+  }
+  return out.sort((a, b) => b.length - a.length);
+}
+
+const placed = (s: Pick<Placed, "part" | "matrix">, M = new Matrix4()) =>
+  solidGeometry(s).flatMap(({ geometry }) => floats(geometry.applyMatrix4(M)));
+const range = (b: Box3, k: K) => `${k} ${b.min[k].toFixed(0)}..${b.max[k].toFixed(0)}`;
+
+/** The mould as solids, for the checks and for the picture that shows it over the creature. */
+export const mouldOf = (form: FreeForm): Pick<Placed, "part" | "matrix">[] =>
+  form.mould.map((m) => {
+    const [x, y, z] = m.pos ?? [0, 0, 0],
+      [a, b, c] = (m.rot ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180) as [number, number, number];
+    return {
+      part: { ...m, name: "mould", color: "mould", pos: undefined, rot: undefined } as unknown as Placed["part"],
+      matrix: new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(a, b, c)), new Vector3(1, 1, 1)),
+    };
+  });
+
+/** What is wrong with the way it is written. The other checks need these to be right. */
+export function faultsOf(name: string, form: FreeForm, joints: readonly Joint[], moves: readonly string[]): string[] {
+  const out: string[] = [],
+    names = joints.map((j) => j.name),
+    say = (t: string) => out.push(`Form "${name}": ${t}`);
+  if (!/^[a-z]+(-[a-z]+)*$/.test(name)) say("write its name in small letters, such as hat-box.");
+  if (moves.includes(name) || /^(ship|tank)\b/.test(name)) say("this name is taken by something else. Choose another.");
+  if (!form.mould?.length)
+    say('it has no mould. Draw the finished thing in 1 to 5 plain blocks: mould: [{ shape: "box", size: [w, h, d], pos: [0, h / 2, 0] }].');
+  const places = Object.entries(form.joints) as [string, Place][];
+  for (const j of new Set([...places.map(([j]) => j), ...Object.keys(form.peek ?? {})]))
+    if (!names.includes(j)) say(`this body has no joint "${j}". It has: ${names.filter((n) => !n.endsWith(".R")).join(", ")}.`);
+  for (const [j, { at, when }] of places) {
+    if (at?.length !== 3) say(`${j} needs "at": [x, y, z], from the floor.`);
+    if (when !== undefined && !(when >= 0 && when <= 0.6))
+      say(`${j} starts at ${when}. "when" goes from 0 to 0.6: each joint needs 0.4 of the fold.`);
+  }
+  return out;
+}
+
+export function checkForm(
+  name: string,
+  form: FreeForm,
+  joints: readonly Joint[],
+  solids: readonly Measured[],
+  pairs: readonly (readonly [Measured, Measured])[],
+  mass: readonly Lump[],
+  stands: Turned,
+  warn: Say,
+) {
+  const say: Say = (t) => warn(`Form "${name}": ${t}`),
+    fold = foldOf(form, joints, solids, stands),
+    at = (f: number) => worldMatrices(fold(f) as Turned & Sample, joints as never) as Record<string, Matrix4>,
+    M = at(1),
+    own = solids.filter((s) => !s.frame),
+    skins: Skin[] = solids.map((s) => ({ id: plainId(s), bone: s.bone, xyz: placed(s, M[s.bone]) })),
+    mould: Skin[] = [{ id: "mould", bone: "", xyz: mouldOf(form).flatMap((s) => placed(s)) }],
+    boxed = (list: readonly Skin[]) => list.reduce((b, s) => b.union(new Box3().setFromArray(s.xyz)), new Box3()),
+    [thing, want] = [boxed(skins), boxed(mould)],
+    room = thing.clone().union(want);
+  room.min.floor();
+  room.max.ceil();
+
+  // 1. From every side: is it as far out as the mould is?
+  const peeks = new Map<string, { side: string; id: string; spot: Box3; seen: number; out: number }>(),
+    could = new Map<string, number>(), // how much of each bone would show if nothing were in front of it, and how much does
+    does = new Map<string, number>(),
+    fit: Record<string, number> = {},
+    faults: { size: number; text: string }[] = [];
+  for (const [side, way] of Object.entries(SIDES)) {
+    const a = look(skins, room, way),
+      b = look(mould, room, way),
+      spotOf = (group: number[]) => {
+        const spot = new Box3();
+        for (const p of group) {
+          const point = new Vector3();
+          point[way.u] = room.min[way.u] + (p % a.wide) + 0.5;
+          point[way.v] = room.min[way.v] + Math.floor(p / a.wide) + 0.5;
+          point[way.w] = a.out[p]! * way.from;
+          spot.expandByPoint(point);
+        }
+        return spot;
+      },
+      points = [...a.out.keys()].filter((i) => a.out[i]! > -Infinity || b.out[i]! > -Infinity),
+      where = (test: (far: number) => boolean) => {
+        const bad = new Uint8Array(a.out.length);
+        for (const i of points) if (test(a.out[i]! - b.out[i]!)) bad[i] = 1;
+        return broad(bad, a.wide);
+      },
+      [pit, over] = [where((far) => far < -LIMITS.flat), where((far) => far > LIMITS.flat)],
+      all = points.length,
+      good = points.filter((i) => !pit[i] && !over[i]).length;
+    for (const [bone, list] of Map.groupBy(skins.keys(), (n) => skins[n]!.bone)) {
+      const alone = look(
+          list.map((n) => skins[n]!),
+          room,
+          way,
+        ).who.filter((n) => n >= 0).length,
+        seen = a.who.filter((n) => n >= 0 && skins[n]!.bone === bone).length;
+      could.set(bone, (could.get(bone) ?? 0) + alone);
+      does.set(bone, (does.get(bone) ?? 0) + seen);
+    }
+    // Of each solid: the biggest place where it shows. A bone that is nearly all inside, or the bare frame, should not show at all.
+    for (const [n, skin] of skins.entries()) {
+      const group = groupsOf(broad(new Uint8Array(a.who.map((w) => (w === n ? 1 : 0))), a.wide), a.wide)[0];
+      if (!group || group.length <= (peeks.get(`${skin.bone} ${skin.id}`)?.seen ?? 0)) continue;
+      const rest = look(
+        skins.filter((s) => s.bone !== skin.bone),
+        room,
+        way,
+      ).out;
+      peeks.set(`${skin.bone} ${skin.id}`, {
+        side,
+        id: skin.id,
+        spot: spotOf(group),
+        seen: group.length,
+        out: Math.max(...group.map((p) => a.out[p]! - rest[p]!).filter(Number.isFinite), 0),
+      });
+    }
+    fit[side] = Math.round((good / all) * 100);
+    if (side === "right side" && fit[side] === fit["left side"]) continue; // it is the same on both sides, so say it once
+    for (const [bad, out] of [
+      [pit, false],
+      [over, true],
+    ] as const)
+      // prettier-ignore
+      for (const group of groupsOf(bad, a.wide).slice(0, 3)) {
+        if (group.length < all * 0.02) break;
+        const spot = spotOf(group),
+          seen = new Map<string, number>();
+        let [sum, open] = [0, 0];
+        for (const p of group) {
+          const skin = skins[a.who[p]!],
+            d = Math.abs(a.out[p]! - b.out[p]!);
+          if (skin) seen.set(`"${skin.id}" on ${skin.bone}`, (seen.get(`"${skin.id}" on ${skin.bone}`) ?? 0) + 1);
+          if (Number.isFinite(d)) sum += d;
+          else open++;
+        }
+        const most = [...seen].sort((p, q) => q[1] - p[1])[0]?.[0],
+          place = `${range(spot, way.u)}, ${range(spot, way.v)}`,
+          deep = (sum / Math.max(1, group.length - open)).toFixed(0),
+          line = WAYS[way.w][way.from > 0 ? 1 : 0];
+        faults.push({
+          size: group.length / all,
+          text: !out
+            ? open > group.length / 2
+              ? `seen from the ${side} there is a hole at ${place}. Move something there, or make a part beside it bigger.`
+              : `seen from the ${side} there is a pit ${deep}u deep at ${place}, down to ${most}. Bring it ${deep}u ${line}, or cover it.`
+            : open > group.length / 2
+              ? `seen from the ${side}, ${most} sticks out of the mould at ${place}. Move it in, make it smaller, or draw it into the mould if it belongs to the thing.`
+              : `seen from the ${side}, ${most} stands ${deep}u out of the mould at ${place}. Bring it ${deep}u ${WAYS[way.w][way.from > 0 ? 0 : 1]}, or make it thinner.`,
+        });
+      }
+  }
+  const worst = Object.entries(fit).filter(([, n]) => n < LIMITS.fit);
+  if (worst.length) {
+    say(
+      `it does not look like its mould yet: ${worst.map(([s, n]) => `${s} ${n}%`).join(", ")}. Each side needs ${LIMITS.fit}%. The biggest faults first:`,
+    );
+    for (const f of faults.sort((p, q) => q.size - p.size).slice(0, 6)) say(f.text);
+  }
+
+  // 2. What is packed inside stays inside.
+  const frame = new Set(solids.filter((s) => s.frame).map((s) => `${s.bone} ${plainId(s)}`)),
+    out = [...peeks].filter(([key]) => {
+      const bone = key.split(" ")[0]!;
+      return frame.has(key) || does.get(bone)! < could.get(bone)! * LIMITS.packed;
+    });
+  for (const bone of new Set(out.map(([key]) => key.split(" ")[0]!).filter((b) => !b.endsWith(".R")))) {
+    const mine = out
+        .filter(([key]) => key.startsWith(`${bone} `))
+        .map(([, p]) => p)
+        .sort((p, q) => q.seen - p.seen),
+      { side, spot, id, out: by } = mine[0]!,
+      { u, v, w, from } = SIDES[side]!,
+      deeper = by ? `${bone} ${Math.ceil(by)}u ${WAYS[w][from > 0 ? 0 : 1]}` : `${bone} deeper`;
+    say(
+      `${bone} is packed inside, but ${mine.map((p) => `"${p.id}"`).join(", ")} shows through. "${id}" at the ${side}, ${range(spot, u)}, ${range(spot, v)}. Move ${deeper}, turn it so that its long side has room, or cover the place.`,
+    );
+  }
+
+  // 3. It stands, where the mould stands.
+  const low = Math.min(...own.map((s) => Math.min(...s.pts.map((p) => p.clone().applyMatrix4(M[s.bone]!).y)))),
+    lowest = own.find((s) => s.pts.some((p) => p.clone().applyMatrix4(M[s.bone]!).y < low + 0.01))!;
+  if (Math.abs(low - want.min.y) > 1)
+    say(
+      `its lowest part, "${plainId(lowest)}" on ${lowest.bone}, is at y = ${low.toFixed(1)}, and the mould begins at ${want.min.y.toFixed(1)}. Move it ${Math.abs(low - want.min.y).toFixed(1)}u ${low < want.min.y ? "up" : "down"}.`,
+    );
+  const ground = new Box3(),
+    middle = mass.reduce((v, l) => v.addScaledVector(l.middle.clone().applyMatrix4(M[l.bone]!), l.mass), new Vector3()).divideScalar(massOf(mass));
+  for (const s of own)
+    for (const p of s.pts) if (p.clone().applyMatrix4(M[s.bone]!).y < low + 1.5) ground.expandByPoint(p.clone().applyMatrix4(M[s.bone]!));
+  if (want.min.y < 2)
+    for (const k of ["x", "z"] as const)
+      if (middle[k] < ground.min[k] || middle[k] > ground.max[k])
+        say(`it would fall over: the middle of its mass is at ${k} = ${middle[k].toFixed(0)}, and it stands on ${range(ground, k)}.`);
+
+  // 4. On the way: nothing goes far through another part, and nothing leaves the creature. What ends inside another part is packed there.
+  const N = 14,
+    film = Array.from({ length: N + 1 }, (_, i) => {
+      const m = at(i / N),
+        live = new Map<Measured, { pts: Vector3[]; box: Box3; axes: Vector3[] }>();
+      return {
+        m,
+        get: (s: Measured) => {
+          if (!live.has(s)) {
+            const pts = s.pts.map((p) => p.clone().applyMatrix4(m[s.bone]!));
+            live.set(s, { pts, box: boxOf(pts), axes: axesOf(m[s.bone]!) });
+          }
+          return live.get(s)!;
+        },
+      };
+    }),
+    through = new Map<string, { a: Measured; b: Measured; depth: number; at: number }>();
+  for (const [a, b] of pairs) {
+    const deep = film.map(({ m, get }) => {
+        const [A, B] = [get(a), get(b)];
+        if (!A.box.intersectsBox(B.box)) return 0;
+        const { depth } = overlap(A, B);
+        return depth > LIMITS.pass && meet(a, A, m[a.bone]!, b, B, m[b.bone]!) ? depth : 0;
+      }),
+      top = Math.max(...deep);
+    if (top - Math.max(deep[0]!, deep[N]!) < 2.5) continue;
+    const key = [a.bone, b.bone].map((n) => n.replace(/\.[LR]$/, "")).join("|");
+    if (top > (through.get(key)?.depth ?? 0)) through.set(key, { a, b, depth: top, at: deep.indexOf(top) / N });
+  }
+  for (const t of [...through.values()].sort((p, q) => q.depth - p.depth).slice(0, 4))
+    say(
+      `on the way (${t.at.toFixed(2)} of the fold) "${plainId(t.a)}" on ${t.a.bone} goes ${t.depth.toFixed(0)}u through "${plainId(t.b)}" on ${t.b.bone}. Start one of them earlier or later (when), or send it round (via).`,
+    );
+  const thrown = new Map<string, { gap: number; at: number }>(),
+    bones = [...new Set(own.map((s) => s.bone as string))].filter((b) => !b.endsWith(".R"));
+  for (const bone of bones) {
+    const [mine, rest] = [own.filter((s) => s.bone === bone), solids.filter((s) => s.bone !== bone)],
+      gapAt = ({ get }: (typeof film)[number]) => {
+        let gap = Infinity;
+        for (const s of mine)
+          for (const o of rest) {
+            if (gapOf(get(s).box, get(o).box) >= gap) continue;
+            gap = Math.min(gap, apart(get(s), get(o)));
+            if (gap <= LIMITS.thrown) return 0;
+          }
+        return gap;
+      };
+    film.forEach((view, i) => {
+      const gap = gapAt(view);
+      if (gap > (thrown.get(bone)?.gap ?? 0)) thrown.set(bone, { gap, at: i / N });
+    });
+  }
+  for (const [bone, { gap, at }] of [...thrown].sort((p, q) => q[1].gap - p[1].gap).slice(0, 4))
+    say(
+      at === 1
+        ? `${bone} ends ${gap.toFixed(0)}u from everything else. Bring it nearer.`
+        : `on the way (${at.toFixed(2)} of the fold) ${bone} flies ${gap.toFixed(0)}u from everything else, so it looks thrown. Move it at the same time as its neighbour (when), or bring the end nearer.`,
+    );
+  return { size: thing.getSize(new Vector3()).toArray().map(Math.round), mould: want.getSize(new Vector3()).toArray().map(Math.round), fit };
+}

@@ -8,7 +8,7 @@
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
-//   mode            a transforming mech: robot, half-way, and the other form from all sides
+//   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
@@ -66,7 +66,7 @@ try {
           ? { creature: f.creature, library: lib }
           : { mech: f.mech, loadout: f.loadout, library: lib },
     clips = f.kind === "module" ? {} : await page.evaluate((s) => window.clipsFor(s), subject as Subject & object),
-    modes = Object.keys(robot?.mech.modes ?? {}).filter((m) => m in clips), // a form with an empty slot is off
+    modes = Object.keys((f.kind === "creature" ? f.creature.forms : robot?.mech.modes) ?? {}).filter((m) => m in clips), // a form with an empty slot is off
     /** Its pieces of armour, by name, and where each joint is. */
     regions =
       f.kind === "creature"
@@ -166,23 +166,36 @@ try {
           ],
           ...(modes.length && {
             mode: [
-              modes.flatMap((m) =>
-                (
-                  [
-                    ["hero", "ready", "robot"],
-                    ...changeSteps(clips[`to-${m}`]!).map(([time, label]) => ["hero", { clip: `to-${m}`, time }, label]),
-                    ...changeSteps(clips[`to-${m}`]!)
-                      .slice(-6)
-                      .map(([time, label]) => ["rear", { clip: `to-${m}`, time }, `${label}, from behind`]),
-                    ["low", { clip: m, time: 0 }, `${m} from below`],
-                    ["hero", { clip: m, time: 0 }, m],
-                    ["front", { clip: m, time: 0 }, `${m} from ahead`],
-                    ["left", { clip: m, time: 0 }, `${m} from its left`],
-                    ["top", { clip: m, time: 0 }, `${m} from above`],
-                    ["back", { clip: m, time: 0 }, `${m} from behind`],
-                  ] as [Shot["view"], Shot["pose"], string][]
-                ).map(([view, pose, label]) => ({ view, pose, label })),
-              ),
+              modes
+                .flatMap((m) =>
+                  (
+                    [
+                      ["hero", "ready", robot ? "robot" : id],
+                      ...changeSteps(clips[`to-${m}`]!).map(([time, label]) => ["hero", { clip: `to-${m}`, time }, label]),
+                      ...changeSteps(clips[`to-${m}`]!)
+                        .slice(-6)
+                        .map(([time, label]) => ["rear", { clip: `to-${m}`, time }, `${label}, from behind`]),
+                      ["low", { clip: m, time: 0 }, `${m} from below`],
+                      ["hero", { clip: m, time: 0 }, m],
+                      ["front", { clip: m, time: 0 }, `${m} from ahead`],
+                      ["left", { clip: m, time: 0 }, `${m} from its left`],
+                      ["top", { clip: m, time: 0 }, `${m} from above`],
+                      ["back", { clip: m, time: 0 }, `${m} from behind`],
+                    ] as [Shot["view"], Shot["pose"], string][]
+                  ).map(([view, pose, label]) => ({ view, pose, label })),
+                )
+                .concat(
+                  robot
+                    ? []
+                    : modes.flatMap((m) =>
+                        (["front", "left", "back", "top"] as const).map((view): Shot => ({
+                          view,
+                          pose: { clip: m, time: 0 },
+                          label: `${m} and its mould, ${view}`,
+                          mould: m,
+                        })),
+                      ),
+                ),
               { cols: 4, cell: 460 },
             ],
           }),

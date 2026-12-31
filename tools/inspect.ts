@@ -44,7 +44,7 @@ for (const n of want) {
   if (report) console.log(`  ${JSON.stringify(report)}`);
   if (!errors.length)
     console.log(
-      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${"mech" in f && f.mech.modes ? " mode" : ""}`}`,
+      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${("mech" in f && f.mech.modes) || ("creature" in f && f.creature.forms) ? " mode" : ""}`}`,
     );
   bad += errors.length;
 }

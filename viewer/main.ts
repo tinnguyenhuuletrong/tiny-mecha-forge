@@ -5,9 +5,8 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
-import { CLIPS, GROUPS } from "../src/clips.ts";
+import { CLIPS, GROUPS, formOf } from "../src/clips.ts";
 import { strikeOf } from "../src/facts.ts";
-import { FORMS } from "../src/modes.ts";
 import { type Clip, clipsOf, makeClips } from "../src/moves.ts";
 import { type Style, gameFiles, summary } from "../src/game.ts";
 import { zip } from "../src/pack.ts";
@@ -187,8 +186,10 @@ function show(aim = true) {
   act(state.clip, 0);
   dock();
 }
+/** The form that the move of now belongs to, also on the way to it and back. */
+const formNow = () => formOf(s0().clips[state.clip] ?? { group: GROUPS[0] });
 function frame() {
-  const form = Object.keys(FORMS).find((f) => state.clip.includes(f)),
+  const form = formNow(),
     t = Math.tan((cam.fov * Math.PI) / 360),
     own = creature() && new THREE.Box3().setFromObject(s0().mech.object, true), // a beast is long, a bird is wide, a giant is both
     size = own?.getSize(new THREE.Vector3()),
@@ -202,7 +203,7 @@ function frame() {
 }
 function act(name: string, fade = 0.18) {
   const s = s0(),
-    inForm = () => (s.clips[state.clip]?.group ?? "") in FORMS,
+    inForm = () => formNow(),
     wasMode = inForm();
   if (!s.clips[name]) name = Object.keys(s.clips)[0]!; // he has lost what it takes, or this body has no such move
   state.clip = name;
@@ -559,7 +560,7 @@ function dock() {
   const k = at(),
     form = bp && k && !isRegion(k) && SLOT_TYPES[SLOTS[k as SlotName].type].form;
   // Show him as what the open place belongs to: the parts of a form are hidden on the robot, and what he carries in a form.
-  const now = Object.keys(FORMS).find((f) => state.clip.includes(f) && !state.clip.startsWith("from-"));
+  const now = state.clip.startsWith("from-") ? undefined : formNow();
   if (form && s.clips[form] && now !== form) act(`to-${form}`);
   else if (now && /^(hand|arm)\./.test(k ?? "")) act(`from-${now}`);
   mark();
@@ -595,7 +596,7 @@ function ownSet(bp: Mech | null, s: Shown) {
     piece = k && s.mech.pieces[k as SlotName],
     off = piece && !piece.mesh.visible,
     l = LIB.loadouts[state.pick],
-    forms = Object.keys(bp?.modes ?? {}).filter((f) => s.clips[f]);
+    forms = Object.keys(bp?.modes ?? creature()?.forms ?? {}).filter((f) => s.clips[f]);
   $("setbar").replaceChildren(
     el("strong", { textContent: k ? nice(k) : mixed() ? "What he wears now" : l ? "A refit, as designed" : "As designed" }),
     ...(k
@@ -717,7 +718,7 @@ function armourOf(m: string, region: RegionName): THREE.Object3D {
 function moves(s: Shown) {
   const all = Object.entries(s.clips),
     has = new Set<string>(all.map(([, c]) => c.group)),
-    kinds = creature() ? [...has] : [...GROUPS, ...[...has].filter((g) => g in FORMS)];
+    kinds = creature() ? [...has] : [...GROUPS, ...[...has].filter((g) => formOf({ group: g }))];
   if (!kinds.includes(state.group)) state.group = kinds[0]!;
   $("movekinds").replaceChildren(
     ...kinds.map((g) =>
@@ -1071,7 +1072,7 @@ function tick() {
   // A one-shot rests a moment and plays again so it can be studied; a transform carries on into what it leads to.
   if (state.play && s.action?.paused && !s.clips[state.clip]?.loop) {
     restAt += dt;
-    const mode = Object.keys(FORMS).find((f) => state.clip.includes(f));
+    const mode = formNow();
     if (state.clip.startsWith("from-")) act("idle");
     else if (mode && s.clips[mode]) act(mode);
     else if (restAt > 0.7) act(state.clip);
