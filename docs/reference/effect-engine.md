@@ -185,16 +185,16 @@ Blend is **one** state for all: `one, one-minus-src-alpha`, for colour and for a
 
 ### Buffers
 
-| Buffer    | Bytes       | Where                           | Kind                                       |
-| --------- | ----------- | ------------------------------- | ------------------------------------------ |
-| `view`    | 160         | group 0, 0                      | constants, each picture                    |
-| `layer`   | 816         | group 0, 1                      | constants, once                            |
-| `records` | 64 x `room` | group 0, 2                      | read only. Only the new births are written |
-| `poses`   | 32 x poses  | group 0, 3. One for all batches | read only, each picture                    |
-| `living`  | 64 x `room` | group 1, 0                      | compute writes, vertex step reads          |
-| `order`   | 4 x `room`  | group 1, 1                      | the same                                   |
-| `args`    | 16          | group 1, 2, only in compute     | compute writes the count, then indirect    |
-| `mesh`    | 24 a corner | vertex buffer. One for all      | place 3, normal 3, once                    |
+| Buffer    | Bytes       | Where                           | Kind                                                                                                            |
+| --------- | ----------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `view`    | 160         | group 0, 0                      | constants, each picture                                                                                         |
+| `layer`   | 816         | group 0, 1                      | constants, once                                                                                                 |
+| `records` | 64 x `room` | group 0, 2                      | read only. Only the new births are written, also those that are gone already: a ribbon starts at the one before |
+| `poses`   | 32 x poses  | group 0, 3. One for all batches | read only, each picture                                                                                         |
+| `living`  | 64 x `room` | group 1, 0                      | compute writes, vertex step reads                                                                               |
+| `order`   | 4 x `room`  | group 1, 1                      | the same                                                                                                        |
+| `args`    | 16          | group 1, 2, only in compute     | compute writes the count, then indirect                                                                         |
+| `mesh`    | 24 a corner | vertex buffer. One for all      | place 3, normal 3, once                                                                                         |
 
 Group 2, 0 is the depth of the scene, group 3, 0 the half-size picture.
 
@@ -216,7 +216,7 @@ Both are strips without a mesh and without a vertex buffer: the vertex step work
              now      older
 ```
 
-The edge of a record is its emitter's `z`: the tip at `place + z * scale * size`, the other end `2 * size * (size over life)` behind the tip. Age stops at the end of life, so the last piece fades to nothing. If `before` is younger than the record itself, the ring gave its place away: then use the record itself, and the piece is empty. `edge()` and `before()` in `core.ts` are that in plain code.
+The edge of a record is its emitter's `z`: the tip at `place + z * scale * size`, the other end `2 * size * (size over life)` behind the tip. Age stops at the end of life, so the last piece fades to nothing. If `before` is younger than the record itself, or has another `slot`, the ring gave its place away: then use the record itself, and the piece is empty. `edge()` and `before()` in `core.ts` are that in plain code.
 
 ## Make it your own
 
@@ -393,6 +393,8 @@ Time is a whole number: 65536 in a second, i32, and it may wrap. Age is `(now - 
   - its speed is `(angle (out cos a - arm sin a) + slide n) / dt`. Under 0.01 radians it goes straight, with the new turn.
   - A sword needs this: at 60 pictures a second a cut is over in six of them.
   - Two arcs meet in a corner, and a ribbon shows it. So the last arc goes on into this step, and fades out: `mix(this arc, last arc, w)` for place, turn and speed, with `w = alike * (1 - share)^2 * (1 + 2 share)`. `alike` is the dot product of the two speeds where they meet over the larger of their squares, 0 to 1: a blade that stops does not swing on.
+    - The last arc is asked at `1 + share * r`, where `r` is the time of this step over the time of the last one. Its speed is times `r` too, also in `alike`: then both are metres in this step.
+    - The turn is not a slerp: mix the four numbers, with the sign of the last one turned round if their dot product is below 0, and bring it back to length 1.
 - `onDeathOf`: where the parent dies is known when it is born. So its children are written at once, with a birth in the future. Their seed is `hash(seed of the parent + (n + 1) * 104729)`, they start at its last place, and carry its last speed.
   Speed is taken along only where the layer says `inherit`.
 - Birth 0 comes in the call to `play` itself, so a flash is in the first picture. A layer with a `rate` has `floor(time * rate) + 1` births so far, with `time` no longer than `long`. Compute with `at`, `rate`, `long` and `duration` as 32-bit numbers, as they are in the file. Otherwise one port has one particle more.

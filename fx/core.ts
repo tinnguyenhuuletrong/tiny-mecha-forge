@@ -224,8 +224,9 @@ export function edge(L: Float32Array, rec: Float32Array, at: number, now: number
 /** Which record a sheet goes back to: the one before it, or itself, and then there is nothing to draw. */
 export const before = (rec: Float32Array, at: number): number => {
   const bits = new Int32Array(rec.buffer, rec.byteOffset),
-    b = bits[at * RECORD + 14]!;
-  return ((bits[at * RECORD + 3]! - bits[b * RECORD + 3]!) | 0) >= 0 ? b : at; // younger: its place in the ring has a new owner
+    b = bits[at * RECORD + 14]!,
+    older = ((bits[at * RECORD + 3]! - bits[b * RECORD + 3]!) | 0) >= 0;
+  return older && bits[at * RECORD + 13] === bits[b * RECORD + 13] ? b : at; // if not, its place in the ring has a new owner
 };
 
 // ---- Play ----
@@ -369,7 +370,7 @@ export class Player {
     return p;
   }
   step(dt: number) {
-    if (!(dt > 0)) return; // a clock that stands still, runs back, or is no number
+    if (!(dt > 0 && dt < Infinity)) return; // a clock that stands still, runs back, or is no number
     const before = this.now;
     this.now += dt;
     for (const p of [...this.live]) {
@@ -425,7 +426,7 @@ export class Player {
     const b = batches[i]!,
       { count } = b.spawn;
     if (this.share < 1 && b.room > MANY * this.plays && b.of.look !== "ribbon" && lot(seed, 15) >= this.share) return before;
-    const round = b.packed[42] ? (n % count) / count : lot(seed, 6),
+    const round = b.packed[42] ? (n % count) / Math.max(1, count) : lot(seed, 6),
       own = b.add(birth, seed, pose, carried, slot, round, before);
     // Where it dies is known today, so its children are written down today, for later.
     batches.forEach((child, j) => {

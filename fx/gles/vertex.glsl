@@ -125,7 +125,8 @@ float sizeAt(int i) { return layer.sizeOver[i / 4][i % 4]; }
 void ribbon() {
   int at = int(rest.z);
   int last = int(row(records, at * 4 + 3).z);
-  if (gl_VertexID > 1 && int(row(records, at * 4).w) - int(row(records, last * 4).w) >= 0) at = last; // younger: its place in the ring has a new owner
+  bool mine = row(records, at * 4 + 3).y == row(records, last * 4 + 3).y;
+  if (gl_VertexID > 1 && mine && int(row(records, at * 4).w) - int(row(records, last * 4).w) >= 0) at = last; // if not, its place in the ring has a new owner
   uvec4 r = row(records, at * 4 + 2);
   float life = uintBitsToFloat(rest.w);
   float age = min(float(view.now - int(row(records, at * 4).w)) / 65536.0, life); // the last edge is as old as it can be

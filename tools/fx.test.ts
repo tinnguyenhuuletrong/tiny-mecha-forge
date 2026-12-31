@@ -117,6 +117,34 @@ test("the edge of a fast blade draws an arc, not the corners between the picture
 /** An effect of one layer, or of the layers that differ from it. */
 const tiny = (more: Partial<Effect>, ...layers: object[]) =>
   ({ fx: 1, name: "tiny", duration: 1, ...more, layers: layers.map((l, i) => ({ name: `l${i}`, spawn: { count: 1 }, life: 1, size: 1, draw: { as: "sprite", look: "soft" }, ...l })) }) as Effect; // prettier-ignore
+test("a ribbon has all it needs on the graphics chip, and never goes over to another blade", () => {
+  const sheet = tiny({ duration: 5 }, { spawn: { rate: 100 }, life: 0.2, draw: { as: "ribbon" } }),
+    whole = (from: Float32Array, at: number) => [...new Int32Array(from.buffer, at * RECORD * 4, RECORD)],
+    fly = (many: number, room: number, dt: number, drawn: number) => {
+      const p = new Player(room),
+        queue = new Queue(p),
+        plays = Array.from({ length: many }, (_, x) => p.play(sheet, { pos: [x, 0, 0], rot: [0, 0, 0, 1] })),
+        b = p.batches[0]!,
+        chip = new Float32Array(b.records.length);
+      let joined = 0;
+      for (let i = 1; i <= 40; i++) {
+        plays.forEach((play, x) => (play.pose = { pos: [x, i * dt, 0], rot: [0, 0, 0, 1] }));
+        p.step(dt);
+        if (i % drawn) continue;
+        for (const c of queue.frame(lens)) if (c.op === "write" && c.buffer === "records") chip.set(c.data as Float32Array, c.at / 4);
+        for (let n = b.tail; n < b.head; n++) {
+          const at = n % b.room,
+            last = before(b.records, at);
+          expect(whole(chip, last)).toEqual(whole(b.records, last));
+          expect(b.records[last * RECORD]).toBe(b.records[at * RECORD]!);
+          joined += +(last !== at);
+        }
+      }
+      expect(joined).toBeGreaterThan(0);
+    };
+  fly(2, 2, 1 / 30, 10); // ten steps without a picture
+  fly(40, 16, 0.1, 1); // far more plays than there is room for
+});
 test("a ribbon goes from each birth to the one before it in the same play, in every quality", async () => {
   const sheet = tiny({}, { spawn: { rate: 100 }, life: 0.2, size: 0.4, draw: { as: "ribbon" } }),
     file = toBin({ fx: 1, effects: [sheet], cues: [] });

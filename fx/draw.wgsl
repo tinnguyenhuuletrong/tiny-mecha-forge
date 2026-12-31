@@ -158,7 +158,7 @@ fn ribbon(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out
   let p = shown[order[n]];
   var r = records[p.record];
   let last = records[r.before];
-  if (v > 1u && r.birth - last.birth >= 0) { r = last; } // younger: its place in the ring has a new owner
+  if (v > 1u && r.slot == last.slot && r.birth - last.birth >= 0) { r = last; } // if not, its place in the ring has a new owner
   let age = min(ageOf(r), p.life); // the last edge is as old as it can be
   let k = age / p.life;
   let home = homeOf(r);
