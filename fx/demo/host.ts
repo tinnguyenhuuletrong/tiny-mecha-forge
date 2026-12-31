@@ -96,6 +96,9 @@ export class Host {
   private lines: () => Line[] = () => [];
   private body!: { of: Body; corners: GPUBuffer; bones: GPUBuffer };
   toon = false;
+  /** The last line stays when its effect is over: who is ash stays ash. */
+  hold = false;
+  private line?: Line;
   /** Find and sort the living on the processor, as on a computer without compute shaders. */
   processor = false;
   readonly busy = { work: 0 };
@@ -230,7 +233,7 @@ export class Host {
 
     const lamps = fx.lights(queue),
       bends = quality.bend && fx.has(queue, "bend"),
-      [line] = this.lines();
+      line = (this.line = this.lines()[0] ?? (this.hold ? this.line : undefined));
     device.queue.writeBuffer(
       this.uniform,
       96 + 256,

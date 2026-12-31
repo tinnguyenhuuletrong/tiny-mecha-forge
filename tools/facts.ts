@@ -175,7 +175,7 @@ export function lint(text: (file: string) => string = read): string[] {
           .filter((a) => a && !/^[&|-]/.test(a)),
         args = all.filter((a) => !/^[<[]/.test(a));
       for (const a of script === "shot" ? args : [])
-        if (!designs.includes(a) && !SHEETS.some(([s]) => s.split(":")[0] === a.split(":")[0]) && !/^(on|without):/.test(a))
+        if (!designs.includes(a) && !SHEETS.some(([s]) => s.split(":")[0] === a.split(":")[0]) && !/^(on|at|without):/.test(a))
           faults.push(`${at}: "${a}" is no design and no sheet of bun run shot.`);
       for (const a of a_move(args)) if (!moves.includes(a)) faults.push(`${at}: there is no move "${a}".`);
       if (["inspect", "export"].includes(script)) for (const a of args) if (!designs.includes(a)) faults.push(`${at}: there is no design "${a}".`);

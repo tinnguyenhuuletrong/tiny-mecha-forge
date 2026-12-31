@@ -1,20 +1,26 @@
 ---
 title: Experiments
-description: Born on the skin of a robot, backwards, lightning, hot air, and a line that builds or burns him. An engine may leave all of it out.
+description: Sparks that bounce, fire with a volume, shocks that bend the picture, births on the skin of a robot. An engine may leave all of it out.
 ---
 
 These are the wilder effects. They are **not** part of the plain [effect format](effect.md): an engine plays every robot without them. They live in one folder, `fx/extra/`, and in one word of a layer, `extra`.
 
 ![Blocks fly in and become a robot, he burns to ash from the top, lightning between his plates, and a nova](../assets/experiments.jpg)
 
-| Effect     | What you see                                                            | It uses                   |
-| ---------- | ----------------------------------------------------------------------- | ------------------------- |
-| `warp-in`  | a line of light climbs, blocks of his own paint rush in and become him  | sweep, back, paint, swirl |
-| `ash`      | he burns from the top down, and drifts off as flakes in his own colours | sweep, paint, swirl, bend |
-| `overload` | lightning from plate to plate, the air shakes                           | skin, bolt, bend          |
-| `nova`     | all light is pulled into one point, then a shock bends the picture      | back, swirl, bend         |
+| Effect        | What you see                                                               | It uses                   |
+| ------------- | -------------------------------------------------------------------------- | ------------------------- |
+| `warp-in`     | a line of light climbs, blocks of his own paint rush in and become him     | sweep, back, paint, swirl |
+| `ash`         | he burns from the top down, and drifts off as flakes in his own colours    | sweep, paint, swirl, bend |
+| `overload`    | lightning from plate to plate, the air shakes                              | skin, bolt, bend          |
+| `nova`        | all light is pulled into one point, then a shock bends the picture         | back, swirl, bend         |
+| `blast`       | a shock bends the picture, fire rolls up into smoke, sparks bounce off him | bend, cloud, sim          |
+| `barrier`     | cells of light wake up where a shot lands, and a wave runs round the ball  | shield, bend              |
+| `fountain`    | a ring of sparks goes up and rains down on his shoulders                   | sim                       |
+| `singularity` | a hole bends the picture round itself, and a disc of light falls into it   | sim, bend                 |
 
-Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`.
+![A blast in four moments, the shield, the fountain, and the hole, on WebGPU](../assets/experiments-2.jpg)
+
+Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`, beside him: `bun run shot blast on:tako at:0.9,0.3,0.3`.
 
 ## The words
 
@@ -43,16 +49,57 @@ export default defineEffect({
 });
 ```
 
-| Word in `extra`                | Meaning                                                                                                                                                                                                                          |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `from: "skin"`                 | **the mesh emitter.** Born on the skin of who plays it, and `+z` points straight out. A cue on a weapon: only on that weapon. A cue on a body: on all of him. Not on a piece that broke off. `from.shape` then counts from there |
-| `from: "sweep"`                | only where the line of the sweep is at that moment                                                                                                                                                                               |
-| `paint: true`                  | its colour is times the paint of the armour there                                                                                                                                                                                |
-| `back: true`                   | it runs its way backwards and ends where it would be born: an explosion becomes a robot                                                                                                                                          |
-| `swirl: { size, wide, drift }` | curls in the air. `size`: how far they carry it, `wide`: how wide one is, both in metres. `drift`: how fast they rise                                                                                                            |
-| `draw: { as: "bolt", long }`   | lightning to another place on the skin, about `long` metres away. The plain layer is a `trail`                                                                                                                                   |
-| `draw: { as: "bend", push }`   | no light: it moves what is behind it, `push` times its size. The plain layer is a sprite with the look `ring` (a shock) or `soft` (hot air)                                                                                      |
-| `only: true`                   | nothing is left of the layer without its extra: another engine leaves it out                                                                                                                                                     |
+| Word in `extra`                 | Meaning                                                                                                                                                                                                                                   |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from: "skin"`                  | **the mesh emitter.** Born on the skin of who plays it, and `+z` points straight out. A cue on a weapon: only on that weapon. A cue on a body: on all of him. Not on a piece that broke off. `from.shape` then counts from there          |
+| `from: "sweep"`                 | only where the line of the sweep is at that moment                                                                                                                                                                                        |
+| `paint: true`                   | its colour is times the paint of the armour there                                                                                                                                                                                         |
+| `back: true`                    | it runs its way backwards and ends where it would be born: an explosion becomes a robot                                                                                                                                                   |
+| `swirl: { size, wide, drift }`  | curls in the air. `size`: how far they carry it, `wide`: how wide one is, both in metres. `drift`: how fast they rise                                                                                                                     |
+| `draw: { as: "bolt", long }`    | lightning to another place on the skin, about `long` metres away. The plain layer is a `trail`                                                                                                                                            |
+| `draw: { as: "bend", push }`    | no light: it moves what is behind it, `push` times its size. The plain layer is a sprite with the look `ring` (a shock), `soft` (hot air) or `disc` (a lens: nothing is bent in its middle, 0.14 of its size, so a black disc fits there) |
+| `draw: { as: "cloud", fire }`   | smoke with a volume, and the sun lights it. With `fire`, about 1, it burns while it is young, and `color` is then `[smoke, fire]`. The plain layer is a sprite with the look `smoke`. Few and large: 5 to 10                              |
+| `draw: { as: "shield", cells }` | a ball of cells round the emitter. `+z` points to where it was hit, and the wave starts there. The plain layer is a sprite that adds light                                                                                                |
+| `sim: { many, ... }`            | **a memory**, see below                                                                                                                                                                                                                   |
+| `only: true`                    | nothing is left of the layer without its extra: another engine leaves it out                                                                                                                                                              |
+
+### `sim`: particles with a memory
+
+Each birth is `many` particles, up to 131 072 in a layer. They remember their place and their speed, so they can hit things:
+
+```ts
+export default defineEffect({
+  name: "grinder",
+  title: "Grinder",
+  concept: "Steel on steel: sparks fly, bounce off all that stands there, and roll over the floor.",
+  duration: 1,
+  layers: [
+    {
+      name: "sparks",
+      spawn: { rate: 60 },
+      life: [0.6, 1.4],
+      from: { shape: "cone", angle: 25 },
+      speed: [3, 7],
+      move: { gravity: 9.8, drag: 0.6, floor: 0.01 },
+      size: [0.003, 0.006],
+      color: ["#ffe2a0", "#ff7a1e"],
+      glow: 3,
+      draw: { as: "trail", long: 0.05, blend: "add" },
+      extra: { sim: { many: 40, bounce: 0.45, grip: 0.2, curl: { push: 5, wide: 1.5 } } },
+    },
+  ],
+});
+```
+
+| Word                          | Meaning                                                                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `bounce`, `grip`              | how much speed it keeps when it hits something (0 lies still), and how much a surface holds what slides on it. Both 0 to 1         |
+| `curl: { push, wide, drift }` | turbulence: a push in curls so wide. `drift`: how fast they rise                                                                   |
+| `pull: { force, spin, hole }` | to the emitter. An orbit there has the speed of the root of `force`. `spin` pushes it round. What comes nearer than `hole` is gone |
+
+It must be light (`blend: "add"`), because nobody can sort so many. Keep them small and not too bright: a thousand sparks with `glow: 7` are one white spot.
+
+### `sweep`: a line over the body
 
 `sweep` is a word of the whole effect: a line that goes over the body. What is above it is not there, what is just under it burns, `wide` metres deep.
 
@@ -72,6 +119,7 @@ What goes from top to feet makes him vanish, and he stays away only as long as t
 - The `.fxpack` file never has them, so `fx.wasm` and every port of today need no change. They play the plain layer.
 - The `.fx.json` file has them, as text.
 - `inspect` measures the plain layer: so an effect has to work without its extras too.
+- A quality without `soft` gives no depth to look at, so there a cloud and a shield are drawn the plain way. `low` is one.
 
 In TypeScript it is one argument. Without it the engine is the plain one, number for number, and a test says so:
 
@@ -88,17 +136,19 @@ const fx = new FxRenderer(device, "rgba16float", "depth32float", {
 
 ## How it works
 
-Still no particle has a memory. Where it is follows from its birth record and its age, also in a swirl and backwards. So each experiment fits in one place:
+But for `sim`, still no particle has a memory. Where it is follows from its birth record and its age, also in a swirl and backwards. So each experiment fits in one place:
 
-| Word    | Where it is done                                                   | What a port must add                        |
-| ------- | ------------------------------------------------------------------ | ------------------------------------------- |
-| `from`  | the **birth record**: its place and its turn are those of the skin | nothing in the shaders                      |
-| `paint` | three bytes in the word `before` of the record                     | 2 lines in `look()`                         |
-| `back`  | the age is counted from the other end                              | 1 line in `motion()`                        |
-| `swirl` | a flow of sines, added to the place                                | 10 lines in `motion()`                      |
-| `bolt`  | the other end is in the word `carried`                             | one vertex function                         |
-| `bend`  | a small picture of "how far to look beside it"                     | one pipeline, one pass, 1 line at the end   |
-| `sweep` | `lines(player)` gives height, width and colour, like a lamp        | a few lines in **your** shader of the robot |
+| Word              | Where it is done                                                                                 | What a port must add                              |
+| ----------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `from`            | the **birth record**: its place and its turn are those of the skin                               | nothing in the shaders                            |
+| `paint`           | three bytes in the word `before` of the record                                                   | 2 lines in `look()`                               |
+| `back`            | the age is counted from the other end                                                            | 1 line in `motion()`                              |
+| `swirl`           | a flow of sines, added to the place                                                              | 10 lines in `motion()`                            |
+| `bolt`            | the other end is in the word `carried`                                                           | one vertex function                               |
+| `bend`            | a small picture of "how far to look beside it"                                                   | one pipeline, one pass, 1 line at the end         |
+| `cloud`, `shield` | one flat piece in front of a ball, and each pixel looks along its line through it: `volume.wgsl` | two pixel functions                               |
+| `sim`             | one compute shader, and one buffer more: `sim.wgsl`. The reference is `sim.ts`                   | that shader, the buffer, and last picture's depth |
+| `sweep`           | `lines(player)` gives height, width and colour, like a lamp                                      | a few lines in **your** shader of the robot       |
 
 ### The mesh emitter
 
@@ -110,6 +160,20 @@ Still no particle has a memory. Where it is follows from its birth record and it
 
 `scatter()` runs once, 25 ms for a robot of 9700 triangles. A place has 10 numbers: where, which way is out, the paint, and the bone it goes with. A large triangle gets more of them. In your own game you give it the triangles of your GLB and a function that says where a bone is: that is all of `Skin` in `fx/extra/skin.ts`.
 
+### What a spark bounces off
+
+```text
+   depth of the last picture --+
+                               +--> behind it, but less than 0.3 m?  --> put it back on the surface, turn its speed
+   place of the spark ---------+         the slope of the pixels beside it says which way is out
+```
+
+So all that you see is a wall, and the game has nothing to do but to keep that depth: `fx.prepare(encoder, queue, camera, quality, undefined, depth)`, and `plan(steps, quality, true)`. Unity has [the same](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Block-CollideWithDepthBuffer.html) and says that it is good for sparks and rain, not for what must be exact. Unreal can look at the depth too. Godot has shapes that you put into the scene. In the test 218 sparks fly into a pillar without it, and none with it.
+
+There is room for two plays of such a layer at once. With a third, the oldest sparks go.
+
+The hangar and `bun run shot` have no compute shader. There `sim.ts` moves at most 6000 of them, each a little larger, and they bounce off the places of the mesh emitter.
+
 ### The pass for `bend`
 
 It comes after everything transparent and before bloom: step `bend` in [the order of a picture](render-order.md). It is there only when something bends. The last step of your game then looks a little beside each pixel:
@@ -117,6 +181,8 @@ It comes after everything transparent and before bloom: step `bend` in [the orde
 ```wgsl
 let c = textureSample(scene, smooth_, uv + textureSample(bent, smooth_, uv).xy);
 ```
+
+Look three times, for red at 0.86 of the way and for blue at 1.14, and the shock gets edges like a prism. `fx/demo/host.wgsl` does.
 
 ## What it costs
 
@@ -136,16 +202,19 @@ let c = textureSample(scene, smooth_, uv + textureSample(bent, smooth_, uv).xy);
 - A bolt stays where it was born, and does not go with the arm. Keep its life under 0.2 s.
 - Places inside the armour count too, so some births nobody sees.
 - `bend` moves everything behind it, and in the hangar also what stands in front of it. On WebGPU it looks at the depth.
-- A swirl shifts the particle. It does not push it, as Unity, Unreal and Godot do: those keep a speed for each particle.
+- A swirl shifts the particle. It does not push it: for that there is `sim.curl`.
+- With `sim`, what the camera does not see is not a wall: a spark behind his back flies through him. It also differs a little at 30 and at 144 pictures a second, so use it for looks and never for the rules of a game.
+- The hangar has no depth to look at: there a cloud is cut at its middle by what stands in it, and a shield has only its front.
+- A cloud costs much: 28 steps for each pixel. Use a quality with `half`. **Not measured yet on real phones.**
 - The old phones with WebGL2 play the plain layers.
 
 ## What could come next
 
-| Idea                                    | Why it waits                                                                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Sparks that bounce off the robot        | they need a memory and the depth of the picture: a second kind of particle, for WebGPU only |
-| 50 000 particles in one layer           | the same                                                                                    |
-| The experiments in Swift, for Treadline | when you say which ones are good                                                            |
+| Idea                                    | Why it waits                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------- |
+| Smoke that a robot pushes away          | it needs a grid of wind, one more compute shader                                   |
+| Burns and tracks that stay on the floor | they are decals, a step of [the picture](render-order.md) that belongs to the game |
+| The experiments in Swift, for Treadline | when you say which ones are good                                                   |
 
 ## Where the ideas come from
 
