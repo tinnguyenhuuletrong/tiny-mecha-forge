@@ -257,6 +257,8 @@ export interface Part {
   numbers: readonly number[];
   look: typeof look;
   motion: typeof motion;
+  /** Its numbers are so large that there is room for so many plays at once and no more. Then the oldest particles go. */
+  plays?: number;
   /** The last word on a birth: another place, its own numbers in the record, or null: it is not born. `since`: seconds from the start of its play. */
   born?(at: Pose, seed: number, since: number): { pose: Pose; carried?: Vec3; stamp?: number } | null;
 }
@@ -271,6 +273,7 @@ export class Batch {
   /** When it gives birth, in 32-bit numbers: the .fxpack file has the same, so no port is one particle ahead. */
   readonly spawn: { at: number; count: number; rate: number; long: number; every: number };
   readonly part?: Part;
+  readonly plays: number;
   /** Births so far, and how many of those are gone for good. The live ones are between, modulo `room`. */
   head = 0;
   tail = 0;
@@ -295,7 +298,8 @@ export class Batch {
       long: f32(effect.loop ? 1e9 : Math.min(long, Math.max(0, effect.duration - at))),
       every: f32(effect.duration),
     };
-    this.room = Math.max(1, mostAlive(effect, layer) * plays);
+    this.plays = Math.min(plays, this.part?.plays ?? plays);
+    this.room = Math.max(1, mostAlive(effect, layer) * this.plays);
     this.records = new Float32Array(this.room * RECORD);
     this.ends = new Float64Array(this.room);
   }
@@ -461,7 +465,7 @@ export class Player {
   ): number | undefined {
     const b = batches[i]!,
       { count } = b.spawn;
-    if (this.share < 1 && b.room > MANY * this.plays && b.of.look !== "ribbon" && lot(seed, 15) >= this.share) return before;
+    if (this.share < 1 && b.room > MANY * b.plays && b.of.look !== "ribbon" && lot(seed, 15) >= this.share) return before;
     const round = b.packed[42] ? (n % count) / Math.max(1, count) : lot(seed, 6),
       mine = b.part?.born?.(pose, seed, birth - start);
     if (mine === null) return before;

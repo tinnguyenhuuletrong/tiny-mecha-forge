@@ -15,13 +15,7 @@ export function skinOf(mech: BuiltMech, slots?: readonly string[], many = 4096):
   if (!pieces.length) return undefined;
   return {
     get spots() {
-      return (spots ??= scatter(
-        cornersOf(
-          pieces.map(([, p]) => p.mesh),
-          bones,
-        ),
-        many,
-      )); // only if somebody asks: most effects do not
+      return (spots ??= scatter(cornersOf(mech, slots), many)); // only if somebody asks: most effects do not
     },
     group(i) {
       if (!pieces[Math.floor(i / bones)]![1].mesh.visible) return undefined;
@@ -29,8 +23,11 @@ export function skinOf(mech: BuiltMech, slots?: readonly string[], many = 4096):
     },
   };
 }
-function cornersOf(meshes: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material[]>[], bones: number): Float32Array {
-  const corners: number[] = [];
+/** All his triangles, as scatter() takes them. A renderer of your own can draw them too: group() says where each one is now. */
+export function cornersOf(mech: BuiltMech, slots?: readonly string[]): Float32Array<ArrayBuffer> {
+  const corners: number[] = [],
+    bones = mech.skeleton.bones.length,
+    meshes = Object.entries(mech.pieces).flatMap(([slot, p]) => (!slots || slots.includes(slot) ? [p.mesh] : []));
   meshes.forEach((mesh, p) => {
     const [pos, normal, joint] = ["position", "normal", "skinIndex"].map((n) => mesh.geometry.getAttribute(n)) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute]; // prettier-ignore
     for (const { start, count, materialIndex } of mesh.geometry.groups) {

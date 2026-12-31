@@ -28,26 +28,30 @@ export const PLACE: Record<string, Skinned> = {
   firework: aimed([0, 0.05, 0], [0, 1, 0]),
   "power-up": aimed([0, 0.05, 0], [0, 1, 0]),
 };
-/** The only body here is the pillar. */
-const PILLAR: Skin = {
-  spots: scatter(
-    new Float32Array(
-      Array.from({ length: 36 }, (_, v) => {
-        const face = Math.floor(v / 6),
-          axis = face % 3,
-          side = face < 3 ? 1 : -1,
-          q = [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]][v % 6]!, // prettier-ignore
-          p = [0, 0, 0],
-          n = [0, 0, 0];
-        [p[axis], n[axis], p[(axis + 1) % 3], p[(axis + 2) % 3]] = [side, side, q[0]!, q[1]!];
-        return [...p.map((x, i) => x * [0.25, 0.45, 0.25][i]! + [-0.75, 0.45, -1][i]!), ...n, 0.2, 0.24, 0.3, 0];
-      }).flat(),
-    ),
+/** Somebody who stands in the scene. Its corners are those that scatter() takes: place 3, normal 3, paint 3, group. */
+export interface Body {
+  corners: Float32Array<ArrayBuffer>;
+  skin: Skin;
+  /** How many groups it has. */
+  groups: number;
+}
+const BLOCK = new Float32Array(
+    Array.from({ length: 36 }, (_, v) => {
+      const face = Math.floor(v / 6),
+        axis = face % 3,
+        side = face < 3 ? 1 : -1,
+        q = [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]][v % 6]!, // prettier-ignore
+        p = [0, 0, 0],
+        n = [0, 0, 0];
+      [p[axis], n[axis], p[(axis + 1) % 3], p[(axis + 2) % 3]] = [side, side, q[0]!, q[1]!];
+      return [...p.map((x, i) => x * [0.25, 0.45, 0.25][i]! + [-0.75, 0.45, -1][i]!), ...n, 0.16, 0.19, 0.24, 0];
+    }).flat(),
   ),
-  group: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-};
+  /** Nobody else is here? Then this. */
+  PILLAR: Body = { corners: BLOCK, groups: 1, skin: { spots: scatter(BLOCK), group: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } };
 for (const { name } of EFFECTS) PLACE[name] ??= aimed([0, 0.6, 0], [0.2, 1, 0]);
-for (const { name, layers } of EFFECTS) if (layers.some((l) => l.extra?.from)) PLACE[name] = { ...aimed([-0.75, 0.02, -1], [0, 1, 0]), skin: PILLAR };
+for (const { name, layers } of EFFECTS)
+  if (layers.some((l) => l.extra?.from)) PLACE[name] = { ...aimed([-0.75, 0.02, -1], [0, 1, 0]), skin: PILLAR.skin };
 for (const e of EFFECTS) for (const line of check(e)) console.error(`${e.name}: ${line}`);
 
 type V = Vec3;
@@ -90,19 +94,22 @@ export const timed = (source: Source, busy: { work: number }): Source => ({
 export class Host {
   private queue!: Source;
   private lines: () => Line[] = () => [];
+  private body!: { of: Body; corners: GPUBuffer; bones: GPUBuffer };
   toon = false;
   /** Find and sort the living on the processor, as on a computer without compute shaders. */
   processor = false;
   readonly busy = { work: 0 };
   readonly fx: FxRenderer;
   private readonly floor: GPURenderPipeline;
+  private readonly figure: GPURenderPipeline;
+  private readonly shade: GPURenderPipeline;
   private readonly bright: GPURenderPipeline;
   private readonly out: GPURenderPipeline;
   private readonly uniform: GPUBuffer;
   private readonly smooth: GPUSampler;
   private size = "";
   private hdr!: GPUTexture;
-  private depth!: GPUTexture;
+  depth!: GPUTexture;
   private small!: GPUTexture;
   private half!: GPUTexture;
   private bent!: GPUTexture;
@@ -136,6 +143,29 @@ export class Host {
       fragment: { module, entryPoint: "groundPixel", targets: [{ format: "rgba16float" }] },
       depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
     });
+    const standing = (vertex: string, fragment: string) =>
+      device.createRenderPipeline({
+        layout: "auto",
+        vertex: {
+          module,
+          entryPoint: vertex,
+          buffers: [
+            {
+              arrayStride: 40,
+              attributes: (["float32x3", "float32x3", "float32x3", "float32"] as const).map((format, i) => ({
+                shaderLocation: i,
+                offset: i * 12,
+                format,
+              })),
+            },
+          ],
+        },
+        fragment: { module, entryPoint: fragment, targets: [{ format: "rgba16float" }] },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
+      });
+    this.figure = standing("figure", "figurePixel");
+    this.shade = standing("shade", "shadePixel");
+    this.stand(PILLAR);
     this.bright = full("bright", "rgba16float");
     this.out = full("finish", format);
     this.uniform = device.createBuffer({ size: 64 + 16 + 16 + 8 * 32 + 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -157,6 +187,14 @@ export class Host {
     device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
     context.configure({ device, format });
     return new Host(device, context, format);
+  }
+  stand(of: Body) {
+    this.body?.corners.destroy();
+    this.body?.bones.destroy();
+    const { VERTEX, STORAGE, COPY_DST } = GPUBufferUsage,
+      corners = this.device.createBuffer({ size: of.corners.byteLength, usage: VERTEX | COPY_DST });
+    this.device.queue.writeBuffer(corners, 0, of.corners);
+    this.body = { of, corners, bones: this.device.createBuffer({ size: of.groups * 64, usage: STORAGE | COPY_DST }) };
   }
   use(player: Player) {
     const chip = withExtra(player, new Queue(player)),
@@ -184,7 +222,11 @@ export class Host {
     }
     const encoder = device.createCommandEncoder(),
       time = (i: number) => clock && { querySet: clock.set, beginningOfPassWriteIndex: i * 2, endOfPassWriteIndex: i * 2 + 1 };
-    fx.prepare(encoder, queue, cam, quality, time(0));
+    fx.prepare(encoder, queue, cam, quality, time(0), this.depth.createView());
+    const { of, bones, corners } = this.body,
+      stands = new Float32Array(of.groups * 16);
+    for (let i = 0; i < of.groups; i++) stands.set(of.skin.group(i) ?? [], i * 16); // nothing: broken off
+    device.queue.writeBuffer(bones, 0, stands);
 
     const lamps = fx.lights(queue),
       bends = quality.bend && fx.has(queue, "bend"),
@@ -216,7 +258,13 @@ export class Host {
       /** What this game does in each step. A step that is not here does not run. */
       jobs: Partial<Record<Step, (pass: GPURenderPassEncoder, way: Pass) => void>> = {
         opaque: (pass) => {
-          own(pass, this.floor, 6 + 36, this.uniform);
+          own(pass, this.floor, 6, this.uniform);
+          for (const p of [this.shade, this.figure]) {
+            pass.setPipeline(p);
+            pass.setBindGroup(0, bind(p, this.uniform, bones));
+            pass.setVertexBuffer(0, corners);
+            pass.draw(of.corners.length / 10);
+          }
           fx.draw(pass, queue, "opaque");
         },
         ...(fx.has(queue, "half") && { half: (pass) => fx.draw(pass, queue, "half", depth) }),
@@ -227,7 +275,7 @@ export class Host {
         bloom: (pass) => own(pass, this.bright, 3, this.uniform, view.scene, this.smooth),
         final: (pass) => own(pass, this.out, 3, this.uniform, view.scene, this.smooth, view.bloom, view.bend),
       };
-    this.passes = plan(Object.keys(jobs) as Step[], quality);
+    this.passes = plan(Object.keys(jobs) as Step[], quality, fx.has(queue, "simulate"));
     this.passes.forEach((p, i) => {
       const pass = encoder.beginRenderPass({
         colorAttachments: [

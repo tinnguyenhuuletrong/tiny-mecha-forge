@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url),
     }
   };
 /** The last three: without them a canvas takes the whole graphics process down on a computer with no graphics chip. */
-const FLAGS =
+export const FLAGS =
   "--enable-unsafe-webgpu --enable-unsafe-swiftshader --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader".split(
     " ",
   );

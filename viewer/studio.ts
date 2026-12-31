@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BODIES } from "../bodies/index.ts";
-import { INSTANCE, Player } from "../fx/core.ts";
+import { INSTANCE, Player, aimed } from "../fx/core.ts";
 import { extra } from "../fx/extra/core.ts";
 import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
@@ -74,8 +74,8 @@ export interface Scene {
   from?: string;
   /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
   side?: "back" | "front" | "rts";
-  /** Nobody is there, only the effect. `half` is how much to show, in metres. */
-  alone?: { recipe: Recipe; half: number; body?: boolean };
+  /** Only the effect. `half` is how much to show, in metres. `body`: he stands there too, and it plays at `at`, for him at 0 0 0 if you say nothing. */
+  alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[] };
   label: string;
 }
 export interface Subject {
@@ -325,8 +325,14 @@ window.scenes = (subject, rows, cell) => {
     const pose = (t: number) => mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : standing(a, clips), a);
     const from = alone
       ? {
-          pos: [0, alone.loop || body || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const,
-          rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const,
+          pos: (row.alone!.at ?? [0, alone.loop || body || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0]) as unknown as readonly [
+            number,
+            number,
+            number,
+          ],
+          rot: alone.layers.some((l) => l.extra?.draw?.as === "shield")
+            ? aimed([0, 0, 0], [-0.3, 0.3, 1]).rot
+            : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
           skin: body && skinOf(body),
         }
       : null;
@@ -344,7 +350,7 @@ window.scenes = (subject, rows, cell) => {
       for (const [slot, p] of Object.entries(mech?.pieces ?? {})) if (p.kind !== "frame" && !p.mesh.visible) mech!.attach(slot as SlotName);
     };
     /** Plays the row from its start, and stops at each of its times. */
-    const run = (visit: (player: Player, i: number) => void) => {
+    const run = (visit: (player: Player, i: number) => void, between?: (player: Player) => void) => {
       sweep();
       pose(0);
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
@@ -369,6 +375,7 @@ window.scenes = (subject, rows, cell) => {
           }
           fall(bits, dt);
           show.step(dt, row.clip ?? "", clip && clip.loop ? now % clip.time : now);
+          between?.(show.player);
         }
         visit(show.player, i);
       });
@@ -426,12 +433,15 @@ window.scenes = (subject, rows, cell) => {
     cam.updateProjectionMatrix();
     cam.lookAt(at);
     cam.updateMatrixWorld();
-    run((player, i) => {
-      particles.update(player, cam.position);
-      burn?.(player, !!alone); // by itself, the last picture holds: who is ash stays ash
-      stage.floor.visible = true;
-      stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell], particles.bends);
-    });
+    run(
+      (player, i) => {
+        particles.update(player, cam.position);
+        burn?.(player, !!alone); // by itself, the last picture holds: who is ash stays ash
+        stage.floor.visible = true;
+        stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell], particles.bends);
+      },
+      (player) => particles.step(player),
+    );
     particles.dispose();
     sweep();
     if (mech) stage.scene.remove(mech.object);

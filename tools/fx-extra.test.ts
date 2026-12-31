@@ -4,6 +4,7 @@ import { toBin } from "../fx/bin.ts";
 import { INSTANCE, Player, type Pose, RECORD } from "../fx/core.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { extra, lines } from "../fx/extra/core.ts";
+import { Sim, hits } from "../fx/extra/sim.ts";
 import { type Skin, type Skinned, scatter, tall } from "../fx/extra/skin.ts";
 import { type Effect, check } from "../fx/format.ts";
 import { dress, validateEffect } from "../src/effects.ts";
@@ -97,6 +98,40 @@ test("what flies in is there when the line is", () => {
   p.step(0.1);
   expect(lines(p)).toEqual([]);
 });
+/** Sparks that fly along +z, at a pillar if there is one: the layer of the tests below. */
+const jet = { name: "jet", spawn: { count: 40 }, life: [1.5, 2], from: { shape: "cone", angle: 6 }, speed: [2, 4], size: 0.01, draw: { as: "sprite", look: "soft", blend: "add" } } as const; // prettier-ignore
+test("with a memory: it bounces off the skin and off the floor, and a hole keeps what falls in", () => {
+  const run = (layer: object, seconds: number, skin?: Skin, from: Pose = at) => {
+    const e = { fx: 1, name: "t", duration: 1, layers: [{ ...jet, ...layer }] } as Effect;
+    expect(check(e)).toEqual([]);
+    const p = new Player(2, extra);
+    p.play(e, from, 1);
+    const s = new Sim(p.batches[0]!);
+    let out = s.step(p),
+      most = -Infinity;
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      p.step(1 / 60);
+      out = s.step(p, skin && hits(skin));
+      for (let i = 0; i < out.count; i++) most = Math.max(most, out.data[i * INSTANCE + 2]!);
+    }
+    return { rows: Array.from({ length: out.count }, (_, i) => [...out.data.subarray(i * INSTANCE, (i + 1) * INSTANCE)]), most };
+  };
+  // The wall of this file looks along +z, so they come from the other side.
+  const front: Pose = { pos: [0.5, 1, 4], rot: [0, 1, 0, 0] },
+    sim = { many: 10, bounce: 0.5, grip: 0 },
+    [free, held] = [run({ extra: { sim } }, 0.8, undefined, front), run({ extra: { sim } }, 0.8, wall(), front)];
+  expect(free.rows.length).toBe(400);
+  expect(free.rows.filter((r) => r[2]! < 3).length).toBeGreaterThan(300);
+  expect(held.rows.filter((r) => r[2]! < 2.99).length).toBeLessThan(4);
+  expect(held.rows.filter((r) => r[10]! > 0.5).length).toBeGreaterThan(300); // they fly back
+  const down = run({ move: { gravity: 10, floor: -0.5 }, extra: { sim: { ...sim, bounce: 0.8 } } }, 0.45);
+  expect(Math.min(...down.rows.map((r) => r[1]!))).toBeGreaterThanOrEqual(-0.5);
+  expect(down.rows.filter((r) => r[9]! > 0).length).toBeGreaterThan(50);
+  const ring = { from: { shape: "ring", radius: 1 }, speed: 0 },
+    [kept, eaten] = [0, 0.3].map((hole) => run({ ...ring, extra: { sim: { many: 10, pull: { force: 4, hole } } } }, 0.7).rows.length);
+  expect(kept).toBe(400);
+  expect(eaten).toBe(0);
+});
 test("a wrong recipe gets a line that says what to write", () => {
   const say = (layer: object, e: object = {}) =>
     check({ fx: 1, name: "t", duration: 1, layers: [{ name: "a", spawn: { count: 1 }, life: 1, size: 1, draw: { as: "sprite", look: "disc" }, ...layer }], ...e }).join("\n"); // prettier-ignore
@@ -104,14 +139,42 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(say({ extra: { from: "sweep" } })).toMatch(/the effect has none/);
   expect(say({ extra: { paint: true } })).toMatch(/must be born there/);
   expect(say({ extra: { from: "skin", draw: { as: "bolt", long: 1 } } })).toMatch(/draw: { as: "trail" }/);
-  expect(say({ extra: { draw: { as: "bend", push: 1 } } })).toMatch(/look "ring"/);
+  expect(say({ draw: { as: "sprite", look: "star" }, extra: { draw: { as: "bend", push: 1 } } })).toMatch(/look "ring"/);
   expect(say({ extra: { from: "skin" }, space: "local" })).toMatch(/leave out "space"/);
+  const light = { as: "sprite", look: "soft", blend: "add" };
+  expect(say({ extra: { sim: { many: 9 } } })).toMatch(/must be light/);
+  expect(say({ draw: light, extra: { sim: { many: 9 }, swirl: { size: 1, wide: 1 } } })).toMatch(/swirl is for those without/);
+  expect(say({ draw: light, spawn: { count: 100 }, extra: { sim: { many: 4000 } } })).toMatch(/400000 particles at once/);
+  expect(say({ draw: light, extra: { draw: { as: "cloud" } } })).toMatch(/covers what is behind/);
+  expect(say({ color: "#ffffff", extra: { draw: { as: "cloud", fire: 1 } } })).toMatch(/two colours/);
+  expect(say({ extra: { draw: { as: "shield" } } })).toMatch(/a shield is light/);
   const parent = { name: "p", spawn: { count: 1 }, life: 1, size: 1, draw: { as: "sprite", look: "disc" } },
     child = { ...parent, name: "c", spawn: { count: 1, onDeathOf: "p" }, extra: { from: "skin" } };
   expect(say({}, { layers: [parent, child] })).toMatch(/remove one of the two/);
   const { layers, ...rest } = lib.effects!.nova!;
   expect(validateEffect({ ...rest, layers: layers.filter((l) => l.extra?.only) }).errors.join()).toMatch(/shows nothing at all/);
 });
+test("what has a memory does the same on the graphics chip, and nothing flies into the pillar there", async () => {
+  const shot = { fx: 1, name: "jet", duration: 1, layers: [{ ...jet, extra: { sim: { many: 60, bounce: 0.4 } } }] } as Effect,
+    many = effects.filter((e) => e.layers.some((l) => l.extra?.sim)),
+    opened = await openPage([shot, ...many]);
+  if (!opened) return console.warn("NOT TESTED: the graphics chip. This computer has no browser: bun run setup");
+  try {
+    type Row = { layer: string; particles: number; same: boolean; off: number; inside: number; through: number };
+    await opened.page.evaluate(() =>
+      Object.assign((window as unknown as { PLACES: object }).PLACES, { jet: { pos: [-0.75, 0.5, 0.2], rot: [0, 1, 0, 0] } }),
+    );
+    const rows = await opened.page.evaluate((s: number) => (window as unknown as { sims(s: number): Promise<Row[]> }).sims(s), 0.55);
+    expect(rows.filter((r) => !r.same || r.off > 0.02)).toEqual([]);
+    expect(rows.reduce((n, r) => n + r.particles, 0)).toBeGreaterThan(10_000);
+    const [{ inside, through }] = rows as [Row];
+    expect(through).toBeGreaterThan(200);
+    expect(inside).toBeLessThan(through / 50);
+    expect(opened.errors).toEqual([]);
+  } finally {
+    await opened.close();
+  }
+}, 60_000);
 test("the graphics chip works out the same as core.ts, and the shock bends the picture", async () => {
   const opened = await openPage(effects);
   if (!opened) return console.warn("NOT TESTED: the graphics chip. This computer has no browser: bun run setup");

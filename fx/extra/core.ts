@@ -3,10 +3,12 @@
 //   from: "skin"    a birth on the body         changes the birth record only, so every shader draws it as it is
 //   back, swirl     another way through the air  motion() here and in motion.wgsl
 //   paint           the colour of the armour     look() here and in motion.wgsl
-//   bolt, bend      two more ways to draw        draw.wgsl, one pipeline each
+//   bolt, bend      more ways to draw            draw.wgsl, one pipeline each
+//   cloud, shield   a volume, and a ball         volume.wgsl, one pipeline each
+//   sim             a memory                     sim.ts and sim.wgsl
 //   sweep           a line over the body         numbers for the shader of the game, like a lamp
 //
-// Still no memory: where a particle is follows from its birth record and its age, also in a swirl and backwards.
+// All but sim have no memory: where a particle is follows from its birth record and its age, also in a swirl and backwards.
 import { type Parts, type Player, type Playing, LAYER, RECORD, along, linear, look, lot, mix, motion, turn } from "../core.ts";
 import type { Effect, Layer, Vec3 } from "../format.ts";
 import { type Skin, type Skinned, facing, pick, tall } from "./skin.ts";
@@ -18,13 +20,25 @@ const BACK = LAYER,
   WIDE = LAYER + 3,
   DRIFT = LAYER + 4;
 export const PUSH = LAYER + 5;
-const numbers = ({ extra: { back, paint, swirl, draw } = {} }: Layer) => [
+/** Of extra.sim, and of the clouds and shields. */
+export const MANY = LAYER + 8,
+  FIRE = LAYER + 18,
+  CELLS = LAYER + 19;
+const numbers = ({ spawn, life, extra: { back, paint, swirl, sim, draw } = {} }: Layer) => [
   ...[back ? 1 : 0, paint ? 1 : 0, swirl?.size ?? 0, swirl?.wide ?? 1],
   ...[swirl?.drift ?? 0, draw?.as === "bend" ? draw.push : 0, 0, 0],
+  ...[
+    sim?.many ?? 0,
+    sim?.bounce ?? 0.4,
+    sim?.grip ?? 0.1,
+    spawn.rate ? Math.min(1 / spawn.rate, (typeof life === "number" ? life : life[0]) / 2) : 0,
+  ], // those of one birth come one after another, until the next
+  ...[sim?.curl?.push ?? 0, sim?.curl?.wide ?? 1, sim?.curl?.drift ?? 0, sim?.pull?.force ?? 0],
+  ...[sim?.pull?.spin ?? 0, sim?.pull?.hole ?? 0, draw?.as === "cloud" ? (draw.fire ?? 0) : 0, draw?.as === "shield" ? (draw.cells ?? 5) : 0],
 ];
 
 /** A flow that never piles up: what comes in goes out (an ABC flow, twice, the second one finer). */
-function flow([x, y, z]: Vec3): Vec3 {
+export function flow([x, y, z]: Vec3): Vec3 {
   const { sin, cos } = Math,
     abc = (a: number, b: number, c: number) => [sin(c) + cos(b), sin(a) + cos(c), sin(b) + cos(a)],
     big = abc(x, y, z),
@@ -74,6 +88,7 @@ export const extra: Parts = (layer, effect) => {
     numbers: numbers(layer),
     look: seen,
     motion: moved,
+    plays: x.sim && 2,
     born(at: Skinned, seed, since) {
       const { skin } = at;
       if (!skin || !x.from) return { pose: at, stamp: WHITE };

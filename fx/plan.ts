@@ -62,8 +62,8 @@ export interface Pass {
   /** Somebody needs the depth after this pass. If not, a phone never writes it to memory. */
   keepDepth: boolean;
 }
-/** `used`: the steps that have something to do in this picture. */
-export function plan(used: Iterable<Step>, quality: Pick<Quality, "soft" | "sort" | "half" | "bend" | "bloom">): Pass[] {
+/** `used`: the steps that have something to do in this picture. `keep`: the next picture looks at the depth of this one. */
+export function plan(used: Iterable<Step>, quality: Pick<Quality, "soft" | "sort" | "half" | "bend" | "bloom">, keep = false): Pass[] {
   const has = new Set(used),
     steps = (Object.keys(STEPS) as Step[]).filter(
       (s) =>
@@ -85,7 +85,7 @@ export function plan(used: Iterable<Step>, quality: Pick<Quality, "soft" | "sort
   }
   // "scene", "half" and "bend" look at the same depth; the shadow has its own, and "opaque" always reads it.
   for (const [i, p] of out.entries())
-    p.keepDepth = p.target === "shadow" || (p.target === "scene" && out.slice(i + 1).some((q) => q.depth === "read"));
+    p.keepDepth = p.target === "shadow" || (p.target === "scene" && (keep || out.slice(i + 1).some((q) => q.depth === "read")));
   return out;
 }
 

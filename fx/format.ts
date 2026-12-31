@@ -88,10 +88,27 @@ export interface Extra {
   back?: boolean;
   /** Curls in the air: how far they carry it, and how wide one is, in metres. `drift`: how fast they rise. */
   swirl?: { size: number; wide: number; drift?: number };
-  /** bolt: lightning to another place on the skin, about `long` metres away. bend: no light, it bends what is behind it, `push` times its size. */
-  draw?: { as: "bolt"; long: number } | { as: "bend"; push: number };
+  /** It has a memory: it can bounce, and be pushed and pulled by what is round it. Only for a graphics chip with compute shaders. */
+  sim?: Sim;
+  /**
+   * bolt: lightning to another place on the skin, about `long` metres away. bend: no light, it bends what is behind it, `push` times its size.
+   * cloud: smoke with a volume, lit by the sun. With `fire` it burns while it is young: color is then [smoke, fire]. shield: a ball of cells, and a wave from where +z points.
+   */
+  draw?: { as: "bolt"; long: number } | { as: "bend"; push: number } | { as: "cloud"; fire?: number } | { as: "shield"; cells?: number };
   /** Nothing is left of it without its extra: leave the whole layer out. */
   only?: boolean;
+}
+export interface Sim {
+  /** Each birth is so many particles. They share its place, and each has its own way. */
+  many: number;
+  /** How much of its speed it keeps when it hits the scene or the `floor`: 0 lies still, 1 never rests. */
+  bounce?: number;
+  /** How much a surface holds what slides on it, 0 to 1. */
+  grip?: number;
+  /** Turbulence: a push in metres per second, per second, in curls so wide. `drift`: how fast they rise. */
+  curl?: { push: number; wide: number; drift?: number };
+  /** To the emitter, weaker with the distance. An orbit there has the speed of the root of `force`, at any distance. `spin` pushes it round. What comes nearer than `hole` is gone. */
+  pull?: { force: number; spin?: number; hole?: number };
 }
 /** A line that goes over the body, from the feet at 0 to the top at 1. What is above it is not there. */
 export interface Sweep {
@@ -141,6 +158,8 @@ export interface Bundle {
 export const plain = (e: Effect): Effect => ({ ...e, layers: e.layers.filter((l) => !l.extra?.only) });
 /** A sorted layer sorts in one go on the graphics chip, and this many fit. */
 export const MOST = 2048;
+/** The most with extra.sim: nobody sorts them. */
+export const MOST_SIM = 131072;
 const top = (v: Value) => (typeof v === "number" ? v : v[1]);
 /** The most births of a layer in any `span` of seconds. A child is written down when its parent is born, so it waits that life too. */
 function mostBorn(e: Effect, l: Layer, span: number): number {
@@ -212,7 +231,12 @@ const num =
         else say(`${at || "The effect"} has no word "${k}". It knows: ${[...Object.keys(must), ...Object.keys(may)].join(", ")}.`);
       }
     };
-const EXTRA: Record<string, Rule> = { bolt: record({ as: text, long: num(0.01) }), bend: record({ as: text, push: num() }) },
+const EXTRA: Record<string, Rule> = {
+    bolt: record({ as: text, long: num(0.01) }),
+    bend: record({ as: text, push: num() }),
+    cloud: record({ as: text }, { fire: num(0) }),
+    shield: record({ as: text }, { cells: whole(1, 12) }),
+  },
   DRAW: Record<string, Rule> = {
     sprite: record({ as: text, look: word(...LOOKS) }, { blend: word("alpha", "add"), face: word(...FACES), stretch: num(0), soft: num(0) }),
     mesh: record({ as: text, mesh: word(...MESHES) }, { face: word("velocity") }),
@@ -262,7 +286,16 @@ const EXTRA: Record<string, Rule> = { bolt: record({ as: text, long: num(0.01) }
           paint: yes,
           back: yes,
           swirl: record({ size: num(0), wide: num(0.01) }, { drift: num() }),
-          draw: (v, at, say) => (EXTRA[(v as { as: string })?.as] ?? record({ as: word("bolt", "bend") }))(v, at, say),
+          sim: record(
+            { many: whole(1, 4096) },
+            {
+              bounce: num(0, 1),
+              grip: num(0, 1),
+              curl: record({ push: num(0), wide: num(0.01) }, { drift: num() }),
+              pull: record({ force: num() }, { spin: num(), hole: num(0) }),
+            },
+          ),
+          draw: (v, at, say) => (EXTRA[(v as { as: string })?.as] ?? record({ as: word(...Object.keys(EXTRA)) }))(v, at, say),
           only: yes,
         },
       ),
@@ -322,15 +355,30 @@ export function check(e: unknown): string[] {
       if (chance.length || sway.length) say(`${name} is one sheet, and ${[...chance, ...sway].join(", ")} would tear it: remove that.`);
       if (l.space === "local") say(`${name} is what stays behind an edge, and "local" would leave nothing behind: leave out "space".`);
     }
-    const { from, draw: other, back, paint } = l.extra ?? {};
+    const { from, draw: other, back, paint, sim, swirl } = l.extra ?? {};
     if (from === "sweep" && !(e as Effect).extra?.sweep) say(`${name} is born on the sweep, and the effect has none: extra: { sweep: { ... } }.`);
     if (from && onDeathOf) say(`${name} starts where "${onDeathOf}" dies, so it cannot be born on the skin too: remove one of the two.`);
     if (from && l.space === "local") say(`${name} is born on the skin, and "local" goes with the emitter: leave out "space".`);
     if (paint && !from) say(`${name} takes the paint of the skin, so it must be born there: extra: { from: "skin" }.`);
     if (other?.as === "bolt" && (draw.as !== "trail" || !from))
       say(`${name}: a bolt goes from skin to skin. It needs from: "skin", and draw: { as: "trail" }.`);
-    if (other?.as === "bend" && (draw.as !== "sprite" || (draw.look !== "ring" && draw.look !== "soft")))
-      say(`${name}: "bend" needs draw: { as: "sprite" } with the look "ring" (a shock) or "soft" (hot air).`);
+    if (other?.as === "bend" && (draw.as !== "sprite" || !["ring", "soft", "disc"].includes(draw.look)))
+      say(`${name}: "bend" needs draw: { as: "sprite" } with the look "ring" (a shock), "soft" (hot air) or "disc" (a lens).`);
+    if (other?.as === "cloud" && (draw.as !== "sprite" || draw.blend === "add"))
+      say(`${name}: a cloud covers what is behind it: draw: { as: "sprite", look: "smoke" }.`);
+    if (other?.as === "cloud" && other.fire && !Array.isArray(l.color)) say(`${name}: with "fire" it needs two colours: color: [smoke, fire].`);
+    if (other?.as === "shield" && (draw.as !== "sprite" || draw.blend !== "add"))
+      say(`${name}: a shield is light: draw: { as: "sprite", blend: "add" }.`);
+    if (sim) {
+      const not = [back && "back", swirl && "swirl", other && "draw", l.move?.wave && "move.wave", l.from?.even && "from.even", l.space === "local" && 'space: "local"'].filter(Boolean); // prettier-ignore
+      if (not.length) say(`${name} has a memory, and ${not.join(", ")} is for those without one: remove it. For curls it has sim.curl.`);
+      if (!("blend" in draw) || draw.blend !== "add" || draw.as === "ribbon")
+        say(`${name}: so many cannot be put in order, so they must be light: a sprite or a trail with blend: "add".`);
+      if (layers.some((c) => c.spawn.onDeathOf === l.name))
+        say(`${name} has a memory, so nobody knows today where it will die: nothing can start there.`);
+      const all = mostAlive(e as Effect, l) * sim.many;
+      if (all > MOST_SIM) say(`${name} can have ${all} particles at once. The most with "sim" is ${MOST_SIM}: lower "many", "rate" or "life".`);
+    }
     if (draw.as === "ribbon" && l.extra) say(`${name} is one sheet, and no extra works on that: remove it.`);
     if (back && layers.some((c) => c.spawn.onDeathOf === l.name)) say(`${name} runs backwards, so nothing can start where it dies: remove "back".`);
     const most = mostAlive(e as Effect, l);

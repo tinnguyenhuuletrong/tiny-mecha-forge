@@ -12,8 +12,8 @@ import { QUALITY, type Quality } from "./plan.ts";
 export const OPS = ["buffer", "write", "light", "dispatch", "draw"] as const;
 /** When. The list is in this order, and between two stages the graphics chip must wait: that is the only barrier rule. */
 export const STAGES = ["upload", "light", "simulate", "sort", "opaque", "half", "transparent", "bend"] as const;
-/** Every buffer there is. `poses` and `mesh` are there once, each other one once for each batch. */
-export const BUFFERS = ["view", "layer", "records", "poses", "living", "order", "args", "mesh"] as const;
+/** Every buffer there is. `poses` and `mesh` are there once, each other one once for each batch. `states` only for fx/extra: what a particle remembers. */
+export const BUFFERS = ["view", "layer", "records", "poses", "living", "order", "args", "mesh", "states"] as const;
 /** All the state of a pipeline. Without a topology it is a compute shader. */
 export interface Shape {
   stage: (typeof STAGES)[number];
@@ -25,10 +25,12 @@ export interface Shape {
   cull?: "back" | "none";
   depth?: "write" | "test" | "off" | "none";
   blend?: boolean;
-  /** The pictures it looks into: the depth of the scene, and for "small" also what "half" has drawn. */
+  /** The pictures it looks into: the depth of the scene (a compute shader: of the last picture), and for "small" also what "half" has drawn. */
   reads?: "scene" | "small";
   /** Its corners come from the buffer "mesh". */
   mesh?: boolean;
+  /** A compute shader that also gets the buffer "states". */
+  memory?: boolean;
 }
 /** The pipelines that a Queue asks for. Make them once at the start. A game can put its own beside them. */
 export const PIPELINES = {

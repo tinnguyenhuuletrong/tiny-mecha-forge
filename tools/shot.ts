@@ -11,7 +11,7 @@
 //   game            the files for a game, loaded back, at each level of detail
 //   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass). fx:break  a piece comes off
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
-// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx.
+// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { assemble } from "../src/build.ts";
 import { BONE } from "../src/skeleton.ts";
@@ -31,11 +31,16 @@ import { ROOT, assembled, fail, find, isEffect, judge, library, load, names, val
 
 const [name, ...rest] = process.argv.slice(2),
   on = rest.find((w) => w.startsWith("on:"))?.slice(3),
+  place = rest
+    .find((w) => w.startsWith("at:"))
+    ?.slice(3)
+    .split(",")
+    .map(Number),
   without = rest.filter((w) => w.startsWith("without:")).map((w) => w.slice(8)),
-  want = rest.filter((w) => !/^(on|without):/.test(w));
+  want = rest.filter((w) => !/^(on|at|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|rts|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|rts|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [at:<x>,<y>,<z>] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -427,14 +432,19 @@ async function photographEffect(name: string) {
   const recipe = await load<Recipe>("effects", name),
     { errors, report } = validateEffect(recipe);
   if (!report) return fail(`${name}:\n  ${errors.join("\n  ")}`);
-  const body = !!recipe.extra?.sweep || recipe.layers.some((l) => l.extra?.from), // it needs somebody
+  const shield = recipe.layers.some((l) => l.extra?.draw?.as === "shield"),
+    body = !!on || shield || !!recipe.extra?.sweep || recipe.layers.some((l) => l.extra?.from || l.extra?.sim), // it needs somebody
     who = on ?? (body ? "rookie" : undefined),
     mech = who ? (lib.mechs[who] ?? fail(`on:${who}: there is no such mech.`)) : undefined,
     long = report.loop ? 1.6 : (report.seconds as number),
     // The start is short and holds most of it, so the moments lie closer together there.
     times = [...Array(8).keys()].map((i) => (report.loop ? 0.1 + (long * i) / 7 : Math.max(0.01, long * ((i + 0.4) / 8) ** 1.7))),
     half = body ? 1.45 : Math.max(0.35, (report.reach as number) * 0.62),
-    rows = [times.slice(0, 4), times.slice(4)].map((times, i): Scene => ({ label: i ? "" : name, times, alone: { recipe, half, body } })),
+    rows = [times.slice(0, 4), times.slice(4)].map((times, i): Scene => ({
+      label: i ? "" : name,
+      times,
+      alone: { recipe, half, body, at: place ?? (shield ? [0, 1, 0] : undefined) },
+    })),
     { page, close } = await openPage("viewer/studio.ts");
   try {
     await photograph(page, { mech, library: lib }, rows, 420, `${ROOT}out/effects/${name}${on ? `.on-${on}` : ""}.png`);

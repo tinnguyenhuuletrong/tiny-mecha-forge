@@ -1,4 +1,4 @@
-// Goes after draw.wgsl. Two more ways to draw.
+// Goes after draw.wgsl. More ways to draw.
 /** A joint of a bolt. It jumps to another way 20 times a second. The same lines as bolt() in core.ts. */
 fn joint(r: Record, n: u32) -> vec3f {
   let s = f32(n) / f32(JOINTS - 1u);
@@ -19,6 +19,21 @@ fn bolt(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out {
   var o: Out;
   o.at = view.matrix * vec4f(at + side * x * p.size, 1.0);
   o.uv = vec2f(x, 0.0); // for trailPixel: it is as bright at its end
+  o.color = p.color;
+  return o;
+}
+/** The tail of what has a memory: where it was follows from its speed now. The same line as tail() in sim.ts. */
+@vertex
+fn simTrail(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out {
+  let p = shown[order[n]];
+  let back = f32(v / 2u) / f32(JOINTS - 1u);
+  let t = min(back * layer.trail, p.k * p.life);
+  let at = p.pos - p.vel * t - vec3f(0.0, layer.gravity * t * t / 2.0, 0.0);
+  let side = normalize(cross(p.vel + vec3f(0.0, layer.gravity * t + 1e-5, 0.0), at - view.eye) + vec3f(1e-6, 0.0, 0.0));
+  let x = f32(v & 1u) * 2.0 - 1.0;
+  var o: Out;
+  o.at = view.matrix * vec4f(at + side * x * p.size * (1.0 - back), 1.0);
+  o.uv = vec2f(x, back);
   o.color = p.color;
   return o;
 }
@@ -45,6 +60,9 @@ fn bendPixel(i: Bent) -> @location(0) vec4f {
   var way: vec2f;
   if (layer.kind == 2.0) { // a shock: a round wall of thick air
     way = -i.uv / max(r, 1e-3) * smoothstep(0.0, 1.0, 1.0 - abs(r - 0.8) / 0.2);
+  } else if (layer.kind == 1.0) { // a lens: the nearer to the middle, the more the light goes round it
+    let fade = saturate(1.0 - r);
+    way = -i.uv / (r * r) * fade * fade * 0.3 * smoothstep(0.14, 0.17, r); // nothing comes out of the middle
   } else { // hot air: it shakes, and rises
     let q = i.uv * 2.0 + i.lot * 97.0 - vec2f(0.0, f32(view.now & 0xffffff) / TICKS * 1.7);
     way = (vec2f(noise(q), noise(q + 31.7)) - 0.5) * 2.0 * saturate(1.0 - r * r);

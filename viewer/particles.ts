@@ -1,7 +1,9 @@
 // Draws a Player of fx/core.ts with three.js, for the hangar and the pictures. No compute shader here: core.ts works out
 // every particle, and each layer is one instanced draw call. So this is also the simplest kind of port. fx/webgpu.ts is the fast one.
 import * as THREE from "three";
-import { PUSH, bolt } from "../fx/extra/core.ts";
+import { CELLS, FIRE, PUSH, bolt } from "../fx/extra/core.ts";
+import { Sim, hits, tail } from "../fx/extra/sim.ts";
+import type { Skinned } from "../fx/extra/skin.ts";
 import { type Batch, INSTANCE, type Player, type Pose, RECORD, before, edge, motion } from "../fx/core.ts";
 import { solidMesh } from "../fx/meshes.ts";
 import { BENDS } from "../src/stage.ts";
@@ -94,15 +96,87 @@ const BEND_PIXEL = /* glsl */ `${NOISE}
   void main() {
     float r = length(at), d; vec2 way;
     if (look == 2.0) { d = clamp(1.0 - abs(r - 0.8) / 0.2, 0.0, 1.0); way = -at / max(r, 1e-3) * d * d * (3.0 - 2.0 * d); }
+    else if (look == 1.0) { d = clamp(1.0 - r, 0.0, 1.0); way = -at / (r * r) * d * d * 0.3 * smoothstep(0.14, 0.17, r); }
     else { vec2 q = at * 2.0 + id * 97.0 - vec2(0.0, now * 1.7); d = clamp(1.0 - r * r, 0.0, 1.0); way = (vec2(noise(q), noise(q + 31.7)) - 0.5) * 2.0 * d; }
     gl_FragColor = vec4(way * wide * push * color.a, 0.0, 0.0);
   }`;
-const SHADERS = { bend: [BEND, BEND_PIXEL], sprite: [SPRITE, PICTURE], trail: [TRAIL, TRAIL_PIXEL], ribbon: [RIBBON, RIBBON_PIXEL] } as const;
+// The two round ones of fx/extra/volume.wgsl. Here nobody knows what stands in front of them, so a cloud is cut where its middle is,
+// and of the shield there is only the wall in front.
+const BALL = /* glsl */ `${COMMON}
+  varying vec3 world; varying vec4 middle; varying vec4 rot;
+  void main() {
+    vec3 to = place.xyz - cameraPosition; float far = length(to);
+    vec3 x = normalize(cross(to, vec3(0.0, 1.0, 1e-4))), y = normalize(cross(x, to));
+    at = position.xy; color = paint; k = more.x; id = more.y; lit = normalize(vec3(0.45, 0.8, 0.4)); middle = place; rot = home;
+    world = place.xyz + (x * at.x + y * at.y) * place.w * min(6.0, 1.0 / sqrt(max(1e-3, 1.0 - place.w * place.w / (far * far))));
+    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+  }`;
+const LINE = /* glsl */ `${NOISE}
+  varying vec3 world; varying vec4 middle; varying vec4 rot;`;
+const CLOUD_PIXEL = /* glsl */ `${LINE}
+  uniform vec3 colorA, colorB; uniform float fire;
+  float noise3(vec3 p) {
+    uvec3 i = uvec3(ivec3(floor(p)) + 4096); vec3 f = fract(p), s = f * f * (3.0 - 2.0 * f); float h[8];
+    for (uint j = 0u; j < 8u; j++) h[j] = float(hash(i.x + (j & 1u) + (i.y + ((j >> 1u) & 1u)) * 1031u + (i.z + (j >> 2u)) * 5563u) >> 8u) / 16777216.0;
+    vec4 a = mix(vec4(h[0], h[2], h[4], h[6]), vec4(h[1], h[3], h[5], h[7]), s.x); vec2 b = mix(a.xz, a.yw, s.y); return mix(b.x, b.y, s.z);
+  }
+  vec2 thick(vec3 q) {
+    float r = length(q); if (r > 1.0) return vec2(0.0);
+    vec3 p = q * 1.9 + id * vec3(61.0, 37.0, 83.0) - vec3(0.0, k * 1.1, 0.0);
+    float folds = abs(noise3(p) * 2.0 - 1.0) * 0.55 + abs(noise3(p * 2.3 + 11.3) * 2.0 - 1.0) * 0.3 + noise3(p * 5.1 + 3.7) * 0.15;
+    return vec2(smoothstep(0.0, 0.22, 1.0 - r + folds * 0.95 - 0.5 - smoothstep(0.45, 1.0, k) * 0.7), folds);
+  }
+  void main() {
+    vec3 way = normalize(world - cameraPosition), eye = (cameraPosition - middle.xyz) / middle.w;
+    float b = dot(eye, way), d = b * b - dot(eye, eye) + 1.0; if (d < 0.0) discard;
+    float stride = 2.0 / 28.0, end = -b + sqrt(d), t = max(-b - sqrt(d), 0.0) + stride * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float open = 1.0, heat = fire * (1.0 - smoothstep(0.05, 0.55, k)); vec3 light = vec3(0.0);
+    for (int n = 0; n < 28 && t < end && open > 0.02; n++, t += stride) {
+      vec3 q = eye + way * t; vec2 here = thick(q); if (here.x <= 0.0) continue;
+      float sun = clamp(0.5 + (here.x - thick(q + lit * 0.22).x) * 0.8 + q.y * 0.25, 0.0, 1.0), hot = clamp(heat * (1.35 - length(q) * 0.55 - here.y * 1.15), 0.0, 1.0);
+      vec3 c = colorA * mix(0.22, 1.15, sun) + (colorB * 5.0 * hot + vec3(5.0, 4.0, 2.6) * hot * hot * hot * hot) * hot;
+      float cover = 1.0 - exp(-here.x * color.a * stride * 16.0); light += c * cover * open; open *= 1.0 - cover;
+    }
+    gl_FragColor = vec4(light, 1.0 - open);
+  }`;
+const SHIELD_PIXEL = /* glsl */ `${LINE}
+  uniform float cells; uniform mat4 projectionMatrix;
+  vec3 turn(vec4 q, vec3 v) { vec3 t = 2.0 * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }
+  float cell(vec3 p) {
+    const vec3 fold = vec3(-0.5, -0.809017, 0.309017), face = vec3(0.0, 0.356822, 0.934172), v = vec3(0.866025, -0.467086, 0.178411);
+    for (int j = 0; j < 6; j++) { p.xy = abs(p.xy); p -= 2.0 * min(0.0, dot(p, fold)) * fold; }
+    p.xy = abs(p.xy);
+    vec2 x = (vec2(dot(p, cross(face, v)), dot(p, v)) / dot(p, face) - vec2(0.0, 0.763932)) * cells / 1.323169, r = vec2(1.0, 1.7320508);
+    vec2 a = mod(x, r) - r / 2.0, b = mod(x - r / 2.0, r) - r / 2.0, g = abs(dot(a, a) < dot(b, b) ? a : b);
+    return 0.5 - max(g.x, dot(g, vec2(0.5, 0.8660254)));
+  }
+  void main() {
+    vec3 way = normalize(world - cameraPosition), eye = (cameraPosition - middle.xyz) / middle.w;
+    float b = dot(eye, way), d = b * b - dot(eye, eye) + 1.0, t = -b - sqrt(max(d, 0.0)); vec3 n = normalize(eye + way * t);
+    float off = cell(n), wide = fwidth(off), rim = pow(1.0 - abs(dot(n, way)), 3.0);
+    if (d < 0.0 || t < 0.0) discard;
+    float lines = (1.0 - smoothstep(0.03, 0.05 + wide * 1.5, off)) * clamp(0.6 / (1.0 + wide * 14.0) + 0.25, 0.0, 1.0);
+    float far = acos(clamp(dot(n, turn(rot, vec3(0.0, 0.0, 1.0))), -1.0, 1.0)) / 3.14159265, wave = (1.0 - smoothstep(0.0, 0.24, abs(far - k * 1.5))) * (1.0 - far * 0.7);
+    float hit = exp(-far * far * 60.0) * (1.0 - smoothstep(0.0, 0.5, k)), sum = rim * 0.5 + lines * (0.16 + wave * 1.9 + hit * 3.0) + wave * 0.16 + hit * 1.2;
+    vec4 front = projectionMatrix * viewMatrix * vec4(cameraPosition + way * t * middle.w, 1.0); gl_FragDepth = front.z / front.w * 0.5 + 0.5;
+    vec4 c = vec4(color.rgb, color.a * sum);${END}`;
+/** The processor does the sums here, so each layer with a memory has at most so many. On a graphics chip there are all of them. */
+const MOST = 6000;
+const SHADERS = {
+  cloud: [BALL, CLOUD_PIXEL],
+  shield: [BALL, SHIELD_PIXEL],
+  bend: [BEND, BEND_PIXEL],
+  sprite: [SPRITE, PICTURE],
+  trail: [TRAIL, TRAIL_PIXEL],
+  ribbon: [RIBBON, RIBBON_PIXEL],
+} as const;
 
 interface Drawn {
   object: THREE.Mesh;
   data: Record<string, THREE.InstancedBufferAttribute | THREE.BufferAttribute>;
   own: Float32Array<ArrayBuffer>;
+  sim?: Sim;
+  count?: number;
 }
 export class Particles {
   readonly group = new THREE.Group();
@@ -114,6 +188,9 @@ export class Particles {
   }
   private make(b: Batch): Drawn {
     const { draw } = b.layer,
+      as = b.part && b.layer.extra?.draw?.as,
+      sim = b.part && b.layer.extra?.sim ? new Sim(b, MOST) : undefined,
+      room = sim?.room ?? b.room,
       g = new THREE.InstancedBufferGeometry(),
       number = (i: number) => ({ value: b.packed[i]! }),
       color = (i: number) => ({ value: new THREE.Vector3(...b.packed.subarray(i, i + 3)) }),
@@ -131,8 +208,7 @@ export class Particles {
     } else {
       const strip = draw.as !== "sprite",
         joints = draw.as === "trail" ? JOINTS : 2,
-        bends = b.layer.extra?.draw?.as === "bend" && !!b.part,
-        [vertexShader, fragmentShader] = SHADERS[bends ? "bend" : draw.as],
+        [vertexShader, fragmentShader] = SHADERS[as && as !== "bolt" ? as : draw.as],
         corners: number[] = [],
         index: number[] = [];
       for (let j = 0; j < joints; j++) {
@@ -142,10 +218,10 @@ export class Particles {
       }
       if (strip) {
         // Each joint of each strip has a place of its own, so this one is a plain mesh.
-        const many = b.room * joints * 2,
+        const many = room * joints * 2,
           at = new Float32Array(many * 3),
           all: number[] = [];
-        for (let i = 0; i < b.room; i++) {
+        for (let i = 0; i < room; i++) {
           at.set(corners, i * corners.length);
           all.push(...index.map((v) => v + i * joints * 2));
         }
@@ -156,7 +232,7 @@ export class Particles {
       } else {
         g.setAttribute("position", new THREE.Float32BufferAttribute(corners, 3));
         g.setIndex(index);
-        for (const n of ["place", "paint", "way", "more", "home"]) data[n] = new THREE.InstancedBufferAttribute(new Float32Array(b.room * 4), 4);
+        for (const n of ["place", "paint", "way", "more", "home"]) data[n] = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4);
       }
       for (const [n, a] of Object.entries(data)) g.setAttribute(n, a.setUsage(THREE.DynamicDrawUsage));
       object = new THREE.Mesh(
@@ -173,7 +249,9 @@ export class Particles {
             look: number(AT.look),
             push: { value: b.packed[PUSH] ?? 0 },
             now: { value: 0 },
-            bolt: { value: b.part && b.layer.extra?.draw?.as === "bolt" ? 1 : 0 },
+            bolt: { value: as === "bolt" ? 1 : 0 },
+            fire: { value: b.packed[FIRE] ?? 0 },
+            cells: { value: b.packed[CELLS] ?? 0 },
           },
           transparent: true,
           depthWrite: false,
@@ -184,22 +262,34 @@ export class Particles {
           blendDst: THREE.OneMinusSrcAlphaFactor,
         }),
       );
-      if (bends) object.layers.set(BENDS);
+      if (as === "bend") object.layers.set(BENDS);
     }
     object.frustumCulled = false;
     object.renderOrder = 10 + b.index;
     object.raycast = () => {};
     this.group.add(object);
-    const made = { object, data, own: new Float32Array(b.room * INSTANCE) };
+    const made = { object, data, own: new Float32Array(room * INSTANCE), sim };
     this.drawn.set(b, made);
     return made;
   }
+  /** Those with a memory go on, up to now. update() does it too: call this only when time passes and nobody makes a picture. */
+  step(player: Player) {
+    const skins = new Set(player.playing.flatMap(({ pose }) => (pose as Skinned).skin ?? []));
+    let walls: ReturnType<typeof hits>[] | undefined;
+    for (const b of player.batches) {
+      if (!b.part || !b.layer.extra?.sim || b.head === b.tail) continue;
+      const d = this.drawn.get(b) ?? this.make(b);
+      walls ??= [...skins].map(hits);
+      d.count = d.sim!.step(player, (p) => walls!.reduce<ReturnType<ReturnType<typeof hits>>>((h, w) => h ?? w(p), undefined), d.own).count;
+    }
+  }
   /** Before each picture. */
   update(player: Player, eye: THREE.Vector3) {
+    this.step(player);
     for (const b of player.batches) {
       if (b.layer.draw.as === "light") continue;
       const d = this.drawn.get(b) ?? this.make(b),
-        { count } = player.instances(b, d.own);
+        count = d.sim ? (b.head > b.tail ? d.count! : 0) : player.instances(b, d.own).count;
       d.object.visible = count > 0;
       if (!count) continue;
       const rows = Array.from({ length: count }, (_, i) => d.own.subarray(i * INSTANCE, i * INSTANCE + INSTANCE)),
@@ -270,7 +360,7 @@ export class Particles {
         home = this.home(b, r, player);
       const at = b.part && b.layer.extra?.draw?.as === "bolt" ? Array.from({ length: JOINTS }, (_, j) => bolt(b.records, o / RECORD, j, player.ticks)) : undefined; // prettier-ignore
       for (let j = 0; j < JOINTS; j++) {
-        const { pos, vel } = at ? { pos: at[j]!, vel: at[Math.min(j + 1, JOINTS - 1)]!.map((v, i) => v - at[Math.max(0, j - 1)]![i]!) } : (b.part?.motion ?? motion)(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!], b.records[o + 15]!); // prettier-ignore
+        const { pos, vel } = at ? { pos: at[j]!, vel: at[Math.min(j + 1, JOINTS - 1)]!.map((v, i) => v - at[Math.max(0, j - 1)]![i]!) } : b.part && b.layer.extra?.sim ? { pos: tail(b.packed, r, j / (JOINTS - 1), r[12]! * r[15]!), vel: r.subarray(8, 11) } : (b.part?.motion ?? motion)(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!], b.records[o + 15]!); // prettier-ignore
         for (const side of [0, 1]) {
           const v = ((i * JOINTS + j) * 2 + side) * 4;
           place!.array.set([...pos, r[3]!], v);

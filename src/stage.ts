@@ -94,6 +94,8 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
       void main() {
         vec2 way = bends ? texture2D(bent, at).xy * cell : vec2(0.0), from = floor(at / cell) * cell;
         vec4 c = texture2D(light, clamp(at + way, from + 0.001, from + cell - 0.001));
+        // Thick air is a prism too: red goes a little less far than blue.
+        if (bends) { c.r = texture2D(light, clamp(at + way * 0.86, from + 0.001, from + cell - 0.001)).r; c.b = texture2D(light, clamp(at + way * 1.14, from + 0.001, from + cell - 0.001)).b; }
         vec3 glow = vec3(0.0);
         for (float i = 0.0; i < 4.0; i++) glow += blurred(max(0.0, wide - i));
         gl_FragColor = vec4(c.rgb + glow * 0.1, 1.0);
