@@ -64,7 +64,6 @@ A limit is good when it takes away a choice that has one right answer.
 | change the skeleton or the shared moves              | all robots share them                                        |
 | name a bone, slot, colour or key that does not exist | TypeScript says no at once                                   |
 | put a big gun in a small slot                        | each slot has a room for S, M and L                          |
-| let a free shape leave the room of its bone          | an arm that is wider than the robot cannot move              |
 | leave a shape open                                   | you could look into it, and a game shows holes               |
 | let a part of the body appear or vanish in a fold    | then it is a trick, not a transformer                        |
 | become a tank without wheels                         | a form has slots that must be filled                         |
@@ -107,7 +106,7 @@ Four gates, from quick to slow ([all commands](tools.md)). Each one finds what t
       |
    shot            seconds   the LOOK      only the agent's own eyes
       |
-   verify          minutes   EVERYTHING    all robots, all moves, all game files
+   verify          longer    WHAT YOU TOUCHED   its moves, its game files, and the pages
 ```
 
 `inspect` builds the robot, plays **every move he has**, looks for clashes 20 times a second, and measures:
@@ -125,11 +124,11 @@ Four gates, from quick to slow ([all commands](tools.md)). Each one finds what t
 | Check                 | What it finds                                                                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------- |
 | **Values**            | a wrong number, a missing key, a colour that is not in the palette                                   |
-| **Free shapes**       | outside the room of the bone, not closed, too heavy                                                  |
+| **Free shapes**       | not closed, too heavy                                                                                |
 | **Floats**            | a part that touches nothing: how far, and what it could touch                                        |
 | **Seams**             | a part that touches its body with one corner only                                                    |
 | **Flicker**           | two colours in one plane, where a camera can see them in some move                                   |
-| **Shoulder**          | an arm that comes out through a thin shoulder plate, with two hands on a weapon                      |
+| **Shoulder**          | an arm that comes out through a thin shoulder plate, with what he carries                            |
 | **Inner head**        | a helmet with no room to hide the head under it                                                      |
 | **Hidden**            | a part that is nearly all inside others                                                              |
 | **Proportions**       | the head is too small or too big, the feet hover or sink                                             |

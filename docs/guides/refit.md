@@ -31,10 +31,12 @@ export default defineLoadout({
 - Borrowed armour keeps its own colours.
 - Weapons sit on whatever armour is there. You do not move them.
 
-Then check it. A mix can clash where the two alone did not:
+Then check it. Two good robots do not make a good mix by themselves:
 
 ```bash
 bun run inspect beach-party
 ```
 
 You can also try mixes by hand in the hangar (`bun run dev`), in the **Crazy mix** tab, before you write one down. **Copy as file** there gives you the loadout. Nobody tested it: `inspect` is your test.
+
+A refit that is in `loadouts/` and is clean is not a crazy mix any more. It is a set, and we check it like a mech.

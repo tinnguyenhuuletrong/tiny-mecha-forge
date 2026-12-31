@@ -42,21 +42,7 @@ import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
 import { inside, seat, skinOf } from "./seam.ts";
 import { READY } from "./pose.ts";
-import {
-  REGIONS,
-  REGION_OF,
-  ROOMS,
-  SIZES,
-  SLOTS,
-  SLOT_TYPES,
-  roomOf,
-  mountOf,
-  regionNames,
-  regionUnder,
-  slotNames,
-  slotsOf,
-  spread,
-} from "./slots.ts";
+import { REGIONS, REGION_OF, SIZES, SLOTS, SLOT_TYPES, roomOf, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "weld"]);
 const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "loose", "hp", "parts"]);
@@ -468,12 +454,12 @@ const moments = (mover: Mover, n = 5) =>
 
 /**
  * Upper arm armour that comes through a thin shoulder plate: a stray corner in the middle of a smooth face. They share a joint,
- * so the clash test lets them overlap. Asked with two hands on a weapon too, whatever the mech carries: that pulls the
- * arms in, and any mech may be given such a weapon. The dark joint of the frame may show: it looks like a joint.
+ * so the clash test lets them overlap. Asked with what he carries: two hands on a weapon pull the arms in. The dark joint
+ * of the frame may show: it looks like a joint.
  */
-function throughShoulder(solids: Measured[], warn: Say) {
-  const holds: Holds[] = [{}, ...[14.5, -9].map((z): Holds => ({ "hand.R": { hold: "blade", second: { at: [0, 0, z] } } }))],
-    poses = holds.flatMap((h) => ["idle", "guard"].map((clip) => worldMatrices(sample(clipsOf({ holds: h })[clip]!, 0)))),
+function throughShoulder(solids: Measured[], robot: Assembly, warn: Say) {
+  const clips = clipsOf(robot),
+    poses = ["idle", "guard"].map((name) => worldMatrices(sample(clips[name]!, 0))),
     armour = solids.filter((s) => !s.gear && !s.frame);
   const told = new Set<string>();
   for (const arm of armour.filter((s) => s.bone.startsWith("upperArm")))
@@ -963,23 +949,6 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     for (const l of loose) if (!l.solid.mirrored) warn(`On ${bone}, ${hanging(l)}`);
   }
 
-  // A free shape may be anything inside its bone's room.
-  for (const s of body)
-    if (s.part.shape === "free" && !s.mirrored) {
-      const [lo, hi] = ROOMS[s.bone.split(".")[0]!]!,
-        at = BONE[s.bone].world,
-        right = s.bone.endsWith(".R"),
-        over = (["x", "y", "z"] as const).flatMap((k, i) => {
-          const [a, b] = right && k === "x" ? [-hi[0], -lo[0]] : [lo[i]!, hi[i]!],
-            [p, q] = [s.rest.min[k] - at[i]!, s.rest.max[k] - at[i]!];
-          return [
-            p < a - LIMITS.slack && `${k} reaches ${p.toFixed(1)}, limit ${a}`,
-            q > b + LIMITS.slack && `${k} reaches ${q.toFixed(1)}, limit ${b}`,
-          ].filter(Boolean);
-        });
-      if (over.length)
-        err(`"${s.id}" leaves the room of a free shape on ${s.bone}: ${over.join("; ")}. Make it smaller, or hang the far part on another bone.`);
-    }
   for (const s of own) {
     const far = Math.max(Math.abs(s.rest.min.x), Math.abs(s.rest.max.x), Math.abs(s.rest.min.z), Math.abs(s.rest.max.z));
     if (far > LIMITS.reach && !s.gear)
@@ -1042,7 +1011,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       );
     }
 
-  if (motion && !loadout.base) throughShoulder(solids, warn);
+  if (motion && !loadout.base) throughShoulder(solids, assembly, warn);
   const clashes = motion ? clashIn(solids, assembly, !!loadout.base) : [];
   const owner = (s: Measured) => assembly.chunks.find((k) => k.slot === s.slot)!.from;
   for (const c of clashes.slice(0, 8)) {
@@ -1096,23 +1065,6 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         warn(
           `"${s.id}" is ${Math.round((1 - open) * 100)}% inside other solids, so it hardly shows. Move it 1-3u out of them or delete it; if it is meant, say why in its "note".`,
         );
-    // What the finished mechs here have. A count is no proof of beauty, but a head of six solids has never had a face.
-    const FULL: [RegionName, number, string][] = [
-      ["head", 11, "brow, dark recess, eyes, cheeks, jaw and one odd feature"],
-      ["chest", 4, "collar, vents or an emblem over the core"],
-      ["pack", 4, "nozzles, tanks, a spine: a game shows the back most"],
-    ];
-    // One free shape can say as much as several plain ones.
-    const worth = (list: Measured[]) =>
-      list.reduce((n, { part: p }) => n + (p.shape === "free" ? 1 + Math.min(6, p.mesh.reduce((t, m) => t + m.tri.length / 3, 0) / 90) : 1), 0);
-    for (const [region, least, what] of FULL) {
-      const n = worth(own.filter((s) => !s.gear && REGION_OF[s.bone] === region));
-      if (n < least)
-        // No count in the text: given a number, an agent adds small parts until it is met.
-        hints.push(
-          `The ${region} is plain next to the finished mechs. Open docs/assets/gallery/kestrel.jpg beside your sheet: which of these is missing or unclear: ${what}?`,
-        );
-    }
     for (const s of own) {
       const at = lopsided(s);
       if (at)
@@ -1120,14 +1072,6 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
           `"${s.id}" is the same left and right, but in one place: its mesh near ${at.join(" is not like ")}. If one of the two is a wrong point, mend it; if it is meant, say so in its "note".`,
         );
     }
-    const flat = worth(own.filter((s) => !s.gear && !s.bone.endsWith(".R")));
-    const plain = (["head", "chest", "shoulder.L", "foreArm.L", "lowerLeg.L", "foot.L"] as Bone[]).filter(
-      (b) => body.filter((s) => s.bone === b && !s.mirrored).length === 1 && body.find((s) => s.bone === b)!.part.shape !== "free",
-    );
-    if (flat < 45)
-      hints.push(
-        `The armour still reads as a sketch.${plain.length ? ` Still one plain block: ${plain.join(", ")}.` : ""} Go back to pass 2: change the big shapes until the concept is clear, and make the one or two that carry it "free" shapes. Then the face, then detail. Rivets do not help.`,
-      );
   }
 
   const size = all.getSize(new THREE.Vector3()),

@@ -44,12 +44,13 @@ A start file that is right already.
 
 In this order.
 
-| Command                  | What you get                                                        |
-| ------------------------ | ------------------------------------------------------------------- |
-| `bun check`              | types: wrong bone, slot, key or colour                              |
-| `bun run inspect <name>` | the built thing: floats, clashes, too big, hidden                   |
-| `bun run shot <name>`    | one sheet to judge it by, in out/<name>/review.png. Then LOOK at it |
-| `bun run verify`         | everything, for every design. Run it before a commit                |
+| Command                  | What you get                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| `bun check`              | types: wrong bone, slot, key or colour                                              |
+| `bun run inspect <name>` | the built thing: floats, clashes, too big, hidden                                   |
+| `bun run shot <name>`    | one sheet to judge it by, in out/<name>/review.png. Then LOOK at it                 |
+| `bun run verify`         | what your change touches: designs, moves, game files, pages. Run it before a commit |
+| `bun run verify:all`     | the same for every design. GitHub does it every night                               |
 
 ## Use
 

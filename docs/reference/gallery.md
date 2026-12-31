@@ -37,7 +37,7 @@ description: Every mech, module and refit in this repository, with its idea and 
 
 ## Modules
 
-A module fits any mech that has the slot free.
+A module plugs into any mech that has the slot free. It is tested on the ones that wear it here.
 
 |                                                           | Name                                                 | Idea                                                                                                                                                                                                                     | Slot                                     | Size |
 | --------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | ---- |

@@ -67,7 +67,7 @@ A size is a **box**. Everything in the module must stay inside it:
    pistol           rifle, bazooka         sword, scythe, hammer
 ```
 
-So a new gun fits every mech, also the ones not made yet.
+So a new gun plugs into every mech, also the ones not made yet. If it looks good there, nobody knows: we test a gun on the mech it was made for.
 
 ## 4. Module
 

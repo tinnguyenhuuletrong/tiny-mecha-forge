@@ -18,7 +18,6 @@ import { SLOT_TYPES } from "../src/slots.ts";
 import type { Bone, Fold, FormName, Loadout, SlotType } from "../src/types.ts";
 import { LIMITS } from "../src/limits.ts";
 import { gameModel } from "../src/game.ts";
-import { ROOMS } from "../src/slots.ts";
 import { PINS, lint, pinned } from "./facts.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
@@ -61,7 +60,7 @@ ${table(
 
 ## Modules
 
-A module fits any mech that has the slot free.
+A module plugs into any mech that has the slot free. It is tested on the ones that wear it here.
 
 ${table(
   ["", "Name", "Idea", "Slot", "Size"],
@@ -322,18 +321,6 @@ await fill(
     .join("\n\n"),
 );
 await fill("how-it-works/tools.md", "sheets", table(["Sheet", "What it shows"], SHEETS.map(([s, what]) => [code(s), what]))); // prettier-ignore
-const span = ([lo, hi]: readonly [readonly number[], readonly number[]], k: number) => `${lo[k]} to ${hi[k]}`;
-await fill(
-  "reference/blueprint.md",
-  "rooms",
-  table(
-    ["Bone", "x", "y", "z"],
-    (Object.keys(ROOMS) as (keyof typeof ROOMS)[]).map((bone) => [
-      code(BONES.some((b) => b.name === bone) ? bone : `${bone}.L`),
-      ...[0, 1, 2].map((k) => span(ROOMS[bone], k)),
-    ]),
-  ),
-);
 // The game files of one robot, counted now.
 const kestrel = assemble(mechs.kestrel!, {}, { mechs, modules }),
   [one, parts] = await Promise.all((["one", "parts"] as const).map((style) => gameModel(kestrel, style))),

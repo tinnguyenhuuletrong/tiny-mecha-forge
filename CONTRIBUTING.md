@@ -24,11 +24,23 @@ You want to **make a robot**, not change the code? Go to [Make it with an AI](do
 
 ## Principles
 
-### 1. The code explains itself
+### 1. We promise the set. Everything else is play
+
+A robot with the gear his author gave him must be **super good**. That is what the harness is for. A mix of parts from different robots is fun, and nobody tests it: the hangar says so.
+
+```text
+   the set   mechs/, loadouts/          checked: every move, every file
+   a mix     the "Crazy mix" tab        not checked: you are the tester
+```
+
+- No rule that stops a good shape only because a mix with it could look bad.
+- No test that tries parts of one robot on another. There are more mixes than anybody can count.
+
+### 2. The code explains itself
 
 Good names, small functions, one job for each file. A comment says **why**, in a few words. The code says what.
 
-### 2. Simple and straight. Never over-engineer
+### 3. Simple and straight. Never over-engineer
 
 ```text
    needed today?  -- no -->  do not write it (YAGNI)
@@ -49,7 +61,7 @@ Good names, small functions, one job for each file. A comment says **why**, in a
            '-- FlyingGunRobot    a robot  = build(mech)
 ```
 
-### 3. Docs in simple English, with ASCII drawings
+### 4. Docs in simple English, with ASCII drawings
 
 Short sentences, common words. This goes for errors and commits too. If a drawing is clearer, draw it:
 
@@ -57,7 +69,7 @@ Short sentences, common words. This goes for errors and commits too. If a drawin
    [box] --> [box]      inside a ```text block, not wider than 76 letters
 ````
 
-### 4. Docs come from the source when possible, so they are never old
+### 5. Docs come from the source when possible, so they are never old
 
 ```text
    mechs/ modules/ loadouts/ --+                    tables between two marks
@@ -73,13 +85,13 @@ Short sentences, common words. This goes for errors and commits too. If a drawin
 - A time is not a fact: it is another on every machine. Write "at once", "seconds", "minutes".
 - What cannot be generated is written **once**. Other pages link to it. `docs/reference` is read by people and by agents: there is no second copy.
 
-### 5. The harness is the product
+### 6. The harness is the product
 
 - **A message says what to do:** which part, how far, which way. Try the advice in code before you print it. Then `bun run advice` follows it on broken robots and counts how often it was true.
 - **No false alarms.** An agent tries to satisfy every line you print. If a check is not sure, it stays quiet. Do not print a number that you do not want as a goal.
 - **Never change `src/skeleton.ts` for one mech.** Every move and every exported file depends on it.
 
-### 6. Original designs only
+### 7. Original designs only
 
 Nothing from an existing film, game or model kit: no names, no look-alikes, also not in other colours. No photos of kits in the repository.
 
@@ -101,11 +113,22 @@ Nothing from an existing film, game or model kit: no names, no look-alikes, also
 
 Set up as in the [README](README.md#set-up). Then `bun run help` lists all commands. Only the films need more: `ffmpeg`.
 
-Before you commit (it takes some minutes, GitHub runs the same):
+Before you commit (GitHub runs the same):
 
 ```bash
 bun fmt && bun run verify
 ```
+
+It checks what your change can break, and says what that is. So a new robot takes the same time with twenty others in the gallery, or with a thousand:
+
+```text
+   you add a design         -->  only that design
+   you change a design      -->  that one, all that wear it, and the tests
+   you change src/          -->  the 23 core robots, and the tests
+   every night, on GitHub   -->  all of them
+```
+
+The core robots are the list `CORE` in `tools/touched.ts`. A new robot is not in it by itself. All of them, now: `bun run verify:all`.
 
 **The tests cannot see.** After a change in `src/clips.ts`, `src/build.ts` or `src/stage.ts`, look at the picture too:
 
@@ -123,13 +146,19 @@ bun test tools/forge.test.ts -t "mistakes are explained"
 
 ## Three common jobs
 
-| Job                  | Write it in                                                                        | See it                              | Prove it                                      |
-| -------------------- | ---------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------- |
-| a new check          | `validate()` in `src/validate.ts`: one `warn()` that says what to do               | `bun run inspect <name>`            | a bad design in `tools/forge.test.ts`         |
-| a new move           | one entry in `CLIPS` in `src/clips.ts`: a group, a sentence, a time, a few poses   | `bun run shot kestrel strip:<move>` | `bun test tools/moves.test.ts`                |
-| a new physics effect | a function that takes a move and gives a move, like `swinging()` in `src/loose.ts` | `bun run shot kestrel strip:run`    | a test file of its own: `tools/loose.test.ts` |
+| Job                  | Write it in                                                                                                  | See it                              | Prove it                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- | --------------------------------------------- |
+| a new check          | `validate()` in `src/validate.ts`: one `warn()` that says what to do                                         | `bun run inspect <name>`            | a bad design in `tools/forge.test.ts`         |
+| a new move           | one entry in `CLIPS` in `src/clips.ts`: a group, a sentence, a time, a few poses                             | `bun run shot kestrel strip:<move>` | `bun test tools/moves.test.ts`                |
+| a new physics effect | a function that takes a move and gives a move, like `swinging()` in `src/loose.ts`, and its line in `LAYERS` | `bun run shot kestrel strip:run`    | a test file of its own: `tools/loose.test.ts` |
 
-`clipsOf()` in `src/moves.ts` is the one place that puts a move and its physics together. After a new move or limit, `bun run docs` writes it into the tables.
+`LAYERS` in `src/moves.ts` is the one list of what physics adds to a drawn move, one after the other:
+
+```text
+   drawn move --> arms and feet --> [layer] --> [layer] --> what you see
+```
+
+After a new move or limit, `bun run docs` writes it into the tables.
 
 ## Checklists
 
@@ -143,7 +172,7 @@ A new design:
 A change in the code:
 
 - [ ] It is the smallest change that works.
-- [ ] `bun run verify` says `Every design is clean.` and then `Nothing is broken.`
+- [ ] `bun run verify` says `Every design is clean` and then `Nothing is broken.`
 - [ ] The docs say the same as the code.
 - [ ] The pull request says **what you saw** before, and what is better now.
 

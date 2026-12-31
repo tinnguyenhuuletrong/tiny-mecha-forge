@@ -104,4 +104,6 @@ No number says "beautiful". So the agent must open the picture. A robot can pass
 
 When you give a model a **number**, it goes for the number. We once printed "the head has 9 solids, the finished mechs have 11 or more". A model added small parts and rivets until the line went away. The robot was not much better.
 
-Now the line says what is missing, with no number. Every check you add will be used as a goal. So ask: _if it does only what I measure, do I get what I want?_
+Then the line said what was missing, with no number. But it still counted in secret, and an agent wrote: "the tool kept asking for more". **So we deleted it.** Plain is for the eyes, not for the ruler.
+
+Every check you add will be used as a goal. So ask: _if it does only what I measure, do I get what I want?_

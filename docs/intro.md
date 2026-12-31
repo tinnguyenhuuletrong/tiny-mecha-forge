@@ -53,15 +53,15 @@ The model keeps the fun part: the idea and the shapes.
 
 ## What you get
 
-|                     |                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| **Mechs**           | Whole robots. A falcon, a castle, a lighthouse, a cello player...                                   |
-| **Modules**         | Guns, blades, shields, rockets, boosters, drones. Each has a slot and a size, so it fits every mech |
-| **Refits**          | Mix the armour of one mech with the legs of another                                                 |
-| **Moves**           | Walk, dodge, cut, stab, shoot... Each robot gets [those that fit](guides/moves.md) what he carries  |
-| **Breakable parts** | Every piece comes off. A bare frame is below                                                        |
-| **Ship and tank**   | A robot can fold into a ship or a tank, part by part                                                |
-| **GLB files**       | For Unity, Godot, Unreal, Blender or three.js                                                       |
+|                     |                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Mechs**           | Whole robots. A falcon, a castle, a lighthouse, a cello player...                                         |
+| **Modules**         | Guns, blades, shields, rockets, boosters, drones. Each has a slot and a size, so it plugs into every mech |
+| **Refits**          | Mix the armour of one mech with the legs of another                                                       |
+| **Moves**           | Walk, dodge, cut, stab, shoot... Each robot gets [those that fit](guides/moves.md) what he carries        |
+| **Breakable parts** | Every piece comes off. A bare frame is below                                                              |
+| **Ship and tank**   | A robot can fold into a ship or a tank, part by part                                                      |
+| **GLB files**       | For Unity, Godot, Unreal, Blender or three.js                                                             |
 
 ## Originals only
 

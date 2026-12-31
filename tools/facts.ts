@@ -13,6 +13,7 @@ import { LIMITS } from "../src/limits.ts";
 import { LOOKS } from "../src/validate.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
 import { ROOT, names } from "./lib.ts";
+import { CORE } from "./touched.ts";
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
   word = (n: number) => WORDS[n] ?? String(n),
@@ -30,6 +31,7 @@ const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "e
 export const PINS: [file: string, text: string, ...values: (string | number)[]][] = [
   ["README.md", "Armour in {} pieces.", word(regions)],
   ["README.md", "in {} sizes.", word(SIZES.length)],
+  ["CONTRIBUTING.md", "the {} core robots", CORE.length],
   ["docs/intro.md", "{} bones, all moves,", robot],
   ["docs/getting-started/concepts.md", "the **same {} bones**", robot],
   ["docs/getting-started/concepts.md", "{} bones + the moves", robot],

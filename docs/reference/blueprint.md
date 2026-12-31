@@ -101,12 +101,11 @@ Outlines must not cross themselves. Either direction round is fine.
 When the eight do not say what you mean, make the mesh yourself. A free part is like a small GLB file of your own: any shape, any colours. The harness looks only at the outside:
 
 ```text
-   +---- room of the bone ----+     inside:   your shape, your colours, your code
-   |      ___                 |
-   |     /   \___   any mesh  |     checked:  it stays in the room
-   |    |  __     \           |               it is closed (no holes to look into)
-   |     \/  \____/           |               4000 triangles or fewer
-   +--------------------------+               it does not cut other parts when it moves
+        ___                         inside:   your shape, your colours, your code
+       /   \___   any mesh,
+      |  __     \   any size        checked:  it is closed (no holes to look into)
+       \/  \____/                             4000 triangles or fewer
+                                              it does not cut other parts when it moves
 ```
 
 ```ts
@@ -170,32 +169,6 @@ const hood = new SphereGeometry(16, 24, 16);
 ```
 
 Inside one mesh, points closer than 0.05u become one point, so a tube you close by hand has no slit. Parts on two different bones are never welded: there the robot bends.
-
-**The room on each bone**, from the joint, after `pos` and `rot` (on `.R` the mirror image). A module has the room of its slot and size instead.
-
-<!-- rooms: written by `bun run docs` from src/slots.ts. Do not edit. -->
-
-| Bone         | x         | y         | z         |
-| ------------ | --------- | --------- | --------- |
-| `head`       | -34 to 34 | -8 to 58  | -28 to 28 |
-| `chest`      | -20 to 20 | -5 to 20  | -16 to 19 |
-| `back`       | -28 to 28 | -24 to 62 | -34 to 4  |
-| `wing.L`     | -9 to 48  | -50 to 45 | -34 to 11 |
-| `shoulder.L` | -6 to 28  | -17 to 24 | -22 to 20 |
-| `upperArm.L` | -8 to 9   | -13 to 7  | -9 to 9   |
-| `foreArm.L`  | -10 to 14 | -14 to 5  | -12 to 13 |
-| `hand.L`     | -9 to 9   | -8 to 4   | -9 to 9   |
-| `shield.L`   | -18 to 18 | -28 to 28 | -18 to 18 |
-| `hips`       | -14 to 14 | -11 to 8  | -14 to 15 |
-| `skirtF.L`   | -11 to 11 | -19 to 5  | -4 to 10  |
-| `skirtS.L`   | -3 to 10  | -21 to 6  | -13 to 13 |
-| `skirtB`     | -18 to 18 | -34 to 5  | -18 to 4  |
-| `upperLeg.L` | -9 to 10  | -15 to 2  | -10 to 11 |
-| `lowerLeg.L` | -11 to 14 | -15 to 11 | -17 to 14 |
-| `foot.L`     | -11 to 12 | -8 to 7   | -15 to 21 |
-| `drone.L`    | -24 to 24 | -24 to 24 | -24 to 24 |
-
-<!-- /rooms -->
 
 Edges sharper than 32° stay hard, softer ones are shaded round. `pos`, `rot`, `mirror`, `copies` and the copy to `.R` work as on every part. One free shape may hold a whole helmet or only an emblem, but make each thing that has its own name its own part: then the checker can name it. `modules/conch-cannon.ts` is an example of `skin`, `warp`, `cut` and a list with colours.
 

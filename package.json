@@ -18,7 +18,8 @@
     "log": "bun tools/log.ts",
     "advice": "bun tools/advice.ts",
     "site": "cd website && bun install && bun run start",
-    "verify": "bun check && bun fmt --check && bun test --parallel && bun run inspect && bun run docs --check && echo \"Nothing is broken. Is it good? Read the look lines of inspect, and look at the sheet.\""
+    "verify": "bun tools/verify.ts",
+    "verify:all": "ALL=1 bun tools/verify.ts"
   },
   "dependencies": {
     "manifold-3d": "3.3.2",
