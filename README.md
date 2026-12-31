@@ -4,22 +4,20 @@
 [![Docs](https://img.shields.io/badge/docs-website-c2410c)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**You say "a lighthouse that turns into a boat". Your AI agent builds it: a small 3D robot that walks, fights, breaks apart and turns into a ship.**
+**You say "a lighthouse that turns into a boat". Your AI agent builds it: a small 3D robot, or a creature, that walks, fights and breaks apart. Ready for your game or your video.**
+
+[<img src="docs/assets/dinh-mui.gif" alt="A white goat walks, then rams with its big curled horns. Its belly is a red lantern, its beard a red tassel, its tail a burning string of firecrackers. Words: Chúc mừng năm mới, 2027" width="100%">](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui)
+
+**Chúc mừng năm mới! 2027 is Đinh Mùi, the year of the goat.** Đinh is the fire of a lamp, so its belly is a lantern. It is the partner of [Giao Thừa](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#giao-thua), our lion of the New Year. [Play with the goat](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui) in your browser.
 
 ```text
    YOU                      YOUR AI AGENT               YOU GET
    an idea, and     --->    with the tools      --->    a tiny mecha, already animated,
-   an AI you pay for        in this repository          for your game or your video
+   an AI you pay for        in this repository          as a file for your game
    already
 ```
 
-**For whom?** You have an AI subscription (Claude, ChatGPT, Gemini, Cursor...) and want a small robot for a game, a video or just for fun. You do not need to know 3D modelling, and you do not write code.
-
-It is also a learning project about one question: what do you put around an AI model, so that it does good work by itself?
-
-<img src="docs/assets/one-skeleton.gif" alt="Nine different robots take turns in the same run, without missing a step" width="100%">
-
-One run animation, nine robots. Nobody animated them one by one.
+You do not need to know 3D modelling, and you do not write code. You need an AI subscription: Claude, ChatGPT, Gemini, Cursor...
 
 ## Start: tell your AI
 
@@ -35,24 +33,19 @@ Then make me a new robot: a lighthouse that turns into a boat.
 
 **3.** Wait 10 to 25 minutes, look at the picture, and talk: _"bigger lamp"_, _"I cannot see the eyes"_, _"give it a hammer"_.
 
-```text
-   YOU: an idea  -->  AI: writes, checks, looks, fixes  -->  YOU: look, say what is wrong
-                             ^                                             |
-                             +---------------------------------------------+
-```
-
 Then ask for more. In a new chat, start with "Read README.md":
 
-| You want             | Say                                                 |
-| :------------------- | :-------------------------------------------------- |
-| to play with it      | "Start the hangar." Then open http://localhost:5173 |
-| a weapon             | "Make a big two-handed hammer for Kestrel."         |
-| a mix                | "Give Kestrel the shoulders and legs of Rampart."   |
-| a file for your game | "Export it as GLB, with parts that can break off."  |
+| You want             | Say                                                                  |
+| :------------------- | :------------------------------------------------------------------- |
+| to play with it      | "Start the hangar." Then open http://localhost:5173                  |
+| an animal            | "Make a creature: a teapot that is a hedgehog."                      |
+| a weapon             | "Make a big two-handed hammer for Kestrel."                          |
+| a stronger version   | "Make a refit of Kestrel for a siege: heavy shoulders and a shield." |
+| a file for your game | "Export it as GLB, with parts that can break off."                   |
 
-More: [Make it with an AI](docs/guides/make-with-ai.md), with what to say when it goes wrong. No agent yet? Play in the [live hangar](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html), nothing to install.
+More, and what to say when it goes wrong: [Make it with an AI](docs/guides/make-with-ai.md). We tested with Claude models only. If another one has a problem, [tell us](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/issues).
 
-We tested with Claude models only. The guide for the agent is plain text and should work with others. If it does not, [tell us](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/issues).
+No agent yet? Play in the [live hangar](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html), nothing to install.
 
 ## For AI agents
 
@@ -78,27 +71,39 @@ bun run setup
 
 `setup` makes the pictures work. You **must** be able to open a PNG file and look at it. If you cannot, tell the person before you design anything: the checks can say that a robot is correct, not that it is good.
 
+## Who lives here
+
+Press one to play with it. All of them, and their weapons: [the gallery](docs/reference/gallery.md).
+
+|  [![Kestrel](docs/assets/gallery/kestrel.jpg)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#kestrel)   |       [![Lantern](docs/assets/gallery/lantern.jpg)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#lantern)       |     [![Tocsin](docs/assets/gallery/tocsin.jpg)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#tocsin)      |    [![Giao Thừa](docs/assets/gallery/giao-thua.jpg)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#giao-thua)    |
+| :------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------: |
+|                                                     **Kestrel**<br>a falcon                                                      |                                                  **Lantern**<br>a lighthouse, and a boat                                                  |                                                    **Tocsin**<br>a fire captain                                                     |                                                 **Giao Thừa**<br>the lion of the New Year                                                 |
+| [![Emberlow](docs/assets/gallery/emberlow.jpg)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#emberlow) | [![Postmastiff](docs/assets/gallery/postmastiff.jpg)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#postmastiff) | [![Seamswift](docs/assets/gallery/seamswift.jpg)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#seamswift) | [![Portmanteau](docs/assets/gallery/portmanteau.jpg)](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#portmanteau) |
+|                                              **Emberlow**<br>a stove that is an ox                                               |                                             **Postmastiff**<br>a mailbox that is a guard dog                                              |                                              **Seamswift**<br>shears that are a swift                                               |                                                 **Portmanteau**<br>a suitcase that bites                                                  |
+
 ## What it can do
 
-**Everything breaks, everything swaps.** Armour in ten pieces. Slots for weapons, shields, packs and drones, in three sizes. Under the armour is a bare frame.
+**It moves at once.** One run animation, nine robots. Nobody animated them one by one. [The moves](docs/guides/moves.md)
+
+<img src="docs/assets/one-skeleton.gif" alt="Nine different robots take turns in the same run, without missing a step" width="100%">
+
+**It breaks, and it can be armed again.** Armour in ten pieces. Slots for weapons, shields, packs and drones, in three sizes. Under the armour is a bare frame. [Refits](docs/guides/refit.md)
 
 <img src="docs/assets/break-and-refit.gif" alt="A falcon robot loses all its armour, then comes back with the shoulders and legs of a castle" width="100%">
 
-**Robots become ships and tanks.** Hide the weapon, leap, fold part after part, and the cannon and the tracks come out. The way film animators do it. Cannon, wheels and wings have slots of their own, so you can swap them too.
+**Robots become ships and tanks.** Hide the weapon, leap, fold part after part, and the cannon and the tracks come out. [How to fold](docs/guides/transform.md)
 
 <img src="docs/assets/transform.gif" alt="A lighthouse robot folds into a boat, a tortoise robot folds into a tank" width="100%">
 
-**Big weapons take two hands.** You say where the second fist closes. The arms find their own way.
+**Creatures have bodies of their own:** a beast, a bird and a monster, each with its own bones and attacks. [Make a creature](docs/guides/make-a-creature.md)
 
-<img src="docs/assets/two-hands.gif" alt="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands" width="100%">
+**It goes into your game.** GLB files for Unity, Godot, Unreal, Blender and three.js: one light mesh, or parts that break off, each in three levels of detail. [Use it in a game](docs/guides/use-in-a-game.md)
 
-**Not only robots.** A stove that is an ox, shears that are a swift, a suitcase that bites. [Creatures](docs/guides/make-a-creature.md) have bodies of their own, and you break and export them in the same way.
-
-| ![Emberlow](docs/assets/gallery/emberlow.jpg) | ![Seamswift](docs/assets/gallery/seamswift.jpg) | ![Portmanteau](docs/assets/gallery/portmanteau.jpg) |
-| :-------------------------------------------: | :---------------------------------------------: | :-------------------------------------------------: |
-|                    a beast                    |                     a bird                      |                      a monster                      |
+> The forge checks each design as its author made it. In the hangar you can also mix the armour and weapons of all robots. That is for fun, and nobody tested your mix.
 
 ## How it works
+
+An AI that writes 3D code works blind. Here it gets a small language, a body that already moves, a ruler and eyes:
 
 ```text
    "a lighthouse that          +-----------+        +--------+
@@ -114,17 +119,9 @@ bun run setup
                       picture  +-----------+
 ```
 
-A real agent at work. It got a photo, one sentence and a short brief:
-
 [<img src="docs/assets/journey/rounds.jpg" alt="The same fire captain robot three times, better each time. Click for the film" width="100%">](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs/how-it-works/journey)
 
-```text
-   minute 4                      minute 7                      minute 15
-   3 shapes have holes           6 warnings, most from         clean, and it looked
-                                 parts that cut each other     at 28 pictures
-```
-
-The same photo, the same model, an empty folder and a long prompt? It works too, and costs more:
+One photo, one model, two agents: one had these tools, the other an empty folder and a long prompt. Both made a robot.
 
 |                | With the harness |    Without |
 | -------------- | ---------------: | ---------: |
@@ -132,30 +129,19 @@ The same photo, the same model, an empty folder and a long prompt? It works too,
 | Tokens written |           50,000 |    231,000 |
 | Game file      |           0.9 MB |     8.7 MB |
 
-**[Watch the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs/how-it-works/journey)** (78 seconds). In words, with a fair look at both robots: [one robot, minute by minute](docs/how-it-works/journey.md).
-
-We give jobs to AI agents that never saw the project, read their logs, and fix the harness. Then again, with new agents.
-
-```text
-   agents build --> read the logs --> fix the HARNESS --> new agents, same jobs --> ...
-```
-
-One agent needs 10 to 15 minutes for a robot with free shapes, a gun and a shield, or for a robot that becomes a ship.
-
-Most problems we found were in our harness, not in the models. The best lesson: **try an advice before you print it.** All rounds: [What the tests showed](docs/how-it-works/trials.md).
+[The film and a fair look at both](docs/how-it-works/journey.md). This is also a learning project about one question: what do you put around an AI model, so that it does good work by itself? Agents that never saw the project try it, we read their logs, and we fix the tools. [What the tests showed](docs/how-it-works/trials.md).
 
 ## Read more
 
 The docs are a [website](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs). Simple English, many drawings.
 
-- [The quickstart](docs/getting-started/quickstart.md): do it by hand once, to see what your agent does
-- [The loop](docs/how-it-works/loop.md): all that the harness gives, limits, checks and answers
-- [The harness](docs/how-it-works/harness.md): why it is like this
-- [The tools](docs/how-it-works/tools.md): every command, and what it says
-- [The moves](docs/guides/moves.md): every animation, which robot gets which, and what a game AI is told
-- [Use it in a game or a video](docs/guides/use-in-a-game.md): Unity, Godot, Unreal, three.js, Blender
-- [What comes next](docs/next.md): the roadmap. First: own moves for each robot
-- [CONTRIBUTING.md](CONTRIBUTING.md): help us, yourself or with your agent. Our principles, and a map of the code
+| You want to                        | Read                                                                                        |
+| :--------------------------------- | :------------------------------------------------------------------------------------------ |
+| do it by hand once                 | [The quickstart](docs/getting-started/quickstart.md)                                        |
+| know why it works                  | [The harness](docs/how-it-works/harness.md), and [all it checks](docs/how-it-works/loop.md) |
+| find a command                     | [The tools](docs/how-it-works/tools.md)                                                     |
+| see what comes next                | [The roadmap](docs/next.md)                                                                 |
+| help us, yourself or by your agent | [CONTRIBUTING.md](CONTRIBUTING.md): our principles, and a map of the code                   |
 
 ## Originals only
 
