@@ -144,7 +144,7 @@ export interface Cue {
   /**
    * "shot": each time it fires, at its muzzle. "swing": as long as the weapon hurts. "land": he comes down, from a jump or as something else.
    * "always": it never stops. A list of moves, ["run", "to-ship"]: as long as one of them plays.
-   * An effect without `loop` plays once instead, when the blow or the move begins.
+   * An effect without `loop` plays once instead, when the blow or the move begins, or at a moment in it: ["thrust@hit"], ["jump@leap"].
    * "hit" and "break": the game knows where: a blow or a shot lands, a piece falls off.
    */
   on: "shot" | "swing" | "land" | "always" | "hit" | "break" | readonly string[];

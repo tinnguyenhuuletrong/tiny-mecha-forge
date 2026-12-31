@@ -106,6 +106,8 @@ You never write a time. The harness knows when each move fires, when it hurts an
 
 **Going on, or once?** In a `"swing"` or a move, an effect with `loop: true` goes on as long as it lasts. Without `loop` it plays once, when the blow or the move begins: a kick of dust, a ring, a flash.
 
+**At a moment in a move?** `["thrust@hit"]` plays once when the blow lands or the first shot flies, `["jump@leap"]` when his feet leave the ground, `["jump@land"]` when they are back. `to-ship` has `@leap` and `@land` too.
+
 **He turns into a ship or a tank?** That is the moment everybody looks at. `["to-ship"]` and `["from-ship"]` are moves like all others, `["ship", "ship-boost"]` are his moves in the air, and a gun that sits in a slot of the ship fires in `ship-fire` by itself.
 
 `at` is the place in u, like all that you build: 50 u are 1 metre. In a module it is in the module's own space; in a mech in the space of `bone` (the ground under him if you leave it out), just as for a part. `toward` is the way it points (`+z` if you leave it out), `mirror: true` puts a second one on the other side, also on the other foot, `size: 2` makes it twice as big. `color` is a key of the module's own palette: then `@accent` in the effect is the colour of **this blade**, not of the robot.

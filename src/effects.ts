@@ -27,17 +27,38 @@ export function dress({ title: _, concept: __, ...recipe }: Recipe, mech: Owner 
 /** The same effect in another colour is another effect for the game. */
 const dyed = (name: string, accent?: string) => (accent ? `${name}-${accent.slice(1)}` : name);
 const sized = ({ size = 1 }: Cue) => (size === 1 ? {} : { size });
-/** The moves in which a cue runs on and on, with the time it stops. */
+/** What a game does not have to look for in a move: "chop@hit" is when the blow lands, or the first shot flies. */
+const MOMENTS: Record<string, (c: Clip) => number | undefined> = {
+  hit: (c) => c.hit ?? c.shots?.[0]?.at,
+  leap: (c) => c.leap ?? c.fold?.[0],
+  land: (c) => c.land ?? c.fold?.[1],
+};
+/** A move by its name, before anybody plays it. A change of form always has a leap and a landing. */
+const MOVES: Record<string, object> = {
+  ...CLIPS,
+  ...Object.fromEntries(
+    Object.entries(FORM_CLIPS).flatMap(([form, own]) => [[`to-${form}`, { fold: 1 }], [`from-${form}`, { fold: 1 }], ...Object.entries(own)]),
+  ),
+};
+/** What a move must have for that moment. */
+const HAS: Record<string, readonly string[]> = { hit: ["hit", "shots", "fire"], leap: ["leap", "fold"], land: ["land", "fold"] };
+/** The moves in which a cue plays, when it starts there, and when it stops if it goes on and on. */
 const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, Clip>): [string, number, number?][] => {
   const form = slot && SLOT_TYPES[SLOTS[slot].type].form;
   return Object.entries(clips).flatMap(([name, c]): [string, number, number?][] => {
     if (on === "swing") return c.danger && slot && c.strikes?.includes(slot) ? [[name, ...c.danger]] : [];
     if (on === "land") {
-      const at = name === "to-ship" ? undefined : (c.land ?? c.fold?.[1]); // a ship stays in the air
+      const at = name === "to-ship" ? undefined : MOMENTS.land!(c); // a ship stays in the air
       return at === undefined ? [] : [[name, at]];
     }
     if (on === "always") return form && c.group === form && !c.fold ? [[name, 0, c.time]] : []; // it is hidden on the robot
-    return Array.isArray(on) && on.includes(name) ? [[name, 0, c.time]] : [];
+    if (!Array.isArray(on)) return [];
+    return (on as readonly string[]).flatMap((said): [string, number, number?][] => {
+      const [move, moment] = said.split("@"),
+        at = moment && MOMENTS[moment]?.(c);
+      if (move !== name) return [];
+      return moment ? (typeof at === "number" ? [[name, at]] : []) : [[name, 0, c.time]];
+    });
   });
 };
 /** All that a game needs: the effects of this robot, dressed, and when each plays. Null: he has none. */
@@ -148,8 +169,15 @@ export function cueFaults(list: unknown, owner: Pick<Module, "muzzles" | "palett
     const moves = Array.isArray(c.on),
       goesOn = moves || c.on === "always" || c.on === "swing";
     if (moves) {
-      const ofForms = Object.entries(FORM_CLIPS).flatMap(([form, own]) => [`to-${form}`, `from-${form}`, ...Object.keys(own)]),
-        wrong = (c.on as readonly string[]).filter((m) => !(m in CLIPS) && !ofForms.includes(m));
+      const said = (c.on as readonly string[]).map((m) => m.split("@")),
+        wrong = said.map(([m]) => m!).filter((m) => !(m in MOVES));
+      for (const [move, moment] of said) {
+        if (moment === undefined || !(move! in MOVES)) continue;
+        const own = Object.keys(HAS).filter((k) => HAS[k]!.some((h) => h in MOVES[move!]!));
+        if (!own.includes(moment))
+          say(`"${move}" has no "@${moment}". ${own.length ? `It has @${own.join(", @")}` : "It has no such moment: write the move alone"}.`); // prettier-ignore
+        else if (effect?.loop) say(`it would never end: effects/${c.play}.ts has loop: true, and "@${moment}" is one moment.`);
+      }
       if (wrong.length) say(`there is no move "${wrong.join('", "')}". They are in docs/guides/moves.md.`);
     } else if (!ONS.includes(c.on as string)) say(`"on" is one of ${ONS.join(", ")}, or a list of moves.`);
     if (c.at !== undefined && !vec(c.at)) say('"at" must be [x, y, z] in u.');

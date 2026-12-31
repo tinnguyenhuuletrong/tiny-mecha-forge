@@ -84,6 +84,10 @@ A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 
 | `{ as: "trail" }`  | A ribbon behind each particle, `long` seconds of its way                                                                                                                                                                                                                                                                    |
 | `{ as: "light" }`  | A lamp. `size` is how far it shines                                                                                                                                                                                                                                                                                         |
 
+`add` mixes with what is behind it: orange over a blue-grey ground looks pink, so start from a yellower orange.
+
+Layers that differ in one number: ``...each([0, 0.1, 0.2], (at, i) => ({ name: `ray-${i}`, spawn: { at, count: 12 }, ... }))``. `each` is in `src/forge.ts`, and unlike `.map` it keeps the types.
+
 The pictures are a few lines in the shader. So an effect needs no image file, and a whole robot's effects are 2 to 10 KB.
 
 ## The file for a game

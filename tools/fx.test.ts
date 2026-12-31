@@ -54,6 +54,10 @@ test("a wrong cue gets one too", () => {
   expect(say({ play: "muzzle", on: "always", at: [0, 0, 0] })).toMatch(/needs loop: true/);
   expect(say({ play: "jet", on: "shot" })).toMatch(/would never end/);
   expect(say({ play: "jet", on: ["fly"], at: [0, 0, 0] })).toMatch(/no move "fly"/);
+  expect(say({ play: "dust", on: ["thrust@hit", "shoot@hit", "jump@leap", "to-ship@land"], at: [0, 0, 0] })).toEqual("");
+  expect(say({ play: "dust", on: ["jump@hit"], at: [0, 0, 0] })).toMatch(/It has @leap, @land/);
+  expect(say({ play: "dust", on: ["run@top"], at: [0, 0, 0] })).toMatch(/write the move alone/);
+  expect(say({ play: "jet", on: ["thrust@hit"], at: [0, 0, 0] })).toMatch(/would never end/);
   expect(say({ play: "streak", on: "swing", at: [0, 0, 9], color: "glow" })).toMatch(/own palette: edge/);
   expect(say({ play: "streak", on: "swing" })).toMatch(/needs "at"/);
   expect(say({ play: "dust", on: "swing" }, null)).toMatch(/for a weapon/);
@@ -251,6 +255,16 @@ test("a robot's file says when and where, as text and packed", () => {
   const saber = bundleOfModule(lib.modules["ember-saber"]!, lib.effects!)!;
   expect(saber.effects.map((e) => e.name)).toEqual(["clang", "streak-ff6a3c"]);
   expect(JSON.stringify(saber.effects)).not.toMatch(/"@/);
+});
+test("a moment in a move is the second at which it happens", () => {
+  const cue = { play: "dust", on: ["chop@hit", "jump@leap", "from-ship@land"], at: [0, 0, 0] as const },
+    a = assemble({ ...lib.mechs.perigee!, effects: [cue] }, {}, lib),
+    { chop, jump, "from-ship": back } = clipsOf(a);
+  expect(bundleOf(a)!.cues.filter((c) => c.play === "dust").map((c) => [c.clip, c.at])).toEqual([
+    ["jump", jump!.leap],
+    ["chop", chop!.hit],
+    ["from-ship", back!.fold![1]],
+  ] as never); // prettier-ignore
 });
 test("a show plays a shot once in each round of the move, and stops what goes on", () => {
   const started: string[] = [],

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BODIES } from "../bodies/index.ts";
-import { Player } from "../fx/core.ts";
+import { INSTANCE, Player } from "../fx/core.ts";
 import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
@@ -288,56 +288,90 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
   stage.setGround("#3a4552");
   stage.shade(4);
   rows.forEach((row, j) => {
-    const particles = new Particles(),
-      alone = row.alone && dress(row.alone.recipe, bp),
-      show = new Show(row.hit && !row.blow ? { ...bundle, cues: bundle.cues.filter((c) => c.on === row.hit) } : bundle, new Player(24), (n) =>
-        poseOf(mech?.object.getObjectByName(n)),
-      ),
+    const alone = row.alone && dress(row.alone.recipe, bp),
       clip = row.clip && clips[row.clip];
-    stage.scene.add(particles.group);
     if (mech && !alone) stage.scene.add(mech.object);
     const pose = (t: number) =>
       mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : posed(READY, a.holds), a);
-    pose(0);
     const from = alone
       ? { pos: [0, alone.loop || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const, rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const }
       : null;
-    if (alone) show.player.play(alone, from!, 1);
-    if (row.hit && !row.blow) show.tell(row.hit, { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
-    let now = 0,
-      struck = !row.blow;
     /** The far end of the weapon. */
     const tip = (slot: string) => {
       const box = new THREE.Box3().setFromObject(mech!.pieces[slot as SlotName]!.mesh, true),
         [x, y, z] = box.getCenter(new THREE.Vector3()).toArray();
       return [x, y, (z + box.max.z) / 2] as const;
     };
+    /** Plays the row from its start, and stops at each of its times. */
+    const run = (visit: (player: Player, i: number) => void) => {
+      pose(0);
+      const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
+        show = new Show({ ...bundle, cues }, new Player(24), (n) => poseOf(mech?.object.getObjectByName(n)));
+      if (alone) show.player.play(alone, from!, 1);
+      if (row.hit && !row.blow) show.tell(row.hit, { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
+      let now = 0,
+        struck = !row.blow;
+      show.step(0, row.clip ?? "", 0);
+      row.times.forEach((t, i) => {
+        while (now < t - 1e-6) {
+          const dt = Math.min(1 / 60, t - now);
+          now += dt;
+          pose(now);
+          if (!struck && now >= row.blow!.at) {
+            struck = true;
+            show.tell("hit", { pos: tip(row.blow!.slot), rot: [0, 1, 0, 0] }, row.blow!.slot);
+          }
+          show.step(dt, row.clip ?? "", clip && clip.loop ? now % clip.time : now);
+        }
+        visit(show.player, i);
+      });
+    };
     const node = row.from && mech?.object.getObjectByName(row.from),
       behind = !!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2,
-      high = !!clip && (!!clip.fold || clip.land !== undefined), // he leaves the ground
-      half = row.alone?.half ?? (high ? 2.1 : 1.65),
-      at = new THREE.Vector3(0, alone ? half * 0.8 : high ? 1.5 : 1.15, alone ? 0 : behind ? -0.45 : 0.6),
       [yaw, up] = alone ? [-0.5, 0.2] : behind ? [-2.3, 0.22] : [-1.02, 0.17],
-      eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)).multiplyScalar(half / NARROW);
-    cam.position.copy(eye).add(at);
+      eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
+      at = new THREE.Vector3(0, (row.alone?.half ?? 0) * 0.8, 0);
+    let half = row.alone?.half ?? 0;
+    if (mech && !alone) {
+      // He is in the picture, and so is what plays: up to 2.4 m on each side of the middle. A shot may fly out of it.
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
+        above = new THREE.Vector3().crossVectors(eye, right),
+        him = new THREE.Box2(),
+        all = new THREE.Box2(),
+        flat = (v: THREE.Vector3) => new THREE.Vector2(v.dot(right), v.dot(above));
+      run((player) => {
+        const box = new THREE.Box3().setFromObject(mech.object, true);
+        for (let k = 0; k < 8; k++)
+          him.expandByPoint(flat(new THREE.Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z)));
+        for (const b of player.batches) {
+          if (b.layer.draw.as === "light") continue;
+          const { data, count } = player.instances(b);
+          for (let k = 0; k < count; k++) {
+            const [x, y, z, size] = data.subarray(k * INSTANCE, k * INSTANCE + 4) as unknown as [number, number, number, number];
+            if (data[k * INSTANCE + 7]! > 0.05) all.union(new THREE.Box2().setFromCenterAndSize(flat(new THREE.Vector3(x, y, z)), new THREE.Vector2(size, size).multiplyScalar(1.6))); // prettier-ignore
+          }
+        }
+      });
+      const most = him.clone().expandByScalar(1.4);
+      all.intersect(most).union(him);
+      const size = all.getSize(new THREE.Vector2());
+      half = Math.min(2.4, Math.max(1.5, Math.max(size.x, size.y) * 0.52));
+      const mid = all.getCenter(new THREE.Vector2()).clamp(him.max.clone().subScalar(half), him.min.clone().addScalar(half));
+      at.copy(right).multiplyScalar(mid.x).addScaledVector(above, mid.y);
+    }
+    const particles = new Particles();
+    stage.scene.add(particles.group);
+    cam.position
+      .copy(eye)
+      .multiplyScalar(half / NARROW)
+      .add(at);
     cam.near = 0.5;
     cam.far = 200;
     cam.updateProjectionMatrix();
     cam.lookAt(at);
     cam.updateMatrixWorld();
-    show.step(0, row.clip ?? "", 0);
-    row.times.forEach((t, i) => {
-      while (now < t - 1e-6) {
-        const dt = Math.min(1 / 60, t - now);
-        now += dt;
-        pose(now);
-        if (!struck && now >= row.blow!.at) {
-          struck = true;
-          show.tell("hit", { pos: tip(row.blow!.slot), rot: [0, 1, 0, 0] }, row.blow!.slot);
-        }
-        show.step(dt, row.clip ?? "", clip && clip.loop ? now % clip.time : now);
-      }
-      particles.update(show.player, cam.position);
+    run((player, i) => {
+      particles.update(player, cam.position);
       stage.floor.visible = true;
       stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell]);
     });
