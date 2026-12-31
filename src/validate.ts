@@ -1073,9 +1073,10 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   const owner = (s: Measured) => assembly.chunks.find((k) => k.slot === s.slot)!.from;
   const hints: string[] = [],
     // A thing in the hand that meets its own shoulder is mostly behind the arm: worth a look, and not always a fault.
-    [behind = [], open = []] = [true, false].map((own) => clashes.filter((c) => ownShoulder(c) === own));
-  for (const c of [...open.slice(0, 8), ...behind.slice(0, 3)]) {
-    const say: Say = behind.includes(c) ? (line) => hints.push(line) : warn;
+    behind = clashes.filter(ownShoulder),
+    open = clashes.length - behind.length;
+  for (const c of spoken(clashes)) {
+    const say: Say = ownShoulder(c) ? (line) => hints.push(line) : warn;
     const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,
       big = Math.ceil(c.depth - LIMITS.clip + 0.5);
     const yours = [c.a, c.b].flatMap((s, i): [Measured, 0 | 1][] => (s && (s.gear || !loadout.base) ? [[s, i as 0 | 1]] : []));
@@ -1099,7 +1100,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         }`,
       );
   }
-  if (open.length > 8) warn(`...and ${open.length - 8} more pairs clash in motion.`);
+  if (open > 8) warn(`...and ${open - 8} more pairs clash in motion.`);
   if (behind.length > 3) hints.push(`...and ${behind.length - 3} more pairs of a weapon and the shoulder that carries it.`);
 
   const modes: Record<string, unknown> = {};
@@ -1187,6 +1188,8 @@ interface Clash {
   after?: string;
 }
 const ownShoulder = ({ a, b }: Clash) => !!a.hold && !!b && GROUP(b.bone) === `shoulder${GROUP(a.bone)!.slice(-1)}`;
+/** The ones that are told, each with a way out. The rest are only counted. */
+const spoken = (list: Clash[]) => [...list.filter((c) => !ownShoulder(c)).slice(0, 8), ...list.filter(ownShoulder).slice(0, 3)];
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
 /** How often a second `inspect` looks for a clash in a move. */
@@ -1470,7 +1473,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
   };
   for (;;) {
     const levers = new Map<string, Lever>();
-    for (const c of found.slice(0, 8))
+    for (const c of spoken(found))
       for (const s of c.b && !settled.has(c) ? [c.a, c.b] : []) {
         const l = s.gear || s.frame ? null : lever(s);
         if (l && !moved.has(l.what)) levers.set(l.what, l);
@@ -1487,7 +1490,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
     moved.add(best.l.what);
   }
   const told = found.filter((c) => c.fix || !settled.has(c));
-  for (const c of told.slice(0, 8)) {
+  for (const c of spoken(told)) {
     if (!c.b || c.fix) continue;
     // One move for one thing in one answer. A second one would be added to the first, and the two were tried apart.
     const both = [c.a, c.b] as const,
@@ -1519,7 +1522,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
   }
   // A plate that swings less may end it too. Often one plate meets many things, so each try is kept.
   const calmed = new Map<string, Clash[]>();
-  for (const c of told.slice(0, 8)) {
+  for (const c of spoken(told)) {
     const plate = [c.a, c.b].find((s) => s && !s.gear && plateOf(s.bone) in LOOSE),
       now = plate ? (loose[plate.bone] ?? 1) : 0;
     if (!plate || !now) continue;
@@ -1534,6 +1537,6 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
       break;
     }
   }
-  for (const c of told.slice(0, 8)) if (c.b && !c.fix && !c.calm) c.spots = meeting(c, c.b);
+  for (const c of spoken(told)) if (c.b && !c.fix && !c.calm) c.spots = meeting(c, c.b);
   return told;
 }
