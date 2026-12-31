@@ -171,6 +171,21 @@ Both did very well. Their logs still had something for us:
 | The mouth of a long gun was cut off in the picture                                                     | the camera makes room for it                                                    |
 | "He has 29,000 triangles of 30,000, so a tank is impossible"                                           | the docs say that the parts of a form do not count                              |
 
+## Five animals, five things
+
+Five new authors had only the guide and the tools. Each took one creature and folded it into a thing: a dog into a mailbox, a bird into shears, an ox into a stove, a monster into a suitcase, a goat into a vase. 5 to 8 rounds of pictures each. Then two judges, who knew nothing, saw one picture of each and were asked what it is. 7 of 10 answers were right. The stove was a walking machine for one of them, and in the vase both still saw a goat: hooves, horns and round wool do not hide well.
+
+| We saw                                                                                           | It was          | So we                                                                           |
+| ------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------- |
+| "Start one of them earlier or later, or send it round." One author guessed about 20 times        | bad advice      | the forge tries small changes, and names one that helps                         |
+| "Clean", after a script had tried 160 values: the clash of 15u was between two looks at the fold | **our bug**     | it looks twice as often                                                         |
+| "Bring it 19u back", and the part was only 2u too wide                                           | bad advice      | past an edge of the mould, it says the short way                                |
+| Armour with the name of a frame rod was called bare frame                                        | **our bug**     | the frame is known by what it is, not by its name                               |
+| The lid opened 2u into the floor                                                                 | a missing check | what opens is checked too                                                       |
+| A mould drawn round the creature as it stands was "clean", and nothing had folded                | a missing check | the joints must move, the mould is 5 plain solids, and the sheet shows it alone |
+
+What the numbers still do not see: a slot between two blocks, a tip that pokes through a wall, a head that floats alone half way.
+
 ## The advice, tested without an agent
 
 The checker says "tried, and it clears this pair". Is that true? An agent needs minutes for one answer. So a script asks: `bun run advice`. It takes a good robot and moves one part, or makes it bigger. It reads what `inspect` says, **does** it, and looks again. A seed chooses the cases, so you can run the same ones again.

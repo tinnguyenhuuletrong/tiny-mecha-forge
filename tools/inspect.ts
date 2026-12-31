@@ -60,7 +60,7 @@ for (const n of want) {
     );
   if (!errors.length)
     console.log(
-      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${"mech" in f && f.mech.modes ? " mode" : ""}${fx ? " fx" : ""}`}`,
+      `  next   bun run shot ${n}   then open the picture${f.kind === "module" ? "" : `; when it looks right: motion${("mech" in f && f.mech.modes) || ("creature" in f && f.creature.forms) ? " mode" : ""}${fx ? " fx" : ""}`}`,
     );
   bad += errors.length;
 }

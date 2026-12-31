@@ -10,6 +10,9 @@ import { LIMITS } from "./limits.ts";
 import { type Hinge, swinging } from "./loose.ts";
 import { type Lump, lumpsOf, massOf } from "./mass.ts";
 import { type Measured, axesOf, boxOf, meet, overlap, plainId, pointsOf } from "./measure.ts";
+import { formOf } from "./clips.ts";
+import { type FreeForms, formMoves } from "./free-form.ts";
+import { checkForm, faultsOf } from "./mould.ts";
 import type { Clip } from "./moves.ts";
 import { EASE, type Ease, blend, change } from "./pose.ts";
 import { type Sample, worldMatrices } from "./modes.ts";
@@ -63,6 +66,8 @@ export interface Creature<C extends string = string, B extends string = string> 
   size?: number;
   palette: Readonly<Record<C, Paint>>;
   parts: readonly (Solid<NoInfer<C> | "frame"> & { bone: NoInfer<B> })[];
+  /** What else it can be, by name: free-form.ts. */
+  forms?: FreeForms<NoInfer<B>>;
 }
 // biome-ignore-start lint: the pose language is the body's own business
 export type AnyBody = Body<any, any>;
@@ -125,10 +130,25 @@ export function assembleCreature(c: Creature, body: AnyBody): Assembly {
     body: () => (mass ??= lumpsOf(expand(a))),
     loose: {},
     rig,
-    moves: () => (moves ??= movesOf(body, a)),
+    moves: () => {
+      if (moves) return moves;
+      const own = movesOf(body, a);
+      return (moves = {
+        ...own,
+        ...formMoves(
+          c.forms ?? {},
+          body.joints,
+          () => expand(a),
+          a.body,
+          () => standsIn(own),
+        ),
+      });
+    },
   };
   return a;
 }
+/** How it stands when nothing happens: the start of its first move. */
+const standsIn = (moves: Record<string, Clip>) => Object.values(moves)[0]!.sample(0) as unknown as Turned;
 /** Every move, drawn by the body, and what hangs loose swings by the same physics as a robot's. */
 function movesOf(body: AnyBody, a: Assembly): Record<string, Clip> {
   const hung = body.hangs && { hinges: body.hangs, joints: body.joints as never };
@@ -161,6 +181,17 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
         `"${p.name}": the body "${body.name}" ${rest[p.bone] ? `takes no armour on the bone "${p.bone}"` : `has no bone "${p.bone}"`}. Put it on one of: ${dressed.join(", ")}.`,
       );
   if (!((c.size ?? 1) > 0)) errors.push(`size is ${c.size}. It must be more than 0: 1 is as big as a mech, 2 is twice as tall.`);
+  for (const [name, form] of Object.entries(c.forms ?? {}))
+    errors.push(
+      ...faultsOf(
+        name,
+        form,
+        body.joints,
+        Object.keys(body.moves),
+        Object.keys(c.forms ?? {}).filter((n) => n !== name),
+      ),
+    );
+  if (errors.length) return { errors, warnings, report: null };
   let triangles = 0;
   for (const s of expand(a)) {
     try {
@@ -188,7 +219,8 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
   if (!body.feet.length && all.min.y < 2) warn(`It flies, and its lowest part is ${all.min.y.toFixed(1)}u from the floor at rest. Keep it 2u clear.`);
 
   // Where it is in its moves.
-  const moves = a.moves!(),
+  // A form has checks of its own: there the parts are meant to go into each other.
+  const moves = Object.fromEntries(Object.entries(a.moves!()).filter(([, m]) => !formOf(m))),
     turned = (m: Clip, t: number) => worldOf(body, m.sample(t) as unknown as Turned),
     seenIn = Object.values(moves).flatMap((m) => Array.from({ length: 5 }, (_, i) => turned(m, (m.time * i) / (m.loop ? 5 : 4)))),
     visible = eyesOn(solids, seenIn as Partial<Record<Bone, Matrix4>>[]);
@@ -277,6 +309,13 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
         );
   }
 
+  const forms = Object.fromEntries(
+    Object.entries(c.forms ?? {}).map(([name, form]) => [
+      name,
+      checkForm(name, form, body.joints, solids, lumps, standsIn(moves), warn, (t) => hints.push(t)),
+    ]),
+  );
+
   // The same budgets, and the same eye for one lump of colour.
   if (triangles > LIMITS.triangles) warn(`${triangles} triangles; the budget is ${LIMITS.triangles}.`);
   if (solids.length > LIMITS.solids) warn(`${solids.length} solids; the budget is ${LIMITS.solids}.`);
@@ -299,6 +338,7 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
       mass: +mass.toFixed(1),
       middle: middle.toArray().map(Math.round),
       moves: Object.keys(moves),
+      ...(c.forms && { forms }),
     },
   };
 }

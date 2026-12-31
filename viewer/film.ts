@@ -236,6 +236,28 @@ export const FILMS: Record<string, Film> = {
       { who: "dinh-mui", clip: "idle", time: 2.4, say: [{ at: 0, title: "Chúc mừng", text: "năm mới! Happy New Year!" }] },
     ],
   },
+  suitcase: {
+    tall: 4.5,
+    look: 1.55,
+    yaw: -0.62,
+    beats: [
+      { who: "portmanteau", clip: "idle", time: 1.2, say: [{ at: 0, title: "Portmanteau", text: "Lost luggage that nobody came for." }] },
+      {
+        who: "portmanteau",
+        clip: "to-suitcase",
+        time: 0,
+        say: [{ at: 0.6, title: "Somebody comes!", text: "It falls on its back. The tail goes into itself." }],
+      },
+      { who: "portmanteau", clip: "suitcase", time: 3, say: [{ at: 0, title: "A suitcase", text: "Only a suitcase. Did it move?" }] },
+      {
+        who: "portmanteau",
+        clip: "from-suitcase",
+        time: 0,
+        say: [{ at: 0.2, title: "Surprise!", text: "It jumps up, and there is its tail again." }],
+      },
+      { who: "portmanteau", clip: "bite", time: 0, say: [{ at: 0, title: "Surprise!", text: "It was hungry." }] },
+    ],
+  },
   journey: {
     tall: 2.7,
     yaw: -0.35,
