@@ -1,0 +1,95 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "clean-snip",
+  title: "Clean snip",
+  concept:
+    "The shears shut: one thin white glint, two ends of cut red thread curl away and fall, and a few scraps of navy cloth with a pinch of chalk.",
+  duration: 0.05,
+  layers: [
+    {
+      name: "glint",
+      spawn: { count: 1 },
+      life: 0.1,
+      size: 0.24,
+      sizeOverLife: [
+        [0, 0.5],
+        [0.3, 1],
+        [1, 0],
+      ],
+      color: "#f4f8ff",
+      glow: 3,
+      draw: { as: "sprite", look: "star", blend: "add" },
+    },
+    // The cut itself: two thin lines, straight away from each other.
+    {
+      name: "cut",
+      spawn: { count: 2 },
+      life: 0.16,
+      from: { shape: "ring", radius: 0.02, even: true },
+      speed: 3.2,
+      size: 0.026,
+      sizeOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      color: "#ffffff",
+      glow: 3,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.12 },
+    },
+    {
+      name: "ends",
+      spawn: { count: 4 },
+      life: [0.7, 0.95],
+      from: { shape: "ring", radius: 0.03, even: true },
+      speed: [1.3, 2],
+      move: { gravity: 4, drag: 2.2, wave: { size: 0.06, speed: 1.4 }, floor: 0.02 },
+      size: 0.014,
+      color: "@accent",
+      alphaOverLife: [
+        [0, 1],
+        [0.75, 1],
+        [1, 0],
+      ],
+      draw: { as: "trail", long: 0.24 },
+    },
+    {
+      name: "scraps",
+      spawn: { count: 9 },
+      life: [0.5, 0.9],
+      from: { shape: "sphere", radius: 0.05 },
+      speed: [0.8, 2.2],
+      move: { gravity: 4, drag: 2, floor: 0.02 },
+      size: [0.024, 0.04],
+      sizeOverLife: [
+        [0, 1],
+        [0.8, 1],
+        [1, 0],
+      ],
+      angle: [0, 360],
+      spin: [-500, 500],
+      color: ["@main", "#6f97d8"],
+      draw: { as: "mesh", mesh: "card" },
+    },
+    {
+      name: "chalk",
+      spawn: { count: 5 },
+      life: [0.25, 0.45],
+      from: { shape: "sphere", radius: 0.05 },
+      speed: [0.4, 1.1],
+      move: { drag: 4 },
+      size: [0.03, 0.06],
+      sizeOverLife: [
+        [0, 0.4],
+        [1, 1.4],
+      ],
+      color: "#ece4cf",
+      alphaOverLife: [
+        [0, 0.7],
+        [1, 0],
+      ],
+      angle: [0, 360],
+      draw: { as: "sprite", look: "smoke" },
+    },
+  ],
+});

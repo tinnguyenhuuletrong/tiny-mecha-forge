@@ -413,4 +413,12 @@ export default defineCreature(BEAST, {
       ] as const;
     }),
   ],
+  effects: [
+    { play: "mai-xoay", on: "always", bone: "hips", at: [22, 46, -4], toward: [0.6, 0.8, 0] },
+    { play: "guoc-do", on: ["walk"], bone: "forePaw.L", at: [0, -4, -6], toward: [0, 1, -0.8], mirror: true },
+    { play: "guoc-do", on: ["walk"], bone: "hindPaw.L", at: [0, -4, -6], toward: [0, 1, -0.8], mirror: true },
+    { play: "sung-cuon-hoa", on: ["ram@hit"], bone: "head", at: [0, 34, 16], toward: [0, 1, 0.6] },
+    { play: "mut-tet", on: ["bite@hit"], bone: "jaw", at: [0, -8, 20], toward: [0, -0.1, 1] },
+    { play: "rung-mai", on: "break" },
+  ],
 });

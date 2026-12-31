@@ -146,6 +146,16 @@ export default defineCreature(BEAST, {
     { name: "hindtoe", bone: "hindPaw.L", shape: "box", size: [2.4, 3, 3.4], chamfer: 0.7, pos: [-2.2, -3.2, 7.6], copies: { n: 3, step: [3.2, 0, 0] }, color: "steel" }, // prettier-ignore
     { name: "hindbolt", bone: "hindPaw.L", shape: "cyl", axis: "x", r: 2, h: 1.6, sides: 6, pos: [6.5, -2, 1], color: "steel" },
   ],
+  effects: [
+    { play: "postmark", on: ["ram@hit"], bone: "head", at: [0, 7, 33], toward: [0, 0.6, 1], size: 0.7 },
+    { play: "chewed-letter", on: ["bite@hit"], bone: "jaw", at: [0, 1, 22] },
+    // The slot is on his chest. When he folds up it is the front of the box, when he wakes up the lid flies open.
+    { play: "mail-spill", on: ["to-mailbox@land"], bone: "chest", at: [0, 2, 10], toward: [0, 0.7, 1], size: 0.8 },
+    { play: "mail-spill", on: ["from-mailbox@leap"], at: [0, 58, 0], toward: [0, 1, 0] },
+    { play: "lost-letter", on: ["mailbox"], bone: "chest", at: [0, 0, 10] },
+    { play: "dust", on: ["to-mailbox@land", "mailbox-hop@land"], size: 0.6 },
+    { play: "dead-letters", on: "break" },
+  ],
   forms: {
     mailbox: {
       what: "A blue street mailbox on four cast feet, its flag up, with a letter half in.",

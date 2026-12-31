@@ -119,6 +119,17 @@ export default defineCreature(BIRD, {
     { name: "sock", bone: "foot.L", shape: "cyl", r: 1.9, r2: 1.5, h: 3, sides: 8, pos: [0, 1.6, 0], color: "lacquer" },
     { name: "claw", bone: "foot.L", shape: "cyl", axis: "z", r: 0.4, r2: 1.1, h: 5.4, sides: 6, pos: [0, -1, 2.6], rot: [-18, 0, 0], copies: { n: 3, orbit: [0, 32, 0], orbitAt: [0, 0, 0] }, color: "lacquer" }, // prettier-ignore
   ],
+  effects: [
+    // From both rings of the tail.
+    { play: "running-stitch", on: ["fly"], bone: "tail", at: [8, 0, -26], toward: [0, 0, -1], mirror: true },
+    // At the tips of the two blades. The big shears shut with the same snip, far out where the wings cross.
+    { play: "clean-snip", on: ["snip@hit"], bone: "beak", at: [0, 0, 18] },
+    { play: "clean-snip", on: ["to-shears@land", "shears-hop@land"], at: [0, 9, 46], toward: [0, 0, 1], size: 1.15 },
+    { play: "spool-wind", on: ["to-shears"], at: [0, 58, 0], toward: [0, -1, 0] },
+    { play: "spool-wind", on: ["from-shears"], at: [0, 10, 0], toward: [0, 1, 0] },
+    { play: "shears-wink", on: ["shears"], at: [1, 9, 38], toward: [0, 1, 0] },
+    { play: "burst-seam", on: "break" },
+  ],
   forms: {
     shears: {
       what: "A pair of tailor's shears, closed, left lying on the cutting table.",

@@ -161,4 +161,17 @@ export default defineCreature(BEAST, {
       peek: { jaw: [28, 0, 0] },
     },
   },
+  effects: [
+    // The blow shakes the fire: coals out of the mouth in front, soot out of the pipe behind.
+    { play: "coal-cough", on: ["ram@hit"], bone: "jaw", at: [0, 0.5, 13] },
+    { play: "coal-cough", on: ["bite@hit"], bone: "jaw", at: [0, 0.5, 13], toward: [0, -0.4, 1] }, // lower: the eyes stay free
+    { play: "flue-belch", on: ["ram@hit", "to-stove@land"], bone: "tail3", at: [0, 13.2, 0], toward: [0, 1, 0] },
+    // The fire is always on. As a stove the door shows it, and a hop knocks soot out of the pipe.
+    { play: "flue-wisp", on: "always", bone: "tail3", at: [0, 13.2, 0], toward: [0, 1, 0] },
+    { play: "hearth-lit", on: ["stove", "stove-hop"], bone: "jaw", at: [0, -4.2, 5.5], toward: [0, -1, 0] },
+    { play: "flue-belch", on: ["stove-hop@land"], bone: "tail3", at: [0, 13.2, 0], toward: [0, 1, 0], size: 0.6 },
+    // He wakes up, and the kettle boils over.
+    { play: "kettle-steam", on: ["from-stove@leap"], bone: "chest", at: [0, 25.5, 9], toward: [0, 1, 0.15], size: 0.4 },
+    { play: "coal-spill", on: "break" },
+  ],
 });
