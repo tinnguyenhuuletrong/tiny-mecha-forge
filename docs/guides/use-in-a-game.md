@@ -81,6 +81,14 @@ bun run export rookie --form tank --most 1800
 
 No bones, no moves, one material for each colour. `--most` is the limit for the triangles of all parts together (1800 without it).
 
+### All forms, for a game that only moves stiff parts
+
+```bash
+bun run export rookie --form all --most 2600
+```
+
+`out/rookie/rookie-all.glb` is the robot with every form in it. Each bone carries its own small mesh, so the game needs no skinning: it only moves, turns and scales parts. The moves are `idle`, and for each form `to-tank` (he changes), `tank` (he waits) and `from-tank`. What a form does not show has almost no size: do not draw it.
+
 Without `--one` or `--parts`, `bun run export kestrel` writes the full model with named materials: the right one to open in Blender.
 
 `out/kestrel/kestrel.glb` works in Unity, Godot, Unreal, Blender and three.js. The robot is about 2 m tall and looks toward +Z.

@@ -17,11 +17,10 @@ import { zip } from "../src/pack.ts";
 import { REGIONS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
-import { runtimeName } from "../src/skeleton.ts";
 import { validate } from "../src/validate.ts";
-import { type Bit, fall, knock } from "./bits.ts";
+import { type Bit, fall, knock, placeIn } from "./bits.ts";
 import { wallOf } from "./colors.ts";
-import { Particles, poseOf } from "./particles.ts";
+import { Particles } from "./particles.ts";
 
 declare global {
   interface Window {
@@ -144,7 +143,7 @@ const loadoutOf = (n: string): Partial<Loadout> => {
 /** What stands on the stage for this name: a robot with what it wears now, or a creature. */
 const designOf = (n = state.pick): Assembly => {
   const c = creature(n);
-  return c ? assembleCreature(c, BODIES[c.body]!) : assemble(definition(n), loadoutOf(n), LIB);
+  return c ? assembleCreature(c, BODIES[c.body]!, LIB.effects) : assemble(definition(n), loadoutOf(n), LIB);
 };
 /** Takes the robot off the stage. */
 function clear() {
@@ -175,10 +174,7 @@ function show(aim = true) {
   mech.object.rotation.y = 0.12;
   stage.scene.add(mech.object);
   const particles = new Particles(),
-    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24), (n) => {
-      const slot = slotNames.find((s) => n.includes(`_${runtimeName(s)}_`)); // shot off: it does not play any more
-      return slot && !mech.pieces[slot]?.mesh.visible ? undefined : poseOf(mech.object.getObjectByName(n));
-    });
+    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24), placeIn(mech, a));
   stage.scene.add(particles.group);
   shown = {
     show,
@@ -601,7 +597,7 @@ function ownSet(bp: Mech | null, s: Shown) {
           }),
         ]),
     ...forms.map((f) => {
-      const b = button(`Become a ${f}`, false, () =>
+      const b = button(`Become ${f.endsWith("s") ? "" : "a "}${f}`, false, () =>
         act(s.clips[state.clip]?.group === f && !state.clip.startsWith("from-") ? `from-${f}` : `to-${f}`),
       );
       b.dataset.f = f;

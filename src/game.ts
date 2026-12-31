@@ -10,6 +10,7 @@ import {
   type FullPaint,
   type Placed,
   STOCK,
+  addEffects,
   addSockets,
   expand,
   paintFor,
@@ -140,6 +141,7 @@ export async function gameModel(subject: Assembly | Module, style: Style): Promi
       level.triangles += index.length / 3;
       level.meshes++;
     }
+    if (assembly) addEffects(assembly, map);
     if (rig) return level; // another body has no forms and no sockets
     hideForms(map);
     if (assembly) addSockets(assembly, map);
@@ -310,6 +312,39 @@ export async function formModel(
     for (const o of object.children) (o as THREE.Mesh).geometry.translate(0, -middle.y, -middle.z);
   }
   return { object, triangles };
+}
+/**
+ * The robot with all his forms, for a game that only moves stiff parts: each bone carries its own mesh, nothing is skinned.
+ * With it go the moves that show the change: `idle`, and of each form `to-<form>`, `<form>` and `from-<form>`.
+ */
+export async function stiffModel(
+  assembly: Assembly,
+  most: number,
+): Promise<{ object: THREE.Group; clips: THREE.AnimationClip[]; triangles: number }> {
+  await MeshoptSimplifier.ready;
+  const paints: FullPaint[] = [],
+    color = painter(paints),
+    solids = new Map<Bone, Painted[][]>();
+  for (const s of expand(assembly)) solids.set(s.bone, [...(solids.get(s.bone) ?? []), color(s)]);
+  const bits: Bit[] = [];
+  for (const [bone, own] of solids) bits.push({ bone, slot: "crest", ...(await union(own)) });
+  const { map, root } = bonesOf(rigOf({})),
+    object = new THREE.Group(),
+    whole = joined(bits, true),
+    index = fewer(whole, { most, share: 1, off: 4 });
+  object.name = assembly.name;
+  object.add(root);
+  for (const bone of solids.keys()) {
+    const own = index.filter((_, i) => whole.bone[index[i - (i % 3)]!] === boneIndex[bone]);
+    if (!own.length) continue;
+    const mesh = flat(`${runtimeName(bone)}_mesh`, whole, own, paints),
+      [x, y, z] = BONE[bone].world;
+    mesh.geometry.translate(-x * U, -y * U, -z * U);
+    map[bone].add(mesh);
+  }
+  hideForms(map);
+  const shown = ["idle", ...Object.keys(assembly.modes ?? {}).flatMap((f) => [`to-${f}`, f, `from-${f}`])];
+  return { object, clips: gameClips(assembly).filter((c) => shown.includes(c.name)), triangles: index.length / 3 };
 }
 /** Hard edges, and one material for each paint. */
 function flat(name: string, w: Whole, index: Uint32Array, paints: FullPaint[]): THREE.Mesh {

@@ -10,7 +10,7 @@
 //   }
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import type { Placed } from "./build.ts";
-import { type Lump, massOf } from "./mass.ts";
+import { type Lump, massOf, middleOf } from "./mass.ts";
 import { pointsOf } from "./measure.ts";
 import { type Sample, clamp, smooth, worldMatrices } from "./modes.ts";
 import type { Clip } from "./moves.ts";
@@ -156,7 +156,19 @@ export function formMoves(
   stands: () => Turned,
 ) {
   const out: Record<string, Clip> = {},
-    root = joints[0]!.name;
+    root = joints[0]!.name,
+    /** When its weight has come to rest. The last parts may still slide home after that. Measured when somebody asks. */
+    landing = (c: Clip): Clip => {
+      let land: number | undefined;
+      const measure = () => {
+        const [start, end] = c.fold!,
+          y = (t: number) => middleOf(mass(), c.sample(t), joints as never).y, // how high its weight is
+          last = y(end);
+        for (let t = end; t > start; t -= 1 / 30) if (Math.abs(y(t) - last) > 1) return Math.round((t + 1 / 30) * 1000) / 1000;
+        return end;
+      };
+      return Object.defineProperty(c, "land", { get: () => (land ??= measure()), enumerable: true, configurable: true });
+    };
   for (const [name, form] of Object.entries(forms)) {
     let made: ReturnType<typeof foldOf> | undefined;
     const [folds, waits, hops, unfolds] = movesFor(name),
@@ -171,21 +183,25 @@ export function formMoves(
       [go, there, still] = [n(0.1), n(1.5), n(1.5) + 0.6],
       [burst, back] = [n(0.25), n(1.1)],
       clip = (c: Omit<Clip, "group" | "sample">, pose: (t: number) => Turned) => ({ ...c, group: name, sample: pose }) as unknown as Clip;
-    out[folds] = clip({ what: `It folds up. ${form.what}`, time: still, fold: [go, there] }, (t) =>
-      whole((t - go) / (there - go), { tip: 2.4 * rock(t - there) }),
+    out[folds] = landing(
+      clip({ what: `It folds up. ${form.what}`, time: still, fold: [go, there] }, (t) =>
+        whole((t - go) / (there - go), { tip: 2.4 * rock(t - there) }),
+      ),
     );
     out[waits] = clip({ what: `${form.what} It waits. Did it move?`, time: 4, loop: true }, (t) =>
       whole(1, { roll: 0.9 * wave(t * 6) * bump(t, 1.7, 2, 2.2) }, bump(t, 2, PEEK, 2.9)),
     );
-    out[hops] = clip({ what: "It hops ahead when nobody looks.", time: HOP, loop: true, speed: 24 }, (t) => {
+    out[hops] = clip({ what: "It hops ahead when nobody looks.", time: HOP, loop: true, speed: 24, leap: 0.2, land: 0.56 }, (t) => {
       const u = clamp((t - 0.2) / 0.36),
         pose = whole(1, { up: 4 * 9 * u * (1 - u), tip: -5 * bump(t, 0, 0.18, 0.4) + 5 * bump(t, 0.3, 0.52, 0.66) });
       // A game moves it at one speed. It goes ahead only in the air, so on the floor it stays behind by as much: it does not slide.
       pose.at[root]!.z += 24 * (HOP * u - t);
       return pose;
     });
-    out[unfolds] = clip({ what: "Surprise: it is itself again.", time: back + 0.25, fold: [burst, back], free: back }, (t) =>
-      whole(1 - (t - burst) / (back - burst), { roll: 1.6 * wave(t * 9) * bump(t, 0, burst * 0.6, burst) }),
+    out[unfolds] = landing(
+      clip({ what: "Surprise: it is itself again.", time: back + 0.25, fold: [burst, back], free: back }, (t) =>
+        whole(1 - (t - burst) / (back - burst), { roll: 1.6 * wave(t * 9) * bump(t, 0, burst * 0.6, burst) }),
+      ),
     );
   }
   return out;

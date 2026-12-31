@@ -68,7 +68,7 @@ const TRAIL = /* glsl */ `${COMMON}
   }`;
 const TRAIL_PIXEL = /* glsl */ `
   varying vec2 at; varying vec4 color; uniform float add;
-  void main() { float across = 1.0 - at.x * at.x; vec4 c = vec4(color.rgb * (1.0 + across), color.a * across * (1.0 - at.y));${END}`;
+  void main() { float across = max(0.0, 1.0 - at.x * at.x); vec4 c = vec4(color.rgb * (1.0 + across), color.a * across * (1.0 - at.y));${END}`;
 const RIBBON = /* glsl */ `${COMMON}
   void main() { at = position.xy; color = paint; k = place.w; id = 0.0; lit = vec3(0.0); gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz, 1.0); }`;
 const RIBBON_PIXEL = /* glsl */ `${NOISE}

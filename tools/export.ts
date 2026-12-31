@@ -3,6 +3,7 @@
 // bun run export <name> --one     for a game: one mesh, one material, low poly. It cannot break. Three files, near to far.
 // bun run export <name> --parts   for a game: the same, but one mesh for each piece, so armour still falls off.
 // bun run export <name> --form tank   for a game without the robot: one form, no bones, at most 1800 triangles (--most 1200: fewer).
+// bun run export <name> --form all    for a game that moves stiff parts: a mesh on each bone, no skin, and the moves from form to form.
 //                             Effects: <name>.fx.json and <name>.fxpack next to it, if he has any. See docs/reference/effect.md
 // bun run export <effect>         out/effects/<effect>.fx.json and .fxpack, in plain colours.
 // bun run export --clips      out/clips.glb: only the skeleton and the shared clips.
@@ -14,7 +15,7 @@ import { gameClips } from "../src/facts.ts";
 import { type Mover, makeClips } from "../src/moves.ts";
 import { bundleOf, bundleOfModule, dress, validateEffect } from "../src/effects.ts";
 import type { FormName, Recipe } from "../src/types.ts";
-import { type Style, effectFiles, formModel, gameFiles, summary } from "../src/game.ts";
+import { type Style, effectFiles, formModel, gameFiles, stiffModel, summary } from "../src/game.ts";
 import { writeGlb } from "../src/pack.ts";
 import { bonesOf, rigOf } from "../src/rig.ts";
 import { hideForms } from "../src/skeleton.ts";
@@ -48,7 +49,7 @@ if (import.meta.main) {
     const lib = await library(),
       styles = (["one", "parts"] as Style[]).filter((s) => args.includes(`--${s}`)),
       after = (flag: string) => (args.includes(flag) ? args.splice(args.indexOf(flag), 2)[1] : undefined),
-      form = after("--form") as FormName | undefined,
+      form = after("--form") as FormName | "all" | undefined,
       most = Number(after("--most") ?? 1800),
       wanted = args.filter((a) => !a.startsWith("--"));
     for (const n of wanted.length ? wanted : KINDS.flatMap((k) => names(k))) {
@@ -68,7 +69,13 @@ if (import.meta.main) {
         process.exitCode = 1;
         continue;
       }
-      if (form && f.kind !== "module") {
+      if (form === "all" && f.kind === "mech") {
+        const { object, clips, triangles } = await stiffModel(assembled(f, lib), most);
+        await write(`out/${n}/${n}-all.glb`, await writeGlb(object, clips));
+        console.log(`${triangles} triangles, moves: ${clips.map((c) => c.name).join(" ")}`);
+        continue;
+      }
+      if (form && form !== "all" && f.kind !== "module") {
         const { object, triangles } = await formModel(assembled(f, lib), form, most);
         await write(`out/${n}/${n}-${form}.glb`, await writeGlb(object, []));
         console.log(

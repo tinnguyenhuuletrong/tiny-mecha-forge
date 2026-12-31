@@ -103,8 +103,8 @@ export const judge = (f: Found, lib: Library, motion = true): Result =>
   f.kind === "module"
     ? validateModule(f.module, lib.effects)
     : f.kind === "creature"
-      ? inspectCreature(f.creature, f.body, { motion })
+      ? inspectCreature(f.creature, f.body, { motion, effects: lib.effects })
       : validate(f.mech, { motion, loadout: f.loadout, library: lib });
 /** The thing that stands and moves. A module does neither. */
 export const assembled = (f: Exclude<Found, { kind: "module" }>, lib: Library): Assembly =>
-  f.kind === "creature" ? assembleCreature(f.creature, f.body) : assemble(f.mech, f.loadout, lib);
+  f.kind === "creature" ? assembleCreature(f.creature, f.body, lib.effects) : assemble(f.mech, f.loadout, lib);

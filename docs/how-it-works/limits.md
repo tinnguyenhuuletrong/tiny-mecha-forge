@@ -17,7 +17,6 @@ description: What does not work yet, said plainly.
 ## Known small faults
 
 - Tracks and wheels do not turn. An [effect](../guides/make-an-effect.md) with dust hides it.
-- Only robots and modules have effects. A creature has none yet.
 - Effects do not hit walls, and no engine plays them by itself: [the player](../reference/effect-engine.md) is ready for the web only.
 - Rockets on a shin or a hip do not point straight ahead when they fire. Let them turn to the enemy by themselves.
 - The kick of a tank gun is made for a gun that points ahead. With the turret turned to the side, the hull still rocks backward.

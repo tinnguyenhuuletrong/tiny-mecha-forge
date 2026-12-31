@@ -10,12 +10,17 @@ import { onProcessor } from "../fx/processor.ts";
 import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
-import { assemble } from "../src/build.ts";
-import { bundleOf, bundleOfModule, cueFaults, dress, silent, validateEffect } from "../src/effects.ts";
+import { BODIES } from "../bodies/index.ts";
+import { type Creature, assembleCreature, inspectCreature } from "../src/body.ts";
+import { assemble, buildMech, placesOf } from "../src/build.ts";
+import { bundleOf, bundleOfModule, cueFaults, dress, silent, toShow, validateEffect } from "../src/effects.ts";
+import { middleOf } from "../src/mass.ts";
 import { clipsOf } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
-import type { Cue, Mech, Module, Recipe } from "../src/types.ts";
+import type { Cue, Mech, Module, Recipe, SlotName } from "../src/types.ts";
+import { placeIn } from "../viewer/bits.ts";
 import { poseOf } from "../viewer/particles.ts";
+import { hasBrowser, openPage as openStudio } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 const lib = await library(),
@@ -209,6 +214,38 @@ test("a flame that moves with its engine stays there, however many shots are fir
     for (let i = 0; i < count; i++) expect(data[i * INSTANCE]).toBe(5);
   }
 });
+test("a trail thinner than a pixel does not shine", async () => {
+  if (!(await hasBrowser())) return console.warn("NOT TESTED: thin trails. This computer has no browser: bun run setup");
+  const thread: Recipe = {
+    name: "thread",
+    title: "x",
+    concept: "x",
+    duration: 0.5,
+    layers: [{ name: "a", spawn: { rate: 60 }, life: 0.6, from: { shape: "cone", radius: 0.5, angle: 0 }, speed: 1.6, move: { orbit: 420 }, size: 0.004, color: "#802018", draw: { as: "trail", long: 0.3 } }], // prettier-ignore
+  };
+  const { page, close } = await openStudio("viewer/studio.ts");
+  try {
+    const most = await page.evaluate(
+      ([recipe]) => {
+        window.scenes(
+          { library: { modules: {}, mechs: {} } } as never,
+          [{ label: "", times: [0.2, 0.3, 0.4, 0.5], alone: { recipe, half: 1 } }],
+          300,
+        );
+        const from = document.querySelector("canvas")!,
+          to = Object.assign(document.createElement("canvas"), { width: from.width, height: from.height }),
+          pen = to.getContext("2d")!;
+        pen.drawImage(from, 0, 0);
+        return pen.getImageData(0, 0, to.width, to.height).data.reduce((n, v, i) => (i % 4 === 1 ? Math.max(n, v) : n), 0); // the most green
+      },
+      [thread] as const,
+    );
+    expect(most).toBeGreaterThan(20); // there is a picture
+    expect(most).toBeLessThan(130); // a dark red thread on a grey floor
+  } finally {
+    await close();
+  }
+}, 30_000);
 test("children that live longer than their parent are all born", () => {
   const e = tiny({ loop: true }, { spawn: { rate: 40 }, life: 0.2 }, { spawn: { onDeathOf: "l0", count: 1 }, life: 0.5 }),
     p = new Player(1);
@@ -379,6 +416,60 @@ test("a moment in a move is the second at which it happens", () => {
       assemble({ ...lib.mechs.perigee!, effects: [] }, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }),
     )!.cues.filter((c) => c.clip);
   expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", expect.closeTo(falls - 1 / FPS, 2), stops]]);
+});
+test("a creature has effects too: in its own moves, at its own bones, and as big as it is", async () => {
+  const monster = await load<Creature>("creatures", "portmanteau"),
+    body = BODIES[monster.body]!,
+    as = (...cues: object[]) => ({ ...monster, effects: cues as Creature["effects"] }),
+    a = assembleCreature(
+      as({ play: "dust", on: ["bite@hit", "to-suitcase@land", "suitcase-hop@land"], bone: "claw.L", at: [0, -4, 0], mirror: true, size: 0.5 }),
+      body,
+      lib.effects,
+    ),
+    { bite, "to-suitcase": falls, "suitcase-hop": hop } = clipsOf(a),
+    dust = bundleOf(a)!.cues.filter((c) => c.play === "dust");
+  expect(dust.filter((c) => c.from === "fx_body_0").map((c) => [c.clip, c.at, c.size])).toEqual([
+    ["bite", bite!.hit, 0.5 * monster.size!],
+    ["to-suitcase", falls!.land, 0.5 * monster.size!],
+    ["suitcase-hop", hop!.land, 0.5 * monster.size!],
+  ] as never); // prettier-ignore
+  expect(bundleOf(a)!.cues).toContainEqual({ play: "scrap", on: "break" });
+  // It lands when its weight is down, not when the last part has slid home. And its picture has a row for each cue.
+  expect(falls!.land!).toBeLessThan(falls!.fold![1] - 0.4);
+  const low = (t: number) => middleOf(a.body(), falls!.sample(t), a.rig!.joints as never).y;
+  expect(Math.abs(low(falls!.land!) - low(falls!.fold![1]))).toBeLessThan(1);
+  expect(low(falls!.land! - 0.2)).toBeGreaterThan(low(falls!.fold![1]) + 1);
+  const twice = as({ play: "dust", on: ["bite@hit"], bone: "claw.L", mirror: true }, { play: "dust", on: ["walk"] });
+  expect(toShow(bundleOf(assembleCreature(twice, body, lib.effects))!).map((r) => [r.cue.play, r.from.length, r.cue.clip])).toEqual([
+    ["dust", 2, "bite"],
+    ["dust", 1, "walk"],
+    ["scrap", 0, undefined],
+  ] as never); // prettier-ignore
+  // The nodes sit on both hands, 4u under the bone, and a giant's u is longer.
+  const built = buildMech(a),
+    { object } = built;
+  object.updateMatrixWorld(true);
+  const places = ["fx_body_0", "fx_body_1"].map((n) => object.getObjectByName(n)!);
+  expect(places.map((p) => p.parent!.name)).toEqual(["claw_L", "claw_R"]);
+  expect(places[0]!.position.y).toBeCloseTo(-4 * a.rig!.u, 5);
+  // An arm is gone, so nothing plays at its hand. The other one goes on.
+  const place = placeIn(built, a);
+  built.detach("arm.L" as SlotName);
+  expect([place("fx_body_0"), !!place("fx_body_1")]).toEqual([undefined, true]);
+  const say = (cue: object) => {
+    const { errors, warnings } = inspectCreature(as(cue), body, { motion: false, effects: lib.effects });
+    return [...errors, ...warnings].join("\n");
+  };
+  expect(say({ play: "dust", on: ["walk"] })).toEqual("");
+  expect(say({ play: "dust", on: ["slash"] })).toMatch(/no move "slash". It has idle, walk, .*suitcase-hop/);
+  expect(say({ play: "dust", on: ["walk@hit"] })).toMatch(/write the move alone/);
+  expect(say({ play: "dust", on: "swing" })).toMatch(/A creature plays in its moves, such as on: \["bite@swing"\]/);
+  expect(say({ play: "dust", on: ["bite"], bone: "hand.R" })).toMatch(/no bone "hand.R". It has root, /);
+  expect(say({ play: "dust", on: ["bite"], bone: "jaw", at: [0, 60, 0] })).toMatch(/away from it. Bring "at"/);
+});
+test("a mirrored cue without a bone has both places on the ground", () => {
+  const two = placesOf([{ play: "dust", on: ["walk"], bone: undefined, at: [9, 0, 0] as Vec3, mirror: true }]);
+  expect(two.map((c) => [c.bone, c.at[0]])).toEqual([[undefined, 9], [undefined, -9]]); // prettier-ignore
 });
 test("a mirrored piece has a place, and a folded one has none", () => {
   const at = (...size: [number, number, number]) => {
