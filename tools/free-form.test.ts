@@ -1,10 +1,11 @@
 // A creature that turns into any thing: the fold, its moves, and the eye that holds it against its mould.
 import { expect, test } from "bun:test";
-import { Box3, Vector3 } from "three";
+import { Box3, SphereGeometry, Vector3 } from "three";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature, inspectCreature, worldOf } from "../src/body.ts";
 import { expand } from "../src/build.ts";
 import type { FreeForm, Place } from "../src/free-form.ts";
+import { free } from "../src/forge.ts";
 import { gameClips } from "../src/facts.ts";
 import { pointsOf } from "../src/measure.ts";
 import { mouldOf } from "../src/mould.ts";
@@ -91,7 +92,7 @@ test("a small tip outside the outline is no fault, but it is named", () => {
     ],
   };
   expect(said(horned)).toBe("");
-  expect(hinted(horned)).toMatch(/"horn" on head stands \d+u out of the mould/);
+  expect(hinted(horned)).toMatch(/"horn" on head stands \d+u out of the outline/);
 });
 test("a mould may say mirror, as a part does", () => {
   const [one, both] = [false, true].map((mirror) =>
@@ -121,6 +122,49 @@ test("both sides may open by themselves", () => {
       return Math.round((p!.angleTo(q!) * 180) / Math.PI);
     };
   expect([angle("claw.L"), angle("claw.R")]).toEqual([30, 10]);
+});
+test("the way it says is the way that helps", () => {
+  // Each of these is moved by hand in one direction. The message must say the way back.
+  expect(said(moved("thigh.L", { at: [32, 34.4, 0] }))).toMatch(/thigh\.L (sticks|stands \d+u) out/);
+  const deep = (z: number) => {
+    const { mould } = suitcase;
+    return as({ mould: mould.map((m) => ({ ...m, pos: [m.pos![0], m.pos![1], m.pos![2] + z] as const })) });
+  };
+  expect(said(deep(-9))).toMatch(/seen from the front, .* stands \d+u out of the mould.*Bring it \d+u back/);
+  expect(said(deep(9))).toMatch(/seen from the back, .* stands \d+u out of the mould.*Bring it \d+u ahead/);
+  expect(said(deep(9))).toMatch(/seen from the front there is a pit \d+u deep.*Bring it \d+u ahead/);
+});
+test("a mould is a drawing of a thing, not of the creature", () => {
+  const box = { shape: "box", size: [9, 9, 9], pos: [0, 5, 0] } as const;
+  expect(said(as({ mould: Array(12).fill(box) }))).toMatch(/12 solids. Draw it with 5 or fewer/);
+  expect(said(as({ mould: [{ shape: "free", mesh: free(new SphereGeometry(30, 60, 40)), pos: [0, 30, 0] }] as never }))).toMatch(/its mould/);
+  expect(said(as({ mould: [{ shape: "box", size: [64, 58, 31] }] }))).toMatch(/begins 29\.0u under the floor. Lift it/);
+  expect(said(as({ mould: [{ shape: "box", size: [3000, 58, 3000], pos: [0, 29, 0] }] }))).toMatch(/3000 x 58 x 3000u/);
+  expect(said(as({ mould: [{ shape: "box", size: [64, -58, 31], pos: [0, 29, 0] }] }))).toMatch(/is empty or broken/);
+});
+test("a creature that does not fold is told so, though its mould is drawn round it", () => {
+  expect(said(as({ joints: {} }))).toMatch(/its joints move only 0\.0u/);
+});
+test("a number that is no number never gets into a game", () => {
+  expect(said(moved("chest", { at: [0, Number.NaN, 0] }))).toMatch(/chest needs "at": three numbers/);
+  expect(said(moved("chest", { turn: [-6] as never }))).toMatch(/"turn" of chest needs three numbers/);
+  expect(said(moved("chest", { via: [0, "8", 0] as never }))).toMatch(/"via" of chest needs three numbers/);
+  expect(said(moved("chest", { when: "0.2" as never }))).toMatch(/chest starts at 0.2/);
+  expect(said(as({ peek: { head: [Number.NaN, 0, 0] } }))).toMatch(/"peek" of head needs three numbers/);
+});
+test("a long thin thing in the outline is a fault, not a hint", () => {
+  const spiked: Creature = {
+    ...monster,
+    parts: [...monster.parts, { name: "horn", bone: "head", shape: "cyl", r: 1.4, h: 60, pos: [10, 34, 0], color: Object.keys(monster.palette)[0]! }],
+  };
+  expect(said(spiked)).toMatch(/"horn" on head stands 20u or more out of the outline/);
+});
+test("on the floor the hop does not slide, when a game moves it at its speed", () => {
+  const { time, speed } = clips["suitcase-hop"]!,
+    z = (t: number) => where("suitcase-hop", t, "root").z + speed! * t;
+  expect(z(0.1) - z(0)).toBeLessThan(0.6); // it leans on its edge, and that is all
+  expect(z(time) - z(0.62)).toBeLessThan(0.6);
+  expect(z(time) - z(0)).toBeCloseTo(speed! * time, 1);
 });
 test("a wrong word is told before anything is drawn", () => {
   expect(said(moved("head", { when: 0.9 }))).toMatch(/head starts at 0.9. "when" goes from 0 to 0.6/);

@@ -28,6 +28,8 @@ export interface Shot {
   sockets?: boolean;
   /** Draws the mould of this form over the creature. */
   mould?: string;
+  /** The mould by itself, as solids: is the drawing itself like the thing? */
+  alone?: true;
   /** For this shot only; the sheet's look if left out. */
   look?: Look;
   /** The mech without its refit. */
@@ -257,15 +259,16 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
     if (s.mould)
       for (const part of mouldOf(creature!.forms![s.mould]!))
         for (const { geometry } of solidGeometry(part)) {
-          const lines = new THREE.LineSegments(
-            new THREE.EdgesGeometry(geometry, 20),
-            new THREE.LineBasicMaterial({ color: "#ffd23f", depthTest: false }),
-          );
+          const lines = s.alone
+            ? new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: "#e9c46a", flatShading: true }))
+            : new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 20), new THREE.LineBasicMaterial({ color: "#ffd23f", depthTest: false }));
           lines.scale.setScalar(rigOf(full.a ?? {}).u);
           stage.scene.add(lines);
           rooms.push(lines);
         }
+    object.visible = !s.alone;
     r.render(stage.scene, cam);
+    object.visible = true;
     for (const o of rooms) o.removeFromParent();
   });
   const names = document.querySelector<HTMLElement>("#names")!;

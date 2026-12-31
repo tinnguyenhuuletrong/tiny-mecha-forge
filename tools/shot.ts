@@ -16,6 +16,7 @@ import { assemble } from "../src/build.ts";
 import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
 import type { Bone, Loadout, Recipe, SlotName } from "../src/types.ts";
+import { PEEK } from "../src/free-form.ts";
 import { FPS } from "../src/pose.ts";
 import { bundleOf, toShow, validateEffect } from "../src/effects.ts";
 import { type Style, gameFiles } from "../src/game.ts";
@@ -31,7 +32,7 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|fx|game|close:<bone>[@ship|@tank]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -203,7 +204,17 @@ try {
                             label: `${m} and its mould, ${view}`,
                             mould: m,
                           }))
-                          .concat({ view: "hero", pose: { clip: m, time: 2.35 }, label: `${m}, it peeks` }),
+                          .concat(
+                            { view: "hero", pose: { clip: m, time: PEEK }, label: `${m}, it peeks` },
+                            {
+                              view: "hero",
+                              pose: { clip: m, time: 0 },
+                              label: `the mould alone: would a stranger say "${m}"?`,
+                              mould: m,
+                              alone: true,
+                            },
+                            { view: "top", pose: { clip: m, time: 0 }, label: "the mould alone, from above", mould: m, alone: true },
+                          ),
                       ),
                 ),
               { cols: 4, cell: 460 },

@@ -6,7 +6,7 @@
 import { Box3, Matrix4, Vector3 } from "three";
 import type { Placed } from "./build.ts";
 import { type Chunk, solidGeometry, solidsOf } from "./build.ts";
-import { type FreeForm, type Place, foldOf, movesFor } from "./free-form.ts";
+import { type FreeForm, LONG, type Place, foldOf, movesFor } from "./free-form.ts";
 import { LIMITS } from "./limits.ts";
 import type { Lump } from "./mass.ts";
 import { massOf } from "./mass.ts";
@@ -24,6 +24,8 @@ const SIDES: Record<string, { u: K; v: K; w: K; from: 1 | -1 }> = {
   "right side": { u: "z", v: "y", w: "x", from: -1 },
   top: { u: "x", v: "z", w: "y", from: 1 },
 };
+/** Farther out than this is only "or more". */
+const FAR = 20;
 const WAYS: Record<K, [string, string]> = { x: ["to its right", "to its left"], y: ["down", "up"], z: ["back", "ahead"] };
 interface Skin {
   id: string;
@@ -118,21 +120,41 @@ export function faultsOf(name: string, form: FreeForm, joints: readonly Joint[],
     say("this name is taken by something else. Choose another.");
   if (!form.mould?.length)
     say('it has no mould. Draw the finished thing in 1 to 5 plain blocks: mould: [{ shape: "box", size: [w, h, d], pos: [0, h / 2, 0] }].');
+  if (form.mould?.length > LIMITS.mould)
+    say(`its mould has ${form.mould.length} solids. Draw it with ${LIMITS.mould} or fewer: the plain thing, as a stranger knows it.`);
+  const all = new Box3();
+  let triangles = 0;
   for (const [i, m] of (form.mould ?? []).entries())
     try {
-      for (const s of mouldOf({ ...form, mould: [m] })) pointsOf(s);
+      if (Object.entries(m).some(([k, v]) => ["size", "r", "h", "depth"].includes(k) && [v].flat().some((n) => !((n as number) > 0)))) throw 0;
+      for (const s of mouldOf({ ...form, mould: [m] })) {
+        const { pts, triangles: more } = pointsOf(s);
+        triangles += more;
+        all.union(new Box3().setFromPoints(pts));
+      }
     } catch {
-      say(`solid ${i + 1} of the mould (${m.shape}) is empty or broken. Look for a size of 0, or an outline that crosses itself.`);
+      say(`solid ${i + 1} of the mould (${m.shape}) is empty or broken. Look for a size that is not more than 0, or an outline that crosses itself.`);
     }
+  const big = all.getSize(new Vector3());
+  if (triangles > LIMITS.mouldMesh)
+    say(`its mould has ${triangles} triangles. ${LIMITS.mouldMesh} are enough for a plain thing. A mould drawn round the creature proves nothing.`);
+  if (Math.max(big.x, big.y, big.z) > 4 * LIMITS.reach)
+    say(`its mould is ${big.toArray().map(Math.round).join(" x ")}u. A creature is about 100u high.`);
+  if (all.min.y < -0.5 && !all.isEmpty())
+    say(`its mould begins ${(-all.min.y).toFixed(1)}u under the floor. Lift it by that much: "pos" is the middle of a solid.`);
   if (!form.joints) say("it has no joints. Say where each one goes: joints: { hips: { at: [0, 10, 0] } }.");
   const places = Object.entries(form.joints ?? {}) as [string, Place][];
   for (const j of new Set([...places.map(([j]) => j), ...Object.keys(form.peek ?? {})]))
     if (!names.includes(j)) say(`this body has no joint "${j}". It has: ${names.filter((n) => !n.endsWith(".R")).join(", ")}.`);
-  for (const [j, { at, when }] of places) {
-    if (at?.length !== 3) say(`${j} needs "at": [x, y, z], from the floor.`);
-    if (when !== undefined && !(when >= 0 && when <= 0.6))
-      say(`${j} starts at ${when}. "when" goes from 0 to 0.6: each joint needs 0.4 of the fold.`);
+  const three = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  for (const [j, { at, turn, via, when }] of places) {
+    if (!three(at)) say(`${j} needs "at": three numbers [x, y, z], from the floor.`);
+    if (turn && !three(turn)) say(`"turn" of ${j} needs three numbers, in degrees.`);
+    if (via && !three(via)) say(`"via" of ${j} needs three numbers [x, y, z].`);
+    if (when !== undefined && !(Number.isFinite(when) && when >= 0 && when <= 1 - LONG))
+      say(`${j} starts at ${when}. "when" goes from 0 to ${1 - LONG}: each joint needs ${LONG} of the fold.`);
   }
+  for (const [j, r] of Object.entries(form.peek ?? {})) if (!three(r)) say(`"peek" of ${j} needs three numbers, in degrees.`);
   return out;
 }
 
@@ -161,13 +183,27 @@ export function checkForm(
 
   const bare = new Set(solids.keys().filter((n) => solids[n]!.frame)); // a rod of the frame is thin, and still ugly
 
+  // 0. Does it fold at all? A mould drawn round the creature as it is would fit from every side.
+  const shape = (at: (j: Joint) => Vector3) => {
+      const all = joints.map(at),
+        middle = all.reduce((v, p) => v.add(p), new Vector3()).divideScalar(all.length);
+      return all.map((p) => p.clone().sub(middle));
+    },
+    [stand, end] = [at(0), M].map((m) => shape((j) => new Vector3().setFromMatrixPosition(m[j.name]!))) as [Vector3[], Vector3[]],
+    far = Math.min(
+      ...[stand, shape((j) => new Vector3(...j.world))].map((from) => from.reduce((sum, p, i) => sum + p.distanceTo(end[i]!), 0) / joints.length),
+    );
+  if (far < LIMITS.fold)
+    say(`its joints move only ${far.toFixed(1)}u, so it is still the creature as it was. Fold it: they move ${LIMITS.fold}u or more.`);
+
   // 1. From every side: is it as far out as the mould is?
   const peeks = new Map<string, { side: string; id: string; spot: Box3; seen: number; out: number }>(),
     could = new Map<string, number>(), // how much of each bone would show if nothing were in front of it, and how much does
     does = new Map<string, number>(),
     fit: Record<string, number> = {},
-    faults: { size: number; text: string }[] = [],
+    faults: { side: string; size: number; outline: boolean; text: string }[] = [],
     tips = new Map<string, { side: string; far: number; spot: Box3 }>(); // ears, spikes, corners: small, but a person sees them first
+  let left = "";
   for (const [side, way] of Object.entries(SIDES)) {
     const alone = new Map([...new Set(skins.map((s) => s.bone))].map((bone) => [bone, look(skins, room, way, bone)])),
       b = look(mould, room, way),
@@ -213,7 +249,7 @@ export function checkForm(
     }
     // How far a point is from the outline of the mould.
     const beyond = (p: number) => {
-        for (let r = 0; r < 20; r++)
+        for (let r = 0; r < FAR; r++)
           for (let k = -r; k <= r; k++)
             for (const [i, j] of [
               [k, -r],
@@ -223,7 +259,7 @@ export function checkForm(
             ] as const)
               // prettier-ignore
               if ((p % a.wide) + i >= 0 && (p % a.wide) + i < a.wide && b.out[p + i + j * a.wide]! > -Infinity) return r;
-        return 20;
+        return FAR;
       },
       tip = new Uint8Array(a.out.map((d, p) => (d > -Infinity && beyond(p) > LIMITS.flat ? 1 : 0)));
     for (const group of groupsOf(tip, a.wide)) {
@@ -233,7 +269,9 @@ export function checkForm(
       if (group.length > 5 && beyond(p) > (tips.get(key)?.far ?? 0)) tips.set(key, { side, far: beyond(p), spot: spotOf(group) });
     }
     fit[side] = Math.round((good / all) * 100);
-    if (side === "right side" && fit[side] === fit["left side"]) continue; // it is the same on both sides, so say it once
+    const same = `${fit[side]} ${pit.filter(Boolean).length} ${over.filter(Boolean).length}`;
+    if (side === "left side") left = same;
+    if (side === "right side" && same === left) continue; // it is the same on both sides, so say it once
     for (const [bad, out] of [
       [pit, false],
       [over, true],
@@ -256,34 +294,40 @@ export function checkForm(
           deep = (sum / Math.max(1, group.length - open)).toFixed(0),
           line = WAYS[way.w][way.from > 0 ? 1 : 0];
         faults.push({
+          side,
           size: group.length / all,
+          outline: open > group.length / 2 && group.length > 100, // a flat thing has few points from the side: there a little is no fault
           text: !out
             ? open > group.length / 2
               ? `seen from the ${side} there is a hole at ${place}. Move something there, or make a part beside it bigger.`
-              : `seen from the ${side} there is a pit ${deep}u deep at ${place}, down to ${most}. Bring it ${deep}u ${line}, or cover it.`
+              : `seen from the ${side} there is a pit ${deep}u deep at ${place}, down to ${most}. ${+deep > 10 ? "What covered it is gone: move a part there" : `Bring it ${deep}u ${line}, or cover it`}.`
             : open > group.length / 2
-              ? `seen from the ${side}, ${most} sticks out of the mould at ${place}. Move it in, make it smaller, or draw it into the mould if it belongs to the thing.`
+              ? `seen from the ${side}, ${most} sticks out of the mould at ${place}. Move it in, or make it smaller. Only if a stranger would draw it too, draw it into the mould.`
               : `seen from the ${side}, ${most} stands ${deep}u out of the mould at ${place}. Bring it ${deep}u ${WAYS[way.w][way.from > 0 ? 0 : 1]}, or make it thinner.`,
         });
       }
   }
-  const worst = Object.entries(fit).filter(([, n]) => n < LIMITS.fit);
-  faults.sort((p, q) => q.size - p.size);
+  const worst = Object.entries(fit).filter(([, n]) => !(n >= LIMITS.fit)),
+    failing = new Set(worst.map(([s]) => s));
+  faults.sort((p, q) => +failing.has(q.side) - +failing.has(p.side) || q.size - p.size);
   if (worst.length) {
     say(
       `it does not look like its mould yet: ${worst.map(([s, n]) => `${s} ${n}%`).join(", ")}. Each side needs ${LIMITS.fit}%. The biggest faults first:`,
     );
     for (const f of faults.slice(0, 6)) say(f.text);
-  } else for (const f of faults.filter((f) => f.size > 0.05).slice(0, 2)) hint(`Form "${name}": ${f.text} That may be right: look at the picture.`);
-
-  for (const [what, { side, far, spot }] of worst.length
-    ? []
-    : oneSide(tips, (t) => t.far)
-        .sort((p, q) => q[1].far - p[1].far)
-        .slice(0, 4))
-    hint(
-      `Form "${name}": ${what} stands ${far.toFixed(0)}u out of the mould, seen from the ${side} at ${range(spot, SIDES[side]!.u)}, ${range(spot, SIDES[side]!.v)}. It is small, but the eye goes there first. Does it belong to the thing? If not, move or turn it.`,
-    );
+  } else {
+    const plainly = faults.filter((f) => f.outline && f.size > LIMITS.outline);
+    for (const f of plainly.slice(0, 4)) say(f.text);
+    for (const f of faults.filter((f) => !plainly.includes(f) && f.size > 0.05).slice(0, 2))
+      hint(`Form "${name}": ${f.text} That may be right: look at the picture.`);
+    for (const [what, { side, far, spot }] of oneSide(tips, (t) => t.far)
+      .sort((p, q) => q[1].far - p[1].far)
+      .slice(0, 4)) {
+      const text = `${what} stands ${far.toFixed(0)}u${far >= FAR ? " or more" : ""} out of the outline, seen from the ${side} at ${range(spot, SIDES[side]!.u)}, ${range(spot, SIDES[side]!.v)}.`;
+      if (far > LIMITS.tip) say(`${text} Turn it in, or make it shorter.`);
+      else hint(`Form "${name}": ${text} It is small, but the eye goes there first. Does it belong to the thing? If not, move or turn it.`);
+    }
+  }
 
   // 2. What is packed inside stays inside.
   const frame = new Set(solids.filter((s) => s.frame).map((s) => `${s.bone} ${plainId(s)}`)),
@@ -309,6 +353,13 @@ export function checkForm(
   }
 
   // 3. It stands, where the mould stands.
+  standing(own, mass, M, want, say);
+  // 4. On the way: nothing goes far through another part, and nothing leaves the creature.
+  onTheWay(joints, solids, at, (s) => does.get(s.bone)! < could.get(s.bone)! * LIMITS.packed, say);
+  return { size: thing.getSize(new Vector3()).toArray().map(Math.round), mould: want.getSize(new Vector3()).toArray().map(Math.round), fit };
+}
+
+function standing(own: readonly Measured[], mass: readonly Lump[], M: Record<string, Matrix4>, want: Box3, say: Say) {
   const low = Math.min(...own.map((s) => Math.min(...s.pts.map((p) => p.clone().applyMatrix4(M[s.bone]!).y)))),
     lowest = own.find((s) => s.pts.some((p) => p.clone().applyMatrix4(M[s.bone]!).y < low + 0.01))!;
   if (Math.abs(low - want.min.y) > 1)
@@ -323,8 +374,17 @@ export function checkForm(
     for (const k of ["x", "z"] as const)
       if (middle[k] < ground.min[k] || middle[k] > ground.max[k])
         say(`it would fall over: the middle of its mass is at ${k} = ${middle[k].toFixed(0)}, and it stands on ${range(ground, k)}.`);
+}
 
-  // 4. On the way: nothing goes far through another part, and nothing leaves the creature.
+function onTheWay(
+  joints: readonly Joint[],
+  solids: readonly Measured[],
+  at: (f: number) => Record<string, Matrix4>,
+  /** Hidden in the finished thing. */
+  packed: (s: Measured) => boolean,
+  say: Say,
+) {
+  const own = solids.filter((s) => !s.frame);
   const N = 14,
     film = Array.from({ length: N + 1 }, (_, i) => {
       const m = at(i / N),
@@ -342,7 +402,6 @@ export function checkForm(
     }),
     through = new Map<string, { a: Measured; b: Measured; depth: number; at: number }>();
   // What ends inside has to go in somewhere.
-  const packed = (s: Measured) => does.get(s.bone)! < could.get(s.bone)! * LIMITS.packed;
   const up = new Map(joints.map((j) => [j.name, j.parent])),
     pairs = own.flatMap((a, i) =>
       own.slice(i + 1).flatMap((b) => (a.bone === b.bone || up.get(a.bone) === b.bone || up.get(b.bone) === a.bone ? [] : [[a, b] as const])),
@@ -391,5 +450,4 @@ export function checkForm(
         ? `${bone} ends ${gap.toFixed(0)}u from everything else. Bring it nearer.`
         : `on the way (${at.toFixed(2)} of the fold) ${bone} flies ${gap.toFixed(0)}u from everything else, so it looks thrown. Move it at the same time as its neighbour (when), or bring the end nearer.`,
     );
-  return { size: thing.getSize(new Vector3()).toArray().map(Math.round), mould: want.getSize(new Vector3()).toArray().map(Math.round), fit };
 }

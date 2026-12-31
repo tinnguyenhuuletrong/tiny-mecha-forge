@@ -91,6 +91,11 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 | 3.5          | u that a side of a folded creature may be off its mould, in or out                                         |
 | 80           | percent of each side of a folded creature that must be as flat as that                                     |
 | 0.12         | share of a bone of a folded creature that shows: with less it is packed inside, and none of it should show |
+| 8            | u that a thin thing may stand out of the outline of the mould                                              |
+| 0.05         | share of a side of a folded creature that may be a hole or a lump in its outline                           |
+| 5            | solids in a mould: it is the plain drawing of a thing, not a copy of the creature                          |
+| 2000         | triangles in a mould                                                                                       |
+| 6            | u that the joints of a creature move in a fold, in the middle. With less it has not become another thing   |
 | 4            | u that a part of a creature may be away from everything else in a fold                                     |
 | 0.05         | share of a shield that may sit inside other parts when the robot stands still                              |
 | 0.35         | share of the eyes that a weapon may hide                                                                   |

@@ -39,11 +39,15 @@ export interface FreeForm<B extends string = string> {
 }
 export type FreeForms<B extends string = string> = Readonly<Record<string, FreeForm<B>>>;
 
+/** The share of the fold that one joint takes. */
+export const LONG = 0.4;
+/** The second at which it opens the most, while it waits. */
+export const PEEK = 2.35;
+const HOP = 0.8;
 const DEG = Math.PI / 180,
-  /** The share of the fold that one joint takes. */
-  LONG = 0.4,
   quat = (r: Vec3) => new Quaternion().setFromEuler(new Euler(r[0] * DEG, r[1] * DEG, r[2] * DEG)),
   twin = (j: string) => j.replace(/\.L$/, ".R"),
+  mirrored = (r: Vec3): Vec3 => [r[0], -r[1], -r[2]],
   wave = (t: number) => Math.sin(t * Math.PI * 2),
   /** 0, up to 1 at `top`, and 0 again: a thing that opens and shuts. */
   bump = (t: number, from: number, top: number, to: number) => (t < top ? smooth((t - from) / (top - from)) : 1 - smooth((t - top) / (to - top))),
@@ -59,7 +63,7 @@ export const placesOf = (form: FreeForm): Record<string, Place> => {
       out[twin(j)] = {
         ...p,
         at: [-p.at[0], p.at[1], p.at[2]],
-        ...(p.turn && { turn: [p.turn[0], -p.turn[1], -p.turn[2]] as Vec3 }),
+        ...(p.turn && { turn: mirrored(p.turn) }),
         ...(p.via && { via: [-p.via[0], p.via[1], p.via[2]] as Vec3 }),
       };
   }
@@ -152,7 +156,7 @@ export function formMoves(
         t.at[root]!.y += up;
         if (open)
           for (const [j, r] of Object.entries(peek))
-            for (const [b, turned] of [[j, r], ...(j.endsWith(".L") && !peek[twin(j)] ? [[twin(j), [r[0], -r[1], -r[2]]]] : [])] as [string, Vec3][])
+            for (const [b, turned] of [[j, r], ...(j.endsWith(".L") && !peek[twin(j)] ? [[twin(j), mirrored(r)]] : [])] as [string, Vec3][])
               t.q[b]!.multiply(quat([turned[0] * open, turned[1] * open, turned[2] * open]));
         return t;
       },
@@ -165,11 +169,14 @@ export function formMoves(
       whole((t - go) / (there - go), { tip: 2.4 * rock(t - there) }),
     );
     out[waits] = clip({ what: `${form.what} It waits. Did it move?`, time: 4, loop: true }, (t) =>
-      whole(1, { roll: 0.9 * wave(t * 6) * bump(t, 1.7, 2, 2.2) }, bump(t, 2, 2.35, 2.9)),
+      whole(1, { roll: 0.9 * wave(t * 6) * bump(t, 1.7, 2, 2.2) }, bump(t, 2, PEEK, 2.9)),
     );
-    out[hops] = clip({ what: "It hops ahead when nobody looks.", time: 0.8, loop: true, speed: 24 }, (t) => {
-      const u = clamp((t - 0.2) / 0.36);
-      return whole(1, { up: 4 * 9 * u * (1 - u), tip: -5 * bump(t, 0, 0.18, 0.4) + 5 * bump(t, 0.3, 0.52, 0.66) });
+    out[hops] = clip({ what: "It hops ahead when nobody looks.", time: HOP, loop: true, speed: 24 }, (t) => {
+      const u = clamp((t - 0.2) / 0.36),
+        pose = whole(1, { up: 4 * 9 * u * (1 - u), tip: -5 * bump(t, 0, 0.18, 0.4) + 5 * bump(t, 0.3, 0.52, 0.66) });
+      // A game moves it at one speed. It goes ahead only in the air, so on the floor it stays behind by as much: it does not slide.
+      pose.at[root]!.z += 24 * (HOP * u - t);
+      return pose;
     });
     out[unfolds] = clip({ what: "Surprise: it is itself again.", time: back + 0.25, fold: [burst, back], free: back }, (t) =>
       whole(1 - (t - burst) / (back - burst), { roll: 1.6 * wave(t * 9) * bump(t, 0, burst * 0.6, burst) }),
