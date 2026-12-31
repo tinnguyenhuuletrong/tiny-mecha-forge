@@ -8,7 +8,7 @@
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
-//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot
+//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
 // An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx.
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
@@ -297,7 +297,7 @@ async function scenes(page: Page, w: string) {
     a = assemble(subject.mech, subject.loadout, lib),
     all = bundleOf(a),
     own = f.kind === "module" && f.module.effects?.map((c) => c.play),
-    asked = w.slice(3),
+    [asked = "", side] = w.slice(3).split("@"),
     moves = clipsOf(a),
     list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
   if (asked && !moves[asked]) return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}.`);
@@ -325,10 +325,10 @@ async function scenes(page: Page, w: string) {
     });
   if (asked)
     // The whole move, with all that plays in it.
-    for (const row of [0, 1]) rows.push({ label: row ? "" : asked, clip: asked, times: Array.from({ length: 6 }, (_, i) => (moves[asked]!.time * (row * 6 + i + 0.5)) / 12) }); // prettier-ignore
+    for (const row of [0, 1]) rows.push({ label: row ? "" : asked, clip: asked, back: side === "back", times: Array.from({ length: 6 }, (_, i) => (moves[asked]!.time * (row * 6 + i + 0.5)) / 12) }); // prettier-ignore
   // Six rows in one picture: with more, it is made smaller for you, and small things are gone.
   for (let i = 0; i < rows.length; i += 6)
-    await photograph(page, subject, rows.slice(i, i + 6), 420, `${ROOT}out/${id}/${w.replace(":", "-")}${i ? `-${i / 6 + 1}` : ""}${on ? `.on-${on}` : ""}.png`); // prettier-ignore
+    await photograph(page, subject, rows.slice(i, i + 6), 420, `${ROOT}out/${id}/${w.replace(/[:@]/g, "-")}${i ? `-${i / 6 + 1}` : ""}${on ? `.on-${on}` : ""}.png`); // prettier-ignore
 }
 async function photographEffect(name: string) {
   const recipe = await load<Recipe>("effects", name),

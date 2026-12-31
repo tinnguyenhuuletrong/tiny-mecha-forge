@@ -106,7 +106,7 @@ You never write a time. The harness knows when each move fires, when it hurts an
 
 **Going on, or once?** In a `"swing"` or a move, an effect with `loop: true` goes on as long as it lasts. Without `loop` it plays once, when the blow or the move begins: a kick of dust, a ring, a flash.
 
-**At a moment in a move?** `["thrust@hit"]` plays once when the blow lands or the first shot flies, `["jump@leap"]` when his feet leave the ground, `["jump@land"]` when they are back. `to-ship` has `@leap` and `@land` too.
+**At a moment in a move?** `["thrust@hit"]` plays once when the blow lands or the first shot flies, `["jump@leap"]` when his feet leave the ground, `["jump@land"]` when they are back. `to-ship` has `@leap` and `@land` too. `["slash@swing", "chop@swing"]` is `"swing"` for those blows only: an arc suits a slash, a thrust wants something else.
 
 **He turns into a ship or a tank?** That is the moment everybody looks at. `["to-ship"]` and `["from-ship"]` are moves like all others, `["ship", "ship-boost"]` are his moves in the air, and a gun that sits in a slot of the ship fires in `ship-fire` by itself.
 
@@ -139,7 +139,7 @@ bun run shot tako fx
 `fx:shoot` shows one move from start to end, in twelve moments, with everything that plays in it. Look at `fx:to-ship` like that. A weapon works too: `bun run shot ink-cannon fx` puts it on a robot first. Ask yourself:
 
 - Does it start **at** the barrel, and does it point the right way?
-- Can you still see the robot and his weapon? A row from behind counts too: there is the camera of the game.
+- Can you still see the robot and his weapon? Look from behind too, with `fx:shoot@back`: there is the camera of the game.
 - Is it his colour, or the colour of the weapon?
 - Is it gone before the next blow?
 

@@ -60,6 +60,8 @@ export interface Scene {
   blow?: { at: number; slot: string };
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
+  /** Seen from behind, as in a game. */
+  back?: boolean;
   /** Nobody is there, only the effect. `half` is how much to show, in metres. */
   alone?: { recipe: Recipe; half: number };
   label: string;
@@ -327,7 +329,7 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
       });
     };
     const node = row.from && mech?.object.getObjectByName(row.from),
-      behind = !!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2,
+      behind = row.back || (!!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2),
       [yaw, up] = alone ? [-0.5, 0.2] : behind ? [-2.3, 0.22] : [-1.02, 0.17],
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
       at = new THREE.Vector3(0, (row.alone?.half ?? 0) * 0.8, 0);

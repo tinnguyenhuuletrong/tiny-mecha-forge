@@ -28,10 +28,11 @@ export function dress({ title: _, concept: __, ...recipe }: Recipe, mech: Owner 
 const dyed = (name: string, accent?: string) => (accent ? `${name}-${accent.slice(1)}` : name);
 const sized = ({ size = 1 }: Cue) => (size === 1 ? {} : { size });
 /** What a game does not have to look for in a move: "chop@hit" is when the blow lands, or the first shot flies. */
-const MOMENTS: Record<string, (c: Clip) => number | undefined> = {
-  hit: (c) => c.hit ?? c.shots?.[0]?.at,
-  leap: (c) => c.leap ?? c.fold?.[0],
-  land: (c) => c.land ?? c.fold?.[1],
+const MOMENTS: Record<string, (c: Clip) => readonly [at?: number, until?: number]> = {
+  hit: (c) => [c.hit ?? c.shots?.[0]?.at],
+  leap: (c) => [c.leap ?? c.fold?.[0]],
+  land: (c) => [c.land ?? c.fold?.[1]],
+  swing: (c) => c.danger ?? [],
 };
 /** A move by its name, before anybody plays it. A change of form always has a leap and a landing. */
 const MOVES: Record<string, object> = {
@@ -41,23 +42,27 @@ const MOVES: Record<string, object> = {
   ),
 };
 /** What a move must have for that moment. */
-const HAS: Record<string, readonly string[]> = { hit: ["hit", "shots", "fire"], leap: ["leap", "fold"], land: ["land", "fold"] };
+const HAS: Record<string, readonly string[]> = {
+  hit: ["hit", "shots", "fire"],
+  leap: ["leap", "fold"],
+  land: ["land", "fold"],
+  swing: ["danger", "hit"],
+};
 /** The moves in which a cue plays, when it starts there, and when it stops if it goes on and on. */
 const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, Clip>): [string, number, number?][] => {
   const form = slot && SLOT_TYPES[SLOTS[slot].type].form;
   return Object.entries(clips).flatMap(([name, c]): [string, number, number?][] => {
     if (on === "swing") return c.danger && slot && c.strikes?.includes(slot) ? [[name, ...c.danger]] : [];
     if (on === "land") {
-      const at = name === "to-ship" ? undefined : MOMENTS.land!(c); // a ship stays in the air
+      const [at] = name === "to-ship" ? [] : MOMENTS.land!(c); // a ship stays in the air
       return at === undefined ? [] : [[name, at]];
     }
     if (on === "always") return form && c.group === form && !c.fold ? [[name, 0, c.time]] : []; // it is hidden on the robot
-    if (!Array.isArray(on)) return [];
+    if (!Array.isArray(on) || (form && c.group !== form)) return []; // the gun of a ship is hidden while he is a robot
     return (on as readonly string[]).flatMap((said): [string, number, number?][] => {
       const [move, moment] = said.split("@"),
-        at = moment && MOMENTS[moment]?.(c);
-      if (move !== name) return [];
-      return moment ? (typeof at === "number" ? [[name, at]] : []) : [[name, 0, c.time]];
+        [at, until] = moment ? (MOMENTS[moment]?.(c) ?? []) : [0, c.time];
+      return move === name && at !== undefined ? [[name, at, until]] : [];
     });
   });
 };
@@ -176,7 +181,7 @@ export function cueFaults(list: unknown, owner: Pick<Module, "muzzles" | "palett
         const own = Object.keys(HAS).filter((k) => HAS[k]!.some((h) => h in MOVES[move!]!));
         if (!own.includes(moment))
           say(`"${move}" has no "@${moment}". ${own.length ? `It has @${own.join(", @")}` : "It has no such moment: write the move alone"}.`); // prettier-ignore
-        else if (effect?.loop) say(`it would never end: effects/${c.play}.ts has loop: true, and "@${moment}" is one moment.`);
+        else if (effect?.loop && moment !== "swing") say(`it would never end: effects/${c.play}.ts has loop: true, and "@${moment}" is one moment.`);
       }
       if (wrong.length) say(`there is no move "${wrong.join('", "')}". They are in docs/guides/moves.md.`);
     } else if (!ONS.includes(c.on as string)) say(`"on" is one of ${ONS.join(", ")}, or a list of moves.`);
@@ -255,7 +260,6 @@ export function validateEffect(r: Recipe): { errors: string[]; hints: string[]; 
     hints.push(
       `Its pictures cover ${cover.toFixed(0)} m2, one over the other, and each layer costs time. Fewer and smaller ones, or a shorter life.`,
     );
-  if (e.layers.length === 1 && !e.loop) hints.push("One layer. What reads well has three steps: a flash, a body, and bits that fly off.");
   if (!e.loop && bright > 0.3 && !e.layers.some((l) => l.draw.as === "light"))
     // a big flash. Sparks and small flames light nothing
     hints.push('It is bright, but it lights nothing. A layer { draw: { as: "light" } } makes the armour next to it shine.');

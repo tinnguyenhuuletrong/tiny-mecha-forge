@@ -265,6 +265,10 @@ test("a moment in a move is the second at which it happens", () => {
     ["chop", chop!.hit],
     ["from-ship", back!.fold![1]],
   ] as never); // prettier-ignore
+  // A weapon that is also the gun of the ship swings only in the hand.
+  const pestle = { ...lib.modules["moon-pestle"]!, effects: [{ play: "streak", on: ["slash@swing"], at: [0, 0, 9] as const }] },
+    swings = bundleOf(assemble(lib.mechs.perigee!, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }))!.cues;
+  expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", ...clipsOf(a).slash!.danger!]]);
 });
 test("a show plays a shot once in each round of the move, and stops what goes on", () => {
   const started: string[] = [],
