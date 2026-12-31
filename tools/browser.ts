@@ -16,26 +16,30 @@ interface Browser {
   newPage(): Promise<Page>;
   close(): Promise<void>;
 }
-let playwright: { chromium: { launch(o: { args: string[] }): Promise<Browser> } };
-try {
-  playwright = require("playwright");
-} catch {
+const launch = async (): Promise<Browser> => {
+  let playwright: { chromium: { launch(o: { args: string[] }): Promise<Browser> } };
   try {
-    playwright = require(`${globalRoot()}/playwright`);
+    playwright = require("playwright");
   } catch {
-    console.error("Pictures need a browser without a window. Run: bun run setup");
-    process.exit(1);
+    playwright = require(`${globalRoot()}/playwright`);
   }
-}
+  return playwright.chromium.launch({
+    args: ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  });
+};
+/** For a test: without a browser it says so and goes on. */
+export const hasBrowser = () =>
+  launch().then(
+    (b) => b.close().then(() => true),
+    () => false,
+  );
 /** Opens an empty page with a canvas and #names, and runs `entry` in it. */
 export async function openPage(entry: string): Promise<{ page: Page; close: () => Promise<void> }> {
   const built = await Bun.build({ entrypoints: [ROOT + entry], minify: true, format: "iife", target: "browser" }),
-    browser = await playwright.chromium
-      .launch({ args: ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] })
-      .catch((e: Error) => {
-        console.error(`${e.message}\nThe browser for the pictures does not start. Run: bun run setup`);
-        process.exit(1);
-      }),
+    browser = await launch().catch((e: Error) => {
+      console.error(`${e.message}\nPictures need a browser without a window, and it does not start. Run: bun run setup`);
+      process.exit(1);
+    }),
     page = await browser.newPage();
   page.on("pageerror", (e) => {
     console.error("page:", e.message);

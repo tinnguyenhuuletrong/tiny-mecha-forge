@@ -20,7 +20,7 @@ import { FPS } from "../src/pose.ts";
 import type { Cue, Mech, Module, Recipe, SlotName } from "../src/types.ts";
 import { placeIn } from "../viewer/bits.ts";
 import { poseOf } from "../viewer/particles.ts";
-import { openPage as openStudio } from "./browser.ts";
+import { hasBrowser, openPage as openStudio } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 const lib = await library(),
@@ -215,6 +215,7 @@ test("a flame that moves with its engine stays there, however many shots are fir
   }
 });
 test("a trail thinner than a pixel does not shine", async () => {
+  if (!(await hasBrowser())) return console.warn("NOT TESTED: thin trails. This computer has no browser: bun run setup");
   const thread: Recipe = {
     name: "thread",
     title: "x",
