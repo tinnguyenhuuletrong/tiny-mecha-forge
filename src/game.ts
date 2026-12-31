@@ -18,13 +18,16 @@ import {
   solidsOf,
   tagModule,
 } from "./build.ts";
+import { toBin } from "../fx/bin.ts";
+import type { Bundle } from "../fx/format.ts";
+import { bundleOf, bundleOfModule } from "./effects.ts";
 import { gameClips } from "./facts.ts";
 import { paletteWidth, writeGlb } from "./pack.ts";
 import { BONES, BONE, U, hideForms, runtimeName } from "./skeleton.ts";
 import { type Rig, bonesOf, rigOf } from "./rig.ts";
 import { floats } from "./shapes.ts";
 import { type Painted, union } from "./union.ts";
-import type { Bone, Module } from "./types.ts";
+import type { Bone, Library, Module } from "./types.ts";
 
 export type Style = "one" | "parts";
 /** For each level: at most this many triangles (or this share of them), and never further than `off` u from the true shape. */
@@ -220,21 +223,32 @@ function dressed(w: Whole, index: Uint32Array, colors: number, onBones: boolean,
 export interface GameFiles extends GameModel {
   /** One for each level. The names say which: kestrel-one.glb, kestrel-one-lod1.glb, kestrel-one-lod2.glb. */
   files: { name: string; data: ArrayBuffer }[];
+  /** His effects, twice: as text, and packed. Empty: he has none. */
+  effects: { name: string; data: ArrayBuffer }[];
 }
+export const effectFiles = (fx: Bundle | null, name: string): GameFiles["effects"] =>
+  fx
+    ? [
+        { name: `${name}.fx.json`, data: new TextEncoder().encode(JSON.stringify(fx)).buffer },
+        { name: `${name}.fxpack`, data: toBin(fx).buffer },
+      ]
+    : [];
 /** The finished files, and what went into them. The moves are in the first one: the bones are the same in all three. */
-export async function gameFiles(subject: Assembly | Module, style: Style, name: string): Promise<GameFiles> {
+export async function gameFiles(subject: Assembly | Module, style: Style, name: string, effects: Library["effects"] = {}): Promise<GameFiles> {
   const model = await gameModel(subject, style),
     clips = "fits" in subject ? [] : gameClips(subject).map((c) => c.optimize()),
+    fx = "fits" in subject ? bundleOfModule(subject, effects) : bundleOf(subject),
     files: GameFiles["files"] = [];
   for (const [i, { object }] of model.levels.entries())
-    files.push({ name: `${name}${i ? `-lod${i}` : ""}.glb`, data: await writeGlb(object, i ? [] : clips, model.paints) });
-  return { ...model, files };
+    files.push({ name: `${name}${i ? `-lod${i}` : ""}.glb`, data: await writeGlb(object, i ? [] : clips, model.paints, i ? null : fx) });
+  return { ...model, files, effects: effectFiles(fx, name) };
 }
 /** One line per file for people. */
-export const summary = ({ drawn, loose, levels, files }: GameFiles): string[] => [
+export const summary = ({ drawn, loose, levels, files, effects }: GameFiles): string[] => [
   ...files.map(
     ({ name, data }, i) =>
       `${name}  ${levels[i]!.triangles.toLocaleString("en")} triangles in ${levels[i]!.meshes} mesh${levels[i]!.meshes > 1 ? "es" : ""}, ${Math.round(data.byteLength / 1024)} KB`,
   ),
+  ...effects.map(({ name, data }) => `${name}  his effects, ${Math.max(1, Math.round(data.byteLength / 1024))} KB`),
   `The design has ${drawn.toLocaleString("en")} triangles. ${loose ? `${loose} shapes in it stay open.` : "Every surface is closed."}`,
 ];

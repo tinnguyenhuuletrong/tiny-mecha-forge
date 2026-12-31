@@ -2,6 +2,7 @@
 // bun run new creature <name> <body>         the same on another body: one of bodies/
 // bun run new module <name> <slot> <S|M|L>    a block that fills the slot's room, with its plug in the right place.
 //                                             For the hand, say "gun", "blade" or "staff" as the slot
+// bun run new effect <name>                   a burst with a flash, a body and bits, ready to change
 // bun run new loadout <name> <mech>           a mech with every region and slot written out
 import { existsSync } from "node:fs";
 import { SIZES, SLOT_TYPES, roomOf, regionNames } from "../src/slots.ts";
@@ -11,14 +12,14 @@ import { KINDS, ROOT, fail, names } from "./lib.ts";
 
 const [kind, name = "", a = "", b = "M"] = process.argv.slice(2),
   title = name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
-const dir = { mech: "mechs", creature: "creatures", module: "modules", loadout: "loadouts" }[kind ?? ""];
-if (!dir) fail("Usage: bun run new mech <name> | creature <name> <body> | module <name> <slot> <S|M|L> | loadout <name> <mech>");
+const dir = { mech: "mechs", creature: "creatures", module: "modules", loadout: "loadouts", effect: "effects" }[kind ?? ""];
+if (!dir) fail("Usage: bun run new mech <name> | creature <name> <body> | module <name> <slot> <S|M|L> | loadout <name> <mech> | effect <name>");
 if (!name)
   fail(
-    `Give it a name: bun run new ${kind} <name>${{ mech: "", creature: ` <${Object.keys(BODIES).join("|")}>`, module: " <slot> <S|M|L>", loadout: " <mech>" }[kind!]}`,
+    `Give it a name: bun run new ${kind} <name>${{ mech: "", creature: ` <${Object.keys(BODIES).join("|")}>`, module: " <slot> <S|M|L>", loadout: " <mech>", effect: "" }[kind!]}`,
   );
 if (!/^[a-z][a-z0-9-]*$/.test(name)) fail("The name must be lower-case letters, digits and dashes.");
-if (KINDS.flatMap((k) => names(k)).includes(name)) fail(`"${name}" is taken.`);
+if ([...KINDS, "effects" as const].flatMap((k) => names(k)).includes(name)) fail(`"${name}" is taken.`);
 const file = `${ROOT}${dir}/${name}.ts`;
 if (existsSync(file)) fail(`${file} is already there.`);
 
@@ -99,6 +100,59 @@ export default defineModule({
   parts: [
     ${plug},
     { name: "body", shape: "box", color: "body", size: [${room.join(", ")}], pos: [${mid.join(", ")}] },
+  ],
+});
+`;
+} else if (kind === "effect") {
+  text = `import { defineEffect } from "../src/forge.ts";
+
+// Metres and seconds. +z is the way it points: out of a muzzle, up from the floor. Every word: docs/reference/effect.md
+// Colours: a hex, or "@main", "@second", "@accent" of the mech that plays it.
+export default defineEffect({
+  name: "${name}",
+  title: "${title}",
+  concept: "One sentence: what is it made of, and what should a player feel?",
+  duration: 0.05, // how long it gives birth, not how long you see it. For a flame or a trail: 1, and loop: true
+  layers: [
+    // Drawn in this order: what is at the back first.
+    {
+      name: "cloud",
+      spawn: { count: 10 },
+      life: [0.4, 0.8],
+      from: { shape: "cone", radius: 0.03, angle: 24 },
+      speed: [0.6, 2.4],
+      move: { drag: 5 },
+      size: [0.1, 0.2],
+      sizeOverLife: [[0, 0.4], [0.3, 1], [1, 1.5]],
+      color: ["#d8d2c8", "#a39c94"],
+      alphaOverLife: [[0, 0.9], [0.5, 0.6], [1, 0]],
+      angle: [0, 360],
+      draw: { as: "sprite", look: "smoke", soft: 0.15 },
+    },
+    {
+      name: "bits",
+      spawn: { count: 12 },
+      life: [0.2, 0.5],
+      from: { shape: "cone", angle: 30 },
+      speed: [2, 6],
+      move: { gravity: 9.8, drag: 2, floor: 0.02 },
+      size: [0.012, 0.022],
+      sizeOverLife: [[0, 1], [1, 0]],
+      color: ["#ffffff", "@accent"],
+      glow: 5,
+      draw: { as: "sprite", look: "spark", blend: "add", face: "velocity", stretch: 0.03 },
+    },
+    {
+      name: "flash",
+      spawn: { count: 1 },
+      life: 0.08,
+      size: 0.3,
+      sizeOverLife: [[0, 0.6], [0.3, 1], [1, 0]],
+      color: "@accent",
+      glow: 4,
+      draw: { as: "sprite", look: "star", blend: "add" },
+    },
+    { name: "lamp", spawn: { count: 1 }, life: 0.1, size: 2.5, color: "@accent", glow: 5, alphaOverLife: [[0, 1], [1, 0]], draw: { as: "light" } },
   ],
 });
 `;

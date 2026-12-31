@@ -8,18 +8,22 @@
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
+//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
+// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx.
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
+import { assemble } from "../src/build.ts";
 import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
-import type { Bone, Loadout, SlotName } from "../src/types.ts";
+import type { Bone, Loadout, Recipe, SlotName } from "../src/types.ts";
 import { FPS } from "../src/pose.ts";
+import { bundleOf, toShow, validateEffect } from "../src/effects.ts";
 import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
-import type { GameShot, Shot, Sheet, Subject } from "../viewer/studio.ts";
+import type { GameShot, Scene, Shot, Sheet, Subject } from "../viewer/studio.ts";
 import { wallOf } from "../viewer/colors.ts";
 import { openPage } from "./browser.ts";
-import { ROOT, assembled, find, judge, library, load, names, values } from "./lib.ts";
+import { ROOT, assembled, fail, find, isEffect, judge, library, load, names, values } from "./lib.ts";
 
 const [name, ...rest] = process.argv.slice(2),
   on = rest.find((w) => w.startsWith("on:"))?.slice(3),
@@ -27,12 +31,16 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|game|close:<bone>[@ship|@tank]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|fx|game|close:<bone>[@ship|@tank]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
   );
   process.exit(1);
 }
-const lib = await library(),
-  f = await find(name),
+const lib = await library();
+if (isEffect(name)) {
+  await photographEffect(name);
+  process.exit();
+}
+const f = await find(name),
   robot = "mech" in f ? f : null, // a mech or a refit: it has slots, regions and forms
   { errors } = judge(f, lib, false);
 if (errors.length) {
@@ -203,6 +211,10 @@ try {
           }),
         };
   for (const w of want.length ? want : [f.kind === "module" ? "turn" : "review"]) {
+    if (w === "fx" || w.startsWith("fx:")) {
+      await scenes(page, w);
+      continue;
+    }
     if (w === "game") {
       const styles: Style[] = f.kind === "module" ? ["one"] : ["one", "parts"],
         attack = Object.keys(clips).find((c) => clips[c]!.hit) ?? "",
@@ -243,7 +255,7 @@ try {
         : sheets[w === "card" ? "hero" : w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}.${w === "mode" ? ` It turns into nothing yet: write ${f.kind === "creature" ? "forms" : "modes"} first.` : ""} One name at a time; then a sheet: ${[...Object.keys(sheets), "game"].join(", ")}${f.kind !== "module" ? `, close:<bone${robot ? " or slot" : ""}>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}.${w === "mode" ? ` It turns into nothing yet: write ${f.kind === "creature" ? "forms" : "modes"} first.` : ""} One name at a time; then a sheet: ${[...Object.keys(sheets), "fx", "game"].join(", ")}${f.kind !== "module" ? `, close:<bone${robot ? " or slot" : ""}>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;
@@ -278,4 +290,63 @@ try {
   console.error("It cannot be drawn yet. Mend the lines above first.");
 } finally {
   await close();
+}
+
+type Page = Awaited<ReturnType<typeof openPage>>["page"];
+async function photograph(page: Page, subject: object, rows: Scene[], cell: number, file: string) {
+  rmSync(file, { force: true });
+  const { W, H } = await page.evaluate(([b, r, c]) => window.scenes(b, r, c), [subject, rows, cell] as Parameters<typeof window.scenes>);
+  await page.setViewportSize({ width: W, height: H });
+  await Bun.write(file, await page.screenshot());
+  console.log(file);
+}
+/** Each effect of a robot where it plays. A weapon is put on somebody first. */
+async function scenes(page: Page, w: string) {
+  if (f.kind === "creature") return fail(`${name} is a creature, and only robots and modules have effects yet.`);
+  const slot = f.kind === "module" && Object.keys(SLOTS).find((s) => SLOTS[s as SlotName].type === f.module.fits[0]),
+    subject =
+      f.kind === "module"
+        ? { mech: wearer!, loadout: { slots: { [slot as string]: f.module.name } }, library: lib }
+        : { mech: f.mech, loadout: f.loadout, library: lib },
+    a = assemble(subject.mech, subject.loadout, lib),
+    all = bundleOf(a),
+    own = f.kind === "module" && f.module.effects?.map((c) => c.play),
+    clip = w.slice(3),
+    list = all ? toShow(all, clip || undefined).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
+  if (!list.length)
+    return fail(
+      clip
+        ? `${name} has no effect in "${clip}". He has some in: ${[...new Set(all?.cues.flatMap((c) => c.clip ?? []))].join(", ") || "no move"}.`
+        : `${name} has no effects. Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]. Those we have: ${names("effects").join(", ")}.`,
+    );
+  const after = [0.02, 0.07, 0.16, 0.35, 0.7],
+    rows = list.map(({ cue: { play, on, clip, at = 0, until, from, slot } }): Scene => ({
+      label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
+      ...(clip && { clip }),
+      from,
+      ...(on === "hit" || on === "break" ? { hit: on } : {}),
+      times: until
+        ? after.map((_, i) => at + (until - at) * ((i + 0.7) / 5))
+        : on === "always"
+          ? [0.2, 0.5, 0.8, 1.1, 1.4]
+          : after.map((t) => at + t),
+    }));
+  await photograph(page, subject, rows, 420, `${ROOT}out/${id}/${w.replace(":", "-")}${on ? `.on-${on}` : ""}.png`);
+}
+async function photographEffect(name: string) {
+  const recipe = await load<Recipe>("effects", name),
+    { errors, report } = validateEffect(recipe);
+  if (!report) return fail(`${name}:\n  ${errors.join("\n  ")}`);
+  const mech = on ? (lib.mechs[on] ?? fail(`on:${on}: there is no such mech.`)) : undefined,
+    long = report.loop ? 1.6 : (report.seconds as number),
+    // The start is short and holds most of it, so the moments lie closer together there.
+    times = [...Array(8).keys()].map((i) => (report.loop ? 0.1 + (long * i) / 7 : Math.max(0.01, long * ((i + 0.4) / 8) ** 1.7))),
+    half = Math.max(0.35, (report.reach as number) * 0.62),
+    rows = [times.slice(0, 4), times.slice(4)].map((times, i): Scene => ({ label: i ? "" : name, times, alone: { recipe, half } })),
+    { page, close } = await openPage("viewer/studio.ts");
+  try {
+    await photograph(page, { mech, library: lib }, rows, 420, `${ROOT}out/effects/${name}${on ? `.on-${on}` : ""}.png`);
+  } finally {
+    await close();
+  }
 }

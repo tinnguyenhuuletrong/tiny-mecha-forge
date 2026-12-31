@@ -1,0 +1,65 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "firework",
+  title: "Firework",
+  concept: "A rocket climbs, dies, and becomes a flower of sparks.",
+  duration: 0.6,
+  layers: [
+    {
+      name: "rocket",
+      spawn: { rate: 4 },
+      life: [0.7, 0.95],
+      from: { shape: "cone", angle: 16 },
+      speed: [7, 8.5],
+      move: { gravity: 6, drag: 0.5 },
+      size: 0.035,
+      color: "#ffd27a",
+      glow: 5,
+      draw: { as: "trail", long: 0.25, blend: "add" },
+    },
+    {
+      name: "flower",
+      spawn: { onDeathOf: "rocket", count: 70 },
+      life: [0.7, 1.2],
+      from: { shape: "sphere", radius: 0.02 },
+      speed: [3.4, 4.4],
+      move: { gravity: 2.2, drag: 2.4 },
+      size: 0.03,
+      color: ["#ff5a6e", "#ffc94a"],
+      glow: 6,
+      alphaOverLife: [
+        [0, 1],
+        [0.6, 1],
+        [1, 0],
+      ],
+      draw: { as: "trail", long: 0.22, blend: "add" },
+    },
+    {
+      name: "pop",
+      spawn: { onDeathOf: "rocket", count: 1 },
+      life: 0.15,
+      size: 0.9,
+      sizeOverLife: [
+        [0, 1],
+        [1, 0.2],
+      ],
+      color: "#fff0d0",
+      glow: 4,
+      draw: { as: "sprite", look: "soft", blend: "add" },
+    },
+    {
+      name: "lamp",
+      spawn: { onDeathOf: "rocket", count: 1 },
+      life: 0.5,
+      size: 6,
+      color: "#ff8a5a",
+      glow: 5,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "light" },
+    },
+  ],
+});

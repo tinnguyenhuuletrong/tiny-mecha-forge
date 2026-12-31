@@ -13,7 +13,7 @@ export const CORE = [
   "emberlow", "seamswift", "portmanteau", // one creature for each body
 ]; // prettier-ignore
 
-const FOLDERS = [...KINDS, "parts", "bodies"] as const;
+const FOLDERS = [...KINDS, "parts", "bodies", "effects"] as const;
 type Folder = (typeof FOLDERS)[number];
 export type Changed = { file: string; added: boolean };
 type Touched = Record<(typeof KINDS)[number], string[]> & {

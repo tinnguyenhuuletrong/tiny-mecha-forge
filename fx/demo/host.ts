@@ -1,0 +1,231 @@
+// The smallest game round the effects: a floor, a pillar, a sun, bloom. It goes through the passes of plan.ts, as a real game would.
+import { type Pose, Player, aimed } from "../core.ts";
+import { type Effect, check } from "../format.ts";
+import { type Camera, PIPELINES, Queue, type Source, cook } from "../frame.ts";
+import { type Pass, QUALITY, type Quality, type Step, type Target, plan } from "../plan.ts";
+import { onProcessor } from "../processor.ts";
+import { CODE, FxRenderer } from "../webgpu.ts";
+import type { Vec3 } from "../format.ts";
+import toonCode from "./toon.wgsl" with { type: "text" };
+import sceneCode from "./host.wgsl" with { type: "text" };
+
+declare global {
+  interface Window {
+    EFFECTS: Effect[];
+  }
+}
+/** page.ts puts them there. */
+export const { EFFECTS } = window;
+/** Where each one plays best. */
+export const PLACE: Record<string, Pose> = {
+  muzzle: aimed([-0.9, 0.9, 0], [1, 0.05, 0.15]),
+  explosion: aimed([0, 0.12, 0], [0, 1, 0]),
+  jet: aimed([0.9, 1.2, 0], [-0.9, -0.35, 0]),
+  ink: aimed([-0.9, 0.9, 0], [1, 0.25, 0.15]),
+  firework: aimed([0, 0.05, 0], [0, 1, 0]),
+  "power-up": aimed([0, 0.05, 0], [0, 1, 0]),
+};
+for (const { name } of EFFECTS) PLACE[name] ??= aimed([0, 0.6, 0], [0.2, 1, 0]);
+for (const e of EFFECTS) for (const line of check(e)) console.error(`${e.name}: ${line}`);
+
+type V = Vec3;
+const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  unit = (a: V): V => a.map((v) => v / Math.hypot(...a)) as unknown as V;
+export function camera(eye: V, target: V, aspect: number, near = 0.1, far = 60): Camera {
+  const ahead = unit(sub(target, eye)),
+    right = unit(cross(ahead, [0, 1, 0])),
+    up = cross(right, ahead),
+    f = 1 / Math.tan((38 * Math.PI) / 360),
+    z = far / (far - near),
+    rows = [
+      [...right.map((v) => (v * f) / aspect), (-dot(right, eye) * f) / aspect],
+      [...up.map((v) => v * f), -dot(up, eye) * f],
+      [...ahead.map((v) => v * z), -dot(ahead, eye) * z - near * z],
+      [...ahead, -dot(ahead, eye)],
+    ];
+  return { matrix: new Float32Array(16).map((_, i) => rows[i % 4]![i >> 2]!), eye, right, up, ahead, near, far, sun: unit([0.5, 0.8, 0.45]) };
+}
+
+/** This game draws smoke as a comic, and wants no rings. */
+export const comic = (source: Source, on: () => boolean): Source =>
+  cook(source, (c) => {
+    if (!on() || c.op !== "draw") return c;
+    if (c.of?.look === "ring") return null;
+    return c.of?.look === "smoke" ? { ...c, pipeline: c.stage === "half" ? "toonHalf" : "toon" } : c;
+  });
+/** Writes down how many milliseconds the processor works on a frame. */
+export const timed = (source: Source, busy: { work: number }): Source => ({
+  frame(...a) {
+    const from = performance.now(),
+      list = source.frame(...a);
+    busy.work = performance.now() - from;
+    return list;
+  },
+});
+
+export class Host {
+  private queue!: Source;
+  toon = false;
+  /** Find and sort the living on the processor, as on a computer without compute shaders. */
+  processor = false;
+  readonly busy = { work: 0 };
+  private player!: Player;
+  readonly fx: FxRenderer;
+  private readonly floor: GPURenderPipeline;
+  private readonly bright: GPURenderPipeline;
+  private readonly out: GPURenderPipeline;
+  private readonly uniform: GPUBuffer;
+  private readonly smooth: GPUSampler;
+  private size = "";
+  private hdr!: GPUTexture;
+  private depth!: GPUTexture;
+  private small!: GPUTexture;
+  private half!: GPUTexture;
+  private readonly clock?: { set: GPUQuerySet; from: GPUBuffer; to: GPUBuffer };
+  /** The passes of the last picture. */
+  passes: Pass[] = [];
+  private constructor(
+    readonly device: GPUDevice,
+    private readonly context: GPUCanvasContext,
+    format: GPUTextureFormat,
+  ) {
+    const module = device.createShaderModule({ code: sceneCode }),
+      full = (entryPoint: string, target: GPUTextureFormat) =>
+        device.createRenderPipeline({
+          layout: "auto",
+          vertex: { module, entryPoint: "full" },
+          fragment: { module, entryPoint, targets: [{ format: target }] },
+        });
+    this.fx = new FxRenderer(device, "rgba16float", "depth32float", {
+      code: { ...CODE, draw: CODE.draw + toonCode },
+      pipelines: { ...PIPELINES, toon: { ...PIPELINES.sprite, pixel: "toonPixel" }, toonHalf: { ...PIPELINES.half, pixel: "toonPixel" } },
+    });
+    this.floor = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module, entryPoint: "ground" },
+      fragment: { module, entryPoint: "groundPixel", targets: [{ format: "rgba16float" }] },
+      depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
+    });
+    this.bright = full("bright", "rgba16float");
+    this.out = full("finish", format);
+    this.uniform = device.createBuffer({ size: 64 + 16 + 16 + 8 * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    if (device.features.has("timestamp-query"))
+      this.clock = {
+        set: device.createQuerySet({ type: "timestamp", count: 32 }),
+        from: device.createBuffer({ size: 256, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }),
+        to: device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
+      };
+    this.use(new Player());
+    this.smooth = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+  }
+  static async create(canvas: HTMLCanvasElement): Promise<Host> {
+    const adapter = await navigator.gpu?.requestAdapter();
+    if (!adapter) throw new Error("This browser has no WebGPU.");
+    const device = await adapter.requestDevice({ requiredFeatures: adapter.features.has("timestamp-query") ? ["timestamp-query"] : [] }),
+      context = canvas.getContext("webgpu")!,
+      format = navigator.gpu.getPreferredCanvasFormat();
+    device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
+    context.configure({ device, format });
+    return new Host(device, context, format);
+  }
+  use(player: Player) {
+    this.player = player;
+    const chip = new Queue(player),
+      here = onProcessor(player, chip);
+    this.queue = comic(timed({ frame: (...a) => (this.processor ? here : chip).frame(...a) }, this.busy), () => this.toon);
+  }
+  draw(cam: Camera, quality: Quality = QUALITY.high) {
+    const { device, queue, fx, clock } = this,
+      to = this.context.getCurrentTexture(),
+      { width, height } = to;
+    if (this.size !== `${width}x${height}`) {
+      this.size = `${width}x${height}`;
+      const make = (format: GPUTextureFormat, k = 1) =>
+        device.createTexture({
+          size: [Math.ceil(width / k), Math.ceil(height / k)],
+          format,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
+      this.hdr = make("rgba16float");
+      this.depth = make("depth32float");
+      this.small = make("rgba16float", 4);
+      this.half = make("rgba16float", 2);
+    }
+    this.player.share = quality.share;
+    const encoder = device.createCommandEncoder(),
+      time = (i: number) => clock && { querySet: clock.set, beginningOfPassWriteIndex: i * 2, endOfPassWriteIndex: i * 2 + 1 };
+    fx.prepare(encoder, queue, cam, quality, time(0));
+
+    const lamps = fx.lights(queue);
+    device.queue.writeBuffer(this.uniform, 0, new Float32Array([...cam.matrix, ...cam.sun, lamps.length, ...cam.eye, quality.bloom ? 1 : 0, ...lamps.flatMap((l) => [...l])])); // prettier-ignore
+    const view: Record<Exclude<Target, "none" | "shadow">, GPUTextureView> = {
+        scene: this.hdr.createView(),
+        half: this.half.createView(),
+        bloom: this.small.createView(),
+        screen: to.createView(),
+      },
+      depth = this.depth.createView(),
+      bind = (p: GPURenderPipeline, ...views: (GPUTextureView | GPUSampler | GPUBuffer)[]) =>
+        device.createBindGroup({
+          layout: p.getBindGroupLayout(0),
+          entries: views.map((v, binding) => ({ binding, resource: v instanceof GPUBuffer ? { buffer: v } : v })),
+        }),
+      own = (pass: GPURenderPassEncoder, p: GPURenderPipeline, corners: number, ...views: Parameters<typeof bind>[1][]) => {
+        pass.setPipeline(p);
+        pass.setBindGroup(0, bind(p, ...views));
+        pass.draw(corners);
+      },
+      /** What this game does in each step. A step that is not here does not run. */
+      jobs: Partial<Record<Step, (pass: GPURenderPassEncoder, way: Pass) => void>> = {
+        opaque: (pass) => {
+          own(pass, this.floor, 6 + 36, this.uniform);
+          fx.draw(pass, queue, "opaque");
+        },
+        ...(fx.has(queue, "half") && { half: (pass) => fx.draw(pass, queue, "half", depth) }),
+        ...(fx.has(queue, "transparent") && {
+          transparent: (pass, way) => fx.draw(pass, queue, "transparent", way.depth === "read" ? depth : undefined, view.half),
+        }),
+        bloom: (pass) => own(pass, this.bright, 3, this.uniform, view.scene, this.smooth),
+        final: (pass) => own(pass, this.out, 3, this.uniform, view.scene, this.smooth, view.bloom),
+      };
+    this.passes = plan(Object.keys(jobs) as Step[], quality);
+    this.passes.forEach((p, i) => {
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: view[p.target as keyof typeof view],
+            loadOp: p.clear ? "clear" : "load",
+            storeOp: "store",
+            clearValue: p.target === "scene" ? [0.045, 0.06, 0.09, 1] : [0, 0, 0, 0],
+          },
+        ],
+        // The half-size picture has another size than the depth: its shader reads it instead.
+        ...(p.target === "scene" && {
+          depthStencilAttachment:
+            p.depth === "read"
+              ? { view: depth, depthReadOnly: true }
+              : { view: depth, depthLoadOp: "clear", depthStoreOp: p.keepDepth ? "store" : "discard", depthClearValue: 1 },
+        }),
+        timestampWrites: time(i + 1),
+      });
+      for (const s of p.steps) jobs[s]!(pass, p);
+      pass.end();
+    });
+    if (clock && clock.to.mapState === "unmapped") {
+      encoder.resolveQuerySet(clock.set, 0, (this.passes.length + 1) * 2, clock.from, 0);
+      encoder.copyBufferToBuffer(clock.from, 0, clock.to, 0, 256);
+    }
+    device.queue.submit([encoder.finish()]);
+  }
+  /** Milliseconds on the graphics chip of each pass of the last picture. Null: this one has no clock. */
+  async times(): Promise<Record<string, number> | null> {
+    if (!this.clock || this.clock.to.mapState !== "unmapped") return null;
+    const names = ["simulate + sort", ...this.passes.map((p) => p.steps.join(" + "))]; // the next picture can have others
+    await this.clock.to.mapAsync(GPUMapMode.READ);
+    const at = new BigUint64Array(this.clock.to.getMappedRange().slice(0));
+    this.clock.to.unmap();
+    return Object.fromEntries(names.map((n, i) => [n, Number(at[i * 2 + 1]! - at[i * 2]!) / 1e6]));
+  }
+}

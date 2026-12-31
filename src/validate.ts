@@ -7,7 +7,19 @@ import { ConvexHull } from "three/examples/jsm/math/ConvexHull.js";
 import { type Kind, SHAPES, floats } from "./shapes.ts";
 import type { Bone, FormName, Library, Loadout, Mech, MeshPiece, Mode, Module, Paint, Part, RegionName, SlotName, SlotType, Vec3 } from "./types.ts";
 import { BONES, BONE, isFormBone } from "./skeleton.ts";
-import { type Assembly, FINISHES, type Placed, assemble, expand, isSkull, paletteOf, seat as seatOf, solidGeometry, solidsOf } from "./build.ts";
+import {
+  type Assembly,
+  FINISHES,
+  type Placed,
+  assemble,
+  expand,
+  isSkull,
+  paletteOf,
+  seat as seatOf,
+  solidGeometry,
+  placesOf,
+  solidsOf,
+} from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
 import {
   apart,
@@ -38,6 +50,7 @@ import { FORMS, type Holds, type Sample, bothOf, posed, worldMatrices } from "./
 import { LOOSE, plateOf } from "./loose.ts";
 import { type Mover, clipsOf, sample, suits } from "./moves.ts";
 export { worldMatrices } from "./modes.ts";
+import { cueFaults } from "./effects.ts";
 import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
 import { inside, seat, skinOf } from "./seam.ts";
@@ -45,8 +58,8 @@ import { READY } from "./pose.ts";
 import { REGIONS, REGION_OF, SIZES, SLOTS, SLOT_TYPES, roomOf, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "weld"]);
-const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "loose", "hp", "parts"]);
-const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "palette", "parts"]);
+const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "loose", "hp", "effects", "parts"]);
+const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "effects", "palette", "parts"]);
 
 export interface Result {
   errors: string[];
@@ -730,7 +743,7 @@ function headGap(solids: Placed[]): number {
   return Math.min(...gaps.filter(Number.isFinite), Infinity);
 }
 const inHand = (f: SlotType) => ["hand", "ship-gun", "tank-gun"].includes(f);
-export function validateModule(m: Module): Result {
+export function validateModule(m: Module, effects?: Library["effects"]): Result {
   const errors: string[] = [],
     warnings: string[] = [],
     err: Say = (t) => errors.push(t),
@@ -764,6 +777,7 @@ export function validateModule(m: Module): Result {
       if (along !== undefined && !["x", "y", "z"].includes(along)) err('"second.along" is the way the bar runs: "x", "y" or "z".');
     }
     for (const p of m.muzzles ?? []) if (!KIND.vec3[0](p)) err('"muzzles" must be a list of [x, y, z] points.');
+    for (const f of cueFaults(m.effects, m, effects)) err(f);
   }
   if (errors.length) return { errors, warnings, report: null };
   const solids: (Shaped & { box: Box })[] = [];
@@ -822,6 +836,10 @@ export function validateModule(m: Module): Result {
     );
   if (m.second) checkSecond(m, m.second, solids, warn);
   checkMuzzles(m, solids, warn);
+  for (const { play, at } of placesOf(m.effects)) {
+    const away = all.distanceToPoint(new THREE.Vector3(...at));
+    if (away > 6) warn(`The effect "${play}" starts at [${at}], ${away.toFixed(1)}u away from the module. Bring "at" to where it comes out.`);
+  }
   if (triangles > LIMITS.module) warn(`${triangles} triangles; keep a module under ${LIMITS.module}.`);
   return { errors, warnings, report: { solids: solids.length, triangles, min: lo.map((v) => +v.toFixed(1)), max: hi.map((v) => +v.toFixed(1)) } };
 }
@@ -838,6 +856,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     warn: Say = (m) => warnings.push(m);
   mechSchema(bp, err);
   if (!errors.length) fitSchema(bp, loadout, library, err);
+  for (const f of cueFaults(bp?.effects, null, library.effects)) err(f);
   if (errors.length) return { errors, warnings, report: null };
 
   const solids: Measured[] = [],
@@ -847,7 +866,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   const assembly = assemble(bp, loadout, library);
   let blind = false; // something cannot be built, so nothing can be measured. A part that is only too big can.
   for (const [from, module] of new Map(assembly.chunks.flatMap((c) => (c.module ? [[c.from, c.module] as const] : [])))) {
-    const r = validateModule(module);
+    const r = validateModule(module, library.effects);
     blind ||= !r.report;
     for (const e of r.errors) err(`modules/${from}.ts: ${e}`);
     for (const w of r.warnings) warn(`modules/${from}.ts: ${w}`);

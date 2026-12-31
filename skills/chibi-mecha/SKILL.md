@@ -1,6 +1,6 @@
 ---
 name: chibi-mecha
-description: Design super-deformed (SD / chibi) mecha in TypeScript on the shared, already animated skeleton in this repository - whole mechs, add-on modules for a hardpoint (gun, blade, scythe, shield, rocket pod, booster, drone), refits that mix parts, robots that transform into a ship or a tank, and creatures on other bodies (four legs, wings, a big tail). Use whenever the user wants a new mech, animal, monster, weapon, shield, backpack or transformation, a change to one ("bigger shoulders", "make it red", "swap the arms"), a new animation for all mechs, or a GLB for a game engine.
+description: Design super-deformed (SD / chibi) mecha in TypeScript on the shared, already animated skeleton in this repository - whole mechs, add-on modules for a hardpoint (gun, blade, scythe, shield, rocket pod, booster, drone), refits that mix parts, robots that transform into a ship or a tank, creatures on other bodies (four legs, wings, a big tail), and the particle effects they play (muzzle flash, smoke, blade streak, engine flame). Use whenever the user wants a new mech, animal, monster, weapon, shield, backpack or transformation, a change to one ("bigger shoulders", "make it red", "swap the arms"), a new animation for all mechs, a visual effect, or a GLB for a game engine.
 ---
 
 # Chibi mecha
@@ -13,6 +13,7 @@ You write TypeScript data; the harness builds, checks, photographs and exports i
 | an animal, a bird, a monster                      | `creatures/<name>.ts`: the same, on a body that is no robot                        | `bun run new creature <name> <body>`, then [make-a-creature.md](../../docs/guides/make-a-creature.md) |
 | a gun, blade, hammer, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot, or gun / blade / staff> <S\|M\|L>`                                  |
 | a refit of what exists                            | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                                                   |
+| fire, smoke, a streak                             | `effects/<name>.ts`, and a line `effects: [{ play, on }]` in the module or mech    | `bun run new effect <name>`, then [the guide](../../docs/guides/make-an-effect.md)                    |
 | a creature that turns into a thing                | a `forms` entry in the creature: a mould, and a place for each joint               | [make-a-creature.md](../../docs/guides/make-a-creature.md#make-it-turn-into-a-thing)                  |
 | robot to ship or tank                             | a `modes` entry in the mech, and its "must" slots filled                           | [docs/reference/transform.md](../../docs/reference/transform.md)                                      |
 
@@ -49,12 +50,14 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 8. **Finish the back.** A game shows it most.
 9. **It moves.** Look at `motion` before you are done: what is fine at rest can cut, hide or look stiff in a run. His moves follow from [what he carries](../../docs/guides/moves.md): a blade cuts and stabs, a gun shoots.
 10. **An upgrade changes the outline.** As black shapes side by side, the new one is clearly wider or taller, and every new part shows in it. New parts repeat a shape the base already has.
-11. **A transformer is two machines.** The ship has an outline of its own: long and pointed if it is fast, no limbs as lumps. The robot's biggest shapes become its nose, wings and tail. The tank is low and wide, and the head is its turret, so draw a head that looks good as one.
+11. **Effects are made of what he is.** The octopus squirts ink, the castle throws dust. Look at them on him, with `shot <mech> fx`: they start at the barrel, they have the colour of the weapon, and they never hide him for longer than a second.
+12. **A transformer is two machines.** The ship has an outline of its own: long and pointed if it is fast, no limbs as lumps. The robot's biggest shapes become its nose, wings and tail. The tank is low and wide, and the head is its turret, so draw a head that looks good as one.
 
 ## Done
 
 - `inspect` has no `warn` and no `look` line left, or you can say why what is left is harmless. `verify` does not stop for them.
 - You looked at the sheet and at `motion` (and `mode` if it transforms) after your last change, and you cannot name one thing you would still fix.
+- What you made fires, cuts or flies? Then it has effects, and you looked at `shot <mech> fx`.
 - A module you made is worn by a mech: in its own `slots`, or in a loadout. So the user sees the two together.
 - `bun fmt` and `bun run docs` were run (`docs` adds the design to the gallery), and then `bun run verify` is green. For a new design it checks only what you made.
 - Name, silhouette and emblem are its own.

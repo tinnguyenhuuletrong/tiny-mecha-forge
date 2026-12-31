@@ -32,6 +32,7 @@ The folder `src/`, file by file:
 | `src/both.ts`        | Two hands on one weapon                                                                                                |
 | `src/build.ts`       | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                           |
 | `src/clips.ts`       | The moves every mech shares                                                                                            |
+| `src/effects.ts`     | Which effect plays when, and where: the cues of a robot, and the file a game reads them from                           |
 | `src/facts.ts`       | What a game AI must know about a blow: how far it reaches, and how wide                                                |
 | `src/flight.ts`      | The change from robot to form and back                                                                                 |
 | `src/forge.ts`       | The authoring API                                                                                                      |
@@ -64,6 +65,8 @@ The folder `src/`, file by file:
 | `src/validate.ts`    | Everything a blueprint can get wrong, said in words an LLM can act on                                                  |
 
 <!-- /files -->
+
+`effects/` has the recipes of fire and smoke, and `fx/` plays them: it does not know robots, so a game can copy that folder alone ([the spec](../reference/effect-engine.md)).
 
 And around it: `tools/` has one small file for each `bun run` command (`bun run help` lists them) and the tests (`*.test.ts`), `viewer/` has the hangar page, the picture page and the film page.
 

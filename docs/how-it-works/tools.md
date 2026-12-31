@@ -40,6 +40,7 @@ A start file that is right already.
 | `bun run new creature <name> <body>`         | the same on another body: beast, bird, monster                |
 | `bun run new module <name> <slot> <S\|M\|L>` | gun, blade, arm (shield), shoulder, back... of the right size |
 | `bun run new loadout <name> <mech>`          | a refit of a mech                                             |
+| `bun run new effect <name>`                  | fire, smoke, sparks: a burst that works, ready to change      |
 
 ## Check
 
@@ -57,13 +58,14 @@ In this order.
 
 The files you take away.
 
-| Command                         | What you get                                      |
-| ------------------------------- | ------------------------------------------------- |
-| `bun run export <name> --one`   | game GLB: one mesh, low poly, 3 levels of detail  |
-| `bun run export <name> --parts` | game GLB: the same, but the parts still break off |
-| `bun run export <name>`         | the full model, for Blender                       |
-| `bun run export --clips`        | every shared move, without a robot                |
-| `bun run build`                 | the hangar as one file, dist/index.html           |
+| Command                         | What you get                                                             |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `bun run export <name> --one`   | game GLB: one mesh, low poly, 3 levels of detail                         |
+| `bun run export <name> --parts` | game GLB: the same, but the parts still break off                        |
+| `bun run export <name>`         | the full model, for Blender                                              |
+| `bun run export <effect>`       | one effect. A robot brings his own: .fx.json and .fxpack next to the GLB |
+| `bun run export --clips`        | every shared move, without a robot                                       |
+| `bun run build`                 | the hangar as one file, dist/index.html                                  |
 
 ## Docs
 
@@ -73,6 +75,7 @@ For people who change the forge.
 | ------------------------------- | --------------------------------------------------------------------------------------- |
 | `bun run site`                  | this project's website at http://localhost:3000                                         |
 | `bun run docs`                  | the pages and pictures that come from the code                                          |
+| `bun run fx`                    | fx/fx.wasm, the effect player for games (needs Swift)                                   |
 | `bun run film [name]`           | the short films (needs ffmpeg)                                                          |
 | `bun run log <agent.jsonl>`     | what an agent did: time, time it waited for tools, tokens, and which messages came back |
 | `bun run advice [seed] [cases]` | is the advice true? Breaks good robots, does what `inspect` says, and counts            |
@@ -113,6 +116,7 @@ bun run shot kestrel motion break
 | `head`                 | the head from four sides                                                                            |
 | `motion`               | every move he has, at its key moment                                                                |
 | `strip:<move>`         | eight moments of one move, such as strip:thrust                                                     |
+| `fx`                   | his effects, each on him, in a move that plays it. fx:shoot shows one move                          |
 | `mode`                 | half-way, and the ship or the tank from all sides. Of a creature: its thing, with the mould over it |
 | `break`                | the armour comes off, piece by piece                                                                |
 | `sockets`              | where add-ons plug in on a mech                                                                     |
