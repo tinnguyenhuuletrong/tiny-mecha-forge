@@ -1,4 +1,4 @@
-import { SphereGeometry } from "three";
+import { BoxGeometry, SphereGeometry } from "three";
 import { BEAST } from "../bodies/beast.ts";
 import { hem, heart, petals, shell, tuft } from "../parts/tet.ts";
 import { defineCreature } from "../src/body.ts";
@@ -10,14 +10,14 @@ const unit = ([x, y, z]: Vec3): Vec3 => {
   return [x / l, y / l, z / l];
 };
 /** A piece of a ball round `c`: what you see within `deg` degrees of `dir`. An eye is five of these, one over the other. */
-const cap = (c: Vec3, r: number, dir: Vec3, deg: number) => {
+const cap = (c: Vec3, r: number, dir: Vec3, deg: number, rings = [0, 0.35, 0.7, 1], sides = 16) => {
   const [x, y, z] = unit(dir),
     side = unit(Math.abs(y) > 0.9 ? [1, 0, 0] : [z, 0, -x]),
     up: Vec3 = [y * side[2] - z * side[1], z * side[0] - x * side[2], x * side[1] - y * side[0]];
   return hull(
-    [0, 0.35, 0.7, 1].flatMap((k) =>
-      range(k ? 16 : 1, (i): Vec3 => {
-        const b = (i / 16) * Math.PI * 2,
+    rings.flatMap((k) =>
+      range(k ? sides : 1, (i): Vec3 => {
+        const b = (i / sides) * Math.PI * 2,
           a = (deg * k * Math.PI) / 180,
           s = Math.sin(a) * Math.cos(b),
           u = Math.sin(a) * Math.sin(b),
@@ -165,7 +165,7 @@ const turned = (g: ReturnType<typeof light>, p: Vec3) => {
 const bouquet = (list: readonly Flower[]) =>
   free([
     { geometry: group(...list.map(([p, r]) => turned(light(r), p))) },
-    { geometry: group(...list.map(([p, r]) => turned(cap([0, 0, -0.3 * r], r * 0.4, [0, 0, 1], 44), p))), color: "son" },
+    { geometry: group(...list.map(([p, r]) => turned(cap([0, 0, -0.3 * r], r * 0.4, [0, 0, 1], 44, [0, 0.6, 1], 8), p))), color: "son" },
   ]);
 const LEAVES: [Vec3, Vec3, number][] = [
   [[16, 42.6, -2], [1, 0.5, 0.8], 9],
@@ -178,11 +178,67 @@ const LEAVES: [Vec3, Vec3, number][] = [
   [[12, 39, 0], [0.5, -0.7, 0.9], 8],
 ];
 
+// --- the vase it folds up into ---
+/** One stave of its wall: a flat bowl that swells to the inside of the body, so that it hides there while the goat stands. */
+const STAVE = { fore: { at: [-7, 2.8, -5.5], tall: 10.6, wide: 13 }, hind: { at: [-7, 5.5, 4], tall: 11.8, wide: 13.5 } } as const;
+type Leg = keyof typeof STAVE;
+const onStave = (leg: Leg, y: number, z: number, out = 0): Vec3 => {
+  const [x, up, ahead] = STAVE[leg].at;
+  return [x - out + (y * y) / 52 + (z * z) / 58, up + y, ahead + z];
+};
+const stave = (leg: Leg) =>
+  sheet(
+    (u, v) => {
+      const [a, b] = [u * 2 - 1, v * 2 - 1];
+      return onStave(leg, STAVE[leg].tall * a * Math.sqrt(1 - 0.38 * b * b), STAVE[leg].wide * b * Math.sqrt(1 - 0.38 * a * a));
+    },
+    6,
+    6,
+  );
+/** The front of the vase waits inside the skull. It hangs from the neck, and in the vase it is upside down. [height, half as wide, front, edge] */
+const FRONT = [
+  [-6, 3.5, 6, 4],
+  [-3.4, 6, 15, 7],
+  [-1, 8.4, 17.5, 8],
+  [4, 12, 20, 7],
+  [10, 14.8, 20.6, 3],
+  [17, 15, 20.2, 2],
+  [24, 13.2, 19, 3],
+  [30, 10.4, 15.6, 3],
+  [33.8, 6, 11, 5],
+] as const;
+const onFront = (y: number, deg: number, out = 0): Vec3 => {
+  const i = Math.max(
+      0,
+      FRONT.findIndex((_, n) => n < FRONT.length - 1 && y <= FRONT[n + 1]![0]),
+    ),
+    [low, top] = [FRONT[i]!, FRONT[i + 1]!],
+    t = (y - low[0]) / (top[0] - low[0]),
+    [w, f, e] = [1, 2, 3].map((n) => low[n]! + (top[n]! - low[n]!) * t) as [number, number, number],
+    a = (deg * Math.PI) / 180;
+  return [(w + out) * Math.sign(a) * Math.abs(Math.sin(a)) ** 0.72, y, e + (f + out - e) * Math.max(0, Math.cos(a)) ** 0.72];
+};
+const bowl = skin(
+  FRONT.map(([y]) => [...range(9, (i): Vec3 => onFront(y, -90 + i * 22.5)), ...range(9, (i): Vec3 => onFront(y, 90 - i * 22.5, -1.2))]),
+);
+/** Blue bands, as a painter turns them on the wheel. They meet from stave to stave. */
+const BAND = [-5.4, 4.6];
+/** The back of the vase: a round dish inside the rump. */
+const onBack = (r: number, deg: number, out = 0): Vec3 => [
+  Math.sin((deg * Math.PI) / 180) * r,
+  0.6 + Math.cos((deg * Math.PI) / 180) * r,
+  -21.5 + (r * r) / 45 - out,
+];
+const dish = skin([[0.2, 0], [5, 0], [9.4, 0], [13.6, 0], [13.6, -1.2], [0.2, -1.2]].map(([r, out]) => range(16, (i): Vec3 => onBack(r!, i * 22.5, out)))); // prettier-ignore
+/** A flower of the mould: a round plate. */
+const plate = (r: number) =>
+  hull([[0, 0, -0.1 * r], ...range(10, (i): Vec3 => [Math.sin(i * 0.628) * r * 0.92, Math.cos(i * 0.628) * r * 0.92, 0.2 * r])]);
+
 export default defineCreature(BEAST, {
   name: "dinh-mui",
   title: "Đinh Mùi",
   concept:
-    "The goat of the lunar year 2027. On the last afternoon of the year somebody tied the best mai tree of the market on its back, in its blue and white Bát Tràng pot, with a lantern so that it finds the way in the dark: Đinh is the fire of a lamp. It is the happiest animal of the street: it laughs all the way to your door. It walks beside the lion Giao Thừa, in the same red silk and gold. One curl repeats: the horns, and the clouds on its shoulders and hips.",
+    "The goat of the lunar year 2027. On the last afternoon of the year somebody tied the best mai tree of the market on its back, in its blue and white Bát Tràng pot, with a lantern so that it finds the way in the dark: Đinh is the fire of a lamp. It is the happiest animal of the street: it laughs all the way to your door. It walks beside the lion Giao Thừa, in the same red silk and gold. When it is tired it becomes what every house has at Tet: a porcelain vase with a mai tree in flower. The horns are its handles, and the blue and white wall was in its body all the time. One curl repeats: the horns, and the clouds on its shoulders and hips.",
   palette: {
     fur: { color: "#f3ead6", finish: "matte" },
     son: { color: "#b80f0a", finish: "gloss" },
@@ -297,7 +353,7 @@ export default defineCreature(BEAST, {
     { name: "wool", bone: "head", shape: "free", color: "fur", mirror: true, mesh: free(wool([[[14.6, 1.4, 4], 5.4], [[10.6, -4, 5], 5], [[16.4, 7, -3], 5.4], [[13, -2, -3], 6]])) }, // prettier-ignore
     { name: "peach", bone: "head", shape: "free", color: "dao", pos: [0, 25.4, 12.4], rot: [-30, 0, 0], mesh: free([{ geometry: petals(5.6) }, { geometry: heart(3.6), color: "mai" }]), weld: "skull" }, // prettier-ignore
 
-    { name: "throat", bone: "neck", shape: "ball", color: "fur", size: [22, 24, 23], pos: [0, 1.5, -0.5] },
+    { name: "ruff", bone: "neck", shape: "ball", color: "fur", size: [22, 24, 23], pos: [0, 1.5, -0.5] },
 
     { name: "breast", bone: "chest", shape: "ball", color: "fur", size: [27, 27, 27], pos: [0, 0.6, -1] },
     { name: "collar", bone: "chest", shape: "ring", axis: "z", color: "son", r: 11.4, thick: 2.2, pos: [0, 2.4, 7.6], rot: [-14, 0, 0] },
@@ -368,6 +424,43 @@ export default defineCreature(BEAST, {
     { name: "lampfoot", bone: "hips", shape: "cyl", color: "gold", r: 3.2, h: 1.8, sides: 12, pos: [-17.4, 24.8, 1] },
     { name: "lamptassel", bone: "hips", shape: "cyl", color: "son", r: 2, r2: 1, h: 6, sides: 10, pos: [-17.4, 21.4, 1] },
 
+    // --- the wall of the vase: you see it only when it is one ---
+    { name: "vasefront", bone: "neck", shape: "free", color: "glaze", mesh: free(bowl) },
+    { name: "vaseband", bone: "neck", shape: "free", color: "cobalt", mesh: free(group(...[6.4, 16.4].map((y) => wire(range(8, (i) => onFront(y, -77 + i * 22, 0.2)), 0.7)))) }, // prettier-ignore
+    { name: "luck", bone: "neck", shape: "box", color: "son", size: [10.6, 10.6, 1.6], chamfer: 0.4, pos: [0, 11.7, 21], rot: [0, 0, 45] },
+    { name: "luckflower", bone: "neck", shape: "free", color: "mai", pos: [0, 11.7, 21.6], mesh: free(put(light(4.4), [0, 0, 0], [0, 0, 180])) },
+    { name: "vaseback", bone: "chest", shape: "free", color: "glaze", mesh: free(group(dish, new BoxGeometry(5, 5, 9).translate(0, 0.5, -17))) },
+    { name: "backpaint", bone: "chest", shape: "free", color: "cobalt", mesh: free(put(put(light(6.4), [0, 0, 0], [0, 180, 0], [1, 1, 0.5]), onBack(0, 0, 0.3))) }, // prettier-ignore
+    ...(["fore", "hind"] as const).flatMap(
+      (leg) =>
+        [
+          {
+            name: `${leg}stave`,
+            bone: `${leg}Leg.L`,
+            shape: "free",
+            color: "glaze",
+            mesh: free(group(stave(leg), new BoxGeometry(6, 6, 6).translate(-2.9, 2, 0)), { thick: 1.2 }),
+          },
+          {
+            name: `${leg}paint`,
+            bone: `${leg}Leg.L`,
+            shape: "free",
+            color: "cobalt",
+            mesh: free(
+              group(
+                put(put(light(6.4), [0, 0, 0], [0, 90, 0], [1, 1, 0.5]), onStave(leg, 0, 0, 0.9)),
+                ...BAND.map((y) =>
+                  wire(
+                    range(4, (i) => onStave(leg, y, -12 + i * 8, 0.9)),
+                    0.8,
+                  ),
+                ),
+              ),
+            ),
+          },
+        ] as const,
+    ),
+
     // --- the tail: one proud tuft ---
     { name: "tailroot", bone: "tail1", shape: "cyl", axis: "z", color: "fur", r: 3.6, h: 16, sides: 14, pos: [0, 0.8, -2.6], rot: [17, 0, 0] },
     { name: "tailband", bone: "tail2", shape: "ball", color: "gold", size: [8, 8, 8] },
@@ -407,10 +500,84 @@ export default defineCreature(BEAST, {
         },
         { name: `${leg}cloud`, bone: `${leg}Leg.L`, shape: "free", color: "gold", mesh: free(wire(scroll(8, 6), 1.1, 0.8)) },
         { name: `${leg}hem`, bone: `${leg}Leg.L`, shape: "free", color: "fur", pos: [2, 0, 0], mesh: free(hem(-6.6, 8, deep * 0.76, 10, 6, 0.4)) },
-        { name: `${leg}shin`, bone: `${leg}Shin.L`, shape: "cyl", color: "fur", r: 4, r2: 3.8, h: 12, sides: 14, pos: [0.8, -5, 0] },
+        { name: `${leg}stocking`, bone: `${leg}Shin.L`, shape: "cyl", color: "fur", r: 4, r2: 3.8, h: 12, sides: 14, pos: [0.8, -5, 0] },
         { name: `${leg}band`, bone: `${leg}Paw.L`, shape: "cyl", color: "son", r: 5, h: 2.6, sides: 16, bevel: 0.6, pos: [0.8, 0.6, 0] },
         { name: `${leg}hoof`, bone: `${leg}Paw.L`, shape: "loft", color: "gold", corner: 0.3, rings: [{ y: -5, w: 5.2, d: 13, z: 1.6 }, { y: -2.6, w: 5, d: 11.6, z: 1 }, { y: 0.2, w: 4.2, d: 8.8 }], pos: [-1.9, 0, 0], copies: { n: 2, step: [5.4, 0, 0] } }, // prettier-ignore
       ] as const;
     }),
   ],
+  forms: {
+    vase: {
+      what: "A round porcelain vase with two golden handles and a mai tree in flower, as it stands in every house at Tet.",
+      mould: [
+        // the belly
+        {
+          shape: "free",
+          mesh: free(
+            shell(
+              [
+                [0, 32, 24, 1.5],
+                [5, 38, 30, 1.5],
+                [12, 48, 41, 1.5],
+                [20, 61, 49, 1.5],
+                [28, 62, 49, 1.5],
+                [36, 51, 42, 1],
+                [42, 38, 33, -1],
+                [46, 22, 22, -3],
+              ],
+              2,
+              24,
+            ),
+          ),
+        },
+        // its neck
+        { shape: "lathe", sides: 20, profile: [[0, 0], [7, 0], [9.8, 6], [9, 12], [0, 12]], pos: [0, 45, -3] }, // prettier-ignore
+        // the tree: a round plate for each flower, on the same bent trunk
+        {
+          shape: "free",
+          mesh: free(
+            group(
+              ...FLOWERS.map(([p, r]) => turned(plate(r), p)),
+              wire(TRUNK, 2.4, 1.3),
+              ...TWIGS.map((path) => wire(path, 1.5, 0.9)),
+              new SphereGeometry(6, 10, 7).translate(-17.4, 29.6, 1),
+              wire(
+                [
+                  [-17.4, 24, 1],
+                  [-17.4, 41, 1],
+                  [-14.4, 45, -1.6],
+                ],
+                1.6,
+              ),
+            ),
+          ),
+          pos: [0, 31, -3],
+        },
+        // the handles
+        { shape: "ring", axis: "z", r: 10.5, thick: 5, pos: [17.5, 42, 0], rot: [0, 18, 0], mirror: true },
+      ],
+      joints: {
+        tail3: { at: [0, 18, 4], when: 0 },
+        tail2: { at: [0, 20, 2], when: 0.06 },
+        tail1: { at: [0, 20, -2], when: 0.12 },
+        // Each leg steps aside, turns round, and shows the piece of the wall that was hidden in the body.
+        "foreLeg.L": { at: [21.9, 23, 4.6], turn: [0, 137, -14], via: [32, 0, 0], when: 0.214 },
+        "foreShin.L": { at: [11, 16, 4], turn: [0, 142, 0], when: 0.214 },
+        "forePaw.L": { at: [14, 5, 10], turn: [0, 40, 0], when: 0.214 },
+        // The tree rises, pot and blanket and all, and comes down into the vase like a stopper. The chest and the hind legs hang
+        // from the hips, so their "via" takes the same way back: they stay down.
+        "hindLeg.L": { at: [23.3, 20.5, -5], turn: [0, -142, -10], via: [24, -46, -8], when: 0.334 },
+        "hindShin.L": { at: [6, 12, -9], turn: [0, -142, 0], when: 0.334 },
+        "hindPaw.L": { at: [14, 5, -10], turn: [0, 140, 0], when: 0.334 },
+        hips: { at: [0, 31, -3.6], via: [0, 46, 0], when: 0.334 },
+        chest: { at: [0, 20, -1.5], via: [0, -46, 0], when: 0.334 },
+        // The head goes in under the tree, and the neck turns the front of the vase upside down before its face.
+        // 178, not 180: the head turns back by as much, and at 180 it takes the long way round and stands on its horns.
+        neck: { at: [0, 37, 5], turn: [0, 0, 178], via: [0, 24, 0], when: 0.214 },
+        head: { at: [0, 15, -6.5], turn: [16, 0, 0], when: 0.214 },
+        jaw: { at: [0, 25, -10], when: 0.214 },
+      },
+      peek: { neck: [12, 0, 0], head: [-12, 0, 0] },
+    },
+  },
 });
