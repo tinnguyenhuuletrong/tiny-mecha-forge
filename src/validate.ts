@@ -207,6 +207,11 @@ function mechSchema(bp: Mech, err: Say) {
     else if (!FRAME.some((p) => p.name === k))
       err(`omitFrame: the frame has no "${k}".${near(k, new Set(FRAME.filter((p) => !p.name.startsWith("skull")).map((p) => p.name)))}`);
   for (const k of Object.keys(bp.mounts ?? {})) if (!slotWords.includes(k)) err(`mounts: there is no slot "${k}".${near(k, slotWords)}`);
+  for (const [k, v] of Object.entries(bp.mounts ?? {}))
+    if (k.startsWith("tank-wheel") && v && v.pos && (v.pos[0] || v.pos[1]))
+      err(
+        `mounts.${k}: only z moves a wheel. It stands on the ground, and how far out it sits comes from the armour of the hips beside it. Write pos: [0, 0, ${v.pos[2]}]. To bring it further out, draw a part on the hips there, such as an axle.`,
+      );
   for (const [k, v] of Object.entries(bp.theme ?? {}))
     if (!["main", "second", "accent"].includes(k) || !paletteOf(bp)[v]) err(`theme.${k}: use main, second and accent, each naming a palette colour.`);
   for (const [k, v] of Object.entries(bp.loose ?? {}))
@@ -332,10 +337,27 @@ export function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) 
   }
   return out;
 }
+/** The shortest straight way that makes `solid` touch `from`. Tried, so it is true. */
+function wayTo(solid: Shaped, gap: number, from: Shaped): Vec3 | null {
+  for (let far = Math.ceil(gap); far <= gap + 6; far++)
+    for (const axis of [1, 2, 0])
+      for (const sign of [-1, 1]) {
+        const way: Vec3 = [0, 1, 2].map((i) => (i === axis ? sign * far : 0)) as unknown as Vec3,
+          by = new THREE.Vector3(...way),
+          moved = { ...solid, matrix: new THREE.Matrix4().makeTranslation(by).multiply(solid.matrix), pts: solid.pts.map((p) => p.clone().add(by)) };
+        if (touch(from, moved, boxOf(from.pts), boxOf(moved.pts))) return way;
+      }
+  return null;
+}
 /** "x floats 3.0u from y": what to do about it. */
-export const hanging = ({ solid, gap, from, all }: { solid: Placed; gap: number; from: Placed; all: Placed[] }) => {
-  const rest = [...new Set(all.filter((s) => !s.mirrored).map(plainId))].filter((n) => n !== plainId(solid));
-  return `"${solid.id}" floats ${gap.toFixed(1)}u from "${from.id}", the nearest solid that is held${rest.length ? `, and carries "${rest.join('", "')}"` : ""}. Move it ${(gap + 1).toFixed(0)}u closer, or make ${from.frame ? `it deep enough to reach "${from.id}", which is the inner frame` : `"${from.id}" long enough to reach it`}.`;
+export const hanging = ({ solid, gap, from, all }: { solid: Shaped; gap: number; from: Shaped; all: Shaped[] }) => {
+  const way = wayTo(solid, gap, from),
+    own = plainId(solid),
+    names = [...new Set(all.map(plainId))],
+    rest = names.filter((n) => n !== own),
+    // What it carries comes with it, or that would float next.
+    moves = names.length > 3 ? `"${own}" and of all that it carries` : `"${names.join('" and "')}"`;
+  return `"${solid.id}" floats ${gap.toFixed(1)}u from "${from.id}", the nearest solid that is held${rest.length ? `, and carries "${rest.join('", "')}"` : ""}. ${way ? `Add [${way.join(", ")}] to the "pos" of ${moves}: tried, and it touches` : `Move it ${(gap + 1).toFixed(0)}u closer`}. Or make ${from.frame ? `it deep enough to reach "${from.id}", which is the inner frame` : `"${from.id}" long enough to reach it`}.`;
 };
 /**
  * Seams between solids of one bone. A part can touch in one point and still stand off its body like a loose sticker:
@@ -1049,13 +1071,18 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   if (motion) throughShoulder(solids, assembly, !!loadout.base, warn);
   const clashes = motion ? clashIn(solids, assembly, !!loadout.base) : [];
   const owner = (s: Measured) => assembly.chunks.find((k) => k.slot === s.slot)!.from;
-  for (const c of clashes.slice(0, 8)) {
+  const hints: string[] = [],
+    // A thing in the hand that meets its own shoulder is mostly behind the arm: worth a look, and not always a fault.
+    behind = clashes.filter(ownShoulder),
+    open = clashes.length - behind.length;
+  for (const c of spoken(clashes)) {
+    const say: Say = ownShoulder(c) ? (line) => hints.push(line) : warn;
     const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,
       big = Math.ceil(c.depth - LIMITS.clip + 0.5);
     const yours = [c.a, c.b].flatMap((s, i): [Measured, 0 | 1][] => (s && (s.gear || !loadout.base) ? [[s, i as 0 | 1]] : []));
-    if (!c.b) warn(`${at} the floor. ${c.calm ? `${capital(c.calm)}, or make` : "Make"} it ${big}u shorter.`);
+    if (!c.b) say(`${at} the floor. ${c.calm ? `${capital(c.calm)}, or make` : "Make"} it ${big}u shorter.`);
     else
-      warn(
+      say(
         `${at} "${c.b.id}". ${
           c.fix
             ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.${c.left ? ` Do it first: ${c.left} more may need another change after it.` : ""}${c.calm ? ` Or ${c.calm}: tried too.` : ""}`
@@ -1073,10 +1100,10 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         }`,
       );
   }
-  if (clashes.length > 8) warn(`...and ${clashes.length - 8} more pairs clash in motion.`);
+  if (open > 8) warn(`...and ${open - 8} more pairs clash in motion.`);
+  if (behind.length > 3) hints.push(`...and ${behind.length - 3} more pairs of a weapon and the shoulder that carries it.`);
 
-  const hints: string[] = [],
-    modes: Record<string, unknown> = {};
+  const modes: Record<string, unknown> = {};
   for (const [form, mode] of Object.entries(bp.modes ?? {}) as [FormName, Mode][]) {
     const off = slotsOf(form, true).filter((slot) => !assembly.chunks.some((c) => c.slot === slot)),
       types = [...new Set(off.map((slot) => SLOTS[slot].type))];
@@ -1160,6 +1187,9 @@ interface Clash {
   /** No move was found, and one of the two moves already for a line above. */
   after?: string;
 }
+const ownShoulder = ({ a, b }: Clash) => !!a.hold && !!b && GROUP(b.bone) === `shoulder${GROUP(a.bone)!.slice(-1)}`;
+/** The ones that are told, each with a way out. The rest are only counted. */
+const spoken = (list: Clash[]) => [...list.filter((c) => !ownShoulder(c)).slice(0, 8), ...list.filter(ownShoulder).slice(0, 3)];
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
 /** How often a second `inspect` looks for a clash in a move. */
@@ -1231,6 +1261,9 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
     return depth - rest <= pass * 0.7 || !meet(a, A.P, A.M, b, B.P, B.M) ? 0 : depth;
   };
   const pairs = PAIRS.flatMap(([ga, gb]) => (groups[ga] ?? []).flatMap((a) => (groups[gb] ?? []).map((b): [Measured, Measured] => [a, b])));
+  // An arm may go into its own shoulder: they share a joint. What the hand holds may not.
+  for (const side of ["L", "R"])
+    for (const a of groups["arm" + side] ?? []) if (a.hold) for (const b of groups["shoulder" + side] ?? []) pairs.push([a, b]);
   for (const f of frames) {
     for (const [a, b] of pairs) {
       const depth = depthAt(f, a, b, LIMITS.clip);
@@ -1387,7 +1420,8 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
       if (left.some(cutsArm) || left.length >= found.length) continue;
       const mine = found.filter(cutsArm);
       Object.assign(mine[0]!, { fix: `Set second: { at: [${at.join(", ")}] } in modules/${strap(slot)!.from}.ts`, more: mine.length - 1 });
-      return found.filter((c) => !cutsArm(c) || c === mine[0]); // the arms move, so the other lines wait for the next look
+      // The arms move, so the other lines wait for the next look.
+      return [mine[0]!, ...found.filter((c) => !cutsArm(c)).map((c) => (c.b ? { ...c, after: "the second fist" } : c))];
     }
   }
   // A module that meets things is in the wrong place, so first try to move all of it: the smallest move that ends most.
@@ -1439,7 +1473,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
   };
   for (;;) {
     const levers = new Map<string, Lever>();
-    for (const c of found.slice(0, 8))
+    for (const c of spoken(found))
       for (const s of c.b && !settled.has(c) ? [c.a, c.b] : []) {
         const l = s.gear || s.frame ? null : lever(s);
         if (l && !moved.has(l.what)) levers.set(l.what, l);
@@ -1456,7 +1490,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
     moved.add(best.l.what);
   }
   const told = found.filter((c) => c.fix || !settled.has(c));
-  for (const c of told.slice(0, 8)) {
+  for (const c of spoken(told)) {
     if (!c.b || c.fix) continue;
     // One move for one thing in one answer. A second one would be added to the first, and the two were tried apart.
     const both = [c.a, c.b] as const,
@@ -1488,7 +1522,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
   }
   // A plate that swings less may end it too. Often one plate meets many things, so each try is kept.
   const calmed = new Map<string, Clash[]>();
-  for (const c of told.slice(0, 8)) {
+  for (const c of spoken(told)) {
     const plate = [c.a, c.b].find((s) => s && !s.gear && plateOf(s.bone) in LOOSE),
       now = plate ? (loose[plate.bone] ?? 1) : 0;
     if (!plate || !now) continue;
@@ -1503,6 +1537,6 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
       break;
     }
   }
-  for (const c of told.slice(0, 8)) if (c.b && !c.fix && !c.calm) c.spots = meeting(c, c.b);
+  for (const c of spoken(told)) if (c.b && !c.fix && !c.calm) c.spots = meeting(c, c.b);
   return told;
 }

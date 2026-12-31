@@ -7,7 +7,7 @@ import { modeAt, posed } from "../src/modes.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { READY } from "../src/pose.ts";
 import { BONES, isFormBone } from "../src/skeleton.ts";
-import type { Bone, Loadout, Mech } from "../src/types.ts";
+import type { Bone, Loadout, Mech, Vec3 } from "../src/types.ts";
 import { validate, worldMatrices } from "../src/validate.ts";
 import { library } from "./lib.ts";
 
@@ -129,6 +129,8 @@ test("a tank stands on its wheels, and its parts sit on the body and show", () =
   };
   expect(wheel(-9)).toBeGreaterThan(10);
   expect(says({ modes: { tank: { bones: { hips: { pos: [0, 40, 2] } } } } })).toContain("found no hull at its side");
+  const moved = { ...m, mounts: { ...m.mounts, "tank-wheel": { pos: [15, 4, -5] } } } as Mech;
+  expect(validate(moved, { motion: false, library: lib }).errors.join()).toContain("only z moves a wheel");
   expect(says({ slots: { ...m.slots, "tank-wheel.R": "none" } })).toContain('slot "tank-wheel.R" is empty');
   expect(says({ slots: { ...m.slots, shoulder: "long-cannon" } })).not.toContain("points up");
   const lantern = mech("lantern");
@@ -150,4 +152,25 @@ test("a turret must rest on its hull: without the neck there is air under it", (
     says = (m: Mech) => validate(m, { motion: false, library: lib }).hints!.filter((h) => h.includes("the turret floats"));
   expect(says(rookie)).toEqual([]);
   expect(says({ ...rookie, parts: rookie.parts.filter((p) => p.name !== "neck") })).toHaveLength(1);
+});
+test("two limbs that end inside each other are one fault, and the slide that is told clears it", () => {
+  const says = (n: string, bone: "foot.L" | "lowerLeg.L", pos: Vec3) => {
+    const m = mech(n),
+      ship = m.modes!.ship!;
+    return validate(
+      { ...m, modes: { ship: { ...ship, bones: { ...ship.bones, [bone]: { ...ship.bones?.[bone], pos } } } } },
+      { library: lib },
+    ).warnings.filter((w) => w.includes(" ends "));
+  };
+  for (const [n, bone, x] of [
+    ["perigee", "foot.L", -9],
+    ["perigee", "lowerLeg.L", -9],
+    ["lantern", "lowerLeg.L", -6],
+  ] as const) {
+    const lines = says(n, bone, [x, 0, 0]);
+    expect(lines).toHaveLength(1);
+    const [, told, to] = /Give ([\w.]+) pos: \[(.*?)\]: tried/.exec(lines[0]!)!;
+    expect(told).toBe(bone);
+    expect(says(n, bone, to!.split(",").map(Number) as unknown as Vec3)).toEqual([]);
+  }
 });

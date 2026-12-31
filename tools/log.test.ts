@@ -25,3 +25,23 @@ test("a log says how long the agent waited for its tools, and how much of that f
   const r = read(log.map((l) => JSON.stringify(l)).join("\n"));
   expect([r.minutes, r.waited, r.verify, r.inspects]).toEqual([5, 3.2, 3, 1]);
 });
+
+test("a log shows what fell over, and what the checker had to say again and again", () => {
+  const said = (text: string, i: number) => [
+    { type: "assistant", message: { content: [{ type: "tool_use", id: `c${i}`, name: "Bash", input: { command: "bun run inspect tako" } }] } },
+    { type: "user", message: { content: [{ type: "tool_result", tool_use_id: `c${i}`, content: text }] } },
+  ];
+  const r = read(
+    [
+      '  warn   In "run" at 0.40s, "jaw" cuts 5.8u into "fender". Add [0, 4, 0].',
+      '  warn   In "slash" at 0.69s, "jaw" cuts 7.4u into "fender". Add [0, 2, 0].',
+      '  warn   In "run" at 0.40s, "jaw" cuts 5.1u into "fender". Add [0, 3, 0].\n  warn   In "run" at 0.40s, "cuff" cuts 5.1u into "lamp".',
+      "TypeError: undefined is not an object",
+    ]
+      .flatMap(said)
+      .map((l) => JSON.stringify(l))
+      .join("\n"),
+  );
+  expect(r.crashes).toEqual([["TypeError: undefined is not an object", 1]]);
+  expect(r.stuck).toEqual([['"jaw" cuts nu into "fender". Add [n, n, n].', 3]]);
+});

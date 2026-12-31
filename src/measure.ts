@@ -198,11 +198,6 @@ export const axesOf = (M: THREE.Matrix4): V[] => {
   for (const v of e) v.normalize();
   return e;
 };
-export const wayOf = (v: V, M: THREE.Matrix4) => {
-  const l = v.transformDirection(M.clone().invert()),
-    k = (["x", "y", "z"] as const).reduce((a, b) => (Math.abs(l[b]) > Math.abs(l[a]) ? b : a));
-  return `toward ${l[k] > 0 ? "+" : "-"}${k}`;
-};
 /**
  * The hull of a curved cowl also fills the hollow it curves round. So before a clash is reported, the solids are cut into
  * pieces with no hollows (a loft at its rings, a tube at its bends, a dented plate into triangles) and two pieces must meet.

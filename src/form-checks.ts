@@ -21,7 +21,6 @@ import {
   plainId,
   shown,
   sunk,
-  wayOf,
 } from "./measure.ts";
 import { modeAt, modeBones, worldMatrices } from "./modes.ts";
 import { modeClips, sample } from "./moves.ts";
@@ -29,6 +28,52 @@ import { floats } from "./shapes.ts";
 import { BONE, isFormBone } from "./skeleton.ts";
 import type { ArmourBone, Bone, Fold, FormName, Mode, Vec3 } from "./types.ts";
 
+type Nest = { a: Measured; b: Measured; depth: number; more: number };
+/** Limbs that end up inside each other in a form: for each two of them the deepest place, and how many more there are. */
+function nested(solids: Measured[], m: ReturnType<typeof worldMatrices>) {
+  const by: Record<string, { s: Measured; pts: THREE.Vector3[]; box: THREE.Box3; axes: THREE.Vector3[] }[]> = {},
+    out = new Map<string, Nest>();
+  for (const s of solids) {
+    const g = GROUP(s.bone);
+    if (!g || s.frame || hides(s)) continue;
+    const pts = s.pts.map((p) => p.clone().applyMatrix4(m[s.bone]));
+    (by[g] ??= []).push({ s, pts, box: boxOf(pts), axes: axesOf(m[s.bone]) });
+  }
+  for (const [ga, gb] of PAIRS)
+    if (ga !== "head")
+      for (const A of by[ga] ?? [])
+        for (const B of by[gb] ?? []) {
+          if (!A.box.intersectsBox(B.box)) continue;
+          const { axis, depth } = overlap(A, B);
+          if (!axis || depth <= 5 || !meet(A.s, A, m[A.s.bone], B.s, B, m[B.s.bone])) continue;
+          const k = `${ga}|${gb}`,
+            was = out.get(k),
+            more = was ? was.more + 1 : 0;
+          out.set(k, was && was.depth >= depth ? { ...was, more } : { a: A.s, b: B.s, depth, more });
+        }
+  return out;
+}
+/** The shortest slide of one bone that takes these two limbs apart and puts no others together. */
+function apartBy(form: FormName, mode: Mode, solids: Measured[], limbs: Map<string, Nest>, k: string) {
+  const { a, b } = limbs.get(k)!,
+    all = modeBones(form, mode),
+    // The other side is a mirror, unless it was written by hand.
+    own = (x: string) => (x.endsWith(".R") && !mode.bones?.[x as ArmourBone] ? x.replace(".R", ".L") : x),
+    chain = (x: string) => [x, x.replace(/^(foot|lowerLeg)/, "upperLeg").replace(/^(hand|foreArm)/, "upperArm")],
+    bones = [...new Set([a.bone, b.bone].flatMap(chain).map(own))].filter((x) => all[x as Bone]) as Bone[];
+  for (const far of [2, 4, 6, 8, 11])
+    for (const bone of bones)
+      for (const i of [0, 1, 2])
+        for (const by of [far, -far]) {
+          const pos = all[bone]!.pos.map((v, n) => +(n === i ? v + by : v).toFixed(1)) as unknown as Vec3,
+            now = nested(
+              solids,
+              worldMatrices(modeAt(form, { ...mode, bones: { ...mode.bones, [bone]: { ...mode.bones?.[bone as ArmourBone], pos } } })),
+            );
+          if (!now.has(k) && [...now.keys()].every((o) => limbs.has(o))) return { bone, pos };
+        }
+  return null;
+}
 /** Does the folded mech read as the other thing? */
 export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: Lump[], warn: Say, look: Say) {
   const m = worldMatrices(modeAt(form, mode)),
@@ -133,26 +178,19 @@ export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: 
         );
     }
 
-  // Pieces may nest, but limbs must not end up inside each other.
-  const by: Record<string, typeof put> = {};
-  for (const p of put) {
-    const g = GROUP(p.s.bone);
-    if (g && !p.s.frame) (by[g] ??= []).push(p);
+  // Pieces may nest, but limbs must not end up inside each other. One line for two limbs: four plates that meet are one fault.
+  const limbs = nested(solids, m),
+    pairs = new Map([...limbs].sort((x, y) => x[1].depth - y[1].depth).map((l) => [`${plainId(l[1].a)}|${plainId(l[1].b)}`, l])); // left and right are one fault
+  for (const [k, w] of [...pairs.values()].reverse().slice(0, 4)) {
+    const slide = apartBy(form, mode, solids, limbs, k);
+    say(
+      `"${w.a.id}" ends ${w.depth.toFixed(1)}u inside "${w.b.id}"${w.more ? ` (and ${w.more} more like it between these two limbs)` : ""}. ${
+        slide
+          ? `Give ${slide.bone} pos: [${slide.pos.join(", ")}]: tried, and it clears ${w.more ? "them all" : "this"}.`
+          : `No short slide clears it: turn ${w.a.bone} away, or make one of the two smaller.`
+      }`,
+    );
   }
-  const worst = new Map<string, { a: Measured; b: Measured; depth: number; way: string }>();
-  for (const [ga, gb] of PAIRS)
-    if (ga !== "head")
-      for (const A of by[ga] ?? [])
-        for (const B of by[gb] ?? [])
-          if (A.box.intersectsBox(B.box)) {
-            const o = overlap(A, B);
-            if (o.axis && o.depth > 5 && meet(A.s, A, m[A.s.bone], B.s, B, m[B.s.bone])) {
-              const k = [A.s.id, B.s.id].map((t) => t.replace(/[#'].*/, "")).join("|");
-              if (!worst.has(k) || worst.get(k)!.depth < o.depth) worst.set(k, { a: A.s, b: B.s, depth: o.depth, way: wayOf(o.axis, m[A.s.bone]) });
-            }
-          }
-  for (const w of [...worst.values()].sort((x, y) => y.depth - x.depth).slice(0, 4))
-    say(`"${w.a.id}" ends ${w.depth.toFixed(1)}u inside "${w.b.id}". Slide ${w.a.bone} ${w.way}, or turn it away.`);
   // What the form adds: it has to sit on the body, and it has to show.
   const added = Map.groupBy(
       put.filter((p) => isFormBone(p.s.bone)),

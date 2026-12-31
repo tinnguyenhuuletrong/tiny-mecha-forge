@@ -14,6 +14,7 @@ import { mouldOf } from "../src/mould.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { type Bit, fall, knock, placeIn } from "./bits.ts";
+import { GRASS } from "./colors.ts";
 import { stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
@@ -35,6 +36,8 @@ export interface Shot {
   look?: Look;
   /** The mech without its refit. */
   plain?: boolean;
+  /** Turned on the spot by so many degrees. */
+  turned?: number;
   /** The colour behind it; grey if left out. */
   ground?: string;
   /** A finished picture to put here instead (a data URL). */
@@ -67,8 +70,8 @@ export interface Scene {
   blow?: { at: number; slot: string };
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
-  /** Seen from behind, as in a game. */
-  side?: "back" | "front";
+  /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
+  side?: "back" | "front" | "rts";
   /** Nobody is there, only the effect. `half` is how much to show, in metres. */
   alone?: { recipe: Recipe; half: number };
   label: string;
@@ -103,6 +106,7 @@ const VIEWS = {
   top: [0, 89],
   low: [28, -2],
   deck: [-38, 34],
+  rts: [0, 52],
 } as const;
 
 const designOf = ({ creature, mech, loadout, library }: Subject): Assembly => {
@@ -182,7 +186,7 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
       flat = as === "clay" ? clay : as === "silhouette" ? black : null;
     for (const [o, own] of paint) o.material = flat ? (Array.isArray(own) ? own.map(() => flat) : flat) : own;
     for (const l of lines) if (as === "silhouette") l.visible = false;
-    stage.setGround(as === "silhouette" ? "#f2f2ee" : (s.ground ?? "#7d8b99"));
+    stage.setGround(as === "silhouette" ? "#f2f2ee" : (s.ground ?? (s.view === "rts" ? GRASS : "#7d8b99")));
     stage.floor.visible = !module && as !== "silhouette";
     r.toneMapping = as === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
     const box = new THREE.Box3(),
@@ -201,7 +205,7 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
           ? mech.object.getObjectByName(`socket_${runtimeName(s.focus)}`)!.getWorldPosition(new THREE.Vector3()) // where the part sits on the hull
           : mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3 * big, 0))
         : box.getCenter(new THREE.Vector3());
-    const yaw = (VIEWS[s.view][0] * Math.PI) / 180,
+    const yaw = ((VIEWS[s.view][0] - (s.turned ?? 0)) * Math.PI) / 180,
       up = (VIEWS[s.view][1] * Math.PI) / 180,
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
     // Fit what this camera sees, not the box's longest side: a long blade held at a slant needs more room.
@@ -308,9 +312,9 @@ window.scenes = (subject, rows, cell) => {
   if (mech) inkLines(mech);
   r.setPixelRatio(1);
   r.setSize(W, H, true);
-  stage.setGround("#3a4552");
   stage.shade(4);
   rows.forEach((row, j) => {
+    stage.setGround(row.side === "rts" ? GRASS : "#3a4552");
     const alone = row.alone && dress(row.alone.recipe, bp),
       clip = row.clip && clips[row.clip];
     if (mech && !alone) stage.scene.add(mech.object);
@@ -363,7 +367,15 @@ window.scenes = (subject, rows, cell) => {
     };
     const node = row.from && mech?.object.getObjectByName(row.from),
       behind = row.side ? row.side === "back" : !!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2,
-      [yaw, up] = alone ? [-0.5, 0.2] : row.side === "front" ? [-0.12, 0.12] : behind ? [-2.3, 0.22] : [-1.02, 0.17],
+      [yaw, up] = alone
+        ? [-0.5, 0.2]
+        : row.side === "front"
+          ? [-0.12, 0.12]
+          : row.side === "rts"
+            ? [-0.56, (VIEWS.rts[1] * Math.PI) / 180]
+            : behind
+              ? [-2.3, 0.22]
+              : [-1.02, 0.17],
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
       at = new THREE.Vector3(0, (row.alone?.half ?? 0) * 0.8, 0);
     let half = row.alone?.half ?? 0;

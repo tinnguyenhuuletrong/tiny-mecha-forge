@@ -222,6 +222,37 @@ Five new authors had only the guide and the tools. Each took one creature and fo
 
 What the numbers still do not see: a slot between two blocks, a tip that pokes through a wall, a head that floats alone half way.
 
+## The first wish from outside
+
+A friend makes a strategy game and wrote us five sentences: a muddy green tractor by day, an armoured giant at night, with a glowing plow-blade, headlights for eyes and fire out of his exhausts. He must be a tank and an airplane too, and you must know him from above.
+
+Three agents worked at the same time: one drew the body and both folds, one drew the parts, one made the effects. A fourth gave out the work, repaired the forge while they used it, and joined the pieces. That took 40 minutes, and the result is [Iron Plow](../reference/gallery.md).
+
+<video src="../../iron-plow.mp4" poster="../../iron-plow/film.jpg" width="100%" controls muted playsinline></video>
+
+Does it not play here? Open [the film](../assets/iron-plow.mp4).
+
+**Take him for your game:** open [his page](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#iron-plow), then **Export**, and press a button. You get a zip with the models and his effects. [How to use it](../guides/use-in-a-game.md).
+
+| Agent   | Time   | Tokens written | New to the cache | Read from the cache |
+| ------- | ------ | -------------- | ---------------- | ------------------- |
+| Body    | 38 min | 64,000         | 474,000          | 7.0 million         |
+| Parts   | 34 min | 63,000         | 518,000          | 7.5 million         |
+| Effects | 17 min | 46,000         | 310,000          | 5.2 million         |
+
+More than half of the time an agent only waits for a tool. And their logs had this for us:
+
+| We saw                                                                                                   | It was            | So we                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `inspect` crashed four times, for two of the three agents                                                | **our bug**       | fixed. And `bun run log` now counts crashes, and warnings that nobody can mend                                          |
+| No picture showed what a player of a strategy game sees                                                  | a missing view    | `bun run shot <name> rts`, and `fx@rts` for effects                                                                     |
+| Many lines for one cause: each finger that touches the hull had its own                                  | an unclear answer | one line for two limbs, with one step that was tried                                                                    |
+| "Move it closer": closer to what, and how far?                                                           | bad advice        | the exact step, after trying it                                                                                         |
+| "Clean", and in the film a person saw the blade cut through his shoulder. Up to 15u deep, in seven moves | **our bug**       | a weapon and the shoulder of its own arm were never compared. Now they are, and 15 older designs have a `look` line too |
+| A wheel moved to the side did not move at all, and nothing said so. Two agents lost rounds to it         | **wrong docs**    | the page is right now, and `inspect` says that only z moves a wheel                                                     |
+| A propeller cannot sit in the middle of a nose                                                           | a limit           | the page shows the way round it                                                                                         |
+| Two agents wrote notes to each other in two different files, and waited                                  | our plan          | next time the file is there before they start                                                                           |
+
 ## The advice, tested without an agent
 
 The checker says "tried, and it clears this pair". Is that true? An agent needs minutes for one answer. So a script asks: `bun run advice`. It takes a good robot and moves one part, or makes it bigger. It reads what `inspect` says, **does** it, and looks again. A seed chooses the cases, so you can run the same ones again.

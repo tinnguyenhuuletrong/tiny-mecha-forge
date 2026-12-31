@@ -158,6 +158,21 @@ test("mistakes are explained", () => {
   hover.parts.push({ name: "lost", bone: "head", shape: "box", size: [2, 2, 2], pos: [0, 60, 0], color: "main" });
   expect(validate(hover, { motion: false }).warnings.join()).toMatch(/"lost".*floats/);
 });
+test("the advice for a part that floats says which way, and it is true", () => {
+  const said = (pos: Vec3) => {
+    const m = starter();
+    m.parts.push({ name: "lost", bone: "head", shape: "box", size: [2, 2, 2], pos, color: "main" });
+    return validate(m, { motion: false }).warnings.find((w) => w.includes('"lost') && w.includes("floats"));
+  };
+  for (const at of [
+    [0, 60, 0],
+    [40, 12, 0],
+    [0, 12, -30],
+  ] as Vec3[]) {
+    const way = /Add \[(.*?)\] to the "pos" of "lost": tried/.exec(said(at)!)![1]!.split(",").map(Number);
+    expect(said(at.map((x, i) => x + way[i]!) as unknown as Vec3)).toBeUndefined();
+  }
+});
 test("a hood that curves round the head is no clash, a wall through it is", () => {
   const cowl = (z: number) => ({
     name: "cowl",
@@ -358,6 +373,33 @@ test("a first draft with many clashes gets a list, not a crash", () => {
   const tried = validate(draft, { library: lib }).warnings.filter((w) => w.includes("tried, and it clears this and"));
   for (const culprit of ['the whole "tailwind"', 'the "pos" of "lump-foreArm.L"', 'the "pos" of "lump-upperLeg.L"'])
     expect(tried.filter((w) => w.includes(culprit)).length).toBe(1);
+});
+test("when the second fist has to move, the other clashes wait for it", () => {
+  const m = starter(),
+    pole = block({ name: "pole", fits: ["hand"], size: "L", hold: "blade", second: { at: [0, 0, 12] } });
+  pole.parts = [
+    { name: "bar", shape: "cyl", color: "main", r: 1.5, h: 60, axis: "z", pos: [0, 0, 8] },
+    { name: "disc", shape: "cyl", color: "main", r: 6, h: 3, axis: "z", pos: [0, 0, 17] },
+  ];
+  m.slots = { "hand.R": "pole" };
+  m.parts.push({ name: "lamp", bone: "chest", shape: "box", color: Object.keys(m.palette)[0], size: [6, 6, 12], pos: [10, 10, 14], mirror: true });
+  const lines = validate(m, { library: { ...lib, modules: { ...lib.modules, pole } } }).warnings.filter((w) => w.includes(" cuts "));
+  expect(lines[0]).toMatch(/Set second: \{ at:/);
+  expect(lines.filter((w) => w.includes("The second fist moves already, for a line above")).length).toBe(lines.length - 1);
+  expect(lines.length).toBeGreaterThan(1);
+});
+test("a weapon that cuts into the shoulder of its own arm is told", () => {
+  const m = starter(),
+    says = (z: number) => {
+      const board = block({ name: "board", fits: ["hand"], size: "L", hold: "blade" });
+      board.parts = [
+        { name: "bar", shape: "cyl", color: "main", r: 1.5, h: 50, axis: "z", pos: [0, 0, 20] },
+        { name: "wide", shape: "box", color: "main", size: [4, 30, 16], pos: [0, 4, z] },
+      ];
+      return validate({ ...m, slots: { "hand.R": "board" } }, { library: { ...lib, modules: { ...lib.modules, board } } }).hints!.join("\n");
+    };
+  expect(says(12)).toMatch(/"board\/wide" cuts [\d.]+u into "\w+'"/);
+  expect(says(44)).not.toContain("board/wide");
 });
 test("skin() closes the end of a bent plate along its outline", () => {
   const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),

@@ -3,12 +3,13 @@
 //   review          the default for a mech: shape, face, back, and your round before, on one sheet
 //   turn            front, left, back, hero (a module: top too)       clay   the same without paint: judge the shapes
 //   silhouette      black on white                head   the head from four sides
+//   rts             small and from above, on grass, turned eight ways, in each form: is it known at once in a strategy game?
 //   motion          every clip at its key moment  strip:<clip>  eight frames of one clip
 //   sockets         where add-ons plug in         break  armour coming off piece by piece
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
-//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back. fx:break  a piece comes off
+//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass). fx:break  a piece comes off
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
 // An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx.
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
@@ -34,7 +35,7 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|rts|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -141,6 +142,20 @@ try {
           turn: [four("ready"), { cols: 4, cell: 520 }],
           clay: [four("ready"), { cols: 4, cell: 520, look: "clay" }],
           silhouette: [four("ready"), { cols: 4, cell: 360, look: "silhouette" }],
+          rts: [
+            (["paint", "silhouette"] as const).flatMap((look) =>
+              [null, ...modes].flatMap((m) =>
+                [...Array(8).keys()].map((i): Shot => ({
+                  view: "rts",
+                  pose: m ? { clip: m, time: 0 } : "ready",
+                  look,
+                  turned: i * 45,
+                  label: i ? "" : (m ?? (robot ? "robot" : id)),
+                })),
+              ),
+            ),
+            { cols: 8, cell: 160, same: true },
+          ],
           ...(faced && { head: [four("rest", "head"), { cols: 4, cell: 520 }] }),
           motion: [
             Object.keys(clips)
@@ -224,7 +239,7 @@ try {
           }),
         };
   for (const w of want.length ? want : [f.kind === "module" ? "turn" : "review"]) {
-    if (w === "fx" || w.startsWith("fx:")) {
+    if (/^fx\b/.test(w)) {
       await scenes(page, w);
       continue;
     }
@@ -325,7 +340,7 @@ async function scenes(page: Page, w: string) {
     a = "creature" in subject ? assembled(f as typeof f & { kind: "creature" }, lib) : assemble(subject.mech, subject.loadout, lib),
     all = bundleOf(a),
     own = f.kind === "module" && f.module.effects?.map((c) => c.play),
-    [asked = "", from] = w.slice(3).split("@"),
+    [asked = "", from] = w.replace(/^fx:?/, "").split("@"),
     side = from as Scene["side"],
     moves = clipsOf(a),
     // For a break: a piece at the side, and what everybody aims at.
@@ -333,7 +348,7 @@ async function scenes(page: Page, w: string) {
     list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
   if (asked && asked !== "break" && !moves[asked])
     return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}. Or fx:break: a piece comes off.`);
-  if (side && side !== "back" && side !== "front") return fail(`"@${side}": the sides are @front and @back.`);
+  if (side && !["back", "front", "rts"].includes(side)) return fail(`"@${side}": the sides are @front, @back and @rts (from above, on grass).`);
   for (const n of new Set(all?.cues.map((c) => recipeOf(lib.effects!, c.play)[0]?.name ?? c.play))) {
     const { errors } = lib.effects![n] ? validateEffect(lib.effects![n]) : { errors: [] };
     if (errors.length) console.error(`effects/${n}.ts is not right yet, so the picture may lie:\n  ${errors.join("\n  ")}`);
@@ -373,8 +388,9 @@ async function scenes(page: Page, w: string) {
       const at = told + waits(play);
       const blow =
         on === "hit" && Object.entries(moves).find(([, m]) => m.hit && (f.kind === "creature" ? m.strikes : m.strikes?.includes(slot as SlotName)));
-      if (blow) return { label: `${play}: hit, ${blow[0]}`, clip: blow[0], hit: on, blow: { at: blow[1].hit!, slot: slot ?? blow[1].strikes![0]! }, times: after.map((t) => blow[1].hit! + at + t) }; // prettier-ignore
+      if (blow) return { side, label: `${play}: hit, ${blow[0]}`, clip: blow[0], hit: on, blow: { at: blow[1].hit!, slot: slot ?? blow[1].strikes![0]! }, times: after.map((t) => blow[1].hit! + at + t) }; // prettier-ignore
       return {
+        side,
         label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
         ...(clip && { clip }),
         from,

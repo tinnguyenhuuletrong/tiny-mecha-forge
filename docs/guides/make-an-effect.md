@@ -155,7 +155,7 @@ bun run shot tako fx
 `fx:shoot` shows one move from start to end, in twelve moments, with everything that plays in it. Look at `fx:to-ship` like that. `fx:break` shows two pieces that fly off. A weapon works too: `bun run shot ink-cannon fx` puts it on a robot first. Ask yourself:
 
 - Does it start **at** the barrel, and does it point the right way?
-- Can you still see the robot and his weapon? Look from behind too, with `fx:shoot@back`: there is the camera of the game. And `fx:shoot@front`: is the face free?
+- Can you still see the robot and his weapon? Look from behind too, with `fx:shoot@back`: there is the camera of the game. And `fx:shoot@front`: is the face free? For a strategy game, `fx@rts` looks from above, on grass: thin smoke and pale green vanish there.
 - Is it his colour, or the colour of the weapon?
 - Is it gone before the next blow?
 

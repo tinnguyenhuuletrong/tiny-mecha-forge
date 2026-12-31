@@ -105,6 +105,14 @@ Press one to play with it. All of them, and their weapons: [the gallery](docs/re
 
 > The forge checks each design as its author made it. In the hangar you can also mix the armour and weapons of all robots. That is for fun, and nobody tested your mix.
 
+## The first wish from outside
+
+A friend makes a strategy game and wrote us five sentences about a farm robot. Three agents made him in 40 minutes: a tractor by day, a giant with a glowing plow at night, and a crop duster.
+
+[<img src="docs/assets/iron-plow/film.jpg" alt="Iron Plow as a green tractor, as a robot that shoots fire, and as an airplane. Click for the film" width="100%">](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs/how-it-works/trials#the-first-wish-from-outside)
+
+[Play with him, and take him for your game](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#iron-plow): open **Export** and press a button. You get a zip with the models and his effects. [How to use it](docs/guides/use-in-a-game.md)
+
 ## How it works
 
 An AI that writes 3D code works blind. Here it gets a small language, a body that already moves, a ruler and eyes:
