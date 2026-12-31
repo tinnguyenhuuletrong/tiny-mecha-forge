@@ -178,11 +178,20 @@ export function modeClips({ modes, holds = {}, guns, body }: Mover): Record<stri
   return out;
 }
 
+/**
+ * What physics adds to a move that was drawn. Each one gets the move as it is so far, and the robot, and gives the move back
+ * with more in it. To add one: write its file, and put its line here. The order counts: a later one sees what an earlier one did.
+ * Only a robot whose mass is known has them, and only in the shared moves: a form has its own physics, see modeClips.
+ */
+const LAYERS: readonly ((move: Clip, robot: Mover & Required<Pick<Mover, "body">>) => Clip)[] = [
+  (move, { body, loose }) => swinging(move, () => body(), loose),
+];
+
 /** Does this move make sense for a thing held like this? A gun is never swung and a blade is never aimed. */
 export const suits = ({ needs }: Pick<SharedClip, "needs">, hold: Need) => !needs || needs.includes(hold);
 /** Everything it can play: the shared moves that fit what it carries, and what its forms add. */
 export function clipsOf(mover: Mover = {}): Record<string, Clip> {
-  const { holds = {}, guns, body, loose } = mover,
+  const { holds = {}, guns, body } = mover,
     both = bothOf(holds),
     launchers = (Object.keys(guns ?? {}) as SlotName[]).filter((slot) => SLOTS[slot].type !== "hand" && !SLOT_TYPES[SLOTS[slot].type].form),
     out: Record<string, Clip> = {};
@@ -203,7 +212,7 @@ export function clipsOf(mover: Mover = {}): Record<string, Clip> {
       ...(clip.danger && hand && { strikes: [hand] }),
       sample: (t) => posed(flip ? mirrored(pose(t)) : pose(t), holds),
     };
-    out[name] = body ? swinging(move, () => body(), loose) : move;
+    out[name] = body ? LAYERS.reduce((m, layer) => layer(m, { ...mover, body }), move) : move;
   }
   return { ...out, ...modeClips(mover) };
 }
