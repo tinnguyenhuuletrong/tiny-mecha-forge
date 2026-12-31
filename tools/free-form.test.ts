@@ -99,12 +99,37 @@ test("a mould may say mirror, as a part does", () => {
   );
   expect([one!.length, both!.length]).toEqual([1, 2]);
   expect(both!.map((s) => new Vector3().setFromMatrixPosition(s.matrix).x)).toEqual([16, -16]);
+  expect(mouldOf({ ...suitcase, mould: [{ shape: "box", size: [9, 9, 9], copies: { n: 3, step: [20, 0, 0] } }] }).length).toBe(3);
+});
+test("the right side has its own faults, once it goes its own way", () => {
+  const right = (change: Partial<Place>) => moved("claw.R", { at: [-23.6, 48, -8.6], when: 0.3, ...change });
+  expect(said(right({}))).toBe("");
+  expect(said(right({ at: [-34, 48, -8.6] }))).toMatch(/of claw\.R shows/);
+  expect(said(right({ via: [-60, 0, 0] }))).toMatch(/claw\.R flies \d+u from everything else/);
+});
+test("a jaw that goes through the body on its way is told, though no move of its own does that", () => {
+  expect(said(moved("jaw", { via: [0, -40, 0] }))).toMatch(/on the way .* on jaw/);
+});
+test("it rocks and hops on the floor, not in it", () => {
+  for (const c of ["suitcase", "suitcase-hop"])
+    for (let i = 0; i <= 16; i++) expect(low(c, (clips[c]!.time * i) / 16), `${c} ${i}`).toBeGreaterThan(low("suitcase", 0) - 0.05);
+});
+test("both sides may open by themselves", () => {
+  const open = clipsOf(assembleCreature(as({ peek: { "claw.L": [0, 30, 0], "claw.R": [0, -10, 0] } }), body)).suitcase!,
+    angle = (j: string) => {
+      const [p, q] = [0, 2.35].map((t) => (open.sample(t) as unknown as Turned).q[j]!);
+      return Math.round((p!.angleTo(q!) * 180) / Math.PI);
+    };
+  expect([angle("claw.L"), angle("claw.R")]).toEqual([30, 10]);
 });
 test("a wrong word is told before anything is drawn", () => {
   expect(said(moved("head", { when: 0.9 }))).toMatch(/head starts at 0.9. "when" goes from 0 to 0.6/);
   expect(said(as({ joints: { wing: { at: [0, 0, 0] } } }))).toMatch(/this body has no joint "wing". It has: root, hips/);
   expect(said(as({ mould: [] }))).toMatch(/it has no mould. Draw the finished thing/);
   expect(said(as({}, "walk"))).toMatch(/this name is taken/);
+  expect(said({ ...monster, forms: { suitcase, "suitcase-hop": suitcase } })).toMatch(/this name is taken/);
+  expect(said(as({ mould: [{ shape: "box", size: [0, 0, 0] }] }))).toMatch(/solid 1 of the mould \(box\) is empty or broken/);
+  expect(said(as({ joints: undefined as never }))).toMatch(/it has no joints/);
   expect(said(as({}, "Hat Box"))).toMatch(/small letters/);
 });
 test("a game gets the four moves, and every move states every joint, so that it can go from one to the other", () => {

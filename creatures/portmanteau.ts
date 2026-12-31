@@ -176,8 +176,8 @@ export default defineCreature(MONSTER, {
         head: { at: [0, 45, -8], when: 0.5 },
         jaw: { at: [0, 44.6, -6], when: 0.5 },
         // The arms are the two upper corners.
-        "upperArm.L": { at: [21, 49.4, 6.4], when: 0.44 },
-        "foreArm.L": { at: [23.2, 52.6, -8.6], when: 0.4 },
+        "upperArm.L": { at: [21, 49.4, 6.4], via: [0, 12, 0], when: 0.3 },
+        "foreArm.L": { at: [23.2, 52.6, -8.6], when: 0.3 },
         "claw.L": { at: [23.6, 48, -8.6], when: 0.3 },
       },
       peek: { head: [-13, 0, 0] },

@@ -562,7 +562,7 @@ function dock() {
   // Show him as what the open place belongs to: the parts of a form are hidden on the robot, and what he carries in a form.
   const now = state.clip.startsWith("from-") ? undefined : formNow();
   if (form && s.clips[form] && now !== form) act(`to-${form}`);
-  else if (now && /^(hand|arm)\./.test(k ?? "")) act(`from-${now}`);
+  else if (bp && now && /^(hand|arm)\./.test(k ?? "")) act(`from-${now}`);
   mark();
   if (state.tab === "set") ownSet(bp, s);
   if (state.tab === "mix" && bp) mix(bp);

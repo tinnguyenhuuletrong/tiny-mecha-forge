@@ -159,7 +159,7 @@ In three.js:
 let facts = {}; // they sit on the top node of the robot
 robot.scene.traverse((o) => (facts = o.userData.clips ?? facts));
 
-/** What he can do from here. `form` is "ship", "tank", or undefined while he is a robot. */
+/** What he can do from here. `form` is "ship", "tank", a form of a creature such as "suitcase", or undefined while he is himself. */
 const choices = (metres: number, form?: string) =>
   Object.keys(facts).filter((name) => {
     const f = facts[name];

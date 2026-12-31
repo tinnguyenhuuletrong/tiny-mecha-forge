@@ -3,14 +3,14 @@
 //
 //   the mould   |‾‾‾‾‾‾‾‾|      the creature  |‾‾‾\_/‾‾|__       a pit where it is deeper, or where there is nothing
 //                                                   pit    sticks out
-import { Box3, Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, Matrix4, Vector3 } from "three";
 import type { Placed } from "./build.ts";
-import { solidGeometry } from "./build.ts";
-import { type FreeForm, type Place, foldOf } from "./free-form.ts";
+import { type Chunk, solidGeometry, solidsOf } from "./build.ts";
+import { type FreeForm, type Place, foldOf, movesFor } from "./free-form.ts";
 import { LIMITS } from "./limits.ts";
 import type { Lump } from "./mass.ts";
 import { massOf } from "./mass.ts";
-import { type Measured, type Say, apart, axesOf, boxOf, gapOf, meet, overlap, plainId } from "./measure.ts";
+import { type Measured, type Say, apart, axesOf, boxOf, gapOf, meet, overlap, plainId, pointsOf } from "./measure.ts";
 import { type Sample, worldMatrices } from "./modes.ts";
 import type { Joint, Turned } from "./rig.ts";
 import { floats } from "./shapes.ts";
@@ -93,28 +93,39 @@ function groupsOf(bad: Uint8Array, wide: number): number[][] {
 
 const placed = (s: Pick<Placed, "part" | "matrix">, M = new Matrix4()) =>
   solidGeometry(s).flatMap(({ geometry }) => floats(geometry.applyMatrix4(M)));
+/** Its name without the marks of the mirrored ones. */
+const plain = (id: string) => id.replace(/'+$/, "");
+/** What is wrong on the left and as much on the right is said once. The key ends with the bone. */
+const oneSide = <T>(found: Map<string, T>, much: (t: T) => number) =>
+  [...found].filter(([k, t]) => {
+    const left = found.get(k.replace(/\.R$/, ".L"));
+    return !k.endsWith(".R") || !left || Math.abs(much(left) - much(t)) > 1.5;
+  });
 const range = (b: Box3, k: K) => `${k} ${b.min[k].toFixed(0)}..${b.max[k].toFixed(0)}`;
 
 /** The mould as solids, for the checks and for the picture that shows it over the creature. */
-export const mouldOf = (form: FreeForm): Pick<Placed, "part" | "matrix">[] =>
-  form.mould.flatMap((m) => {
-    const [x, y, z] = m.pos ?? [0, 0, 0],
-      [a, b, c] = (m.rot ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180) as [number, number, number];
-    const matrix = new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(a, b, c)), new Vector3(1, 1, 1)),
-      part = { ...m, name: "mould", color: "mould", pos: undefined, rot: undefined, mirror: undefined } as unknown as Placed["part"];
-    return [matrix, ...(m.mirror ? [new Matrix4().makeScale(-1, 1, 1).multiply(matrix)] : [])].map((matrix) => ({ part, matrix }));
-  });
+export const mouldOf = (form: FreeForm): Placed[] =>
+  solidsOf({ kind: "region", parts: form.mould.map((m) => ({ ...m, name: "mould", color: "mould", bone: "root" })) } as unknown as Chunk);
 
 /** What is wrong with the way it is written. The other checks need these to be right. */
-export function faultsOf(name: string, form: FreeForm, joints: readonly Joint[], moves: readonly string[]): string[] {
+export function faultsOf(name: string, form: FreeForm, joints: readonly Joint[], moves: readonly string[], others: readonly string[]): string[] {
   const out: string[] = [],
     names = joints.map((j) => j.name),
     say = (t: string) => out.push(`Form "${name}": ${t}`);
   if (!/^[a-z]+(-[a-z]+)*$/.test(name)) say("write its name in small letters, such as hat-box.");
-  if (moves.includes(name) || /^(ship|tank)\b/.test(name)) say("this name is taken by something else. Choose another.");
+  const own = movesFor(name);
+  if (/^(ship|tank)\b/.test(name) || own.some((m) => moves.includes(m) || others.some((o) => movesFor(o).includes(m))))
+    say("this name is taken by something else. Choose another.");
   if (!form.mould?.length)
     say('it has no mould. Draw the finished thing in 1 to 5 plain blocks: mould: [{ shape: "box", size: [w, h, d], pos: [0, h / 2, 0] }].');
-  const places = Object.entries(form.joints) as [string, Place][];
+  for (const [i, m] of (form.mould ?? []).entries())
+    try {
+      for (const s of mouldOf({ ...form, mould: [m] })) pointsOf(s);
+    } catch {
+      say(`solid ${i + 1} of the mould (${m.shape}) is empty or broken. Look for a size of 0, or an outline that crosses itself.`);
+    }
+  if (!form.joints) say("it has no joints. Say where each one goes: joints: { hips: { at: [0, 10, 0] } }.");
+  const places = Object.entries(form.joints ?? {}) as [string, Place][];
   for (const j of new Set([...places.map(([j]) => j), ...Object.keys(form.peek ?? {})]))
     if (!names.includes(j)) say(`this body has no joint "${j}". It has: ${names.filter((n) => !n.endsWith(".R")).join(", ")}.`);
   for (const [j, { at, when }] of places) {
@@ -130,14 +141,13 @@ export function checkForm(
   form: FreeForm,
   joints: readonly Joint[],
   solids: readonly Measured[],
-  pairs: readonly (readonly [Measured, Measured])[],
   mass: readonly Lump[],
   stands: Turned,
   warn: Say,
   hint: Say,
 ) {
   const say: Say = (t) => warn(`Form "${name}": ${t}`),
-    fold = foldOf(form, joints, solids, stands),
+    { fold } = foldOf(form, joints, solids, stands),
     at = (f: number) => worldMatrices(fold(f) as Turned & Sample, joints as never) as Record<string, Matrix4>,
     M = at(1),
     own = solids.filter((s) => !s.frame),
@@ -219,7 +229,7 @@ export function checkForm(
     for (const group of groupsOf(tip, a.wide)) {
       const p = group.reduce((q, r) => (beyond(r) > beyond(q) ? r : q)),
         { id, bone } = skins[a.who[p]!]!,
-        key = `"${id.replace(/'$/, "")}" on ${bone.replace(/\.R$/, ".L")}`;
+        key = `"${plain(id)}" on ${bone}`;
       if (group.length > 5 && beyond(p) > (tips.get(key)?.far ?? 0)) tips.set(key, { side, far: beyond(p), spot: spotOf(group) });
     }
     fit[side] = Math.round((good / all) * 100);
@@ -266,7 +276,11 @@ export function checkForm(
     for (const f of faults.slice(0, 6)) say(f.text);
   } else for (const f of faults.filter((f) => f.size > 0.05).slice(0, 2)) hint(`Form "${name}": ${f.text} That may be right: look at the picture.`);
 
-  for (const [what, { side, far, spot }] of worst.length ? [] : [...tips].sort((p, q) => q[1].far - p[1].far).slice(0, 4))
+  for (const [what, { side, far, spot }] of worst.length
+    ? []
+    : oneSide(tips, (t) => t.far)
+        .sort((p, q) => q[1].far - p[1].far)
+        .slice(0, 4))
     hint(
       `Form "${name}": ${what} stands ${far.toFixed(0)}u out of the mould, seen from the ${side} at ${range(spot, SIDES[side]!.u)}, ${range(spot, SIDES[side]!.v)}. It is small, but the eye goes there first. Does it belong to the thing? If not, move or turn it.`,
     );
@@ -277,7 +291,7 @@ export function checkForm(
       const bone = key.split(" ")[0]!;
       return frame.has(key) || does.get(bone)! < could.get(bone)! * LIMITS.packed;
     });
-  for (const bone of new Set(out.map(([key]) => key.split(" ")[0]!).filter((b) => !b.endsWith(".R")))) {
+  for (const [bone] of oneSide(new Map(out.map(([key, p]) => [key.split(" ")[0]!, p])), () => 0)) {
     const mine = out
         .filter(([key]) => key.startsWith(`${bone} `))
         .map(([, p]) => p)
@@ -329,6 +343,10 @@ export function checkForm(
     through = new Map<string, { a: Measured; b: Measured; depth: number; at: number }>();
   // What ends inside has to go in somewhere.
   const packed = (s: Measured) => does.get(s.bone)! < could.get(s.bone)! * LIMITS.packed;
+  const up = new Map(joints.map((j) => [j.name, j.parent])),
+    pairs = own.flatMap((a, i) =>
+      own.slice(i + 1).flatMap((b) => (a.bone === b.bone || up.get(a.bone) === b.bone || up.get(b.bone) === a.bone ? [] : [[a, b] as const])),
+    );
   for (const [a, b] of pairs) {
     if (packed(a) || packed(b)) continue;
     const deep = film.map(({ m, get }) => {
@@ -347,7 +365,7 @@ export function checkForm(
       `on the way (${t.at.toFixed(2)} of the fold) "${plainId(t.a)}" on ${t.a.bone} goes ${t.depth.toFixed(0)}u through "${plainId(t.b)}" on ${t.b.bone}. Start one of them earlier or later (when), or send it round (via).`,
     );
   const thrown = new Map<string, { gap: number; at: number }>(),
-    bones = [...new Set(own.map((s) => s.bone as string))].filter((b) => !b.endsWith(".R"));
+    bones = [...new Set(own.map((s) => s.bone as string))];
   for (const bone of bones) {
     const [mine, rest] = [own.filter((s) => s.bone === bone), solids.filter((s) => s.bone !== bone)],
       gapAt = ({ get }: (typeof film)[number]) => {
@@ -365,7 +383,9 @@ export function checkForm(
       if (gap > (thrown.get(bone)?.gap ?? 0)) thrown.set(bone, { gap, at: i / N });
     });
   }
-  for (const [bone, { gap, at }] of [...thrown].sort((p, q) => q[1].gap - p[1].gap).slice(0, 4))
+  for (const [bone, { gap, at }] of oneSide(thrown, (t) => t.gap)
+    .sort((p, q) => q[1].gap - p[1].gap)
+    .slice(0, 4))
     say(
       at === 1
         ? `${bone} ends ${gap.toFixed(0)}u from everything else. Bring it nearer.`

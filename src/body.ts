@@ -180,7 +180,16 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
         `"${p.name}": the body "${body.name}" ${rest[p.bone] ? `takes no armour on the bone "${p.bone}"` : `has no bone "${p.bone}"`}. Put it on one of: ${dressed.join(", ")}.`,
       );
   if (!((c.size ?? 1) > 0)) errors.push(`size is ${c.size}. It must be more than 0: 1 is as big as a mech, 2 is twice as tall.`);
-  for (const [name, form] of Object.entries(c.forms ?? {})) errors.push(...faultsOf(name, form, body.joints, Object.keys(body.moves)));
+  for (const [name, form] of Object.entries(c.forms ?? {}))
+    errors.push(
+      ...faultsOf(
+        name,
+        form,
+        body.joints,
+        Object.keys(body.moves),
+        Object.keys(c.forms ?? {}).filter((n) => n !== name),
+      ),
+    );
   if (errors.length) return { errors, warnings, report: null };
   let triangles = 0;
   for (const s of expand(a)) {
@@ -302,7 +311,7 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
   const forms = Object.fromEntries(
     Object.entries(c.forms ?? {}).map(([name, form]) => [
       name,
-      checkForm(name, form, body.joints, solids, pairs, lumps, standsIn(moves), warn, (t) => hints.push(t)),
+      checkForm(name, form, body.joints, solids, lumps, standsIn(moves), warn, (t) => hints.push(t)),
     ]),
   );
 

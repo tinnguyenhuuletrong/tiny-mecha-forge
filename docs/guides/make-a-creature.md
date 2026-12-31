@@ -214,7 +214,7 @@ You get four moves for each form: `to-suitcase`, `suitcase` (it waits, and somet
 | Does what is packed inside stay inside? | The bare frame may not show. And if a bone shows less than 12% of itself, that looks like a mistake: hide it all, or show more of it                            |
 | Does it stand?                          | Its lowest part is where the mould begins, and the middle of its mass is over what it stands on                                                                 |
 | Is there an ear left?                   | A `look` line names each small tip that stands out of the outline. It may be right: then draw it into the mould                                                 |
-| Can you follow the parts on their way?  | Nothing goes deep through another part, unless it ends hidden inside. Nothing flies away from the rest                                                          |
+| Can you follow the parts on their way?  | Nothing goes deep through another part, unless they share a joint, or one of them ends hidden inside. Nothing flies away from the rest                          |
 
 `bun run inspect` says it with numbers: `seen from the back, "satchel" on hips stands 6u out of the mould at x -9..9, y 15..24. Bring it 6u ahead`. `bun run shot <name> mode` shows the fold, and the thing with its mould drawn over it in yellow lines. `strip:suitcase` and `strip:suitcase-hop` show how it waits and hops, and `close:head@suitcase` goes near. The numbers know the outline only. Whether a stranger says "a suitcase!" is for your eyes: a handle, a lock, a letter plate do more than two more percent.
 

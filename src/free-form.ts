@@ -115,15 +115,24 @@ export function foldOf(form: FreeForm, joints: readonly Joint[], solids: readonl
     },
     lowest = (t: Turned) => lowOf(body, worldMatrices(t as Turned & Sample, joints as never)),
     [start, end] = [lowest(pose(0)), lowest(pose(1))];
-  return (f: number): Turned => {
-    f = clamp(f);
-    const t = pose(f);
-    if (f > 0 && f < 1) t.at[joints[0]!.name]!.y += start + (end - start) * smooth(f) - lowest(t);
-    return t;
+  const at = (f: number) => start + (end - start) * smooth(clamp(f)),
+    /** Puts its lowest point at this height. */
+    set = (t: Turned, y: number) => ((t.at[joints[0]!.name]!.y += y - lowest(t)), t);
+  return {
+    fold: (f: number) => (f > 0 && f < 1 ? set(pose(f), at(f)) : pose(clamp(f))),
+    /** The same, turned as one piece: it rocks on its edge, and no corner goes into the floor. */
+    tipped(f: number, turn: Quaternion) {
+      const t = pose(clamp(f)),
+        root = joints[0]!.name;
+      t.at[root]!.applyQuaternion(turn);
+      t.q[root]!.premultiply(turn);
+      return set(t, at(f));
+    },
   };
 }
 
-/** What a creature with forms can do more: to-<form>, <form> (it waits), <form>-hop, from-<form>. */
+/** What a creature with a form can do more: it folds up, it waits, it hops, it unfolds. */
+export const movesFor = (form: string) => [`to-${form}`, form, `${form}-hop`, `from-${form}`] as const;
 export function formMoves(
   forms: FreeForms,
   joints: readonly Joint[],
@@ -135,17 +144,15 @@ export function formMoves(
     root = joints[0]!.name;
   for (const [name, form] of Object.entries(forms)) {
     let made: ReturnType<typeof foldOf> | undefined;
-    const fold = (f: number) => (made ??= foldOf(form, joints, solids(), stands()))(f),
-      /** The finished thing, moved as one piece about the middle of its floor. */
+    const [folds, waits, hops, unfolds] = movesFor(name),
       whole = (f: number, { up = 0, tip = 0, roll = 0 }: { up?: number; tip?: number; roll?: number }, open = 0) => {
-        const t = fold(f),
-          turn = quat([tip, 0, roll]),
-          at = t.at[root]!;
-        at.applyQuaternion(turn).add(new Vector3(0, up, 0));
-        t.q[root]!.premultiply(turn);
+        made ??= foldOf(form, joints, solids(), stands());
+        const t = tip || roll ? made.tipped(f, quat([tip, 0, roll])) : made.fold(f),
+          peek = (form.peek ?? {}) as Record<string, Vec3>;
+        t.at[root]!.y += up;
         if (open)
-          for (const [j, r] of Object.entries(form.peek ?? {}) as [string, Vec3][])
-            for (const [b, turned] of [[j, r], ...(j.endsWith(".L") ? [[twin(j), [r[0], -r[1], -r[2]]]] : [])] as [string, Vec3][])
+          for (const [j, r] of Object.entries(peek))
+            for (const [b, turned] of [[j, r], ...(j.endsWith(".L") && !peek[twin(j)] ? [[twin(j), [r[0], -r[1], -r[2]]]] : [])] as [string, Vec3][])
               t.q[b]!.multiply(quat([turned[0] * open, turned[1] * open, turned[2] * open]));
         return t;
       },
@@ -154,17 +161,17 @@ export function formMoves(
       [go, there, still] = [n(0.1), n(1.5), n(1.5) + 0.6],
       [burst, back] = [n(0.25), n(1.1)],
       clip = (c: Omit<Clip, "group" | "sample">, pose: (t: number) => Turned) => ({ ...c, group: name, sample: pose }) as unknown as Clip;
-    out[`to-${name}`] = clip({ what: `It folds up. ${form.what}`, time: still, fold: [go, there] }, (t) =>
+    out[folds] = clip({ what: `It folds up. ${form.what}`, time: still, fold: [go, there] }, (t) =>
       whole((t - go) / (there - go), { tip: 2.4 * rock(t - there) }),
     );
-    out[name] = clip({ what: `${form.what} It waits. Did it move?`, time: 4, loop: true }, (t) =>
+    out[waits] = clip({ what: `${form.what} It waits. Did it move?`, time: 4, loop: true }, (t) =>
       whole(1, { roll: 0.9 * wave(t * 6) * bump(t, 1.7, 2, 2.2) }, bump(t, 2, 2.35, 2.9)),
     );
-    out[`${name}-hop`] = clip({ what: "It hops ahead when nobody looks.", time: 0.8, loop: true, speed: 24 }, (t) => {
+    out[hops] = clip({ what: "It hops ahead when nobody looks.", time: 0.8, loop: true, speed: 24 }, (t) => {
       const u = clamp((t - 0.2) / 0.36);
       return whole(1, { up: 4 * 9 * u * (1 - u), tip: -5 * bump(t, 0, 0.18, 0.4) + 5 * bump(t, 0.3, 0.52, 0.66) });
     });
-    out[`from-${name}`] = clip({ what: "Surprise: it is itself again.", time: back + 0.25, fold: [burst, back], free: back }, (t) =>
+    out[unfolds] = clip({ what: "Surprise: it is itself again.", time: back + 0.25, fold: [burst, back], free: back }, (t) =>
       whole(1 - (t - burst) / (back - burst), { roll: 1.6 * wave(t * 9) * bump(t, 0, burst * 0.6, burst) }),
     );
   }
