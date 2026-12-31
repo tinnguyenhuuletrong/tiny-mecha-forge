@@ -3,12 +3,13 @@
 export { cut, faces, free, group, hull, inlay, join, overlap, put, sheet, skin, warp } from "./free.ts";
 export { glb } from "./glb.ts";
 import { Euler, Matrix4, Vector3 } from "three";
-import type { Loadout, Mech, Module, Vec2, Vec3 } from "./types.ts";
+import type { Loadout, Mech, Module, Recipe, Vec2, Vec3 } from "./types.ts";
 
 export type { Fold, Mode, Part, Ring, Shape, Solid, Vec2, Vec3 } from "./types.ts";
 
 export const defineMech = <const C extends string>(mech: Mech<C>): Mech<C> => mech;
 export const defineModule = <const C extends string>(module: Module<C>): Module<C> => module;
+export const defineEffect = (effect: Recipe): Recipe => effect;
 export const defineLoadout = (loadout: Loadout): Loadout => loadout;
 
 /** n results of fn(i, t), t running 0 to 1. Spread it into `parts` for rows that change as they go. */

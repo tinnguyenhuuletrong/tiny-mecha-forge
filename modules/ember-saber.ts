@@ -7,6 +7,10 @@ export default defineModule({
   fits: ["hand"],
   size: "L",
   hold: "blade",
+  effects: [
+    { play: "streak", on: "swing", at: [0, 0, 36], color: "edge" },
+    { play: "clang", on: "hit" },
+  ],
   palette: {
     hilt: { color: "#2b2e36", finish: "matte" },
     guard: "@accent",

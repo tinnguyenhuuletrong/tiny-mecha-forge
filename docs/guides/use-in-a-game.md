@@ -1,6 +1,6 @@
 ---
 title: Use it in a game or a video
-description: Export a GLB, play the moves, break parts off, swap weapons.
+description: Export a GLB, play the moves and the effects, break parts off, swap weapons.
 ---
 
 Your agent can do this for you: "Export Kestrel for my game." This page says what you get.
@@ -87,8 +87,17 @@ A command that makes a short film of your robot by itself is [on the roadmap](..
    |-- piece_hand_R                  the gun is a piece too
    |-- socket_hand_R, socket_back    empty points: hang a module here
    |-- muzzle_hand_R_0               empty point: shots start here and fly along its +z
+   |-- fx_back_0                     empty point: an effect plays here
    '-- idle, walk, run, slash ...    the moves that fit what he carries
 ```
+
+## Effects
+
+If he has [effects](make-an-effect.md), you get two more files: `kestrel-parts.fx.json`, and the same packed as `kestrel-parts.fxpack`. They say what the fire and smoke look like, and **when and where** each one plays: "`muzzle`, in `shoot`, at 0.267 s, at the node `muzzle_hand_R_0`".
+
+- **On the web with WebGPU** the player is ready: `fx/fx.wasm` and `fx/webgpu.ts`.
+- **On the web with three.js and WebGL**: `viewer/particles.ts`. Our hangar uses it.
+- **In Unity, Unreal, Godot or your own engine** somebody has to write a small player once. [The spec](../reference/effect-engine.md) says how, and has a test for it. Until then the file still helps: play your engine's own effect at that time and place.
 
 ## Closed surfaces
 

@@ -95,7 +95,7 @@ export function pinned(file: string, page: string, [, text, ...values]: (typeof 
 const read = (file: string) => readFileSync(ROOT + file, "utf8"),
   under = (dir: string, end: RegExp): string[] =>
     readdirSync(ROOT + dir, { withFileTypes: true }).flatMap((e) =>
-      e.isDirectory() ? (e.name === "node_modules" ? [] : under(`${dir}/${e.name}`, end)) : end.test(e.name) ? [`${dir}/${e.name}`] : [],
+      e.isDirectory() ? (/^(node_modules|\..*)$/.test(e.name) ? [] : under(`${dir}/${e.name}`, end)) : end.test(e.name) ? [`${dir}/${e.name}`] : [],
     );
 const PAGES = ["README.md", "CONTRIBUTING.md", "skills/chibi-mecha/SKILL.md", "website/README.md", ...under("docs", /\.md$/)];
 /** Names that the pages make up for an example. */
@@ -110,7 +110,17 @@ const EXAMPLES = [
   "file.jsonl",
   "agent.jsonl",
   "bell",
+  "ink",
+  "effects/frost.ts",
+  "kestrel-parts.fx.json",
+  "kestrel-parts.fxpack",
 ];
+/** Names of other people's code: Direct3D, Vulkan, Metal, Unity. The pages for engines say which of theirs is which of ours. */
+const THEIRS = [
+  "one-minus-src-alpha", "RGBA32UI", "libFx.a", "lm", "random_get", "cbuffer", "ByteAddressBuffer", "RWByteAddressBuffer", "device", "InterlockedAdd",
+  "atomicAdd", "atomic_fetch_add", "ExecuteIndirect", "drawIndirect", "drawPrimitives", "indirectBuffer", "vkCmdDrawIndirect", "x9E3779B9", "f32", "i32",
+  "RenderPassEvent",
+]; // prettier-ignore
 const heading = (h: string) => h.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/ /g, "-"), // prettier-ignore
   /** A page as lines: [number, line, the kind of block it is in ("" outside), is it written by `bun run docs`]. */
   lines = (page: string) => {
@@ -129,7 +139,7 @@ const heading = (h: string) => h.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "")
 export function lint(text: (file: string) => string = read): string[] {
   const faults: string[] = [],
     scripts = Object.keys(JSON.parse(read("package.json")).scripts),
-    code = ["src", "tools", "bodies", ...KINDS, "parts", "viewer", "templates", ".github"].flatMap((d) => under(d, /\.(ts|html|yml)$/)).map(read).join("\n") + read("package.json"), // prettier-ignore
+    code = ["src", "tools", "bodies", ...KINDS, "effects", "fx", "parts", "viewer", "templates", ".github"].flatMap((d) => under(d, /\.(ts|html|yml|wgsl|glsl|swift|h)$/)).map(read).join("\n") + read("package.json"), // prettier-ignore
     moves = [
       ...Object.keys(CLIPS),
       ...Object.values(FORM_CLIPS).flatMap(Object.keys),
@@ -139,10 +149,12 @@ export function lint(text: (file: string) => string = read): string[] {
       "from-tank",
       ...Object.values(BODIES).flatMap((b) => Object.keys(b.moves)),
     ],
-    designs = [...KINDS.flatMap((k) => names(k)), ...EXAMPLES],
+    designs = [...KINDS.flatMap((k) => names(k)), ...names("effects"), ...EXAMPLES],
     known = (w: string, from = "") =>
       EXAMPLES.includes(w) ||
+      THEIRS.includes(w) ||
       existsSync(ROOT + w) ||
+      existsSync(`${ROOT}fx/${w}`) ||
       existsSync(resolve(dirname(ROOT + from), w)) ||
       new RegExp(`(^|[^\\w-])${plain(w)}($|[^\\w-])`).test(code) ||
       /^(THREE|out|dist|-lod\d)\b/.test(w),
@@ -184,7 +196,7 @@ export function lint(text: (file: string) => string = read): string[] {
         examples.push(example(at, page.slice(k, end).map(([, l]) => l).join("\n"))); // prettier-ignore
       }
       if (block) continue;
-      for (const [, span] of line.matchAll(/`([^`]+)`/g)) {
+      for (const [, span] of line.replace(/\[[^\]]*\]\(https?:[^)]*\)/g, "").matchAll(/`([^`]+)`/g)) {
         if (/^bun /.test(span!)) command(at, span!);
         for (const w of span!.replace(/<[^>]*>|\.L\/R/g, " ").match(/[A-Za-z][\w./-]*\w/g) ?? [])
           if (!known(w, file) && !w.split(/[./]/).every((x) => known(x)))
@@ -216,13 +228,28 @@ export function lint(text: (file: string) => string = read): string[] {
 const HEAD = `import { defineCreature } from "../../src/body.ts";
 import { BEAST } from "../../bodies/beast.ts";
 import { BoxGeometry, SphereGeometry } from "three";
-import { aim, cut, defineLoadout, defineMech, defineModule, each, free, glb, inlay, put, range, skin, symmetric } from "../../src/forge.ts";
+import { aim, cut, defineEffect, defineLoadout, defineMech, defineModule, each, free, glb, inlay, put, range, skin, symmetric } from "../../src/forge.ts";
 import type { Mech, Module } from "../../src/types.ts";
-export const all = [BoxGeometry, SphereGeometry, aim, cut, defineLoadout, defineMech, defineModule, each, free, glb, inlay, put, range, skin, symmetric];
+export const all = [BoxGeometry, SphereGeometry, aim, cut, defineEffect, defineLoadout, defineMech, defineModule, each, free, glb, inlay, put, range, skin, symmetric];
 const palette = { main: "#111111", second: "#222222", accent: "#333333", teal: "#1c7c86", cream: "#efe7d6", gold: "#d4af37", trim: "#444444", body: "#555555", dark: "#000000" };`;
+/** What the game has already, in the examples of the page for engines. */
+const ENGINE = `import { WasmPlayer, readNames } from "../../fx/wasm.ts";
+import { Show } from "../../fx/show.ts";
+import { type Camera, PIPELINES, Queue, cook } from "../../fx/frame.ts";
+import { QUALITY } from "../../fx/plan.ts";
+import { CODE, FxRenderer } from "../../fx/webgpu.ts";
+import { GlRenderer } from "../../fx/webgl.ts";
+import { onProcessor } from "../../fx/processor.ts";
+import { poseOf } from "../../viewer/particles.ts";
+import type { Player } from "../../fx/core.ts";
+import type { AnimationAction, Object3D } from "three";
+declare const device: GPUDevice, encoder: GPUCommandEncoder, camera: Camera, player: Player, robot: Object3D, action: AnimationAction, dt: number;
+declare const opaquePass: GPURenderPassEncoder, laterPass: GPURenderPassEncoder, depthView: GPUTextureView, canvas: HTMLCanvasElement;
+declare const myToonShader: string, yourLights: { add(light: object): void };`;
 /** A piece of a design becomes a whole file: parts go into a mech or a module, keys into an object of that type. */
 function example(at: string, text: string): string {
   if (/THREE\.|\.scene\b/.test(text)) return ""; // the game's side, not ours
+  if (/new Queue\(/.test(text)) return `// ${at}\n${ENGINE}\nexport async function example() {\n${text}\n}\n`;
   const body = text.replace(/^import .*$/gm, ""),
     first = (body.match(/^const .*$/gm) ?? []).join("\n"),
     rest = body.replace(/^const .*$/gm, "");

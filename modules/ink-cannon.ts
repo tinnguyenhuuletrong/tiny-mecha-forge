@@ -10,6 +10,7 @@ export default defineModule({
   size: "M",
   hold: "gun",
   muzzles: [[0, 5, 35]],
+  effects: [{ play: "ink", on: "shot" }],
   palette: { sac: "@main", sucker: "@second", ink: { color: "#1f1830", finish: "matte" }, tip: "@accent" },
   parts: [
     { name: "grip", shape: "box", color: "ink", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] },

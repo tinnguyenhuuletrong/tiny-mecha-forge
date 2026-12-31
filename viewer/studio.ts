@@ -2,8 +2,11 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BODIES } from "../bodies/index.ts";
+import { Player } from "../fx/core.ts";
+import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
+import { bundleOf, dress } from "../src/effects.ts";
 import { READY } from "../src/pose.ts";
 import { FORMS, posed } from "../src/modes.ts";
 import { clipsOf, sample } from "../src/moves.ts";
@@ -12,7 +15,8 @@ import { stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
-import type { Bone, Library, Loadout, Mech, Module } from "../src/types.ts";
+import type { Bone, Library, Loadout, Mech, Module, Recipe } from "../src/types.ts";
+import { Particles, poseOf } from "./particles.ts";
 
 export interface Shot {
   view: keyof typeof VIEWS;
@@ -45,6 +49,19 @@ export interface GameShot {
   time: number;
   labels: string[];
 }
+/** One effect in a row of moments: in a move of the robot, where a hit lands, or by itself. */
+export interface Scene {
+  /** Left out: he stands, and what plays always is on. */
+  clip?: string;
+  /** Seconds in the clip, or since the hit. */
+  times: number[];
+  hit?: string;
+  /** The node it plays at. If it points to the back, so do we look from there. */
+  from?: string;
+  /** Nobody is there, only the effect. `half` is how much to show, in metres. */
+  alone?: { recipe: Recipe; half: number };
+  label: string;
+}
 export interface Subject {
   creature?: Creature;
   mech?: Mech;
@@ -55,6 +72,7 @@ export interface Subject {
 declare global {
   interface Window {
     sheet: (subject: Subject, shots: Shot[], how: Sheet) => { W: number; H: number };
+    scenes: (subject: Subject, rows: Scene[], cell: number) => { W: number; H: number };
     levels: (files: GameShot[], cell: number) => Promise<{ W: number; H: number }>;
     /** What is on the canvas now, as a small JPEG (a data URL). */
     small: (size: number) => string;
@@ -250,6 +268,78 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
     ),
   );
   stage.scene.remove(full.object, plain.object);
+  return { W, H };
+};
+/** Effects at exact moments: each row is played from its start, 60 steps a second. */
+window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
+  const cols = Math.max(...rows.map((r) => r.times.length)),
+    W = cols * cell,
+    H = rows.length * cell,
+    r = stage.renderer,
+    a = bp && assemble(bp, loadout, library),
+    mech = a && buildMech(a),
+    clips = a ? clipsOf(a) : {},
+    bundle = (a && bundleOf(a)) ?? { fx: 1 as const, effects: [], cues: [] };
+  if (mech) inkLines(mech);
+  r.setPixelRatio(1);
+  r.setSize(W, H, true);
+  r.setScissorTest(true);
+  stage.setGround("#3a4552");
+  stage.shade(4);
+  rows.forEach((row, j) => {
+    const particles = new Particles(),
+      alone = row.alone && dress(row.alone.recipe, bp),
+      show = new Show(row.hit ? { ...bundle, cues: bundle.cues.filter((c) => c.on === row.hit) } : bundle, new Player(24), (n) =>
+        poseOf(mech?.object.getObjectByName(n)),
+      ),
+      clip = row.clip && clips[row.clip];
+    stage.scene.add(particles.group);
+    if (mech && !alone) stage.scene.add(mech.object);
+    const pose = (t: number) =>
+      mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : posed(READY, a.holds), a);
+    pose(0);
+    const from = alone
+      ? { pos: [0, alone.loop || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const, rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const }
+      : null;
+    if (alone) show.player.play(alone, from!, 1);
+    if (row.hit) show.tell(row.hit as "hit", { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
+    let now = 0;
+    const node = row.from && mech?.object.getObjectByName(row.from),
+      behind = !!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2,
+      half = row.alone?.half ?? 1.65,
+      at = new THREE.Vector3(0, alone ? half * 0.8 : 1.15, alone ? 0 : behind ? -0.45 : 0.6),
+      [yaw, up] = alone ? [-0.5, 0.2] : behind ? [-2.3, 0.22] : [-1.02, 0.17],
+      eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)).multiplyScalar(half / NARROW);
+    cam.position.copy(eye).add(at);
+    cam.near = 0.5;
+    cam.far = 200;
+    cam.updateProjectionMatrix();
+    cam.lookAt(at);
+    cam.updateMatrixWorld();
+    show.step(0, row.clip ?? "", 0);
+    row.times.forEach((t, i) => {
+      while (now < t - 1e-6) {
+        const dt = Math.min(1 / 60, t - now);
+        now += dt;
+        pose(now);
+        show.step(dt, row.clip ?? "", clip && clip.loop ? now % clip.time : now);
+      }
+      particles.update(show.player, cam.position);
+      r.setViewport(i * cell, H - cell * (j + 1), cell, cell);
+      r.setScissor(i * cell, H - cell * (j + 1), cell, cell);
+      stage.floor.visible = true;
+      r.render(stage.scene, cam);
+    });
+    particles.dispose();
+    if (mech) stage.scene.remove(mech.object);
+  });
+  const names = document.querySelector<HTMLElement>("#names")!;
+  names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:#fff`;
+  names.replaceChildren(
+    ...rows.flatMap((row) =>
+      Array.from({ length: cols }, (_, i) => tag(row.times[i] === undefined ? "" : `${i ? "" : `${row.label}  `}${row.times[i]!.toFixed(2)}s`)),
+    ),
+  );
   return { W, H };
 };
 /** Photographs finished game files: loaded back from the bytes, one level at a time, in the middle of a move. */

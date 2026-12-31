@@ -119,6 +119,7 @@ export function assembleCreature(c: Creature, body: AnyBody): Assembly {
     concept: c.concept,
     mech: undefined as never, // only what a robot alone has asks for it: sockets, slots, forms
     chunks,
+    effects: {}, // no fire and smoke on a creature yet
     holds: {},
     guns: {},
     body: () => (mass ??= lumpsOf(expand(a))),

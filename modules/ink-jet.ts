@@ -8,6 +8,7 @@ export default defineModule({
   concept: "A squid's mantle used as a jet: it takes water in at the side and pushes a black jet out of the back.",
   fits: ["ship-engine"],
   size: "M",
+  effects: [{ play: "ink-trail", on: "always", at: [0, 15, 0], toward: [0, 1, 0] }],
   palette: { sac: "@main", sucker: "@second", nozzle: { color: "#1f1830", finish: "matte" }, glow: { color: "#b58cff", finish: "glow" } },
   parts: [
     {

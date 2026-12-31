@@ -47,6 +47,10 @@ palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "ma
 
 `@main`, `@second` and `@accent` are the colours of the mech that wears it.
 
+## Fire and smoke
+
+One line gives a gun its flash: `effects: [{ play: "muzzle", on: "shot" }]`. A blade gets a streak, an engine a flame. [Make an effect](make-an-effect.md) has the list, and how to make your own.
+
 ## Two hands
 
 ![Oar, scythe, rifle, greatsword, gatling: all in two hands](../assets/two-hands.gif)

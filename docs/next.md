@@ -15,6 +15,7 @@ For whom do we build? For people with an AI subscription who want a tiny mecha i
                  4. tests with other AI agents
                       |
   LATER          5. more bodies      6. damage steps       7. paint
+                 8. effects in other engines
 ```
 
 One step at a time. Each step ends the same way: new agents that never saw the project try it, we read their logs, and we fix the **harness**.
@@ -91,6 +92,20 @@ A robot made [without our harness](how-it-works/journey.md#what-it-cost-and-what
 - Darker corners, painted in at the export, so the game file stays small.
 
 **Done when** you put the two fire captains side by side and like ours more.
+
+## 8. Effects in other engines
+
+A robot has [fire, smoke and streaks](guides/make-an-effect.md) now, and they go into the export. The player is ready for the web. For the others there is a [spec with an exam](reference/effect-engine.md).
+
+- **TypeScript here is the reference, WebAssembly in our tank game is the official one.** What is good here goes into the Swift core of the tank game, and is tested there on each platform. [How far each part is](reference/effect-engine.md#reference-and-official).
+- A test on a real old Android phone. The [way without compute shaders](reference/effect-engine.md#old-phones) works in a browser on a computer.
+- A measurement on a phone: is smoke that reads the depth worth one more pass there? By [arithmetic](reference/render-order.md) it costs 24 bytes for each pixel.
+- Steps of your own in `plan()`, so that a game can order the whole picture anew round the effects. When the tank game needs it.
+- A budget: when it is used up, effects that are far away do not start.
+- A player for Godot and Unity: the core is a C library already.
+- Effects for the weapons that have none yet. Most guns of the gallery still fire without a flash.
+
+**Done when** you drop a robot into Godot, press play, and he shoots with his own fire.
 
 ## Not planned
 

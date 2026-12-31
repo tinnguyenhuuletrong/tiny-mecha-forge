@@ -1,0 +1,212 @@
+// Which effect plays when, and where: the cues of a robot, and the file a game reads them from.
+//
+//   module "ink-cannon"  effects: [{ play: "ink-shot", on: "shot" }]  --+
+//   mech "tako"          effects: [{ play: "dust", on: "land" }]      --+--> bundleOf(robot) --> tako.fx.json, tako.fxpack
+//   his moves            shoot fires at 0.267 from muzzle_hand_R_0    --+
+import { INSTANCE, Player } from "../fx/core.ts";
+import { type Bundle, type Effect, type GameCue, check } from "../fx/format.ts";
+import { type Assembly, type Colors, STOCK, effectName, modulePalette, placesOf } from "./build.ts";
+import { CLIPS } from "./clips.ts";
+import { type Clip, FORM_CLIPS, clipsOf } from "./moves.ts";
+import { muzzleName } from "./skeleton.ts";
+import { SLOTS, SLOT_TYPES } from "./slots.ts";
+import type { Cue, Mech, Module, Recipe, SlotName } from "./types.ts";
+
+type Owner = Pick<Mech, "palette" | "theme">;
+/** The recipe in the colours of who plays it: "@main" becomes the hex of his paint. */
+export function dress({ title: _, concept: __, ...recipe }: Recipe, mech: Owner = STOCK, accent?: string): Effect {
+  const own = modulePalette({ palette: { main: "@main", second: "@second", accent: "@accent" } }, mech),
+    paint = (v: unknown) => {
+      if (typeof v !== "string" || v[0] !== "@") return v;
+      return (v === "@accent" && accent) || (own[v.slice(1)]?.color ?? v);
+    },
+    text = JSON.stringify(recipe, (_, v) => paint(v)),
+    effect = JSON.parse(text) as Omit<Effect, "fx">;
+  return { fx: 1, ...effect, name: dyed(effect.name, accent) };
+}
+/** The same effect in another colour is another effect for the game. */
+const dyed = (name: string, accent?: string) => (accent ? `${name}-${accent.slice(1)}` : name);
+const sized = ({ size = 1 }: Cue) => (size === 1 ? {} : { size });
+/** The moves in which a cue runs on and on, with the time it stops. */
+const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, Clip>): [string, number, number?][] => {
+  const form = slot && SLOT_TYPES[SLOTS[slot].type].form;
+  return Object.entries(clips).flatMap(([name, c]): [string, number, number?][] => {
+    if (on === "swing") return c.danger && slot && c.strikes?.includes(slot) ? [[name, ...c.danger]] : [];
+    if (on === "land") return c.fold && name !== "to-ship" ? [[name, c.fold[1]]] : []; // a ship stays in the air
+    if (on === "always") return form && c.group === form && !c.fold ? [[name, 0, c.time]] : []; // it is hidden on the robot
+    return Array.isArray(on) && on.includes(name) ? [[name, 0, c.time]] : [];
+  });
+};
+/** All that a game needs: the effects of this robot, dressed, and when each plays. Null: he has none. */
+export function bundleOf(a: Assembly): Bundle | null {
+  if (!a.mech) return null; // a creature
+  const cues: GameCue[] = [],
+    clips = clipsOf(a),
+    add = (own: readonly Cue[] | undefined, slot?: SlotName, colors?: Colors) => {
+      const list = own?.map((c) => dye(c, colors));
+      for (const c of list ?? []) {
+        if (c.on === "hit" || c.on === "break") cues.push({ play: c.play, on: c.on, ...(slot && { slot }), ...sized(c) });
+        if (c.on === "shot" && !c.at)
+          for (const [clip, { shots = [] }] of Object.entries(clips))
+            for (const s of shots)
+              if (slot && s.from.startsWith(muzzleName(slot, 0).slice(0, -1))) cues.push({ play: c.play, on: "shot", clip, ...s, ...sized(c) });
+      }
+      placesOf(list).forEach((c, i) => {
+        const from = effectName(slot ?? "body", i),
+          rest = { play: c.play, on: Array.isArray(c.on) ? ("move" as const) : (c.on as GameCue["on"]), from, ...sized(c) };
+        if (c.on === "shot") {
+          for (const [clip, { shots = [] }] of Object.entries(clips))
+            for (const at of new Set(shots.filter((s) => slot && s.from.startsWith(muzzleName(slot, 0).slice(0, -1))).map((s) => s.at))) cues.push({ ...rest, clip, at }); // prettier-ignore
+        } else if (c.on === "always" && !(slot && SLOT_TYPES[SLOTS[slot].type].form)) cues.push(rest);
+        else for (const [clip, at, until] of runs(c.on, slot, clips)) cues.push({ ...rest, clip, at, ...(until && { until }) });
+      });
+    };
+  for (const c of a.chunks) if (c.module) add(c.module.effects, c.slot as SlotName, c.palette);
+  add(a.mech.effects);
+  return made(cues, a.effects, a.mech);
+}
+/** The same for a weapon by itself: the game knows when it fires. */
+export function bundleOfModule(m: Module, effects: Record<string, Recipe>, mech?: Owner): Bundle | null {
+  const colors = modulePalette(m, mech ?? STOCK),
+    own = m.effects?.map((c) => dye(c, colors)),
+    on = (c: Cue): GameCue["on"] => (Array.isArray(c.on) ? "move" : (c.on as GameCue["on"]));
+  return made(
+    [
+      ...(own ?? []).flatMap((c): GameCue[] => {
+        if (c.on === "hit" || c.on === "break") return [{ play: c.play, on: c.on, ...sized(c) }];
+        return c.on === "shot" && !c.at ? (m.muzzles ?? []).map((_, i) => ({ play: c.play, on: "shot", from: `muzzle_${i}`, ...sized(c) })) : [];
+      }),
+      ...placesOf(own).map((c, i): GameCue => ({ play: c.play, on: on(c), from: `fx_${i}`, ...sized(c) })),
+    ],
+    effects,
+    mech,
+  );
+}
+const dye = (c: Cue, colors?: Colors): Cue => (c.color && colors?.[c.color] ? { ...c, play: dyed(c.play, colors[c.color]!.color) } : c);
+const made = (cues: GameCue[], effects: Record<string, Recipe>, mech?: Owner): Bundle | null =>
+  cues.length
+    ? {
+        fx: 1,
+        effects: [...new Set(cues.map((c) => c.play))].sort().flatMap((n) => {
+          const [, name = n, hex] = effects[n] ? [] : (/^(.*)-([0-9a-f]{6})$/i.exec(n) ?? []);
+          return effects[name] ? [dress(effects[name], mech, hex && `#${hex}`)] : [];
+        }),
+        cues,
+      }
+    : null;
+
+/** One cue of each kind, in the move that shows it best: for a picture, and for the list of `inspect`. */
+export function toShow(bundle: Bundle, clip?: string): { cue: GameCue; in: string[] }[] {
+  const BEST = ["shoot", "slash", "run", "boost", "to-ship", "to-tank", "ship", "tank"],
+    rank = (c: GameCue) => (BEST.indexOf(c.clip ?? "") + 1 || 99) + (c.at ?? 0) / 100,
+    groups = new Map<string, GameCue[]>();
+  for (const c of bundle.cues) {
+    if (clip && c.clip !== clip) continue;
+    const key = [c.play, c.on, c.slot ?? c.from?.replace(/_\d+$/, "")].join();
+    groups.set(key, [...(groups.get(key) ?? []), c]);
+  }
+  return [...groups.values()].map((all) => ({
+    cue: all.reduce((a, b) => (rank(b) < rank(a) ? b : a)),
+    in: [...new Set(all.flatMap((c) => (c.clip ? [c.clip] : [])))],
+  }));
+}
+
+// ---- The check ----
+const ONS = ["shot", "swing", "land", "always", "hit", "break"];
+/** What is wrong with a list of cues. `effects`: those that exist; left out, the names are not looked up. */
+export function cueFaults(list: unknown, owner: Pick<Module, "muzzles" | "palette" | "hold"> | null, effects?: Record<string, Recipe>): string[] {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) return ['"effects" must be a list, such as [{ play: "muzzle", on: "shot" }].'];
+  const vec = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(n)),
+    out: string[] = [];
+  for (const [i, c] of (list as (Cue & { bone?: string })[]).entries()) {
+    const id = `effects[${i}] ("${c?.play}")`,
+      say = (s: string) => out.push(`${id}: ${s}`),
+      known = ["play", "on", "at", "toward", "mirror", "size", owner ? "color" : "bone"];
+    for (const k of Object.keys(c ?? {})) if (!known.includes(k)) say(`it has no "${k}". It knows ${known.join(", ")}.`);
+    if (typeof c?.play !== "string") {
+      say('"play" is the name of a file in effects/.');
+      continue;
+    }
+    const effect = effects?.[c.play];
+    if (effects && !effect) {
+      say(`there is no effects/${c.play}.ts. There are: ${Object.keys(effects).join(", ")}. Or make it: bun run new effect ${c.play}`);
+      continue;
+    }
+    const moves = Array.isArray(c.on),
+      goesOn = moves || c.on === "always" || c.on === "swing";
+    if (moves) {
+      const wrong = (c.on as readonly string[]).filter((m) => !(m in CLIPS) && !Object.values(FORM_CLIPS).some((f) => m in f));
+      if (wrong.length) say(`there is no move "${wrong.join('", "')}". They are in docs/guides/moves.md.`);
+    } else if (!ONS.includes(c.on as string)) say(`"on" is one of ${ONS.join(", ")}, or a list of moves.`);
+    if (c.at !== undefined && !vec(c.at)) say('"at" must be [x, y, z] in u.');
+    if (c.toward !== undefined && (!vec(c.toward) || !c.toward.some(Boolean))) say('"toward" must be [x, y, z], and not all 0.');
+    if (c.size !== undefined && !(c.size > 0)) say('"size" must be above 0.');
+    if (c.color !== undefined && owner && !(c.color in (owner.palette ?? {})))
+      say(`"color" is a key of its own palette: ${Object.keys(owner.palette ?? {}).join(", ")}.`);
+    if (goesOn && !c.at) say(`it needs "at": the place in u where it comes out${c.on === "swing" ? ", such as the middle of the edge" : ""}.`);
+    // A gun without a muzzle gets a better line from the checker: it has measured where the muzzle should be.
+    if (c.on === "shot" && owner && owner.hold !== "gun" && !c.at && !owner.muzzles?.length)
+      say('"shot" plays at a muzzle, and this module has none: muzzles: [[x, y, z]].');
+    if ((c.on === "shot" || c.on === "swing") && !owner) say(`"${c.on}" is for a weapon: write it in its module.`);
+    if (c.on === "land" && owner) say('"land" is for a body: write it in the mech.');
+    if (effect && goesOn && !effect.loop) say(`it goes on and on, so effects/${c.play}.ts needs loop: true.`);
+    if (effect?.loop && !goesOn) say(`it would never end: effects/${c.play}.ts has loop: true, and "${String(c.on)}" is one moment.`);
+  }
+  return out;
+}
+/** Is the recipe right, and what does it cost? Measured by playing it. */
+export function validateEffect(r: Recipe): { errors: string[]; hints: string[]; report: Record<string, unknown> | null } {
+  const e = dress(r),
+    errors = check(e),
+    hints: string[] = [];
+  if (!r.title || !r.concept) errors.push('It needs a "title" and a "concept": one sentence, what is it made of, and what should a player feel?');
+  if (errors.length)
+    return {
+      errors: errors.map((s) => s.replace(/ is "@(\w+)"/, ' is "@$1": the colours of a mech are @main, @second and @accent')),
+      hints,
+      report: null,
+    };
+  const p = new Player(1),
+    long = e.loop ? 4 : 30,
+    play = p.play(e, { pos: [0, 0, 0], rot: [0, 0, 0, 1] }, 1);
+  let most = 0,
+    cover = 0,
+    reach = 0,
+    seconds = 0;
+  for (let t = 0; t < long; t += 1 / 60) {
+    let n = 0,
+      area = 0;
+    for (const b of p.batches) {
+      const { data, count } = p.instances(b);
+      if (b.layer.draw.as === "light") continue;
+      n += count;
+      for (let i = 0; i < count; i++) {
+        const d = data.subarray(i * INSTANCE);
+        if (d[7]! < 0.02 || d[3]! < 0.002) continue;
+        reach = Math.max(reach, Math.hypot(d[0]!, d[1]!, d[2]!) + d[3]!);
+        if (b.layer.draw.as === "sprite") area += 4 * d[3]! ** 2;
+      }
+    }
+    most = Math.max(most, n);
+    cover = Math.max(cover, area);
+    if (n) seconds = t;
+    else if (t > e.duration + 0.1) break;
+    p.step(1 / 60);
+  }
+  play.stop();
+  if (seconds > 4 && !e.loop) hints.push(`It lasts ${seconds.toFixed(1)} s. Smoke that stays hides the next blow: 1 to 2 s is enough.`);
+  if (most > 300) hints.push(`${most} particles at once. Good for the end of a boss; for a gun that fires all day stay under 100.`);
+  if (cover > 60)
+    hints.push(
+      `Its pictures cover ${cover.toFixed(0)} m2, one over the other, and each layer costs time. Fewer and smaller ones, or a shorter life.`,
+    );
+  if (e.layers.length === 1 && !e.loop) hints.push("One layer. What reads well has three steps: a flash, a body, and bits that fly off.");
+  if (e.layers.some((l) => (l.glow ?? 1) > 2) && !e.layers.some((l) => l.draw.as === "light"))
+    hints.push('It is bright, but it lights nothing. A layer { draw: { as: "light" } } makes the armour next to it shine.');
+  return {
+    errors,
+    hints,
+    report: { layers: e.layers.length, seconds: +seconds.toFixed(2), most, reach: +reach.toFixed(2), cover: +cover.toFixed(1), loop: !!e.loop },
+  };
+}

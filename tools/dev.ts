@@ -55,7 +55,7 @@ if (process.argv.includes("--build")) {
   const open = new Set<ReadableStreamDefaultController>(),
     port = Number(process.env.PORT ?? 5173);
   let timer: Timer;
-  for (const d of [...KINDS, "parts", "bodies", "src", "viewer"])
+  for (const d of [...KINDS, "parts", "bodies", "effects", "src", "fx", "viewer"])
     watch(ROOT + d, () => {
       clearTimeout(timer);
       timer = setTimeout(() => {

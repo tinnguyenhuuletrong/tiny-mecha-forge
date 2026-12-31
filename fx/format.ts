@@ -1,0 +1,250 @@
+// The recipe: what a .fx.json file may say. Units are metres, seconds and degrees; +z of the emitter is where it points.
+// It has no code and no expressions: each word is a number that every engine can read.
+
+/** One number, or [least, most]: then each particle gets its own. */
+export type Value = number | readonly [min: number, max: number];
+export type Vec3 = readonly [number, number, number];
+/** Over the life of a particle: [share of its life from 0 to 1, value], straight lines between. */
+export type Curve = readonly (readonly [at: number, value: number])[];
+export type Gradient = readonly (readonly [at: number, color: string])[];
+
+export const SHAPES = ["point", "sphere", "cone", "ring", "box"] as const;
+export const DRAWS = ["sprite", "mesh", "trail", "light"] as const;
+export const LOOKS = ["soft", "disc", "ring", "star", "smoke", "spark"] as const;
+export const MESHES = ["rock", "shard", "box"] as const;
+export const BLENDS = ["alpha", "add", "opaque"] as const;
+export const FACES = ["camera", "velocity", "axis"] as const;
+
+export interface Layer {
+  name: string;
+  spawn: {
+    /** When it starts, from the start of the effect. */
+    at?: number;
+    /** So many at once. */
+    count?: number;
+    /** Or so many in a second, until the effect ends (or for `long` seconds). */
+    rate?: number;
+    long?: number;
+    /** `count` of them where each particle of that layer dies. */
+    onDeathOf?: string;
+  };
+  life: Value;
+  /** Where they are born and which way they go. point, sphere: all ways. cone: +z. ring: outward, across z. box: +z. */
+  from?: { shape: (typeof SHAPES)[number]; radius?: number; angle?: number; size?: Vec3; fill?: "volume" | "surface" };
+  speed?: Value;
+  move?: {
+    /** Metres per second, per second. 9.8 falls, -1 rises. */
+    gravity?: number;
+    /** 0 flies on, 5 stops soon. */
+    drag?: number;
+    /** A steady push, in the world. */
+    wind?: Vec3;
+    /** Round the z of the emitter, degrees per second. */
+    orbit?: number;
+    /** It sways: how far, and how often in a second. */
+    wave?: { size: number; speed: number };
+    /** The height in the world that nothing falls through. */
+    floor?: number;
+    /** How much of the speed of the emitter it takes with it, 0 to 1. */
+    inherit?: number;
+  };
+  size: Value;
+  sizeOverLife?: Curve;
+  /** One, or two: then each particle gets a mix. */
+  color?: string | readonly [string, string];
+  colorOverLife?: Gradient;
+  alpha?: number;
+  alphaOverLife?: Curve;
+  /** Times brighter than white paint, for screens with bloom. */
+  glow?: number;
+  angle?: Value;
+  spin?: Value;
+  /** world: they stay behind when the emitter moves. local: they move with it. */
+  space?: "world" | "local";
+  draw:
+    | { as: "sprite"; look: (typeof LOOKS)[number]; blend?: "alpha" | "add"; face?: (typeof FACES)[number]; stretch?: number; soft?: number }
+    | { as: "mesh"; mesh: (typeof MESHES)[number]; face?: "velocity" }
+    /** A ribbon behind each particle, `long` seconds of its own way. */
+    | { as: "trail"; long: number; blend?: "alpha" | "add" }
+    /** A lamp for the game: `size` is how far it shines. */
+    | { as: "light" };
+}
+export interface Effect {
+  fx: 1;
+  name: string;
+  /** How long it gives birth. It is over when the last particle is gone. */
+  duration: number;
+  loop?: boolean;
+  /** Drawn in this order. */
+  layers: readonly Layer[];
+}
+
+/** When an effect plays. Names are nodes of the model and moves in it, so a game needs no other table. */
+export interface GameCue {
+  play: string;
+  /** shot, swing, land, move: the model says when, in `clip` at `at`. always: from the start. hit, break: the game says when and where. */
+  on: "shot" | "swing" | "land" | "move" | "always" | "hit" | "break";
+  clip?: string;
+  /** Seconds in that clip. */
+  at?: number;
+  /** Stop it here, or when the clip is left. Without it, it ends by itself. */
+  until?: number;
+  /** The node it plays at. +z is where it points. */
+  from?: string;
+  /** hit and break: which weapon or piece. */
+  slot?: string;
+  size?: number;
+}
+/** The .fx.json file of a robot, a weapon or one effect. The .fxpack file has the same, packed. */
+export interface Bundle {
+  fx: 1;
+  effects: Effect[];
+  cues: GameCue[];
+}
+
+/** A sorted layer sorts in one go on the graphics chip, and this many fit. */
+export const MOST = 2048;
+const top = (v: Value) => (typeof v === "number" ? v : v[1]);
+/** The most of a layer that can live at once in one play. */
+export function mostAlive(e: Effect, l: Layer): number {
+  const { count = 0, rate = 0, long = e.duration, onDeathOf } = l.spawn,
+    life = top(l.life),
+    turns = e.loop ? Math.ceil(life / e.duration) + 1 : 1;
+  if (onDeathOf)
+    return (
+      count *
+      mostAlive(
+        e,
+        e.layers.find((p) => p.name === onDeathOf)!,
+      ) *
+      (1 + Math.ceil(life / 0.5))
+    );
+  return rate ? Math.ceil(rate * Math.min(life, e.loop ? Infinity : long)) + 2 : count * turns;
+}
+
+// ---- The check. Each line says which word, and what to write. ----
+type Rule = (v: unknown, at: string, say: (s: string) => void) => void;
+const num =
+    (min = -Infinity, max = Infinity): Rule =>
+    (v, at, say) => {
+      if (typeof v !== "number" || !Number.isFinite(v)) say(`${at} must be a number, not ${JSON.stringify(v)}.`);
+      else if (v < min || v > max) say(`${at} is ${v}: use ${min} to ${max === Infinity ? "any size" : max}.`);
+    },
+  list =
+    (n: number, rule: Rule): Rule =>
+    (v, at, say) =>
+      Array.isArray(v) && v.length === n ? v.forEach((x, i) => rule(x, `${at}[${i}]`, say)) : say(`${at} must be a list of ${n}.`),
+  value =
+    (min?: number, max?: number): Rule =>
+    (v, at, say) => {
+      if (!Array.isArray(v)) return num(min, max)(v, at, say);
+      list(2, num(min, max))(v, at, say);
+      if (v[0] > v[1]) say(`${at} is [${v}]: write the smaller one first.`);
+    },
+  word =
+    (...words: readonly string[]): Rule =>
+    (v, at, say) => {
+      if (!words.includes(v as string)) say(`${at} is ${JSON.stringify(v)}: use ${words.join(", ")}.`);
+    },
+  text: Rule = (v, at, say) => {
+    if (typeof v !== "string" || !v) say(`${at} must be a name.`);
+  },
+  yes: Rule = (v, at, say) => {
+    if (typeof v !== "boolean") say(`${at} must be true or false.`);
+  },
+  hex: Rule = (v, at, say) => {
+    if (!/^#[0-9a-f]{6}$/i.test(String(v))) say(`${at} is ${JSON.stringify(v)}: write a colour like "#ff9a2e".`);
+  },
+  curve =
+    (rule: Rule): Rule =>
+    (v, at, say) => {
+      if (!Array.isArray(v) || v.length < 2) return say(`${at} needs two points or more, like [[0, ...], [1, ...]].`);
+      v.forEach((p, i) => {
+        if (!Array.isArray(p) || p.length !== 2) return say(`${at}[${i}] must be [share of life, value].`);
+        num(0, 1)(p[0], `${at}[${i}][0]`, say);
+        rule(p[1], `${at}[${i}][1]`, say);
+        if (i && p[0] < v[i - 1][0]) say(`${at}[${i}] goes back in time: put the points in order.`);
+      });
+    },
+  record =
+    (must: Record<string, Rule>, may: Record<string, Rule> = {}): Rule =>
+    (v, at, say) => {
+      if (!v || typeof v !== "object" || Array.isArray(v)) return say(`${at} must be { ... }.`);
+      for (const k of Object.keys(must)) if (!(k in v)) say(`${at} needs "${k}".`);
+      for (const [k, x] of Object.entries(v)) {
+        const rule = must[k] ?? may[k];
+        if (rule) rule(x, at ? `${at}.${k}` : k, say);
+        else say(`${at || "The effect"} has no word "${k}". It knows: ${[...Object.keys(must), ...Object.keys(may)].join(", ")}.`);
+      }
+    };
+const DRAW: Record<string, Rule> = {
+    sprite: record({ as: text, look: word(...LOOKS) }, { blend: word("alpha", "add"), face: word(...FACES), stretch: num(0), soft: num(0) }),
+    mesh: record({ as: text, mesh: word(...MESHES) }, { face: word("velocity") }),
+    trail: record({ as: text, long: num(0.01) }, { blend: word("alpha", "add") }),
+    light: record({ as: text }),
+  },
+  layer = record(
+    {
+      name: text,
+      spawn: record({}, { at: num(0), count: num(1, MOST), rate: num(0.1), long: num(0), onDeathOf: text }),
+      life: value(0.01),
+      size: value(0),
+      draw: (v, at, say) => (DRAW[(v as { as: string })?.as] ?? record({ as: word(...DRAWS) }))(v, at, say),
+    },
+    {
+      from: record({ shape: word(...SHAPES) }, { radius: num(0), angle: num(0, 180), size: list(3, num(0)), fill: word("volume", "surface") }),
+      speed: value(),
+      move: record(
+        {},
+        {
+          gravity: num(),
+          drag: num(0),
+          wind: list(3, num()),
+          orbit: num(),
+          wave: record({ size: num(0), speed: num(0) }),
+          floor: num(),
+          inherit: num(0, 1),
+        },
+      ),
+      sizeOverLife: curve(num(0)),
+      color: (v, at, say) => (Array.isArray(v) ? list(2, hex) : hex)(v, at, say),
+      colorOverLife: curve(hex),
+      alpha: num(0, 1),
+      alphaOverLife: curve(num(0, 1)),
+      glow: num(0),
+      angle: value(),
+      spin: value(),
+      space: word("world", "local"),
+    },
+  );
+/** What is wrong with it. Empty: it plays. */
+export function check(e: unknown): string[] {
+  const out: string[] = [],
+    say = (s: string) => out.push(s);
+  const { fx, layers } = (e ?? {}) as Effect;
+  if (fx !== 1) say(`"fx" is ${JSON.stringify(fx)}: this reader knows version 1.`);
+  record({ fx: () => {}, name: text, duration: num(0), layers: () => {} }, { loop: yes })(e, "", say);
+  if (!Array.isArray(layers) || !layers.length) return [...out, `"layers" needs one layer or more.`];
+  layers.forEach((l, i) => layer(l, `layers[${i}]`, say));
+  if (out.length) return out;
+  if ((e as Effect).duration === 0 && (e as Effect).loop) say(`A loop needs a "duration" over 0.`);
+  layers.forEach((l, i) => {
+    const { count, rate, onDeathOf, at } = l.spawn,
+      name = `Layer "${l.name}"`,
+      parent = layers.findIndex((p) => p.name === onDeathOf);
+    if (layers.findIndex((p) => p.name === l.name) !== i) say(`${name} is there twice: give each layer its own name.`);
+    if (count && rate) say(`${name} has "count" and "rate": make it two layers.`);
+    if (!count && !rate) say(`${name} never gives birth: add "count" or "rate" to its spawn.`);
+    if (onDeathOf) {
+      if (parent < 0 || parent >= i) {
+        say(`${name} waits for "${onDeathOf}": ${parent < 0 ? "no layer has that name" : "put that layer before it"}.`);
+        return;
+      }
+      if (rate || at) say(`${name} starts on a death, so it takes "count" only: remove "rate" and "at".`);
+      if (layers[parent]!.space === "local") say(`"${onDeathOf}" is local, so nobody knows yet where it will die: make it "world".`);
+    }
+    const most = mostAlive(e as Effect, l);
+    if (most > MOST) say(`${name} can have ${most} particles at once. The most is ${MOST}: lower "count", "rate" or "life".`);
+  });
+  return out;
+}

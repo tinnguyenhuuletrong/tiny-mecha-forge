@@ -135,13 +135,14 @@ One photo, one model, two agents: one had these tools, the other an empty folder
 
 The docs are a [website](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/docs). Simple English, many drawings.
 
-| You want to                        | Read                                                                                        |
-| :--------------------------------- | :------------------------------------------------------------------------------------------ |
-| do it by hand once                 | [The quickstart](docs/getting-started/quickstart.md)                                        |
-| know why it works                  | [The harness](docs/how-it-works/harness.md), and [all it checks](docs/how-it-works/loop.md) |
-| find a command                     | [The tools](docs/how-it-works/tools.md)                                                     |
-| see what comes next                | [The roadmap](docs/next.md)                                                                 |
-| help us, yourself or by your agent | [CONTRIBUTING.md](CONTRIBUTING.md): our principles, and a map of the code                   |
+| You want to                        | Read                                                                                                          |
+| :--------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| do it by hand once                 | [The quickstart](docs/getting-started/quickstart.md)                                                          |
+| know why it works                  | [The harness](docs/how-it-works/harness.md), and [all it checks](docs/how-it-works/loop.md)                   |
+| give a robot fire and smoke        | [Make an effect](docs/guides/make-an-effect.md), and [play it in any engine](docs/reference/effect-engine.md) |
+| find a command                     | [The tools](docs/how-it-works/tools.md)                                                                       |
+| see what comes next                | [The roadmap](docs/next.md)                                                                                   |
+| help us, yourself or by your agent | [CONTRIBUTING.md](CONTRIBUTING.md): our principles, and a map of the code                                     |
 
 ## Originals only
 

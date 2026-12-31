@@ -1,5 +1,7 @@
 // What an author writes. tsc rejects a wrong shape key, bone, slot or colour before anything is drawn.
 
+import type { Effect } from "../fx/format.ts";
+
 /** [x, y, z] in u (a mech is about 100u tall). +x is the mech's own left, +y up, +z forward. */
 export type Vec3 = readonly [number, number, number];
 export type Vec2 = readonly [number, number];
@@ -132,7 +134,29 @@ export interface Mech<C extends string = string> {
   modes?: Readonly<Partial<Record<FormName, Mode>>>;
   /** How loose the plates hang: 1 if left out, 0 is bolted on, 0.5 swings half as far. */
   loose?: Partial<Record<LooseName, number>>;
+  /** Effects of the body itself: dust when he lands, steam from the chest. A weapon brings its own. */
+  effects?: readonly (Cue & { bone?: ArmourBone })[];
   parts: readonly Part<NoInfer<C> | "frame">[];
+}
+/** An effect, and when it plays. The effect is effects/<name>.ts. */
+export interface Cue {
+  play: string;
+  /**
+   * "shot": each time it fires, at its muzzle. "swing": as long as the weapon hurts, at its tip. "land": he comes down as something else.
+   * "always": it never stops. A list of moves, ["run", "boost"]: as long as one of them plays.
+   * "hit" and "break": the game knows where: a blow or a shot lands, a piece falls off.
+   */
+  on: "shot" | "swing" | "land" | "always" | "hit" | "break" | readonly string[];
+  /** Where, in u: in the module's own space, or on a mech in the space of `bone`. A shot does not need it. */
+  at?: Vec3;
+  /** Which way it points: +z if left out. */
+  toward?: Vec3;
+  /** Also across x = 0 (twin nozzles). */
+  mirror?: boolean;
+  /** 2: twice as big. */
+  size?: number;
+  /** A colour of this module's own palette, such as "edge": the effect uses it where it says "@accent". */
+  color?: string;
 }
 /** What swings by itself when he moves. */
 export type LooseName = "skirtF" | "skirtS" | "skirtB" | "shoulder" | "wing" | "back" | "shield";
@@ -153,6 +177,7 @@ export interface Module<C extends string = string> {
   hp?: number;
   /** Where shots leave, in the module's own space. */
   muzzles?: readonly Vec3[];
+  effects?: readonly Cue[];
   palette: Readonly<Record<C, Paint>>;
   parts: readonly Solid<NoInfer<C> | "frame">[];
 }
@@ -191,4 +216,10 @@ export type FramePart =
 export interface Library {
   mechs: Record<string, Mech>;
   modules: Record<string, Module>;
+  effects?: Record<string, Recipe>;
+}
+/** An effect as an author writes it. Its colours may also be "@main", "@second" and "@accent", of the mech that plays it. */
+export interface Recipe extends Omit<Effect, "fx"> {
+  title: string;
+  concept: string;
 }
