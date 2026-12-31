@@ -17,7 +17,7 @@ import { inkLines, makeStage } from "../src/stage.ts";
 import { type Bit, fall, knock, placeIn } from "./bits.ts";
 import { GRASS } from "./colors.ts";
 import { burnOf, skinOf } from "./skin.ts";
-import { stand } from "./stand.ts";
+import { rounds, stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
@@ -322,7 +322,14 @@ window.scenes = (subject, rows, cell) => {
       clip = row.clip && clips[row.clip];
     const body = mech && (!alone || row.alone!.body) ? mech : null; // some effects are nothing without a body
     if (body) stage.scene.add(body.object);
-    const pose = (t: number) => mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : standing(a, clips), a);
+    const runs = !!body && !!alone?.loop && alone.layers.some((l) => l.extra?.sim?.air) && clips.run; // else nothing moves the air
+    const pose = (t: number) => {
+      if (!mech) return;
+      if (runs) rounds(mech, t * runs.speed! * rigOf(a!).u);
+      else (mech.object.position.set(0, 0, 0), mech.object.rotation.set(0, 0, 0));
+      const now = runs || clip;
+      stand(mech, now ? sample(now, now.loop ? t % now.time : Math.min(t, now.time)) : standing(a, clips), a);
+    };
     const from = alone
       ? {
           pos: (row.alone!.at ?? [0, alone.loop || body || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0]) as unknown as readonly [
@@ -332,7 +339,9 @@ window.scenes = (subject, rows, cell) => {
           ],
           rot: alone.layers.some((l) => l.extra?.draw?.as === "shield")
             ? aimed([0, 0, 0], [-0.3, 0.3, 1]).rot
-            : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
+            : alone.layers.some((l) => l.extra?.draw?.as === "beam")
+              ? aimed([0, 0, 0], [0.75, -0.6, 0.3]).rot // down to the floor, beside him
+              : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
           skin: body && skinOf(body),
         }
       : null;

@@ -23,7 +23,7 @@ export default defineEffect({
         [1, 0],
       ],
       draw: { as: "sprite", look: "ring" },
-      extra: { draw: { as: "bend", push: 0.24 }, only: true },
+      extra: { draw: { as: "bend", push: 0.24 }, blow: 20, only: true },
     },
     {
       name: "fireball",

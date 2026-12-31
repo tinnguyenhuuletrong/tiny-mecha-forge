@@ -5,11 +5,12 @@
 //
 // Each plain pipeline is there once more for the layers with an extra: the plain layers do not pay for what they do not use.
 import { type Camera, type Command, PIPELINES, type Shape, type Source } from "../frame.ts";
-import type { Batch } from "../core.ts";
+import type { Batch, Player } from "../core.ts";
 import compute from "../compute.wgsl" with { type: "text" };
 import draw from "../draw.wgsl" with { type: "text" };
 import motion from "../motion.wgsl" with { type: "text" };
-import { MANY } from "./core.ts";
+import { Air, BALLS } from "./air.ts";
+import { AIR, MANY } from "./core.ts";
 import extraDraw from "./draw.wgsl" with { type: "text" };
 import extraMotion from "./motion.wgsl" with { type: "text" };
 import sim from "./sim.wgsl" with { type: "text" };
@@ -23,7 +24,7 @@ const changed = (text: string, from: string, to: string) => {
     [
       [
         "pixel: f32, soft: f32,",
-        "pixel: f32, soft: f32,\n  was: mat4x4f, wasEye: vec3f, then: i32, wasRight: vec3f, spareC: f32, wasUp: vec3f, spareD: f32, wasAhead: vec3f, spareE: f32,",
+        "pixel: f32, soft: f32,\n  was: mat4x4f, wasEye: vec3f, then: i32, wasRight: vec3f, spareC: f32, wasUp: vec3f, spareD: f32, wasAhead: vec3f, spareE: f32, balls: array<vec4f, 32>,",
       ],
       [
         "  sizeOver: array<vec4f, 8>,",
@@ -32,7 +33,8 @@ const changed = (text: string, from: string, to: string) => {
   drift: f32, push: f32, spareA: f32, spareB: f32,
   many: f32, bounce: f32, grip: f32, spread: f32,
   curl: f32, curlWide: f32, curlDrift: f32, pull: f32,
-  turns: f32, hole: f32, fire: f32, cells: f32,`,
+  turns: f32, hole: f32, fire: f32, cells: f32,
+  air: f32, heat: f32, long: f32, blow: f32,`,
       ],
       ["fn motion(", "fn plainMotion("],
       ["fn look(", "fn plainLook("],
@@ -52,6 +54,8 @@ export const EXTRA_PIPELINES: Record<string, Shape> = {
   cloud: { ...round, pixel: "cloudPixel" },
   halfCloud: { ...PIPELINES.half, file: "extraDraw", entry: "ball", pixel: "cloudPixel" },
   shield: { ...round, pixel: "shieldPixel" },
+  mark: { ...round, pixel: "markPixel" },
+  beam: { ...PIPELINES.trail, file: "extraDraw", entry: "beam" },
   sim: { stage: "simulate", file: "sim", entry: "sim", reads: "scene", memory: true },
   simTrail: { ...PIPELINES.trail, file: "extraDraw", entry: "simTrail", pixel: "trailPixel" },
 };
@@ -60,18 +64,35 @@ function drawn({ layer: { extra, draw } }: Batch, c: Command, soft: boolean): Pi
   const as = extra?.draw?.as,
     { stage } = c;
   if (as === "bend") return { pipeline: "bend", stage: "bend" };
-  if ((as === "cloud" || as === "shield") && !soft) return { pipeline: name(c.pipeline!), stage }; // without the depth: the plain way
+  if ((as === "cloud" || as === "shield" || as === "mark") && !soft) return { pipeline: name(c.pipeline!), stage }; // without the depth: the plain way
+  if (as === "mark") return { pipeline: "mark", stage: "transparent" };
   if (as === "cloud") return { pipeline: stage === "half" ? "halfCloud" : "cloud", stage };
   if (extra?.sim && draw.as === "trail") return { pipeline: "simTrail", stage };
   return { pipeline: as ?? name(c.pipeline!), stage };
 }
 /** The frame, with the right pipeline for each layer that has an extra. What bends is a stage of its own, the last one. */
-export function withExtra(player: { readonly batches: readonly Batch[]; readonly ticks: number }, source: Source): Source {
+export function withExtra(
+  player: { readonly batches: readonly Batch[]; readonly ticks: number; readonly playing: Player["playing"] },
+  source: Source,
+): Source {
+  const air = new Air(),
+    still = new Float32Array(BALLS * 8);
   let was: { camera: Camera; ticks: number } | undefined;
   return {
     frame(camera, quality) {
       const { camera: w, ticks } = was ?? { camera, ticks: player.ticks },
-        old = new Float32Array([...w.matrix, ...w.eye, 0, ...w.right, 0, ...w.up, 0, ...w.ahead, 0]),
+        old = new Float32Array([
+          ...w.matrix,
+          ...w.eye,
+          0,
+          ...w.right,
+          0,
+          ...w.up,
+          0,
+          ...w.ahead,
+          0,
+          ...(player.batches.some((b) => b.packed[AIR]) ? air.step(player) : still),
+        ]),
         list = source.frame(camera, quality).flatMap((c): Command | Command[] => {
           const b = player.batches[c.batch];
           if (!b?.part || c.pipeline === "combine") return c;
@@ -79,10 +100,13 @@ export function withExtra(player: { readonly batches: readonly Batch[]; readonly
             many = sim ? b.packed[MANY]! : 1;
           if (c.op === "draw") return { ...c, ...drawn(b, c, quality.soft) };
           if (c.op === "dispatch")
-            return sim ? { ...c, pipeline: "sim", size: Math.ceil(((b.head - b.tail) * many) / 64) } : { ...c, pipeline: name(c.pipeline!) };
+            return sim && c.pipeline === "live"
+              ? { ...c, pipeline: "sim", size: Math.ceil(((b.head - b.tail) * many) / 64) }
+              : { ...c, pipeline: name(c.pipeline!) };
           if (c.buffer === "view") {
             if (c.op === "buffer") return { ...c, size: c.size + old.byteLength };
             const data = new Float32Array([...c.data!, ...old]);
+            if (b.layer.extra!.draw?.as === "mark") data[37] = 1; // it covers, but in the whole picture: it is sharp
             const bits = new Int32Array(data.buffer);
             bits.set(new Int32Array(c.data!.buffer, c.data!.byteOffset, c.data!.length)); // some are whole numbers: bit by bit
             bits[c.data!.length + 19] = ticks;
@@ -98,7 +122,15 @@ export function withExtra(player: { readonly batches: readonly Batch[]; readonly
         }),
         bends = (c: Command) => c.stage === "bend";
       was = { camera, ticks: player.ticks };
-      return list.some(bends) ? [...list.filter((c) => !bends(c)), ...(quality.bend ? list.filter(bends) : [])] : list;
+      // First what lies on the ground, then the smoke of the half-size picture and all else, and last what bends.
+      const order = (c: Command) => (bends(c) ? 2 : c.pipeline === "mark" ? 0 : 1),
+        half = list.some((c) => c.stage === "half");
+      return [
+        ...list.filter((c) => c.op !== "draw"),
+        ...[0, 1, 2].flatMap((n) =>
+          list.filter((c) => c.op === "draw" && order(c) === n && (n < 2 || quality.bend) && (half || c.pipeline !== "combine")),
+        ),
+      ];
     },
   };
 }

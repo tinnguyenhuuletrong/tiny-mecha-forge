@@ -1,4 +1,4 @@
-// Goes after draw.wgsl. Two things that are round: a cloud and a shield. Both are one flat piece in front of a ball, and each pixel
+// Goes after draw.wgsl. Things that are round: a cloud, a shield, and a mark that lies on what the scene has there. Each is one flat piece in front of a ball, and each pixel
 // looks along its own line through that ball. They look for themselves what stands in front of them, so they can be round somebody.
 struct Ball { @builtin(position) at: vec4f, @location(0) world: vec3f, @location(1) color: vec4f,
   @location(2) @interpolate(flat) middle: vec4f, @location(3) @interpolate(flat) lot: f32, @location(4) @interpolate(flat) k: f32,
@@ -136,4 +136,24 @@ fn shieldPixel(i: Ball) -> @location(0) vec4f {
   if (l.out < 0.0 || l.in > l.out) { discard; }
   let sum = select(0.0, a, l.in > 0.0 && l.in < l.stop) + select(0.0, b, l.out < l.stop);
   return blended(vec4f(i.color.rgb, i.color.a * sum));
+}
+
+/** A burn on the ground, or on whatever lies across the z of the emitter. The depth says which place each pixel is. */
+@fragment
+fn markPixel(i: Ball) -> @location(0) vec4f {
+  let l = lineOf(i);
+  let p = turn(vec4f(-i.rot.xyz, i.rot.w), l.eye + l.way * l.stop);
+  let r = length(p.xy);
+  if (r > 1.0 || abs(p.z) * i.middle.w > 0.12) { discard; } // his feet stand in it, his knees do not
+  let q = p.xy * i.middle.w; // in metres
+  let id = i.lot * 71.0;
+  let rough = noise(q * 5.0 + id) * 0.6 + noise(q * 13.0 + id) * 0.4;
+  let soot = 1.0 - smoothstep(0.25, 0.95, r + (rough - 0.5) * 0.7);
+  // Cracks: where a noise goes through its middle.
+  let bow = vec2f(noise(q * 4.0 + id + 20.0), noise(q * 4.0 + id + 50.0)) * 0.35;
+  let crack = pow(1.0 - abs(noise((q + bow) * 6.0 + id) * 2.0 - 1.0), 14.0) + 0.6 * pow(1.0 - abs(noise((q + bow) * 13.0 + id) * 2.0 - 1.0), 14.0);
+  let heat = layer.heat * saturate(1.2 - r * 1.5) * exp(-i.k * 5.0);
+  let fire = layer.colorB * 6.0 * crack * heat + layer.colorB * 1.6 * heat * heat * (1.0 - r);
+  let a = soot * i.color.a;
+  return vec4f(layer.colorA * 0.5 * a + fire * i.color.a, a);
 }

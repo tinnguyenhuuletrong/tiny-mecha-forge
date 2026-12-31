@@ -88,13 +88,22 @@ export interface Extra {
   back?: boolean;
   /** Curls in the air: how far they carry it, and how wide one is, in metres. `drift`: how fast they rise. */
   swirl?: { size: number; wide: number; drift?: number };
+  /** While it lives it blows the air away from it: so many metres per second at half its size, and less further out. Only what has `sim.air` feels it. */
+  blow?: number;
   /** It has a memory: it can bounce, and be pushed and pulled by what is round it. Only for a graphics chip with compute shaders. */
   sim?: Sim;
   /**
    * bolt: lightning to another place on the skin, about `long` metres away. bend: no light, it bends what is behind it, `push` times its size.
    * cloud: smoke with a volume, lit by the sun. With `fire` it burns while it is young: color is then [smoke, fire]. shield: a ball of cells, and a wave from where +z points.
+   * mark: a burn on whatever lies across z. With `heat` it has cracks that glow and get cold: color is then [soot, glow]. beam: along +z, `long` metres, and bright where it hits.
    */
-  draw?: { as: "bolt"; long: number } | { as: "bend"; push: number } | { as: "cloud"; fire?: number } | { as: "shield"; cells?: number };
+  draw?:
+    | { as: "bolt"; long: number }
+    | { as: "bend"; push: number }
+    | { as: "cloud"; fire?: number }
+    | { as: "shield"; cells?: number }
+    | { as: "mark"; heat?: number }
+    | { as: "beam"; long: number };
   /** Nothing is left of it without its extra: leave the whole layer out. */
   only?: boolean;
 }
@@ -105,6 +114,8 @@ export interface Sim {
   bounce?: number;
   /** How much a surface holds what slides on it, 0 to 1. */
   grip?: number;
+  /** How soon it goes with the air, per second: 0 for sparks, 3 for smoke. All who play something and have a skin move the air. What goes with the air hits nothing, unless you give a `bounce`. */
+  air?: number;
   /** Turbulence: a push in metres per second, per second, in curls so wide. `drift`: how fast they rise. */
   curl?: { push: number; wide: number; drift?: number };
   /** To the emitter, weaker with the distance. An orbit there has the speed of the root of `force`, at any distance. `spin` pushes it round. What comes nearer than `hole` is gone. */
@@ -236,6 +247,8 @@ const EXTRA: Record<string, Rule> = {
     bend: record({ as: text, push: num() }),
     cloud: record({ as: text }, { fire: num(0) }),
     shield: record({ as: text }, { cells: whole(1, 12) }),
+    mark: record({ as: text }, { heat: num(0) }),
+    beam: record({ as: text, long: num(0.01) }),
   },
   DRAW: Record<string, Rule> = {
     sprite: record({ as: text, look: word(...LOOKS) }, { blend: word("alpha", "add"), face: word(...FACES), stretch: num(0), soft: num(0) }),
@@ -286,11 +299,13 @@ const EXTRA: Record<string, Rule> = {
           paint: yes,
           back: yes,
           swirl: record({ size: num(0), wide: num(0.01) }, { drift: num() }),
+          blow: num(0),
           sim: record(
             { many: whole(1, 4096) },
             {
               bounce: num(0, 1),
               grip: num(0, 1),
+              air: num(0),
               curl: record({ push: num(0), wide: num(0.01) }, { drift: num() }),
               pull: record({ force: num() }, { spin: num(), hole: num(0) }),
             },
@@ -364,19 +379,25 @@ export function check(e: unknown): string[] {
       say(`${name}: a bolt goes from skin to skin. It needs from: "skin", and draw: { as: "trail" }.`);
     if (other?.as === "bend" && (draw.as !== "sprite" || !["ring", "soft", "disc"].includes(draw.look)))
       say(`${name}: "bend" needs draw: { as: "sprite" } with the look "ring" (a shock), "soft" (hot air) or "disc" (a lens).`);
-    if (other?.as === "cloud" && (draw.as !== "sprite" || draw.blend === "add"))
-      say(`${name}: a cloud covers what is behind it: draw: { as: "sprite", look: "smoke" }.`);
+    if ((other?.as === "cloud" || other?.as === "mark") && (draw.as !== "sprite" || draw.blend === "add"))
+      say(
+        `${name}: a ${other.as} covers what is behind it: draw: { as: "sprite", look: "smoke" }${other.as === "mark" ? ', and face: "axis"' : ""}.`,
+      );
+    if (other?.as === "mark" && other.heat && !Array.isArray(l.color)) say(`${name}: with "heat" it needs two colours: color: [soot, glow].`);
+    if (other?.as === "beam" && (draw.as !== "trail" || draw.blend !== "add"))
+      say(`${name}: a beam is a line of light: draw: { as: "trail", blend: "add" }.`);
     if (other?.as === "cloud" && other.fire && !Array.isArray(l.color)) say(`${name}: with "fire" it needs two colours: color: [smoke, fire].`);
     if (other?.as === "shield" && (draw.as !== "sprite" || draw.blend !== "add"))
       say(`${name}: a shield is light: draw: { as: "sprite", blend: "add" }.`);
     if (sim) {
       const not = [back && "back", swirl && "swirl", other && "draw", l.move?.wave && "move.wave", l.from?.even && "from.even", l.space === "local" && 'space: "local"'].filter(Boolean); // prettier-ignore
       if (not.length) say(`${name} has a memory, and ${not.join(", ")} is for those without one: remove it. For curls it has sim.curl.`);
-      if (!("blend" in draw) || draw.blend !== "add" || draw.as === "ribbon")
-        say(`${name}: so many cannot be put in order, so they must be light: a sprite or a trail with blend: "add".`);
       if (layers.some((c) => c.spawn.onDeathOf === l.name))
         say(`${name} has a memory, so nobody knows today where it will die: nothing can start there.`);
       const all = mostAlive(e as Effect, l) * sim.many;
+      if (draw.as !== "sprite" && draw.as !== "trail") say(`${name} has a memory: draw it as a sprite or a trail.`);
+      else if (draw.blend !== "add" && (draw.as === "trail" || all > MOST))
+        say(`${name}: ${all} cannot be put in order, so they must be light: blend: "add". Smoke is a sprite, and ${MOST} are the most.`);
       if (all > MOST_SIM) say(`${name} can have ${all} particles at once. The most with "sim" is ${MOST_SIM}: lower "many", "rate" or "life".`);
     }
     if (draw.as === "ribbon" && l.extra) say(`${name} is one sheet, and no extra works on that: remove it.`);

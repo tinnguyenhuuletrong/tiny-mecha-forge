@@ -4,8 +4,9 @@
 //   back, swirl     another way through the air  motion() here and in motion.wgsl
 //   paint           the colour of the armour     look() here and in motion.wgsl
 //   bolt, bend      more ways to draw            draw.wgsl, one pipeline each
-//   cloud, shield   a volume, and a ball         volume.wgsl, one pipeline each
-//   sim             a memory                     sim.ts and sim.wgsl
+//   cloud, shield,  a volume, a ball,
+//   mark, beam      a burn, a line of light      volume.wgsl and draw.wgsl, one pipeline each
+//   sim             a memory                     sim.ts and sim.wgsl, and who moves the air: air.ts
 //   sweep           a line over the body         numbers for the shader of the game, like a lamp
 //
 // All but sim have no memory: where a particle is follows from its birth record and its age, also in a swirl and backwards.
@@ -23,18 +24,23 @@ export const PUSH = LAYER + 5;
 /** Of extra.sim, and of the clouds and shields. */
 export const MANY = LAYER + 8,
   FIRE = LAYER + 18,
-  CELLS = LAYER + 19;
-const numbers = ({ spawn, life, extra: { back, paint, swirl, sim, draw } = {} }: Layer) => [
+  CELLS = LAYER + 19,
+  AIR = LAYER + 20,
+  HEAT = LAYER + 21,
+  LONG = LAYER + 22,
+  BLOW = LAYER + 23;
+const numbers = ({ spawn, life, extra: { back, paint, swirl, sim, draw, blow } = {} }: Layer) => [
   ...[back ? 1 : 0, paint ? 1 : 0, swirl?.size ?? 0, swirl?.wide ?? 1],
   ...[swirl?.drift ?? 0, draw?.as === "bend" ? draw.push : 0, 0, 0],
   ...[
     sim?.many ?? 0,
-    sim?.bounce ?? 0.4,
+    sim?.bounce ?? (sim?.air ? -1 : 0.4),
     sim?.grip ?? 0.1,
     spawn.rate ? Math.min(1 / spawn.rate, (typeof life === "number" ? life : life[0]) / 2) : 0,
   ], // those of one birth come one after another, until the next
   ...[sim?.curl?.push ?? 0, sim?.curl?.wide ?? 1, sim?.curl?.drift ?? 0, sim?.pull?.force ?? 0],
   ...[sim?.pull?.spin ?? 0, sim?.pull?.hole ?? 0, draw?.as === "cloud" ? (draw.fire ?? 0) : 0, draw?.as === "shield" ? (draw.cells ?? 5) : 0],
+  ...[sim?.air ?? 0, draw?.as === "mark" ? (draw.heat ?? 0) : 0, draw?.as === "beam" ? draw.long : 0, blow ?? 0],
 ];
 
 /** A flow that never piles up: what comes in goes out (an ABC flow, twice, the second one finer). */

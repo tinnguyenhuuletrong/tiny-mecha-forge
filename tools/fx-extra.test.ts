@@ -3,9 +3,10 @@ import { expect, test } from "bun:test";
 import { toBin } from "../fx/bin.ts";
 import { INSTANCE, Player, type Pose, RECORD } from "../fx/core.ts";
 import { openPage } from "../fx/demo/page.ts";
+import { Air, wind } from "../fx/extra/air.ts";
 import { extra, lines } from "../fx/extra/core.ts";
 import { Sim, hits } from "../fx/extra/sim.ts";
-import { type Skin, type Skinned, scatter, tall } from "../fx/extra/skin.ts";
+import { SPOT, type Skin, type Skinned, scatter, tall } from "../fx/extra/skin.ts";
 import { type Effect, check } from "../fx/format.ts";
 import { dress, validateEffect } from "../src/effects.ts";
 import { library } from "./lib.ts";
@@ -142,7 +143,12 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(say({ draw: { as: "sprite", look: "star" }, extra: { draw: { as: "bend", push: 1 } } })).toMatch(/look "ring"/);
   expect(say({ extra: { from: "skin" }, space: "local" })).toMatch(/leave out "space"/);
   const light = { as: "sprite", look: "soft", blend: "add" };
-  expect(say({ extra: { sim: { many: 9 } } })).toMatch(/must be light/);
+  expect(say({ extra: { sim: { many: 9 } } })).toBe(""); // few enough to put in order: it may be smoke
+  expect(say({ spawn: { count: 60 }, extra: { sim: { many: 60 } } })).toMatch(/must be light/);
+  expect(say({ draw: { as: "trail", long: 0.1 }, extra: { sim: { many: 2 } } })).toMatch(/must be light/);
+  expect(say({ extra: { draw: { as: "beam", long: 9 } } })).toMatch(/a beam is a line of light/);
+  expect(say({ draw: light, extra: { draw: { as: "mark" } } })).toMatch(/covers what is behind it/);
+  expect(say({ color: "#ffffff", extra: { draw: { as: "mark", heat: 1 } } })).toMatch(/\[soot, glow\]/);
   expect(say({ draw: light, extra: { sim: { many: 9 }, swirl: { size: 1, wide: 1 } } })).toMatch(/swirl is for those without/);
   expect(say({ draw: light, spawn: { count: 100 }, extra: { sim: { many: 4000 } } })).toMatch(/400000 particles at once/);
   expect(say({ draw: light, extra: { draw: { as: "cloud" } } })).toMatch(/covers what is behind/);
@@ -153,6 +159,40 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(say({}, { layers: [parent, child] })).toMatch(/remove one of the two/);
   const { layers, ...rest } = lib.effects!.nova!;
   expect(validateEffect({ ...rest, layers: layers.filter((l) => l.extra?.only) }).errors.join()).toMatch(/shows nothing at all/);
+});
+test("who moves pushes the air ahead of him and it comes back at his sides, a shock blows it away, and who is put elsewhere makes no storm", () => {
+  let x = 0,
+    whole = true;
+  const spots = new Float32Array([1, -1].flatMap((s) => [0, 1, 2].flatMap((k) => [0, 1, 2].map((n) => (n === k ? s * 0.5 : 0)).concat(Array(SPOT - 3).fill(0))))), // prettier-ignore
+    skin: Skin = { spots, group: () => (whole ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1] : undefined) },
+    layer = { name: "a", spawn: { count: 1 }, life: 1, size: 2, draw: { as: "sprite", look: "ring" } },
+    one = (l: object) => {
+      const p = new Player(2, extra),
+        air = new Air();
+      p.play({ fx: 1, name: "t", duration: 1, layers: [{ ...layer, ...l }] } as Effect, { ...at, skin } as Skinned);
+      p.step(0);
+      air.step(p);
+      return (dx: number) => {
+        x += dx;
+        p.step(1 / 60);
+        return air.step(p);
+      };
+    },
+    go = one({}),
+    balls = go(3 / 60); // 3 metres per second
+  expect([...balls.subarray(0, 5)].map((v) => Math.round(v * 100) / 100)).toEqual([0.05, 0, 0, 0.5, 3]);
+  expect(wind(balls, [0.05, 0, 0])[0]).toBeCloseTo(3, 2); // inside, with him
+  const ahead = wind(balls, [0.85, 0, 0])[0],
+    aside = wind(balls, [0.05, 0.8, 0])[0];
+  expect(ahead).toBeGreaterThan(0.5);
+  expect(aside).toBeLessThan(-0.2);
+  expect(go(50)[4]!).toBeLessThan(15);
+  whole = false;
+  expect(Math.max(...go(0))).toBe(0);
+  const blown = one({ extra: { blow: 10 } })(0);
+  expect(wind(blown, [1, 0, 0])[0]).toBeGreaterThan(8);
+  expect(wind(blown, [0, -3, 0])[1]).toBeLessThan(-0.5);
+  expect(wind(blown, [0, -3, 0])[1]).toBeGreaterThan(-2);
 });
 test("what has a memory does the same on the graphics chip, and nothing flies into the pillar there", async () => {
   const shot = { fx: 1, name: "jet", duration: 1, layers: [{ ...jet, extra: { sim: { many: 60, bounce: 0.4 } } }] } as Effect,

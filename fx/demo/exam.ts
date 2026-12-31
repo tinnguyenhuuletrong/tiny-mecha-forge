@@ -1,9 +1,11 @@
 // Runs in the page of the test and of the pictures.
 import { type Batch, INSTANCE, type Pose, Player, aimed } from "../core.ts";
 import type { Vec3 } from "../format.ts";
+import { Air } from "../extra/air.ts";
 import { extra } from "../extra/core.ts";
 import { withExtra } from "../extra/gpu.ts";
 import { Sim } from "../extra/sim.ts";
+import { SPOT, type Skin, type Skinned } from "../extra/skin.ts";
 import { Queue } from "../frame.ts";
 import { QUALITY, type Quality } from "../plan.ts";
 import { onProcessor } from "../processor.ts";
@@ -93,14 +95,28 @@ Object.assign(window, {
         sims = new Map<Batch, Sim>(),
         rows = new Map<Sim, { data: Float32Array; count: number }>();
       if (!e.layers.some((l) => l.extra?.sim)) continue;
-      player.play(e, PLACE[e.name]!);
+      // Somebody runs through it: a ball of 0.6 m.
+      const skin: Skin = {
+        spots: new Float32Array(
+          [...Array(64).keys()].flatMap((i) => [
+            Math.cos(i * 2.4) * Math.sqrt(1 - ((i - 31.5) / 32) ** 2) * 0.3,
+            ((i - 31.5) / 32) * 0.3,
+            Math.sin(i * 2.4) * Math.sqrt(1 - ((i - 31.5) / 32) ** 2) * 0.3,
+            ...Array(SPOT - 3).fill(0),
+          ]),
+        ),
+        group: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.75 - 1 + player.now * 3, 0.3, 0, 1],
+      };
+      player.play(e, { ...PLACE[e.name]!, skin } as Skinned);
+      const air = new Air();
       for (const b of player.batches) if (b.layer.extra?.sim) sims.set(b, new Sim(b));
       player.step(0);
       host.use(player);
       host.draw(cam); // the depth of the pillar
       for (let t = 0; t < seconds; t += 1 / 60) {
         player.step(1 / 60);
-        for (const s of sims.values()) rows.set(s, s.step(player));
+        const balls = air.step(player);
+        for (const s of sims.values()) rows.set(s, s.step(player, undefined, balls));
         const encoder = host.device.createCommandEncoder();
         host.fx.prepare(encoder, chip, cam);
         host.fx.prepare(encoder, walled, cam, QUALITY.high, undefined, host.depth.createView());

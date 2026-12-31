@@ -1,7 +1,8 @@
 // Draws a Player of fx/core.ts with three.js, for the hangar and the pictures. No compute shader here: core.ts works out
 // every particle, and each layer is one instanced draw call. So this is also the simplest kind of port. fx/webgpu.ts is the fast one.
 import * as THREE from "three";
-import { CELLS, FIRE, PUSH, bolt } from "../fx/extra/core.ts";
+import { AIR, CELLS, FIRE, HEAT, LONG, PUSH, bolt } from "../fx/extra/core.ts";
+import { Air } from "../fx/extra/air.ts";
 import { Sim, hits, tail } from "../fx/extra/sim.ts";
 import type { Skinned } from "../fx/extra/skin.ts";
 import { type Batch, INSTANCE, type Player, type Pose, RECORD, before, edge, motion } from "../fx/core.ts";
@@ -160,12 +161,35 @@ const SHIELD_PIXEL = /* glsl */ `${LINE}
     float hit = exp(-far * far * 60.0) * (1.0 - smoothstep(0.0, 0.5, k)), sum = rim * 0.5 + lines * (0.16 + wave * 1.9 + hit * 3.0) + wave * 0.16 + hit * 1.2;
     vec4 front = projectionMatrix * viewMatrix * vec4(cameraPosition + way * t * middle.w, 1.0); gl_FragDepth = front.z / front.w * 0.5 + 0.5;
     vec4 c = vec4(color.rgb, color.a * sum);${END}`;
+const MARK_PIXEL = /* glsl */ `${LINE}
+  uniform vec3 colorA, colorB; uniform float heat; uniform mat4 projectionMatrix;
+  vec3 turn(vec4 q, vec3 v) { vec3 t = 2.0 * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }
+  void main() {
+    vec4 back = vec4(-rot.xyz, rot.w); vec3 eye = turn(back, (cameraPosition - middle.xyz) / middle.w), way = turn(back, normalize(world - cameraPosition));
+    float t = -eye.z / way.z, r = length(eye.xy + way.xy * t); if (t < 0.0 || r > 1.0) discard;
+    vec2 q = (eye.xy + way.xy * t) * middle.w; float own = id * 71.0;
+    float rough = noise(q * 5.0 + own) * 0.6 + noise(q * 13.0 + own) * 0.4, soot = 1.0 - smoothstep(0.25, 0.95, r + (rough - 0.5) * 0.7);
+    vec2 bow = vec2(noise(q * 4.0 + own + 20.0), noise(q * 4.0 + own + 50.0)) * 0.35;
+    float crack = pow(1.0 - abs(noise((q + bow) * 6.0 + own) * 2.0 - 1.0), 14.0) + 0.6 * pow(1.0 - abs(noise((q + bow) * 13.0 + own) * 2.0 - 1.0), 14.0);
+    float hot = heat * clamp(1.2 - r * 1.5, 0.0, 1.0) * exp(-k * 5.0), a = soot * color.a;
+    vec4 front = projectionMatrix * viewMatrix * vec4(cameraPosition + normalize(world - cameraPosition) * (t * middle.w - 0.01), 1.0); gl_FragDepth = front.z / front.w * 0.5 + 0.5;
+    gl_FragColor = vec4(colorA * 0.5 * a + (colorB * 6.0 * crack * hot + colorB * 1.6 * hot * hot * (1.0 - r)) * color.a, a);
+  }`;
+const BEAM_PIXEL = /* glsl */ `${NOISE}
+  uniform float now, longest;
+  void main() {
+    float x = at.x, edge = 1.0 - x * x, y = at.y * longest, heart = exp(-x * x * 60.0);
+    float a = abs(x - 1.5 * (noise(vec2(y * 3.0 - now * 17.0, 0.5)) - 0.5)), b = abs(x - 1.1 * (noise(vec2(y * 5.0 - now * 23.0, 7.5)) - 0.5));
+    float sum = heart * 1.6 + (exp(-a * a * 260.0) + exp(-b * b * 400.0) * 0.7) * edge * 0.6 + edge * edge * edge * 0.28;
+    vec4 c = vec4(color.rgb + vec3(1.5) * heart, color.a * sum * smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.8, 1.0, at.y)));${END}`;
 /** The processor does the sums here, so each layer with a memory has at most so many. On a graphics chip there are all of them. */
 const MOST = 6000;
 const SHADERS = {
   cloud: [BALL, CLOUD_PIXEL],
   shield: [BALL, SHIELD_PIXEL],
   bend: [BEND, BEND_PIXEL],
+  mark: [BALL, MARK_PIXEL],
+  beam: [TRAIL, BEAM_PIXEL],
   sprite: [SPRITE, PICTURE],
   trail: [TRAIL, TRAIL_PIXEL],
   ribbon: [RIBBON, RIBBON_PIXEL],
@@ -181,6 +205,7 @@ interface Drawn {
 export class Particles {
   readonly group = new THREE.Group();
   private readonly drawn = new Map<Batch, Drawn>();
+  private readonly air = new Air();
   /** The lamps of the effects. A few are enough: the brightest win. */
   private readonly lamps = Array.from({ length: 3 }, () => new THREE.PointLight("#fff", 0, 1, 1.5));
   constructor() {
@@ -249,7 +274,9 @@ export class Particles {
             look: number(AT.look),
             push: { value: b.packed[PUSH] ?? 0 },
             now: { value: 0 },
-            bolt: { value: as === "bolt" ? 1 : 0 },
+            bolt: { value: as === "bolt" || as === "beam" ? 1 : 0 },
+            heat: { value: b.packed[HEAT] ?? 0 },
+            longest: { value: b.packed[LONG] ?? 0 },
             fire: { value: b.packed[FIRE] ?? 0 },
             cells: { value: b.packed[CELLS] ?? 0 },
           },
@@ -275,12 +302,13 @@ export class Particles {
   /** Those with a memory go on, up to now. update() does it too: call this only when time passes and nobody makes a picture. */
   step(player: Player) {
     const skins = new Set(player.playing.flatMap(({ pose }) => (pose as Skinned).skin ?? []));
-    let walls: ReturnType<typeof hits>[] | undefined;
+    let walls: ReturnType<typeof hits>[] | undefined, balls: ReturnType<Air["step"]> | undefined;
     for (const b of player.batches) {
       if (!b.part || !b.layer.extra?.sim || b.head === b.tail) continue;
       const d = this.drawn.get(b) ?? this.make(b);
+      if (b.packed[AIR]) balls ??= this.air.step(player);
       walls ??= [...skins].map(hits);
-      d.count = d.sim!.step(player, (p) => walls!.reduce<ReturnType<ReturnType<typeof hits>>>((h, w) => h ?? w(p), undefined), d.own).count;
+      d.count = d.sim!.step(player, (p) => walls!.reduce<ReturnType<ReturnType<typeof hits>>>((h, w) => h ?? w(p), undefined), balls, d.own).count;
     }
   }
   /** Before each picture. */
@@ -353,19 +381,20 @@ export class Particles {
     object.instanceColor!.needsUpdate = true;
   }
   private trails({ object, data }: Drawn, rows: Float32Array[], b: Batch, player: Player) {
-    const { place, paint, way } = data,
+    const { place, paint, way: along } = data,
       bits = new Uint32Array(b.records.buffer);
     rows.forEach((r, i) => {
       const o = new Uint32Array(r.buffer, r.byteOffset)[14]! * RECORD,
         home = this.home(b, r, player);
       const at = b.part && b.layer.extra?.draw?.as === "bolt" ? Array.from({ length: JOINTS }, (_, j) => bolt(b.records, o / RECORD, j, player.ticks)) : undefined; // prettier-ignore
+      const way = b.part && b.layer.extra?.draw?.as === "beam" && new THREE.Vector3(0, 0, b.packed[LONG]! * (home.scale ?? 1)).applyQuaternion(new THREE.Quaternion(...home.rot)).toArray(); // prettier-ignore
       for (let j = 0; j < JOINTS; j++) {
-        const { pos, vel } = at ? { pos: at[j]!, vel: at[Math.min(j + 1, JOINTS - 1)]!.map((v, i) => v - at[Math.max(0, j - 1)]![i]!) } : b.part && b.layer.extra?.sim ? { pos: tail(b.packed, r, j / (JOINTS - 1), r[12]! * r[15]!), vel: r.subarray(8, 11) } : (b.part?.motion ?? motion)(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!], b.records[o + 15]!); // prettier-ignore
+        const { pos, vel } = way ? { pos: home.pos.map((c, n) => c + (way[n]! * j) / (JOINTS - 1)), vel: way } : at ? { pos: at[j]!, vel: at[Math.min(j + 1, JOINTS - 1)]!.map((v, i) => v - at[Math.max(0, j - 1)]![i]!) } : b.part && b.layer.extra?.sim ? { pos: tail(b.packed, r, j / (JOINTS - 1), r[12]! * r[15]!), vel: r.subarray(8, 11) } : (b.part?.motion ?? motion)(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!], b.records[o + 15]!); // prettier-ignore
         for (const side of [0, 1]) {
           const v = ((i * JOINTS + j) * 2 + side) * 4;
           place!.array.set([...pos, r[3]!], v);
           paint!.array.set(r.subarray(4, 8), v);
-          way!.array.set(vel, v);
+          along!.array.set(vel, v);
         }
       }
     });

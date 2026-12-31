@@ -432,18 +432,20 @@ async function photographEffect(name: string) {
   const recipe = await load<Recipe>("effects", name),
     { errors, report } = validateEffect(recipe);
   if (!report) return fail(`${name}:\n  ${errors.join("\n  ")}`);
-  const shield = recipe.layers.some((l) => l.extra?.draw?.as === "shield"),
-    body = !!on || shield || !!recipe.extra?.sweep || recipe.layers.some((l) => l.extra?.from || l.extra?.sim), // it needs somebody
+  const has = (as: string) => recipe.layers.some((l) => l.extra?.draw?.as === as),
+    [shield, beam] = [has("shield"), has("beam")],
+    body = !!on || shield || beam || !!recipe.extra?.sweep || recipe.layers.some((l) => l.extra?.from || l.extra?.sim), // it needs somebody
     who = on ?? (body ? "rookie" : undefined),
     mech = who ? (lib.mechs[who] ?? fail(`on:${who}: there is no such mech.`)) : undefined,
-    long = report.loop ? 1.6 : (report.seconds as number),
+    airy = recipe.layers.some((l) => l.extra?.sim?.air),
+    long = report.loop ? (airy ? 6 : 1.6) : (report.seconds as number),
     // The start is short and holds most of it, so the moments lie closer together there.
     times = [...Array(8).keys()].map((i) => (report.loop ? 0.1 + (long * i) / 7 : Math.max(0.01, long * ((i + 0.4) / 8) ** 1.7))),
-    half = body ? 1.45 : Math.max(0.35, (report.reach as number) * 0.62),
+    half = body ? (airy && report.loop ? 1.9 : 1.45) : Math.max(0.35, (report.reach as number) * 0.62),
     rows = [times.slice(0, 4), times.slice(4)].map((times, i): Scene => ({
       label: i ? "" : name,
       times,
-      alone: { recipe, half, body, at: place ?? (shield ? [0, 1, 0] : undefined) },
+      alone: { recipe, half, body, at: place ?? (shield ? [0, 1, 0] : beam ? [0.2, 0.95, 0.7] : undefined) },
     })),
     { page, close } = await openPage("viewer/studio.ts");
   try {

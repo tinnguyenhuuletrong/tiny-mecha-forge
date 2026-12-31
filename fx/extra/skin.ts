@@ -87,4 +87,21 @@ export function pick(skin: Skin, seed: number, from: number, tries: number, cost
   }
   return best < 0 ? undefined : spotAt(skin, best);
 }
+/** The body as a few balls, one for each large group: its middle and its reach, at rest. The rest of him is too small to move the air. */
+export function ballsOf({ spots }: Skin, most: number): { group: number; at: Vec3; reach: number }[] {
+  const groups = new Map<number, number[]>();
+  for (let o = 0; o < spots.length; o += SPOT) {
+    const g = spots[o + 9]!;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g)!.push(o);
+  }
+  return [...groups]
+    .sort(([, a], [, b]) => b.length - a.length)
+    .slice(0, most)
+    .map(([group, all]) => {
+      const mean = (f: (o: number) => number) => all.reduce((n, o) => n + f(o), 0) / all.length,
+        at = [0, 1, 2].map((k) => mean((o) => spots[o + k]!)) as unknown as Vec3;
+      return { group, at, reach: Math.sqrt(mean((o) => (spots[o]! - at[0]) ** 2 + (spots[o + 1]! - at[1]) ** 2 + (spots[o + 2]! - at[2]) ** 2)) };
+    });
+}
 export const facing = ({ pos, out }: Spot, scale = 1): Pose => ({ ...aimed(pos, out), scale });

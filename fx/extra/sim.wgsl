@@ -46,10 +46,26 @@ fn hitAt(p: vec3f) -> Hit {
   h.pos = p - out * min(0.0, dot(p - here, out)); // straight out of it
   return h;
 }
+/** wind() of air.ts. */
+fn windAt(p: vec3f) -> vec3f {
+  var sum = vec3f(0.0);
+  for (var i = 0; i < 16; i++) {
+    let ball = view.balls[i * 2];
+    let u = view.balls[i * 2 + 1].xyz;
+    let blow = view.balls[i * 2 + 1].w;
+    if (ball.w <= 0.0) { continue; }
+    let d = p - ball.xyz;
+    let r = max(1e-4, length(d));
+    let far = ball.w / max(r, ball.w);
+    sum += blow * far * far * d / max(r, ball.w);
+    sum += select(far * far * far * (3.0 * dot(d, u) / r * d / r - u) / 2.0, u, r < ball.w);
+  }
+  return sum;
+}
 fn bounced(vel: vec3f, out: vec3f) -> vec3f {
   let into = dot(vel, out);
   if (into >= 0.0) { return vel; }
-  return (vel - out * into) * (1.0 - layer.grip) - out * into * layer.bounce;
+  return (vel - out * into) * (1.0 - layer.grip) - out * into * max(0.0, layer.bounce);
 }
 
 @compute @workgroup_size(64)
@@ -83,9 +99,10 @@ fn sim(@builtin(global_invocation_id) id: vec3u) {
     push += (to * layer.pull - cross(turn(home.rot, vec3f(0.0, 0.0, 1.0)), to) * layer.turns) / (far * (far + 0.05));
   }
   s.vel = (s.vel + push * dt) * exp(-layer.drag * dt);
+  if (layer.air > 0.0) { s.vel += (windAt(s.pos) - s.vel) * (1.0 - exp(-layer.air * dt)); }
   s.pos += s.vel * dt;
   let h = hitAt(s.pos);
-  if (h.there) { s.pos = h.pos; s.vel = bounced(s.vel, h.out); }
+  if (h.there && layer.bounce >= 0.0) { s.pos = h.pos; s.vel = bounced(s.vel, h.out); }
   if (s.pos.y < layer.ground) { s.pos.y = layer.ground; s.vel = bounced(s.vel, vec3f(0.0, 1.0, 0.0)); }
   states[mine] = s;
 

@@ -37,6 +37,38 @@ fn simTrail(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> O
   o.color = p.color;
   return o;
 }
+/** A line of light from the emitter along its +z. The depth cuts it off where it hits. */
+@vertex
+fn beam(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out {
+  let p = shown[order[n]];
+  let home = homeOf(records[p.record]);
+  let way = turn(home.rot, vec3f(0.0, 0.0, 1.0));
+  let far = f32(v / 2u) / f32(JOINTS - 1u) * layer.long * home.scale;
+  let at = home.pos + way * far;
+  let x = f32(v & 1u) * 2.0 - 1.0;
+  var o: Out;
+  o.at = view.matrix * vec4f(at + normalize(cross(way, at - view.eye) + vec3f(1e-6, 0.0, 0.0)) * x * p.size, 1.0);
+  o.uv = vec2f(x, far);
+  o.color = p.color;
+  o.lot = p.lot;
+  return o;
+}
+@fragment
+fn beamPixel(i: Out) -> @location(0) vec4f {
+  let time = f32(view.now & 0xffffff) / TICKS;
+  let x = i.uv.x;
+  let edge = 1.0 - x * x;
+  // A white heart, and two threads that run round it.
+  let heart = exp(-x * x * 60.0);
+  let a = abs(x - 0.75 * (noise(vec2f(i.uv.y * 3.0 - time * 17.0, i.lot * 90.0)) - 0.5) * 2.0);
+  let b = abs(x - 0.55 * (noise(vec2f(i.uv.y * 5.0 - time * 23.0, i.lot * 90.0 + 7.0)) - 0.5) * 2.0);
+  let threads = exp(-a * a * 260.0) + exp(-b * b * 400.0) * 0.7;
+  let behind = metres(textureLoad(scene, vec2i(i.at.xy), 0)) - metres(i.at.z);
+  let hit = select(0.0, exp(-behind * behind * 120.0), view.soft > 0.0) * edge * edge * 1.6;
+  let sum = heart * 1.6 + threads * edge * 0.6 + edge * edge * edge * 0.28 + hit;
+  let ends = smoothstep(0.0, 0.12, i.uv.y) * (1.0 - smoothstep(layer.long * 0.8, layer.long, i.uv.y));
+  return blended(vec4f(i.color.rgb + vec3f(1.5) * (heart + hit * 0.5), i.color.a * sum * ends));
+}
 
 struct Bent { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) lot: f32, @location(2) @interpolate(flat) way: vec2f };
 @vertex

@@ -8,7 +8,8 @@
 // It is not the same at 30 and at 144 pictures a second, and nobody can ask for a moment. So it is for looks, never for the rules of a game.
 import { type Batch, INSTANCE, type Player, RECORD, TICKS, hash, lot, mix, motion, over, turn } from "../core.ts";
 import type { Vec3 } from "../format.ts";
-import { MANY, flow } from "./core.ts";
+import { BALLS, wind } from "./air.ts";
+import { AIR, MANY, flow } from "./core.ts";
 import { SPOT, type Skin } from "./skin.ts";
 
 const [BOUNCE, GRIP, SPREAD, CURL, CURL_WIDE, CURL_DRIFT, PULL, SPIN, HOLE] = Array.from({ length: 9 }, (_, i) => MANY + 1 + i) as [number, number, number, number, number, number, number, number, number]; // prettier-ignore
@@ -33,8 +34,13 @@ export class Sim {
     this.room = batch.room * this.many;
     this.state = new Float64Array(this.room * 8);
   }
-  /** Once in each picture, after player.step(). */
-  step(player: Player, hit: Hit = () => undefined, out = new Float32Array(this.room * INSTANCE)): { data: Float32Array; count: number } {
+  /** Once in each picture, after player.step(). `balls`: who moves the air, from Air. */
+  step(
+    player: Player,
+    hit: Hit = () => undefined,
+    balls = new Float32Array(BALLS * 8),
+    out = new Float32Array(this.room * INSTANCE),
+  ): { data: Float32Array; count: number } {
     const { batch: b, many, state: S } = this,
       { packed: L, records } = b,
       bits = new Int32Array(records.buffer),
@@ -88,18 +94,23 @@ export class Sim {
         }
         const slow = Math.exp(-L[10]! * step);
         v = v.map((c, n) => (c + push[n]! * step) * slow) as unknown as Vec3;
+        if (L[AIR]) {
+          const u = wind(balls, p),
+            k = 1 - Math.exp(-L[AIR]! * step);
+          v = v.map((c, n) => c + (u[n]! - c) * k) as unknown as Vec3;
+        }
         const was = p,
           along = Math.max(1, Math.ceil((Math.hypot(...v) * step) / 0.05)); // a fast one looks more than once on its way
         p = p.map((c, n) => c + v[n]! * step) as unknown as Vec3;
         let held: ReturnType<Hit>;
-        for (let n = 1; n <= along && !held; n++) held = hit(was.map((c, i) => c + ((p[i]! - c) * n) / along) as unknown as Vec3);
+        for (let n = 1; n <= along && !held && L[BOUNCE]! >= 0; n++) held = hit(was.map((c, i) => c + ((p[i]! - c) * n) / along) as unknown as Vec3);
         if (held) p = held.pos;
         // What it hits. The floor is one more thing to hit.
         for (const h of [held, p[1] < L[26]! ? { pos: [p[0], L[26]!, p[2]] as Vec3, out: [0, 1, 0] as Vec3 } : undefined]) {
           if (!h) continue;
           const into = v[0] * h.out[0] + v[1] * h.out[1] + v[2] * h.out[2];
           p = h.pos;
-          if (into < 0) v = v.map((c, n) => (c - h.out[n]! * into) * (1 - L[GRIP]!) - h.out[n]! * into * L[BOUNCE]!) as unknown as Vec3;
+          if (into < 0) v = v.map((c, n) => (c - h.out[n]! * into) * (1 - L[GRIP]!) - h.out[n]! * into * Math.max(0, L[BOUNCE]!)) as unknown as Vec3;
         }
         S.set([...p, ...v], s);
         const k = age / life,
