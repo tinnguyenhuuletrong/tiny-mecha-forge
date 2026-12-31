@@ -58,11 +58,11 @@ We tested with Claude models only. The guide for the agent is plain text and sho
 
 You are the agent? This is your part. The person wants:
 
-| Job                                                                                    | Do this                                                                                 |
-| :------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
-| a robot, a weapon, an upgrade, a robot that becomes a ship, a file for a game or video | [Set up](#set-up), then read [the skill](skills/chibi-mecha/SKILL.md) and follow it     |
-| to look at the robots and play with them                                               | `bun install`, then `bun run dev`. Leave it running and give them http://localhost:5173 |
-| a change in this project itself: a check, a shape, a tool, the docs                    | [Set up](#set-up), then read [CONTRIBUTING.md](CONTRIBUTING.md) and follow it           |
+| Job                                                                                                            | Do this                                                                                 |
+| :------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
+| a robot, an animal or a monster, a weapon, an upgrade, a robot that becomes a ship, a file for a game or video | [Set up](#set-up), then read [the skill](skills/chibi-mecha/SKILL.md) and follow it     |
+| to look at the robots and play with them                                                                       | `bun install`, then `bun run dev`. Leave it running and give them http://localhost:5173 |
+| a change in this project itself: a check, a shape, a tool, the docs                                            | [Set up](#set-up), then read [CONTRIBUTING.md](CONTRIBUTING.md) and follow it           |
 
 ### Set up
 
@@ -91,6 +91,12 @@ bun run setup
 **Big weapons take two hands.** You say where the second fist closes. The arms find their own way.
 
 <img src="docs/assets/two-hands.gif" alt="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands" width="100%">
+
+**Not only robots.** A stove that is an ox, shears that are a swift, a suitcase that bites. [Creatures](docs/guides/make-a-creature.md) have bodies of their own, and you break and export them in the same way.
+
+| ![Emberlow](docs/assets/gallery/emberlow.jpg) | ![Seamswift](docs/assets/gallery/seamswift.jpg) | ![Portmanteau](docs/assets/gallery/portmanteau.jpg) |
+| :-------------------------------------------: | :---------------------------------------------: | :-------------------------------------------------: |
+|                    a beast                    |                     a bird                      |                      a monster                      |
 
 ## How it works
 

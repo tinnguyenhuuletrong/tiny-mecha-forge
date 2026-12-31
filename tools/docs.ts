@@ -20,12 +20,15 @@ import { LIMITS } from "../src/limits.ts";
 import { gameModel } from "../src/game.ts";
 import { PINS, lint, pinned } from "./facts.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
-import { ROOT, library, load, names, values } from "./lib.ts";
+import { BODIES } from "../bodies/index.ts";
+import { type AnyBody, type Creature, regionsOf } from "../src/body.ts";
+import { KINDS, ROOT, library, load, names, values } from "./lib.ts";
 
 const PAGE = `${ROOT}docs/reference/gallery.md`,
   PICTURES = "docs/assets/gallery",
   { mechs, modules } = await library(),
-  loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n)));
+  loadouts = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n))),
+  creatures = await Promise.all(names("creatures").map((n) => load<Creature>("creatures", n)));
 
 const cell = (s: string) => s.replace(/\|/g, "\\|"),
   picture = (name: string, title: string) => `![${title}](../assets/gallery/${name}.jpg)`;
@@ -43,7 +46,7 @@ description: Every mech, module and refit in this repository, with its idea and 
 
 <!-- Written by \`bun run docs\`. Do not edit: change the design instead. -->
 
-${Object.keys(mechs).length} mechs, ${Object.keys(modules).length} modules, ${loadouts.length} refits. All of them are original designs. All of them share one skeleton.
+${Object.keys(mechs).length} mechs, ${creatures.length} creatures, ${Object.keys(modules).length} modules, ${loadouts.length} refits. All of them are original designs. All mechs share one skeleton.
 
 ## Mechs
 
@@ -56,6 +59,15 @@ ${table(
     gear(m.slots),
     Object.keys(m.modes ?? {}).join(", ") || "-",
   ]),
+)}
+
+## Creatures
+
+Not a robot on two legs: each has [another body](../guides/make-a-creature.md), with its own bones and moves.
+
+${table(
+  ["", "Name", "Idea", "Body"],
+  creatures.map((c) => [picture(c.name, c.title), `**${c.title}**<br/>\`creatures/${c.name}.ts\``, c.concept, c.body]),
 )}
 
 ## Modules
@@ -179,6 +191,34 @@ await fill("how-it-works/loop.md", "limits", table(["Limit", "Of what"], limits)
 await fill("guides/transform.md", "slots", examples);
 await fill("reference/transform.md", "slots", formSlots);
 await fill("reference/transform.md", "bases", bases);
+
+// The bodies that are no robot: their bones, what breaks off, and their moves.
+const bodyPage = (b: AnyBody) => {
+  const regions = regionsOf(b),
+    /** Limb by limb: a joint, then all that hangs from it. */
+    chain = (parent: string | null): AnyBody["joints"][number][] =>
+      b.joints.filter((j) => j.parent === parent && !j.name.endsWith(".R")).flatMap((j) => [j, ...chain(j.name)]),
+    sole = b.feet.length ? `The sole is ${b.sole}u under the joint of each foot.` : "It flies: nothing of it may touch the floor.";
+  return `### ${b.name[0]!.toUpperCase()}${b.name.slice(1)}
+
+${sole} Start: \`bun run new creature <name> ${b.name}\`.
+
+${table(
+  ["Bone", "Hangs from", "Joint at", "Breaks off with"],
+  chain(null).map((j) => [
+    `\`${j.name}\`${j.name.endsWith(".L") ? " and right" : ""}`,
+    j.parent ? `\`${j.parent}\`` : "",
+    j.world.join(", "),
+    regions.find(([, r]) => r.bones.includes(j.name))?.[0].replace(".L", "") ?? "(no armour here)",
+  ]),
+)}
+
+${table(
+  ["Move", "What it does", "Seconds"],
+  Object.entries(b.moves).map(([name, m]) => [`\`${name}\``, m.what, `${m.time}${m.loop ? ", again and again" : ""}`]),
+)}`;
+};
+await fill("guides/make-a-creature.md", "bodies", Object.values(BODIES).map(bodyPage).join("\n\n"));
 
 // The moves, and what a game is told about them.
 type Told = {
@@ -347,7 +387,7 @@ faults.push(...lint((file) => pages.get(ROOT + file) ?? readFileSync(ROOT + file
 if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/limits.ts needs a comment on its line that says what it is.");
 
 const args = process.argv.slice(2),
-  everything = [...names("mechs"), ...names("modules"), ...names("loadouts")],
+  everything = KINDS.flatMap((k) => names(k)),
   missing = everything.filter((n) => !existsSync(`${ROOT}${PICTURES}/${n}.jpg`));
 if (args.includes("--check")) {
   const read = async (file: string) => (existsSync(file) ? await Bun.file(file).text() : "");
@@ -366,13 +406,13 @@ if (args.includes("--check")) {
   await mkdir(ROOT + PICTURES, { recursive: true });
   // What changed since the last commit gets a new picture, also when only the helper it imports changed.
   const git = Bun.spawnSync(["git", "status", "--porcelain", "-uall"], { cwd: ROOT }).stdout.toString(),
-    changed = [...git.matchAll(/(mechs|modules|loadouts|parts)\/([\w-]+)\.ts/g)].map(([file]) => file),
+    changed = [...git.matchAll(/(mechs|creatures|modules|loadouts|parts|bodies)\/([\w-]+)\.ts/g)].map(([file]) => file),
     stale = await Promise.all(
-      (["mechs", "modules", "loadouts"] as const).flatMap((kind) =>
+      KINDS.flatMap((kind) =>
         names(kind).map(async (n) => {
           const file = `${kind}/${n}.ts`,
             text = await Bun.file(ROOT + file).text();
-          return changed.includes(file) || changed.some((c) => c.startsWith("parts/") && text.includes(c)) ? [n] : [];
+          return changed.includes(file) || changed.some((c) => /^(parts|bodies)\//.test(c) && text.includes(c)) ? [n] : [];
         }),
       ),
     );

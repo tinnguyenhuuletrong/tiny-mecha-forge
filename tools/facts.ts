@@ -12,7 +12,8 @@ import { REGIONS, SIZES, SLOT_TYPES, roomOf } from "../src/slots.ts";
 import { LIMITS } from "../src/limits.ts";
 import { LOOKS } from "../src/validate.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
-import { ROOT, names } from "./lib.ts";
+import { BODIES } from "../bodies/index.ts";
+import { KINDS, ROOT, names } from "./lib.ts";
 import { CORE } from "./touched.ts";
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
@@ -31,7 +32,7 @@ const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "e
 export const PINS: [file: string, text: string, ...values: (string | number)[]][] = [
   ["README.md", "Armour in {} pieces.", word(regions)],
   ["README.md", "in {} sizes.", word(SIZES.length)],
-  ["CONTRIBUTING.md", "the {} core robots", CORE.length],
+  ["CONTRIBUTING.md", "the {} core designs", CORE.length],
   ["docs/intro.md", "{} bones, all moves,", robot],
   ["docs/getting-started/concepts.md", "the **same {} bones**", robot],
   ["docs/getting-started/concepts.md", "{} bones + the moves", robot],
@@ -128,9 +129,17 @@ const heading = (h: string) => h.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "")
 export function lint(text: (file: string) => string = read): string[] {
   const faults: string[] = [],
     scripts = Object.keys(JSON.parse(read("package.json")).scripts),
-    code = ["src", "tools", "mechs", "modules", "loadouts", "parts", "viewer", "templates", ".github"].flatMap((d) => under(d, /\.(ts|html|yml)$/)).map(read).join("\n") + read("package.json"), // prettier-ignore
-    moves = [...Object.keys(CLIPS), ...Object.values(FORM_CLIPS).flatMap(Object.keys), "to-ship", "from-ship", "to-tank", "from-tank"],
-    designs = [...names("mechs"), ...names("modules"), ...names("loadouts"), ...EXAMPLES],
+    code = ["src", "tools", "bodies", ...KINDS, "parts", "viewer", "templates", ".github"].flatMap((d) => under(d, /\.(ts|html|yml)$/)).map(read).join("\n") + read("package.json"), // prettier-ignore
+    moves = [
+      ...Object.keys(CLIPS),
+      ...Object.values(FORM_CLIPS).flatMap(Object.keys),
+      "to-ship",
+      "from-ship",
+      "to-tank",
+      "from-tank",
+      ...Object.values(BODIES).flatMap((b) => Object.keys(b.moves)),
+    ],
+    designs = [...KINDS.flatMap((k) => names(k)), ...EXAMPLES],
     known = (w: string, from = "") =>
       EXAMPLES.includes(w) ||
       existsSync(ROOT + w) ||
@@ -204,7 +213,9 @@ export function lint(text: (file: string) => string = read): string[] {
   return faults;
 }
 
-const HEAD = `import { BoxGeometry, SphereGeometry } from "three";
+const HEAD = `import { defineCreature } from "../../src/body.ts";
+import { BEAST } from "../../bodies/beast.ts";
+import { BoxGeometry, SphereGeometry } from "three";
 import { aim, cut, defineLoadout, defineMech, defineModule, each, free, glb, inlay, put, range, skin, symmetric } from "../../src/forge.ts";
 import type { Mech, Module } from "../../src/types.ts";
 export const all = [BoxGeometry, SphereGeometry, aim, cut, defineLoadout, defineMech, defineModule, each, free, glb, inlay, put, range, skin, symmetric];

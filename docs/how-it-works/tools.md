@@ -37,6 +37,7 @@ A start file that is right already.
 | Command                                      | What you get                                                  |
 | -------------------------------------------- | ------------------------------------------------------------- |
 | `bun run new mech <name>`                    | a plain block on every bone, ready to reshape                 |
+| `bun run new creature <name> <body>`         | the same on another body: beast, bird, monster                |
 | `bun run new module <name> <slot> <S\|M\|L>` | gun, blade, arm (shield), shoulder, back... of the right size |
 | `bun run new loadout <name> <mech>`          | a refit of a mech                                             |
 
@@ -102,20 +103,21 @@ bun run shot kestrel motion break
 
 <!-- sheets: written by `bun run docs` from tools/help.ts. Do not edit. -->
 
-| Sheet                  | What it shows                                                    |
-| ---------------------- | ---------------------------------------------------------------- |
-| `review`               | shape, face, back, and your round before. The default for a mech |
-| `turn`                 | all sides. The default for a module                              |
-| `clay`                 | all sides without paint: judge the shapes                        |
-| `silhouette`           | black on white: can you still tell what it is?                   |
-| `head`                 | the head from four sides                                         |
-| `motion`               | every move he has, at its key moment                             |
-| `strip:<move>`         | eight moments of one move, such as strip:thrust                  |
-| `mode`                 | robot, half-way, and the ship or tank from all sides             |
-| `break`                | the armour comes off, piece by piece                             |
-| `sockets`              | where add-ons plug in                                            |
-| `close:<bone or slot>` | one place from near. In a form: close:head@tank                  |
-| `game`                 | the game files, loaded back, at each level of detail             |
+| Sheet                  | What it shows                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `review`               | shape, face, back, and your round before. The default for a mech and a creature |
+| `hero`                 | one big picture, to show to people                                              |
+| `turn`                 | all sides. The default for a module                                             |
+| `clay`                 | all sides without paint: judge the shapes                                       |
+| `silhouette`           | black on white: can you still tell what it is?                                  |
+| `head`                 | the head from four sides                                                        |
+| `motion`               | every move he has, at its key moment                                            |
+| `strip:<move>`         | eight moments of one move, such as strip:thrust                                 |
+| `mode`                 | robot, half-way, and the ship or tank from all sides                            |
+| `break`                | the armour comes off, piece by piece                                            |
+| `sockets`              | where add-ons plug in on a mech                                                 |
+| `close:<bone or slot>` | one place from near. In a form: close:head@tank                                 |
+| `game`                 | the game files, loaded back, at each level of detail                            |
 
 <!-- /sheets -->
 

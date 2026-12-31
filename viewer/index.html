@@ -402,7 +402,8 @@
       }
       #tabs {
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-auto-flow: column; /* four tabs for a creature, five for a robot */
+        grid-auto-columns: minmax(0, 1fr);
         background: var(--soft);
       }
       #tabs button {
@@ -636,7 +637,7 @@
         aria-label="3D view. Arrow keys turn it, plus and minus zoom. Every part can also be reached in the Set tab below."
       ></canvas>
       <div id="title">
-        <button id="home">&#8592; All robots</button>
+        <button id="home">&#8592; All</button>
         <h1 id="name"></h1>
         <div id="mixed" hidden>
           <span id="mixmark">Crazy mix, not tested</span>
@@ -693,7 +694,7 @@
                 d="M20 0h24l5 7v14l-5 6H20l-5-6V7zM18 34h28v20H18zM0 32h13v13H0zM51 32h13v13H51zM2 50h9v14H2zM53 50h9v14h-9zM16 60h14v14H16zM34 60h14v14H34zM12 79h18v9H12zM34 79h18v9H34z"
               />
             </svg>
-            <span>Separate parts<small>Armour falls off, weapons swap. For the player and the boss.</small></span>
+            <span>Separate parts<small>Armour falls off, a robot swaps weapons. For the player and the boss.</small></span>
           </button>
           <ul class="say" id="exported" aria-live="polite"></ul>
         </div>

@@ -6,8 +6,9 @@ description: From a TypeScript file to a robot on the screen, and which file doe
 ```text
   mechs/*.ts      modules/*.ts      loadouts/*.ts        what you write: plain data
        \               |               /
-        \              v              /
-         +------> src/build.ts <-----+                   choose armour, seat modules,
+        \              v              /                  creatures/*.ts on bodies/*.ts
+         +------> src/build.ts <-----+<--- src/body.ts <------+
+                       |                                 choose armour, seat modules,
                        |                                 mirror, copy, make the solids
         +--------------+---------------+
         |              |               |
@@ -27,6 +28,7 @@ The folder `src/`, file by file:
 
 | File                 | Its job                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/body.ts`        | A body is data put together: its joints, how a pose becomes angles, its moves, which bones may rub, and how it stands  |
 | `src/both.ts`        | Two hands on one weapon                                                                                                |
 | `src/build.ts`       | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                           |
 | `src/clips.ts`       | The moves every mech shares                                                                                            |
@@ -39,6 +41,7 @@ The folder `src/`, file by file:
 | `src/game.ts`        | The model as a game wants it: few triangles, one material, three levels of detail                                      |
 | `src/glb.ts`         | Reads a .glb for a "free" part                                                                                         |
 | `src/leaks.ts`       | Is a mesh a closed solid?                                                                                              |
+| `src/limb.ts`        | What a body in bodies/ draws its poses with: a trunk that leans, a limb that reaches for a point, a foot that walks    |
 | `src/limits.ts`      | How far a design may go before a check speaks                                                                          |
 | `src/loose.ts`       | Armour that hangs on a hinge does not move with the body: it comes late, swings past, and comes to rest                |
 | `src/mass.ts`        | What a robot weighs                                                                                                    |
@@ -48,6 +51,7 @@ The folder `src/`, file by file:
 | `src/pack.ts`        | Finishes a game model as one .glb: three small pictures hold every colour, and nothing is stored twice                 |
 | `src/pose.ts`        | The pose language: how a move is written down, and how a pose becomes angles of bones                                  |
 | `src/recoil.ts`      | The kick of a gun on a ship or a tank                                                                                  |
+| `src/rig.ts`         | What the shared code must know of any body: its joints, and how long one "u" is                                        |
 | `src/seam.ts`        | Where one solid meets another: pulls a loose edge onto the body, and measures the air that is left                     |
 | `src/shapes.ts`      | The shape vocabulary                                                                                                   |
 | `src/skeleton.ts`    | The one skeleton every mech shares                                                                                     |

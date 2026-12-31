@@ -1,0 +1,179 @@
+---
+title: Make a creature
+description: An ox, a bird, a monster. Another body, the same way of working.
+---
+
+A robot stands on two legs. A creature does not have to:
+
+```text
+      __                       \\   //                     ____
+     (oo)____                   \\_//                     |vvvv\
+      \/|    |~                 ( o)>                     |^^^^|  \
+        ||--||                   " "                     /|____|\__\__
+
+   a beast: four legs       a bird: it flies       a monster: two legs, a tail
+```
+
+Each of these is a **body**: joints, moves, and what may break off. Somebody made it once. You choose one and dress it, as you dress a mech.
+
+|            | A mech                                     | A creature                                 |
+| ---------- | ------------------------------------------ | ------------------------------------------ |
+| Written in | `mechs/`                                   | `creatures/`                               |
+| Shapes     | [the blueprint](../reference/blueprint.md) | the same                                   |
+| Moves      | the shared ones, by what he carries        | those of its body                          |
+| Breaks off | yes                                        | yes                                        |
+| Game files | yes                                        | yes                                        |
+| Weapons    | modules in slots                           | none: it bites, rams, sweeps with its tail |
+| Refits     | yes                                        | no. It is one whole design                 |
+| Ship, tank | yes                                        | no                                         |
+
+## Start
+
+```bash
+bun run new creature teapot beast
+```
+
+You get `creatures/teapot.ts` with a plain block on every bone. It already walks. Then go round the same loop as for a mech:
+
+```text
+   write --> bun check --> bun run inspect --> bun run shot --> LOOK --+
+     ^                                                                 |
+     +------------------- fix the 3 worst things ----------------------+
+```
+
+```ts
+import { defineCreature } from "../src/body.ts";
+import { BEAST } from "../bodies/beast.ts";
+
+export default defineCreature(BEAST, {
+  name: "teapot",
+  title: "Teapot",
+  concept: "A teapot that carries the tea to the guests by itself.",
+  size: 1.5, // 1 if left out. The same shape, bigger: its steps, its reach and its hp grow too
+  palette: { main: "#8d99a6", eye: { color: "#8ff0ff", finish: "glow" } },
+  parts: [{ name: "belly", bone: "hips", shape: "box", color: "main", size: [22, 20, 22], pos: [0, 1, 0] }],
+});
+```
+
+- **Read the name of a bone, then its place.** `pos` counts from the joint. The tables below say where each joint is.
+- **Draw at size 1.** Everything is about as big as a mech, 100u. `size` makes a giant of it at the end.
+- **The soles.** A foot must end on the floor. The table says how far under the joint that is.
+- **A bird is seen from below and from behind.** Give its wings two good sides.
+- **From the blueprint you need** [every part](../reference/blueprint.md#every-part), [shapes](../reference/blueprint.md#shapes), [which way things face](../reference/blueprint.md#which-way-things-face) and [free shapes](../reference/blueprint.md#free-shapes-anything-you-can-make). Its bones, slots, modules and loadouts are for robots.
+- `mirror`, `copies`, `weld` and free shapes work as on a mech. `free`, `cut`, `skin`, `range` and the other helpers come from `../src/forge.ts`, also for a creature. See `creatures/postmastiff.ts`. A `.L` part gets its `.R` twin by itself.
+
+`creatures/emberlow.ts` and `creatures/postmastiff.ts` are the beasts to learn from, `creatures/seamswift.ts` the bird, `creatures/portmanteau.ts` the monster.
+
+## The bodies
+
+`x` is to its left, `y` is up from the floor, `z` is ahead. All in u, at rest.
+
+<!-- bodies: written by `bun run docs` from bodies/. Do not edit. -->
+
+### Beast
+
+The sole is 5u under the joint of each foot. Start: `bun run new creature <name> beast`.
+
+| Bone                   | Hangs from   | Joint at    | Breaks off with  |
+| ---------------------- | ------------ | ----------- | ---------------- |
+| `root`                 |              | 0, 0, 0     | (no armour here) |
+| `hips`                 | `root`       | 0, 30, -14  | rump             |
+| `chest`                | `hips`       | 0, 31, 10   | chest            |
+| `neck`                 | `chest`      | 0, 37, 20   | chest            |
+| `head`                 | `neck`       | 0, 42, 27   | head             |
+| `jaw`                  | `head`       | 0, 37, 30   | head             |
+| `foreLeg.L` and right  | `chest`      | 10, 26, 12  | foreleg          |
+| `foreShin.L` and right | `foreLeg.L`  | 10, 15, 12  | foreleg          |
+| `forePaw.L` and right  | `foreShin.L` | 10, 5, 12   | foreleg          |
+| `tail1`                | `hips`       | 0, 35, -25  | tail             |
+| `tail2`                | `tail1`      | 0, 38, -35  | tail             |
+| `tail3`                | `tail2`      | 0, 43, -43  | tail             |
+| `hindLeg.L` and right  | `hips`       | 10, 26, -16 | hindleg          |
+| `hindShin.L` and right | `hindLeg.L`  | 10, 15, -16 | hindleg          |
+| `hindPaw.L` and right  | `hindShin.L` | 10, 5, -16  | hindleg          |
+
+| Move   | What it does                                                        | Seconds              |
+| ------ | ------------------------------------------------------------------- | -------------------- |
+| `idle` | Stands and breathes. The tail goes to and fro.                      | 2.4, again and again |
+| `walk` | Four beats: rear left, front left, rear right, front right.         | 1, again and again   |
+| `ram`  | Sinks back on its hind legs, then throws its head into the enemy.   | 1.3                  |
+| `bite` | Crouches, jumps at the enemy with its front paws and shuts its jaw. | 1.1                  |
+
+### Bird
+
+It flies: nothing of it may touch the floor. Start: `bun run new creature <name> bird`.
+
+| Bone                | Hangs from | Joint at    | Breaks off with  |
+| ------------------- | ---------- | ----------- | ---------------- |
+| `root`              |            | 0, 0, 0     | (no armour here) |
+| `body`              | `root`     | 0, 46, 0    | body             |
+| `neck`              | `body`     | 0, 50, 9    | head             |
+| `head`              | `neck`     | 0, 54, 15   | head             |
+| `beak`              | `head`     | 0, 52, 21   | head             |
+| `tail`              | `body`     | 0, 47, -11  | tail             |
+| `wingA.L` and right | `body`     | 7, 51, 2    | wing             |
+| `wingB.L` and right | `wingA.L`  | 23, 51, 2   | wing             |
+| `wingC.L` and right | `wingB.L`  | 38, 51, 2   | wing             |
+| `leg.L` and right   | `body`     | 4.5, 41, -3 | leg              |
+| `foot.L` and right  | `leg.L`    | 4.5, 34, -3 | leg              |
+
+| Move    | What it does                                                        | Seconds              |
+| ------- | ------------------------------------------------------------------- | -------------------- |
+| `hover` | Hangs upright in the air on slow, deep beats.                       | 0.9, again and again |
+| `fly`   | Flies ahead: nose down, legs back, quick shallow beats.             | 0.5, again and again |
+| `snip`  | Rears up with open blades, darts ahead and shuts them on the enemy. | 1.1                  |
+
+### Monster
+
+The sole is 6u under the joint of each foot. Start: `bun run new creature <name> monster`.
+
+| Bone                   | Hangs from   | Joint at   | Breaks off with  |
+| ---------------------- | ------------ | ---------- | ---------------- |
+| `root`                 |              | 0, 0, 0    | (no armour here) |
+| `hips`                 | `root`       | 0, 36, 0   | belly            |
+| `chest`                | `hips`       | 0, 52, 5   | chest            |
+| `neck`                 | `chest`      | 0, 64, 12  | head             |
+| `head`                 | `neck`       | 0, 71, 18  | head             |
+| `jaw`                  | `head`       | 0, 68, 20  | jaw              |
+| `upperArm.L` and right | `chest`      | 16, 58, 10 | arm              |
+| `foreArm.L` and right  | `upperArm.L` | 18, 47, 12 | arm              |
+| `claw.L` and right     | `foreArm.L`  | 18, 37, 14 | arm              |
+| `tail1`                | `hips`       | 0, 32, -13 | tail             |
+| `tail2`                | `tail1`      | 0, 24, -27 | tail             |
+| `tail3`                | `tail2`      | 0, 17, -40 | tail             |
+| `tail4`                | `tail3`      | 0, 12, -52 | tail             |
+| `thigh.L` and right    | `hips`       | 12, 34, 2  | leg              |
+| `shin.L` and right     | `thigh.L`    | 13, 19, 3  | leg              |
+| `foot.L` and right     | `shin.L`     | 13, 6, 1   | leg              |
+
+| Move         | What it does                                                                                  | Seconds              |
+| ------------ | --------------------------------------------------------------------------------------------- | -------------------- |
+| `idle`       | Breathes with its whole back, and looks for something to bite.                                | 3, again and again   |
+| `walk`       | Slow steps with all its weight. It rolls over the foot that stands, and the tail pays for it. | 1.5, again and again |
+| `roar`       | Fills its chest, then roars at the sky with its arms wide.                                    | 2.2                  |
+| `bite`       | Leans back with an open jaw, falls forward on one foot and shuts it.                          | 1.4                  |
+| `tail-sweep` | Turns once round on its feet, and the tail comes after it, low and wide.                      | 1.6                  |
+
+<!-- /bodies -->
+
+## A new body
+
+You need one if no body has the right joints: a snake, a crab, a horse with a rider. A long neck or big ears are no reason, they are armour.
+
+```text
+   joints --> frame --> solve(pose) --> moves --> regions --> start
+   where      what      your words      a few     what        plain
+   they are   shows     into angles     poses     breaks off  blocks
+```
+
+1. Copy the body that is nearest, for example `bodies/beast.ts`. Write its name in `bodies/index.ts`. The name is one word in small letters, and it is the same in four places: the file, `export const BEAST`, `name: "beast"`, and there.
+2. Draw the joints. Then say what a **pose** is, in words that fit this animal: `tail: { lift, swing, curl }`. `solve` turns the words into angles. Helpers for it are in `src/limb.ts`: a leg that reaches for the floor, a foot that walks, a trunk that leans.
+3. Three moves are enough: stand, go, attack. `strikes` names the regions that hurt: `["head"]`.
+4. `regions` is what breaks off. Every bone that takes armour is in one of them, and only in one.
+5. `rub` names the pairs that must not cut each other. `feet` is what stands on the floor. No feet: it flies.
+6. `start` is a plain block on every bone. It must be clean: `bun test tools/body.test.ts` tries it on every body.
+7. Make one good creature on it, and add that to `CORE` in `tools/touched.ts`. A body without a creature proves nothing.
+
+A name of a bone may not begin with `drone`, `ship-` or `tank-`, or have `gun` in it: those mean something to the shared code. Call the head `head`, then the pictures find its face.
+
+Nothing in `src/` has to know the new body. If you must change `src/` for it, say why in the pull request.

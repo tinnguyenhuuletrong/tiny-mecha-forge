@@ -10,6 +10,8 @@ const text = {
   "mechs/kestrel.ts": 'slots: { "hand.R": "great-axe" }',
   "mechs/newcomer.ts": 'slots: { "hand.R": "spare" }',
   "loadouts/old-kestrel.ts": 'base: "kestrel"',
+  "bodies/beast.ts": "",
+  "creatures/emberlow.ts": 'import { BEAST } from "../bodies/beast.ts";',
 };
 const touch = (...files: string[]) => touchedBy(files.map((f) => ({ file: f.replace("+", ""), added: f.startsWith("+") })), text); // prettier-ignore
 
@@ -24,10 +26,14 @@ test("a new design is checked alone, and its author does not wait for the tests 
 test("a changed part is followed up: to its module, the mech that wears it, and the refit of that mech", () => {
   expect(touch("parts/claw.ts")).toMatchObject({ modules: ["great-axe"], mechs: ["kestrel"], loadouts: ["old-kestrel"], forge: true });
 });
-test("a change of the forge asks for the core robots and what they wear, not for the rest", () => {
+test("a change of the forge asks for the core designs and what they wear, not for the rest", () => {
   expect(touch("src/build.ts")).toMatchObject({ mechs: ["kestrel"], modules: ["great-axe"], loadouts: [], forge: true });
 });
-test("a change of the checks themselves is tried on the core robots", () => {
+test("a changed body is tried on its creatures, and a core creature is asked when the forge changes", () => {
+  expect(touch("bodies/beast.ts")).toMatchObject({ creatures: ["emberlow"], mechs: [], forge: true });
+  expect(touch("src/build.ts").creatures).toEqual(["emberlow"]);
+});
+test("a change of the checks themselves is tried on the core designs", () => {
   for (const file of ["tools/designs.test.ts", "tools/designs-game.test.ts", "tools/edges.ts", "tools/touched.ts", "templates/mech.ts"])
     expect(touch(file).mechs, file).toEqual(["kestrel"]);
 });
@@ -38,5 +44,5 @@ test("a page touches nothing, a tool only the tests, a deleted part what still n
   expect(touchedBy([{ file: "modules/great-axe.ts", added: false }], left)).toMatchObject({ mechs: ["kestrel"], modules: [], forge: true });
 });
 test("every core robot is there", () => {
-  expect(CORE.filter((n) => !names("mechs").includes(n))).toEqual([]);
+  expect(CORE.filter((n) => ![...names("mechs"), ...names("creatures")].includes(n))).toEqual([]);
 });

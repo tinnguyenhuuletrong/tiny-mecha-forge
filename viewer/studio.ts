@@ -1,13 +1,15 @@
 // Runs inside headless Chromium for tools/shot.ts. Same picture every time: fixed poses, no clock.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
-import { CLIPS } from "../src/clips.ts";
+import { BODIES } from "../bodies/index.ts";
+import { type Creature, assembleCreature } from "../src/body.ts";
+import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { READY } from "../src/pose.ts";
-import { type Holds, type Sample, posed, sizeOf } from "../src/modes.ts";
+import { FORMS, type Sample, posed, sizeOf } from "../src/modes.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
-import { BONES, U, isFormBone, runtimeName } from "../src/skeleton.ts";
+import { type Rig, rigOf } from "../src/rig.ts";
+import { type BONES, U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Library, Loadout, Mech, Module } from "../src/types.ts";
 
@@ -42,7 +44,8 @@ export interface GameShot {
   time: number;
   labels: string[];
 }
-interface Subject {
+export interface Subject {
+  creature?: Creature;
   mech?: Mech;
   loadout?: Partial<Loadout>;
   module?: Module;
@@ -72,16 +75,27 @@ const VIEWS = {
   deck: [-38, 34],
 } as const;
 
-function apply(mech: BuiltMech, s: Sample | null) {
-  for (const b of BONES) {
+function apply(mech: BuiltMech, s: Sample | null, { rig }: { rig?: Rig }) {
+  const { u, joints } = rigOf({ rig });
+  for (const b of joints as typeof BONES) {
     const o = mech.bones[b.name];
     o.quaternion.copy(s?.q[b.name] ?? new THREE.Quaternion());
-    o.position.copy(s?.at[b.name] ?? new THREE.Vector3(...b.local)).multiplyScalar(U);
+    o.position.copy(s?.at[b.name] ?? new THREE.Vector3(...b.local)).multiplyScalar(u);
     o.scale.copy(s?.size?.[b.name] ?? sizeOf(b.name));
   }
   mech.object.updateMatrixWorld(true);
   mech.skeleton.update();
 }
+const designOf = ({ creature, mech, loadout, library }: Subject): Assembly => {
+    if (creature) return assembleCreature(creature, BODIES[creature.body]!);
+    if (mech) return assemble(mech, loadout, library);
+    throw new Error("nothing to draw");
+  },
+  /** How it stands for a picture. A creature: a moment in its first move, when a bird has its wings up. */
+  standing = (a: Assembly, clips: ReturnType<typeof clipsOf>) => {
+    const first = Object.values(clips)[0]!;
+    return a.rig ? sample(first, first.time * 0.2) : posed(READY, a.holds);
+  };
 const tag = (text: string) => Object.assign(document.createElement("div"), { textContent: text, style: "padding:8px" });
 
 window.small = (size) => {
@@ -91,7 +105,7 @@ window.small = (size) => {
   pen.drawImage(stage.renderer.domElement, 0, 0, size, size);
   return to.toDataURL("image/jpeg", 0.88);
 };
-window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, look = "paint", same }) => {
+window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols, cell, look = "paint", same }) => {
   const W = cols * cell,
     H = Math.ceil(shots.length / cols) * cell,
     r = stage.renderer;
@@ -104,18 +118,16 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     let object: THREE.Object3D,
       mech: BuiltMech | null = null,
       clips: ReturnType<typeof clipsOf> = {},
-      holds: Holds = {};
+      a: Assembly | null = null;
     if (module) {
       object = buildModule(module, bp);
       const [x, y, z] = SLOT_TYPES[module.fits[0]!].rot; // as it is worn: a pack stands up, a shoulder pod leans out
       object.rotation.set((x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180);
-    } else if (!bp) throw new Error("nothing to draw");
-    else {
-      const a = assemble(bp, loadout, library);
+    } else {
+      a = designOf({ creature, mech: bp, loadout, library });
       mech = buildMech(a);
       inkLines(mech);
       clips = clipsOf(a);
-      holds = a.holds;
       object = mech.object;
     }
     const meshes: THREE.Mesh[] = [],
@@ -132,17 +144,17 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
             new THREE.LineBasicMaterial({ color: "#14161c", transparent: true, opacity: 0.55 }),
           ),
         );
-    return { object, mech, clips, holds, lines, paint: new Map(meshes.map((o) => [o, o.material])) };
+    return { object, mech, clips, a, lines, paint: new Map(meshes.map((o) => [o, o.material])) };
   };
   const full = make(loadout),
     plain = shots.some((s) => s.plain) ? make() : full;
   const sockets: [string, number, number][] = [];
   /** Poses and dresses the scene for a shot; says where to look, and how much there is to see. */
   const place = (s: Shot) => {
-    const { object, mech, clips, holds, lines, paint } = s.plain ? plain : full;
+    const { object, mech, clips, a, lines, paint } = s.plain ? plain : full;
     stage.scene.remove(full.object, plain.object).add(object);
-    if (mech) {
-      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? posed(READY, holds) : sample(clips[s.pose.clip]!, s.pose.time));
+    if (mech && a) {
+      apply(mech, s.pose === "rest" ? null : s.pose === "ready" ? standing(a, clips) : sample(clips[s.pose.clip]!, s.pose.time), a);
       const pieces = (Object.keys(mech.pieces) as (keyof BuiltMech["pieces"])[]).filter((k) => k !== "frame");
       for (const k of pieces) mech.attach(k);
       for (const k of pieces) if (s.broken?.includes(k)) mech.detach(k); // after the rest: a leg takes its shin module along
@@ -154,7 +166,8 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
     stage.setGround(as === "silhouette" ? "#f2f2ee" : (s.ground ?? "#7d8b99"));
     stage.floor.visible = !module && as !== "silhouette";
     r.toneMapping = as === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
-    const box = new THREE.Box3();
+    const box = new THREE.Box3(),
+      big = rigOf(a ?? {}).u / U; // a giant is seen from farther
     if (mech)
       for (const p of Object.values(mech.pieces)) {
         if (p.mesh.visible) {
@@ -167,7 +180,7 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
       s.focus && mech
         ? isFormBone(s.focus)
           ? mech.object.getObjectByName(`socket_${runtimeName(s.focus)}`)!.getWorldPosition(new THREE.Vector3()) // where the part sits on the hull
-          : mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0))
+          : mech.bones[s.focus].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3 * big, 0))
         : box.getCenter(new THREE.Vector3());
     const yaw = (VIEWS[s.view][0] * Math.PI) / 180,
       up = (VIEWS[s.view][1] * Math.PI) / 180,
@@ -195,13 +208,13 @@ window.sheet = ({ mech: bp, loadout, module, library }, shots, { cols, cell, loo
         const near = module ? Math.max(0, v.dot(eye)) * NARROW : 0; // the mouth of a long gun is close to the camera, so it looks bigger
         half = Math.max(half, Math.abs(v.dot(right)) + near, Math.abs(v.dot(above)) + near);
       }
-    return { object, at, eye, half };
+    return { object, at, eye, half, big };
   };
   const reach = same ? Math.max(...shots.filter((s) => !s.focus && !s.picture).map((s) => place(s).half)) : 0;
   shots.forEach((s, i) => {
-    const { object, at, eye, half: own } = place(s),
+    const { object, at, eye, half: own, big } = place(s),
       half = Math.max(own, reach);
-    const dist = (s.focus ? 0.575 : half * 1.08) / NARROW;
+    const dist = (s.focus ? 0.575 * big : half * 1.08) / NARROW;
     cam.position.copy(eye).multiplyScalar(dist).add(at);
     cam.near = dist * 0.3;
     cam.far = dist * 3;
@@ -295,10 +308,7 @@ window.levels = async (files, cell) => {
   names.replaceChildren(...files.flatMap((f) => f.labels.map(tag)));
   return { W, H };
 };
-window.clipsFor = ({ mech, loadout, library }) =>
+window.clipsFor = (subject) =>
   Object.fromEntries(
-    Object.entries(clipsOf(assemble(mech!, loadout, library))).map(([k, c]) => [
-      k,
-      { time: c.time, hit: c.hit, loop: c.loop, fold: c.fold, mode: !(k in CLIPS) },
-    ]),
+    Object.entries(clipsOf(designOf(subject))).map(([k, c]) => [k, { time: c.time, hit: c.hit, loop: c.loop, fold: c.fold, mode: c.group in FORMS }]),
   );

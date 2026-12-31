@@ -2,7 +2,9 @@
 // bun run build   The same page as one file, dist/index.html, or the path given after it.
 import type { BunPlugin } from "bun";
 import { watch } from "node:fs";
-import { ROOT, library, load, names } from "./lib.ts";
+import { resolve } from "node:path";
+import { KINDS, ROOT, library, load, names } from "./lib.ts";
+import type { Creature } from "../src/body.ts";
 import type { Loadout } from "../src/types.ts";
 
 /** The welding engine as text inside the page, so the page stays one file. */
@@ -18,9 +20,10 @@ const inside: BunPlugin = {
 async function page(extra = ""): Promise<string> {
   const lib = await library(),
     loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const))),
+    creatures = Object.fromEntries(await Promise.all(names("creatures").map(async (n) => [n, await load<Creature>("creatures", n)] as const))),
     pictures: Record<string, string> = {};
   // The wall shows the gallery's pictures. A design that has none yet is drawn in the page.
-  for (const n of [...Object.keys(lib.mechs), ...Object.keys(loadouts)]) {
+  for (const n of [...Object.keys(lib.mechs), ...Object.keys(loadouts), ...Object.keys(creatures)]) {
     const file = Bun.file(`${ROOT}docs/assets/gallery/${n}.jpg`);
     if (await file.exists()) pictures[n] = `data:image/jpeg;base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
   }
@@ -35,7 +38,7 @@ async function page(extra = ""): Promise<string> {
     plugins: [inside],
   });
   const js = (await out.outputs[0]!.text()).replace(/<\/(script)/gi, "<\\/$1"),
-    data = JSON.stringify({ ...lib, loadouts, pictures }).replace(/</g, "\\u003c");
+    data = JSON.stringify({ ...lib, loadouts, creatures, pictures }).replace(/</g, "\\u003c");
   return (await Bun.file(`${ROOT}viewer/index.html`).text()).replace(
     "<!--SCRIPT-->",
     () => `<script>window.FORGE=${data}</script>\n<script type="module">${js}</script>${extra}`,
@@ -44,7 +47,7 @@ async function page(extra = ""): Promise<string> {
 
 if (process.argv.includes("--build")) {
   const to = process.argv[process.argv.indexOf("--build") + 1] ?? "dist/index.html";
-  await Bun.write(ROOT + to, await page());
+  await Bun.write(resolve(ROOT, to), await page()); // an absolute path is kept as it is
   console.log(to);
 } else if (process.argv.includes("--page")) {
   process.stdout.write(await page('<script>new EventSource("/live").onmessage=()=>location.reload()</script>'));
@@ -52,7 +55,7 @@ if (process.argv.includes("--build")) {
   const open = new Set<ReadableStreamDefaultController>(),
     port = Number(process.env.PORT ?? 5173);
   let timer: Timer;
-  for (const d of ["mechs", "modules", "loadouts", "src", "viewer"])
+  for (const d of [...KINDS, "parts", "bodies", "src", "viewer"])
     watch(ROOT + d, () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
