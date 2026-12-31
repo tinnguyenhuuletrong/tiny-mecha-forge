@@ -213,7 +213,7 @@ export function lint(text: (file: string) => string = read): string[] {
   return faults;
 }
 
-const HEAD = `import { defineCreature } from "../../src/body.ts";
+const HEAD = `import { type Creature, defineCreature } from "../../src/body.ts";
 import { BEAST } from "../../bodies/beast.ts";
 import { BoxGeometry, SphereGeometry } from "three";
 import { aim, cut, defineLoadout, defineMech, defineModule, each, free, glb, inlay, put, range, skin, symmetric } from "../../src/forge.ts";
@@ -232,6 +232,6 @@ function example(at: string, text: string): string {
       ? `${first}\nexport const example = ${/bone:/.test(rest) ? "defineMech({" : 'defineModule({ fits: ["hand"], size: "M",'} name: "x", title: "x", concept: "x", palette, parts: [\n${rest}\n] });`
       : /^\s*\{/.test(rest)
         ? `export const example = (${rest.trim().replace(/[,;]$/, "")});`
-        : `export const example: Partial<Mech & Module> = {\n${rest}\n};`;
+        : `export const example: Partial<${/^\s*forms:/.test(rest) ? "Creature" : "Mech & Module"}> = {\n${rest}\n};`;
   return `// ${at}\n${HEAD}\n${whole}\n`;
 }

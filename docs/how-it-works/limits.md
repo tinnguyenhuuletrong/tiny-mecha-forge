@@ -5,14 +5,14 @@ description: What does not work yet, said plainly.
 
 ## Cannot do
 
-|                                    |                                                                                        |
-| ---------------------------------- | -------------------------------------------------------------------------------------- |
-| Weapons on a creature              | [Creatures](../guides/make-a-creature.md) have no slots, no refits and no ship or tank |
-| Wheels for feet                    | Wheels and tracks belong to the tank                                                   |
-| Many robots that join into one     | One skeleton for each robot                                                            |
-| Cloth and chains that swing        | All parts are hard. [Plates](../guides/moves.md#loose-armour) do swing                 |
-| Open hands, fingers                | A fist is one solid                                                                    |
-| Other shapes than a ship or a tank | Not yet: no car. An animal is a creature of its own                                    |
+|                                    |                                                                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Weapons on a creature              | [Creatures](../guides/make-a-creature.md) have no slots and no refits. They bite                                 |
+| Wheels for feet                    | Wheels and tracks belong to the tank                                                                             |
+| Many robots that join into one     | One skeleton for each robot                                                                                      |
+| Cloth and chains that swing        | All parts are hard. [Plates](../guides/moves.md#loose-armour) do swing                                           |
+| Open hands, fingers                | A fist is one solid                                                                                              |
+| A robot that becomes another thing | Only a ship or a tank. A [creature](../guides/make-a-creature.md#make-it-turn-into-a-thing) can become any thing |
 
 ## Known small faults
 

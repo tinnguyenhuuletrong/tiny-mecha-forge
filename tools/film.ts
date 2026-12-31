@@ -22,6 +22,7 @@ const ALL = [
     "journey",
     "tet",
     "dinh-mui",
+    "suitcase",
   ],
   FPS = 30,
   [W, H] = [1280, 720],
@@ -31,9 +32,9 @@ const ALL = [
   loadouts = await all<Loadout>("loadouts"),
   creatures = await all<Creature>("creatures");
 /** These also play where a video does not, such as on GitHub. Not the long ones: a GIF of them would be 5 MB. */
-const GIFS = ["one-skeleton", "transform", "tako", "break-and-refit", "two-hands", "dinh-mui"];
+const GIFS = ["one-skeleton", "transform", "tako", "break-and-refit", "two-hands", "dinh-mui", "suitcase"];
 /** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name> if there are any. */
-const WORDS = ["ship", "tank", "moves", "loose", "journey", "tet", "dinh-mui"];
+const WORDS = ["ship", "tank", "moves", "loose", "journey", "tet", "dinh-mui", "suitcase"];
 const FONTS = `${ROOT}website/node_modules/@fontsource-variable/`,
   files: Record<string, string> = {};
 async function words(name: string) {

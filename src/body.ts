@@ -129,22 +129,25 @@ export function assembleCreature(c: Creature, body: AnyBody): Assembly {
     body: () => (mass ??= lumpsOf(expand(a))),
     loose: {},
     rig,
-    moves: () =>
-      (moves ??= {
-        ...movesOf(body, a),
+    moves: () => {
+      if (moves) return moves;
+      const own = movesOf(body, a);
+      return (moves = {
+        ...own,
         ...formMoves(
           c.forms ?? {},
           body.joints,
           () => expand(a),
           a.body,
-          () => standsOf(body),
+          () => standsIn(own),
         ),
-      }),
+      });
+    },
   };
   return a;
 }
 /** How it stands when nothing happens: the start of its first move. */
-const standsOf = (body: AnyBody): Turned => body.solve((Object.values(body.moves)[0] as BodyMove<unknown>).pose(0));
+const standsIn = (moves: Record<string, Clip>) => Object.values(moves)[0]!.sample(0) as unknown as Turned;
 /** Every move, drawn by the body, and what hangs loose swings by the same physics as a robot's. */
 function movesOf(body: AnyBody, a: Assembly): Record<string, Clip> {
   const hung = body.hangs && { hinges: body.hangs, joints: body.joints as never };
@@ -297,7 +300,7 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
   }
 
   const forms = Object.fromEntries(
-    Object.entries(c.forms ?? {}).map(([name, form]) => [name, checkForm(name, form, body.joints, solids, pairs, lumps, standsOf(body), warn)]),
+    Object.entries(c.forms ?? {}).map(([name, form]) => [name, checkForm(name, form, body.joints, solids, pairs, lumps, standsIn(moves), warn)]),
   );
 
   // The same budgets, and the same eye for one lump of colour.
