@@ -9,6 +9,7 @@ export default defineModule({
   fits: ["tank-top-gun"],
   size: "S",
   muzzles: [[0, 3, 13]],
+  effects: [{ play: "ink", on: "shot", size: 0.6 }],
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
   parts: [
     { name: "base", shape: "ball", color: "body", size: [9, 7, 9], pos: [0, 1, 0] },

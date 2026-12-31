@@ -10,14 +10,14 @@ import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
 import { assemble } from "../src/build.ts";
-import { bundleOf, bundleOfModule, cueFaults, dress, validateEffect } from "../src/effects.ts";
+import { bundleOf, bundleOfModule, cueFaults, dress, silent, validateEffect } from "../src/effects.ts";
 import { clipsOf } from "../src/moves.ts";
-import type { Cue, Recipe } from "../src/types.ts";
+import type { Cue, Mech, Recipe } from "../src/types.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 const lib = await library(),
   /** Those of the forge. A new effect of somebody is checked by `inspect`, and cannot break these tests. */
-  OURS = ["clang", "dust", "explosion", "firework", "ink", "ink-trail", "jet", "muzzle", "power-up", "sparkler", "streak"],
+  OURS = ["clang", "dust", "explosion", "firework", "ink", "ink-trail", "jet", "muzzle", "power-up", "scrap", "sparkler", "streak"],
   effects = OURS.map((name) => dress(lib.effects![name]!)),
   wasm = readFileSync(`${ROOT}fx/fx.wasm`),
   /** An emitter that flies, turns and is big: so births between two pictures are tested too. */
@@ -256,6 +256,26 @@ test("a robot's file says when and where, as text and packed", () => {
   expect(saber.effects.map((e) => e.name)).toEqual(["clang", "streak-ff6a3c"]);
   expect(JSON.stringify(saber.effects)).not.toMatch(/"@/);
 });
+test("a piece that breaks off has the effect of the mech, or everybody's, and the game can move it", () => {
+  const cues = (effects?: Mech["effects"]) => bundleOf(assemble({ ...lib.mechs.testudo!, effects }, {}, lib))!.cues.filter((c) => c.on === "break");
+  expect(cues()).toEqual([{ play: "scrap", on: "break" }]);
+  expect(cues([{ play: "ink", on: "break" }])).toEqual([{ play: "ink", on: "break" }]);
+  const show = new Show({ effects, cues: cues() }, new Player(1), () => undefined),
+    [play] = show.tell("break", moving(0), "head"),
+    fire = show.player.batches.find((b) => b.layer.name === "fire")!;
+  play!.pose = { ...moving(0), pos: [0, 0, 9] };
+  show.player.step(0.2);
+  const { data, count } = show.player.instances(fire);
+  expect(Math.max(...Array.from({ length: count }, (_, i) => data[i * INSTANCE + 2]!))).toBeGreaterThan(8);
+});
+test("a gun that fires and shows nothing is named", () => {
+  const says = (name: string) => {
+    const a = assemble(lib.mechs[name]!, {}, lib);
+    return silent(a, bundleOf(a)!);
+  };
+  expect(says("tako")).toEqual([]);
+  expect(says("testudo")).toContain("drainpipe (tank-fire)");
+});
 test("a moment in a move is the second at which it happens", () => {
   const cue = { play: "dust", on: ["chop@hit", "jump@leap", "from-ship@land"], at: [0, 0, 0] as const },
     a = assemble({ ...lib.mechs.perigee!, effects: [cue] }, {}, lib),
@@ -267,7 +287,7 @@ test("a moment in a move is the second at which it happens", () => {
   ] as never); // prettier-ignore
   // A weapon that is also the gun of the ship swings only in the hand.
   const pestle = { ...lib.modules["moon-pestle"]!, effects: [{ play: "streak", on: ["slash@swing"], at: [0, 0, 9] as const }] },
-    swings = bundleOf(assemble(lib.mechs.perigee!, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }))!.cues;
+    swings = bundleOf(assemble(lib.mechs.perigee!, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }))!.cues.filter((c) => c.clip);
   expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", ...clipsOf(a).slash!.danger!]]);
 });
 test("a show plays a shot once in each round of the move, and stops what goes on", () => {

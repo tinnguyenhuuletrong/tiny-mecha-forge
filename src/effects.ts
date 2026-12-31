@@ -66,6 +66,8 @@ const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, C
     });
   });
 };
+/** What plays when a piece breaks off, until the mech has its own. */
+export const SCRAP = "scrap";
 /** All that a game needs: the effects of this robot, dressed, and when each plays. Null: he has none. */
 export function bundleOf(a: Assembly): Bundle | null {
   if (!a.mech) return null; // a creature
@@ -95,6 +97,8 @@ export function bundleOf(a: Assembly): Bundle | null {
     };
   for (const c of a.chunks) if (c.module) add(c.module.effects, c.slot as SlotName, c.palette);
   add(a.mech.effects);
+  // Something flies when a piece breaks off, on everybody.
+  if (a.effects[SCRAP] && !a.mech.effects?.some((c) => c.on === "break")) add([{ play: SCRAP, on: "break" }]);
   return made(cues, a.effects, a.mech);
 }
 /** The same for a weapon by itself: the game knows when it fires. */
@@ -132,6 +136,17 @@ const made = (cues: GameCue[], effects: Record<string, Recipe>, mech?: Owner): B
       }
     : null;
 
+/** Weapons that fire while nothing is to be seen, each with its moves. */
+export function silent(a: Assembly, bundle: Bundle): string[] {
+  const guns = new Map<string, string[]>();
+  for (const [clip, { shots = [] }] of Object.entries(clipsOf(a)))
+    for (const s of shots) {
+      if (bundle.cues.some((c) => c.on === "shot" && c.clip === clip && c.at === s.at && (c.from === s.from || c.from?.startsWith("fx_")))) continue;
+      const gun = a.chunks.find((c) => c.module && s.from.startsWith(muzzleName(c.slot as SlotName, 0).slice(0, -1)))?.from;
+      if (gun) guns.set(gun, [...new Set([...(guns.get(gun) ?? []), clip])]);
+    }
+  return [...guns].map(([gun, clips]) => `${gun} (${clips.join(", ")})`);
+}
 /** One cue of each kind, in the move that shows it best: for a picture, and for the list of `inspect`. */
 export function toShow(bundle: Bundle): { cue: GameCue; in: string[] }[] {
   const BEST = ["shoot", "slash", "run", "boost", "to-ship", "to-tank", "ship", "tank"],
@@ -190,7 +205,8 @@ export function cueFaults(list: unknown, owner: Pick<Module, "muzzles" | "palett
     if (c.size !== undefined && !(c.size > 0)) say('"size" must be above 0.');
     if (c.color !== undefined && owner && !(c.color in (owner.palette ?? {})))
       say(`"color" is a key of its own palette: ${Object.keys(owner.palette ?? {}).join(", ")}.`);
-    if (goesOn && !c.at) say(`it needs "at": the place in u where it comes out${c.on === "swing" ? ", such as the middle of the edge" : ""}.`);
+    if (goesOn && !c.at && owner)
+      say(`it needs "at": the place in u where it comes out${c.on === "swing" ? ", such as the middle of the edge" : ""}.`);
     // A gun without a muzzle gets a better line from the checker: it has measured where the muzzle should be.
     if (c.on === "shot" && owner && owner.hold !== "gun" && !c.at && !owner.muzzles?.length)
       say('"shot" plays at a muzzle, and this module has none: muzzles: [[x, y, z]].');

@@ -8,7 +8,7 @@
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
-//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back
+//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back. fx:break  a piece comes off
 //   mode            a transforming mech: robot, half-way, and the other form from all sides
 // An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx.
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
@@ -300,7 +300,8 @@ async function scenes(page: Page, w: string) {
     [asked = "", side] = w.slice(3).split("@"),
     moves = clipsOf(a),
     list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
-  if (asked && !moves[asked]) return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}.`);
+  if (asked && asked !== "break" && !moves[asked])
+    return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}. Or fx:break: a piece comes off.`);
   if (!all || !(asked || list.length))
     return fail(
       `${name} has no effects. Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]. Those we have: ${names("effects").join(", ")}.`,
@@ -315,7 +316,8 @@ async function scenes(page: Page, w: string) {
         label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
         ...(clip && { clip }),
         from,
-        ...(on === "hit" || on === "break" ? { hit: on } : {}),
+        ...(on === "hit" && { hit: on }),
+        ...(on === "break" && { hit: on, blow: { at: 0, slot: slot ?? "pauldron.R" } }),
         times: until
           ? after.map((_, i) => at + (until - at + fades(play)) * ((i + 0.7) / 5))
           : on === "always"
@@ -323,7 +325,10 @@ async function scenes(page: Page, w: string) {
             : after.map((t) => at + t),
       };
     });
-  if (asked)
+  if (asked === "break")
+    // A piece of the arm, and what everybody aims at.
+    for (const slot of ["pauldron.R", "head"]) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0.1, slot }, back: side === "back", times: [0.05, 0.12, 0.2, 0.35, 0.6, 1] }); // prettier-ignore
+  else if (asked)
     // The whole move, with all that plays in it.
     for (const row of [0, 1]) rows.push({ label: row ? "" : asked, clip: asked, back: side === "back", times: Array.from({ length: 6 }, (_, i) => (moves[asked]!.time * (row * 6 + i + 0.5)) / 12) }); // prettier-ignore
   // Six rows in one picture: with more, it is made smaller for you, and small things are gone.

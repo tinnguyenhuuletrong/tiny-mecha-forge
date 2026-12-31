@@ -97,16 +97,19 @@ effects: [
 | ------------------ | ---------------------------------------------------------------------------- | ------------------------ |
 | `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it          | `muzzles`                |
 | `"swing"`          | as long as the blow hurts. Only in a weapon                                  | `at`                     |
-| `["run", "boost"]` | as long as one of [these moves](moves.md) plays                              | `at`                     |
+| `["run", "boost"]` | as long as one of [these moves](moves.md) plays                              | `at` in a weapon         |
 | `"always"`         | all the time. On an engine of a ship: as long as he is a ship                | `at`, and `loop: true`   |
 | `"land"`           | when he comes down: from a jump, as a tank, as a robot again. Only in a mech |                          |
-| `"hit"`, `"break"` | when the game says so: a blow lands, a piece falls off                       | the game knows the place |
+| `"hit"`            | when the game says so: a blow or a shot lands                                | the game knows the place |
+| `"break"`          | a piece of armour or a weapon breaks off                                     | the game knows the place |
 
 You never write a time. The harness knows when each move fires, when it hurts and when he lands, and if a move changes, the effect moves with it.
 
 **Going on, or once?** In a `"swing"` or a move, an effect with `loop: true` goes on as long as it lasts. Without `loop` it plays once, when the blow or the move begins: a kick of dust, a ring, a flash.
 
-**At a moment in a move?** `["thrust@hit"]` plays once when the blow lands or the first shot flies, `["jump@leap"]` when his feet leave the ground, `["jump@land"]` when they are back. `to-ship` has `@leap` and `@land` too. `["slash@swing", "chop@swing"]` is `"swing"` for those blows only: an arc suits a slash, a thrust wants something else.
+**At a moment in a move?** `["thrust@hit"]` plays once when the blow lands or the first shot flies, `["jump@leap"]` when his feet leave the ground, `["jump@land"]` when they are back. A change of form, such as `to-ship`, has `@leap` and `@land` too. `["slash@swing", "chop@swing"]` is `"swing"` for those blows only: an arc suits a slash, a thrust wants something else.
+
+**A piece breaks off?** `+z` is the way it flies, and the effect rides on it: what comes at once (`count`) stays at the wound, what comes with a `rate` is a trail behind the piece. A big piece makes it bigger. Everybody has `effects/scrap.ts` until his mech has a `"break"` of its own: a lantern spills its oil, a tree loses its leaves.
 
 **He turns into a ship or a tank?** That is the moment everybody looks at. `["to-ship"]` and `["from-ship"]` are moves like all others, `["ship", "ship-boost"]` are his moves in the air, and a gun that sits in a slot of the ship fires in `ship-fire` by itself.
 
@@ -136,7 +139,7 @@ bun run shot tako fx
    ink-trail: ship  ...
 ```
 
-`fx:shoot` shows one move from start to end, in twelve moments, with everything that plays in it. Look at `fx:to-ship` like that. A weapon works too: `bun run shot ink-cannon fx` puts it on a robot first. Ask yourself:
+`fx:shoot` shows one move from start to end, in twelve moments, with everything that plays in it. Look at `fx:to-ship` like that. `fx:break` shows two pieces that fly off. A weapon works too: `bun run shot ink-cannon fx` puts it on a robot first. Ask yourself:
 
 - Does it start **at** the barrel, and does it point the right way?
 - Can you still see the robot and his weapon? Look from behind too, with `fx:shoot@back`: there is the camera of the game.

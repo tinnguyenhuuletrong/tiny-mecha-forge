@@ -11,6 +11,7 @@ import { READY } from "../src/pose.ts";
 import { FORMS, posed } from "../src/modes.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
+import { type Bit, fall, knock } from "./bits.ts";
 import { stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
@@ -56,7 +57,7 @@ export interface Scene {
   /** Seconds in the clip, or since the hit. */
   times: number[];
   hit?: "hit" | "break";
-  /** The blow that hits: `at` is its second in the clip, and there it plays at the weapon in this slot. */
+  /** The blow that hits: `at` is its second in the clip, and there it plays at the weapon in this slot. For a break: this piece comes off. */
   blow?: { at: number; slot: string };
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
@@ -304,8 +305,16 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
         [x, y, z] = box.getCenter(new THREE.Vector3()).toArray();
       return [x, y, (z + box.max.z) / 2] as const;
     };
+    let bits: Bit[] = [];
+    /** All that broke off is on him again. */
+    const sweep = () => {
+      for (const b of bits) b.mesh.removeFromParent();
+      bits = [];
+      for (const [slot, p] of Object.entries(mech?.pieces ?? {})) if (p.kind !== "frame" && !p.mesh.visible) mech!.attach(slot as SlotName);
+    };
     /** Plays the row from its start, and stops at each of its times. */
     const run = (visit: (player: Player, i: number) => void) => {
+      sweep();
       pose(0);
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
         show = new Show({ ...bundle, cues }, new Player(24), (n) => poseOf(mech?.object.getObjectByName(n)));
@@ -321,8 +330,13 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
           pose(now);
           if (!struck && now >= row.blow!.at) {
             struck = true;
-            show.tell("hit", { pos: tip(row.blow!.slot), rot: [0, 1, 0, 0] }, row.blow!.slot);
+            if (row.hit === "break") {
+              let n = 0;
+              bits = knock(mech!, row.blow!.slot, show, () => (n++ * 0.618) % 1);
+              for (const b of bits) stage.scene.add(b.mesh);
+            } else show.tell("hit", { pos: tip(row.blow!.slot), rot: [0, 1, 0, 0] }, row.blow!.slot);
           }
+          fall(bits, dt);
           show.step(dt, row.clip ?? "", clip && clip.loop ? now % clip.time : now);
         }
         visit(show.player, i);
@@ -345,6 +359,7 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
         const box = new THREE.Box3().setFromObject(mech.object, true);
         for (let k = 0; k < 8; k++)
           him.expandByPoint(flat(new THREE.Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z)));
+        for (const b of bits) all.expandByPoint(flat(b.mesh.position));
         for (const b of player.batches) {
           if (b.layer.draw.as === "light") continue;
           const { data, count } = player.instances(b);
@@ -378,6 +393,7 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
       stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell]);
     });
     particles.dispose();
+    sweep();
     if (mech) stage.scene.remove(mech.object);
   });
   stage.show();

@@ -24,9 +24,12 @@ export class Show<E extends { name: string }, P extends Plays<E>> {
   ) {
     this.effects = new Map(bundle.effects.map((e) => [e.name, e]));
   }
-  /** Something that only the game knows: play what the robot has for a hit or a break. */
-  tell(on: "hit" | "break", pose: Pose, slot?: string) {
-    for (const c of this.bundle.cues) if (c.on === on && (!slot || !c.slot || c.slot === slot)) this.start(c, pose);
+  /**
+   * Something that only the game knows: play what the robot has for a hit or a break. For a break, +z is the way the piece flies.
+   * Give what comes back the place of the piece in each picture: then its fire and smoke are a trail.
+   */
+  tell(on: "hit" | "break", pose: Pose, slot?: string): Play[] {
+    return this.bundle.cues.filter((c) => c.on === on && (!slot || !c.slot || c.slot === slot)).flatMap((c) => this.start(c, pose) ?? []);
   }
   private sized = (c: GameCue, pose: Pose): Pose => ({ ...pose, scale: (pose.scale ?? 1) * (c.size ?? 1) });
   private start(c: GameCue, pose: Pose) {

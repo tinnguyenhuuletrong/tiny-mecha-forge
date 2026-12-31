@@ -453,7 +453,9 @@ Each picture, after the animation, with the clip that plays and its clock:
                     Move it with its node while the clip plays.
                     Not a shot: the barrel kicks up, the shot does not
    clock went back? the clip began again: count from its start
-   on hit, break?   the game starts it, where the blow lands
+   on hit?          the game starts it, where the blow lands
+   on break?        the game starts it in the middle of the piece, +z the way it flies,
+                    and moves it with the piece. Its scale: the piece from corner to corner, in metres
 ```
 
 `show.ts` does this in one page. A node that was shot off does not play.
