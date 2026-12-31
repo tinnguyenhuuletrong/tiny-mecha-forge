@@ -46,7 +46,7 @@ export default defineEffect({
 });
 ```
 
-Metres, seconds, degrees. `+z` is the way it points. [Every word is here](../reference/effect.md).
+Metres, seconds, degrees. A robot is 2 to 3 metres high. `+z` is the way it points. [Every word is here](../reference/effect.md).
 
 What reads well has three steps, in this order:
 
@@ -65,7 +65,8 @@ What reads well has three steps, in this order:
 - **Short.** A fight is fast. What stays longer than 1 or 2 seconds hides the next blow.
 - **What is it made of?** An octopus squirts ink, a castle throws stones and dust, a lantern robot burns warm. The same muzzle flash on everybody says nothing.
 - **One thing is big, the rest is small.** Ten large smoke balls and thirty tiny sparks, not forty things of one size.
-- **Light it.** A layer with `draw: { as: "light" }` makes the armour next to it shine.
+- **Light it.** A big flash with a layer `draw: { as: "light" }` makes the armour next to it shine.
+- **A cut is a sheet, not sparks.** Many thin sprites that lie in the way of the blade join into one: a high `rate`, `move: { inherit: 0.1 }`, `face: "velocity"` with a `stretch`, and a short life. `effects/streak.ts` does that.
 
 ## 2. Attach it
 
@@ -86,21 +87,28 @@ effects: [
 
 ```ts
 // mechs/tako.ts
-effects: [{ play: "dust", on: "land", size: 1.5 }],
+effects: [
+  { play: "dust", on: "land", size: 1.5 },
+  { play: "jet", on: ["boost", "ship-boost"], bone: "lowerLeg.L", at: [0, -14, -10], toward: [0, -1, 0], mirror: true },
+],
 ```
 
-| `on`               | It plays                                                            | Needs                    |
-| ------------------ | ------------------------------------------------------------------- | ------------------------ |
-| `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it | `muzzles`                |
-| `"swing"`          | as long as the blow hurts                                           | `at`, and `loop: true`   |
-| `"always"`         | all the time. On an engine of a ship: as long as he is a ship       | `at`, and `loop: true`   |
-| `["run", "boost"]` | as long as one of [these moves](moves.md) plays                     | `at`, and `loop: true`   |
-| `"land"`           | when he comes down as a tank, or as a robot again. Only in a mech   |                          |
-| `"hit"`, `"break"` | when the game says so: a blow lands, a piece falls off              | the game knows the place |
+| `on`               | It plays                                                                     | Needs                    |
+| ------------------ | ---------------------------------------------------------------------------- | ------------------------ |
+| `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it          | `muzzles`                |
+| `"swing"`          | as long as the blow hurts. Only in a weapon                                  | `at`                     |
+| `["run", "boost"]` | as long as one of [these moves](moves.md) plays                              | `at`                     |
+| `"always"`         | all the time. On an engine of a ship: as long as he is a ship                | `at`, and `loop: true`   |
+| `"land"`           | when he comes down: from a jump, as a tank, as a robot again. Only in a mech |                          |
+| `"hit"`, `"break"` | when the game says so: a blow lands, a piece falls off                       | the game knows the place |
 
-You never write a time. The harness knows when each move fires and when it hurts, and if a move changes, the effect moves with it.
+You never write a time. The harness knows when each move fires, when it hurts and when he lands, and if a move changes, the effect moves with it.
 
-`at` is the place in u, in the module's own space. `toward` is the way it points (`+z` if you leave it out), `mirror: true` puts a second one on the other side, `size: 2` makes it twice as big. `color` is a key of the module's own palette: then `@accent` in the effect is the colour of **this blade**, not of the robot.
+**Going on, or once?** In a `"swing"` or a move, an effect with `loop: true` goes on as long as it lasts. Without `loop` it plays once, when the blow or the move begins: a kick of dust, a ring, a flash.
+
+**He turns into a ship or a tank?** That is the moment everybody looks at. `["to-ship"]` and `["from-ship"]` are moves like all others, `["ship", "ship-boost"]` are his moves in the air, and a gun that sits in a slot of the ship fires in `ship-fire` by itself.
+
+`at` is the place in u, like all that you build: 50 u are 1 metre. In a module it is in the module's own space; in a mech in the space of `bone` (the ground under him if you leave it out), just as for a part. `toward` is the way it points (`+z` if you leave it out), `mirror: true` puts a second one on the other side, also on the other foot, `size: 2` makes it twice as big. `color` is a key of the module's own palette: then `@accent` in the effect is the colour of **this blade**, not of the robot.
 
 ## 3. Look at it
 
@@ -126,10 +134,10 @@ bun run shot tako fx
    ink-trail: ship  ...
 ```
 
-`fx:shoot` shows one move only. A weapon works too: `bun run shot ink-cannon fx` puts it on a robot first. Ask yourself:
+`fx:shoot` shows one move from start to end, in twelve moments, with everything that plays in it. Look at `fx:to-ship` like that. A weapon works too: `bun run shot ink-cannon fx` puts it on a robot first. Ask yourself:
 
 - Does it start **at** the barrel, and does it point the right way?
-- Can you still see the robot and his weapon?
+- Can you still see the robot and his weapon? A row from behind counts too: there is the camera of the game.
 - Is it his colour, or the colour of the weapon?
 - Is it gone before the next blow?
 

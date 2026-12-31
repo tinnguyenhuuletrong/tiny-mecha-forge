@@ -259,6 +259,6 @@ function example(at: string, text: string): string {
       ? `${first}\nexport const example = ${/bone:/.test(rest) ? "defineMech({" : 'defineModule({ fits: ["hand"], size: "M",'} name: "x", title: "x", concept: "x", palette, parts: [\n${rest}\n] });`
       : /^\s*\{/.test(rest)
         ? `export const example = (${rest.trim().replace(/[,;]$/, "")});`
-        : `export const example: Partial<Mech & Module> = {\n${rest}\n};`;
+        : `export const example: Partial<Mech${/bone:/.test(rest) ? "" : " & Module"}> = {\n${rest}\n};`;
   return `// ${at}\n${HEAD}\n${whole}\n`;
 }

@@ -17,6 +17,7 @@ import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
 import type { Bone, Loadout, Recipe, SlotName } from "../src/types.ts";
 import { FPS } from "../src/pose.ts";
+import { clipsOf } from "../src/moves.ts";
 import { bundleOf, toShow, validateEffect } from "../src/effects.ts";
 import { type Style, gameFiles } from "../src/game.ts";
 import { rmSync } from "node:fs";
@@ -296,27 +297,38 @@ async function scenes(page: Page, w: string) {
     a = assemble(subject.mech, subject.loadout, lib),
     all = bundleOf(a),
     own = f.kind === "module" && f.module.effects?.map((c) => c.play),
-    clip = w.slice(3),
-    list = all ? toShow(all, clip || undefined).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
-  if (!list.length)
+    asked = w.slice(3),
+    moves = clipsOf(a),
+    list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
+  if (asked && !moves[asked]) return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}.`);
+  if (!all || !(asked || list.length))
     return fail(
-      clip
-        ? `${name} has no effect in "${clip}". He has some in: ${[...new Set(all?.cues.flatMap((c) => c.clip ?? []))].join(", ") || "no move"}.`
-        : `${name} has no effects. Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]. Those we have: ${names("effects").join(", ")}.`,
+      `${name} has no effects. Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]. Those we have: ${names("effects").join(", ")}.`,
     );
   const after = [0.02, 0.07, 0.16, 0.35, 0.7],
-    rows = list.map(({ cue: { play, on, clip, at = 0, until, from, slot } }): Scene => ({
-      label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
-      ...(clip && { clip }),
-      from,
-      ...(on === "hit" || on === "break" ? { hit: on } : {}),
-      times: until
-        ? after.map((_, i) => at + (until - at) * ((i + 0.7) / 5))
-        : on === "always"
-          ? [0.2, 0.5, 0.8, 1.1, 1.4]
-          : after.map((t) => at + t),
-    }));
-  await photograph(page, subject, rows, 420, `${ROOT}out/${id}/${w.replace(":", "-")}${on ? `.on-${on}` : ""}.png`);
+    /** Until the last particle is gone, but no longer than half a second: the eye wants to see how it fades. */
+    fades = (play: string) => Math.min(0.5, Math.max(...all.effects.find((e) => e.name === play)!.layers.map((l) => [l.life].flat().at(-1)!))),
+    rows: Scene[] = list.map(({ cue: { play, on, clip, at = 0, until, from, slot } }) => {
+      const blow = on === "hit" && Object.entries(moves).find(([, m]) => m.hit && m.strikes?.includes(slot as SlotName));
+      if (blow) return { label: `${play}: hit, ${blow[0]}`, clip: blow[0], hit: on, blow: { at: blow[1].hit!, slot: slot! }, times: after.map((t) => blow[1].hit! + t) }; // prettier-ignore
+      return {
+        label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
+        ...(clip && { clip }),
+        from,
+        ...(on === "hit" || on === "break" ? { hit: on } : {}),
+        times: until
+          ? after.map((_, i) => at + (until - at + fades(play)) * ((i + 0.7) / 5))
+          : on === "always"
+            ? [0.2, 0.5, 0.8, 1.1, 1.4]
+            : after.map((t) => at + t),
+      };
+    });
+  if (asked)
+    // The whole move, with all that plays in it.
+    for (const row of [0, 1]) rows.push({ label: row ? "" : asked, clip: asked, times: Array.from({ length: 6 }, (_, i) => (moves[asked]!.time * (row * 6 + i + 0.5)) / 12) }); // prettier-ignore
+  // Six rows in one picture: with more, it is made smaller for you, and small things are gone.
+  for (let i = 0; i < rows.length; i += 6)
+    await photograph(page, subject, rows.slice(i, i + 6), 420, `${ROOT}out/${id}/${w.replace(":", "-")}${i ? `-${i / 6 + 1}` : ""}${on ? `.on-${on}` : ""}.png`); // prettier-ignore
 }
 async function photographEffect(name: string) {
   const recipe = await load<Recipe>("effects", name),

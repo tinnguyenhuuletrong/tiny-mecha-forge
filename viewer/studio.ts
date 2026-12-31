@@ -15,7 +15,7 @@ import { stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
-import type { Bone, Library, Loadout, Mech, Module, Recipe } from "../src/types.ts";
+import type { Bone, Library, Loadout, Mech, Module, Recipe, SlotName } from "../src/types.ts";
 import { Particles, poseOf } from "./particles.ts";
 
 export interface Shot {
@@ -55,7 +55,9 @@ export interface Scene {
   clip?: string;
   /** Seconds in the clip, or since the hit. */
   times: number[];
-  hit?: string;
+  hit?: "hit" | "break";
+  /** The blow that hits: `at` is its second in the clip, and there it plays at the weapon in this slot. */
+  blow?: { at: number; slot: string };
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
   /** Nobody is there, only the effect. `half` is how much to show, in metres. */
@@ -283,13 +285,12 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
   if (mech) inkLines(mech);
   r.setPixelRatio(1);
   r.setSize(W, H, true);
-  r.setScissorTest(true);
   stage.setGround("#3a4552");
   stage.shade(4);
   rows.forEach((row, j) => {
     const particles = new Particles(),
       alone = row.alone && dress(row.alone.recipe, bp),
-      show = new Show(row.hit ? { ...bundle, cues: bundle.cues.filter((c) => c.on === row.hit) } : bundle, new Player(24), (n) =>
+      show = new Show(row.hit && !row.blow ? { ...bundle, cues: bundle.cues.filter((c) => c.on === row.hit) } : bundle, new Player(24), (n) =>
         poseOf(mech?.object.getObjectByName(n)),
       ),
       clip = row.clip && clips[row.clip];
@@ -302,12 +303,20 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
       ? { pos: [0, alone.loop || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const, rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const }
       : null;
     if (alone) show.player.play(alone, from!, 1);
-    if (row.hit) show.tell(row.hit as "hit", { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
-    let now = 0;
+    if (row.hit && !row.blow) show.tell(row.hit, { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
+    let now = 0,
+      struck = !row.blow;
+    /** The far end of the weapon. */
+    const tip = (slot: string) => {
+      const box = new THREE.Box3().setFromObject(mech!.pieces[slot as SlotName]!.mesh, true),
+        [x, y, z] = box.getCenter(new THREE.Vector3()).toArray();
+      return [x, y, (z + box.max.z) / 2] as const;
+    };
     const node = row.from && mech?.object.getObjectByName(row.from),
       behind = !!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2,
-      half = row.alone?.half ?? 1.65,
-      at = new THREE.Vector3(0, alone ? half * 0.8 : 1.15, alone ? 0 : behind ? -0.45 : 0.6),
+      high = !!clip && (!!clip.fold || clip.land !== undefined), // he leaves the ground
+      half = row.alone?.half ?? (high ? 2.1 : 1.65),
+      at = new THREE.Vector3(0, alone ? half * 0.8 : high ? 1.5 : 1.15, alone ? 0 : behind ? -0.45 : 0.6),
       [yaw, up] = alone ? [-0.5, 0.2] : behind ? [-2.3, 0.22] : [-1.02, 0.17],
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)).multiplyScalar(half / NARROW);
     cam.position.copy(eye).add(at);
@@ -322,17 +331,20 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
         const dt = Math.min(1 / 60, t - now);
         now += dt;
         pose(now);
+        if (!struck && now >= row.blow!.at) {
+          struck = true;
+          show.tell("hit", { pos: tip(row.blow!.slot), rot: [0, 1, 0, 0] }, row.blow!.slot);
+        }
         show.step(dt, row.clip ?? "", clip && clip.loop ? now % clip.time : now);
       }
       particles.update(show.player, cam.position);
-      r.setViewport(i * cell, H - cell * (j + 1), cell, cell);
-      r.setScissor(i * cell, H - cell * (j + 1), cell, cell);
       stage.floor.visible = true;
-      r.render(stage.scene, cam);
+      stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell]);
     });
     particles.dispose();
     if (mech) stage.scene.remove(mech.object);
   });
+  stage.show();
   const names = document.querySelector<HTMLElement>("#names")!;
   names.style.cssText = `position:absolute;inset:0;width:${W}px;display:grid;grid-template-columns:repeat(${cols},${cell}px);grid-auto-rows:${cell}px;font:600 15px sans-serif;color:#fff`;
   names.replaceChildren(

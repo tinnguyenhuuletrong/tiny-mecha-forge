@@ -58,7 +58,6 @@ export class OldHost {
   readonly processor = true;
   readonly busy = { work: 0 };
   readonly passes: Pass[] = [{ steps: ["opaque", "transparent"], target: "screen", clear: true, depth: "write", keepDepth: false }];
-  private player!: Player;
   private source!: Source;
   private readonly fx: GlRenderer;
   private readonly floor: WebGLProgram;
@@ -87,13 +86,11 @@ export class OldHost {
     return new OldHost(gl);
   }
   use(player: Player) {
-    this.player = player;
     this.source = comic(timed(onProcessor(player, new Queue(player)), this.busy), () => this.toon);
   }
   draw(cam: Camera, quality: Quality) {
     const { gl, fx, source, floor } = this,
       at = (name: string) => gl.getUniformLocation(floor, name);
-    this.player.share = quality.share;
     fx.prepare(source, cam, quality);
     const lamps = fx.lights(source).slice(0, 8);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);

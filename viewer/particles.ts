@@ -31,9 +31,7 @@ const SPRITE = /* glsl */ `${COMMON}
 const END = /* glsl */ `
     float hot = max(c.r, max(c.g, c.b)); // no bloom here: what is brighter than white keeps its colour, and only the hottest turns white
     if (hot > 1.0) c.rgb = mix(c.rgb / hot, vec3(1.0), 1.0 - 1.0 / (1.0 + 0.12 * (hot - 1.0)));
-    gl_FragColor = vec4(c.rgb * c.a, c.a * (1.0 - add));
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    gl_FragColor = vec4(c.rgb * c.a, c.a * (1.0 - add)); // as light: stage.show() makes the screen colours
   }`;
 // The looks of fx/draw.wgsl, line by line.
 const PICTURE = /* glsl */ `
@@ -248,8 +246,10 @@ export class Particles {
 export function poseOf(o: THREE.Object3D | undefined): Pose | undefined {
   if (!o) return undefined;
   const pos = new THREE.Vector3(),
-    rot = new THREE.Quaternion();
+    rot = new THREE.Quaternion(),
+    scale = new THREE.Vector3();
   o.updateWorldMatrix(true, false);
-  o.matrixWorld.decompose(pos, rot, new THREE.Vector3());
+  o.matrixWorld.decompose(pos, rot, scale);
+  if (scale.x < 0.01) return undefined; // folded away, like the hands of a ship
   return { pos: pos.toArray(), rot: [rot.x, rot.y, rot.z, rot.w] };
 }

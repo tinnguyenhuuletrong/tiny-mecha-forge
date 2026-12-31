@@ -11,6 +11,8 @@ interface Beat {
   /** The second at which a blow lands, and from when to when it hurts. */
   hit?: number;
   danger?: readonly [from: number, to: number];
+  /** The second at which he comes down again. */
+  land?: number;
   /** The seconds at which a gun fires. */
   shots?: readonly number[];
   /** From this second on the next move may start: most of the weight is back. */
@@ -398,6 +400,7 @@ export const CLIPS: Record<string, SharedClip> = {
     group: "Move",
     what: "Up and down on the spot. The game moves him.",
     time: 1.2,
+    land: 0.87,
     pose: keyed([
       [0, {}],
       [

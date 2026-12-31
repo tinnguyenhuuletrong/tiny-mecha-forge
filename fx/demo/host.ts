@@ -71,7 +71,6 @@ export class Host {
   /** Find and sort the living on the processor, as on a computer without compute shaders. */
   processor = false;
   readonly busy = { work: 0 };
-  private player!: Player;
   readonly fx: FxRenderer;
   private readonly floor: GPURenderPipeline;
   private readonly bright: GPURenderPipeline;
@@ -131,7 +130,6 @@ export class Host {
     return new Host(device, context, format);
   }
   use(player: Player) {
-    this.player = player;
     const chip = new Queue(player),
       here = onProcessor(player, chip);
     this.queue = comic(timed({ frame: (...a) => (this.processor ? here : chip).frame(...a) }, this.busy), () => this.toon);
@@ -153,7 +151,6 @@ export class Host {
       this.small = make("rgba16float", 4);
       this.half = make("rgba16float", 2);
     }
-    this.player.share = quality.share;
     const encoder = device.createCommandEncoder(),
       time = (i: number) => clock && { querySet: clock.set, beginningOfPassWriteIndex: i * 2, endOfPassWriteIndex: i * 2 + 1 };
     fx.prepare(encoder, queue, cam, quality, time(0));

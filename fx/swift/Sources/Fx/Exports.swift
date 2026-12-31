@@ -11,7 +11,7 @@ nonisolated(unsafe) private let facts = UnsafeMutablePointer<Int>.allocate(capac
 @_expose(wasm, "fx_room") @_cdecl("fx_room")
 public func fxRoom(_ bytes: Int32) -> UnsafeMutableRawPointer { .allocate(byteCount: Int(bytes), alignment: 16) }
 
-/// Reads the file and gives the memory back. `plays`: how many of one effect can be on at once. The answer is the number of batches; -1: no .fxpack file.
+/// Reads the file and gives the memory back. `plays`: how many of one effect can be on at once. The answer is the number of batches; -1: no .fxpack file, or a damaged one.
 @_expose(wasm, "fx_load") @_cdecl("fx_load")
 public func fxLoad(_ file: UnsafeMutableRawPointer, _ bytes: Int32, _ plays: Int32) -> Int32 {
     player = Player(file: file, bytes: Int(bytes), plays: Int(plays))
@@ -48,6 +48,10 @@ public func fxStop(_ play: Int32) {
 }
 @_expose(wasm, "fx_step") @_cdecl("fx_step")
 public func fxStep(_ seconds: Double) { player?.step(seconds) }
+
+/// 0 to 1: this share of the particles, in layers with many of them. For a low quality.
+@_expose(wasm, "fx_share") @_cdecl("fx_share")
+public func fxShare(_ share: Float) { player?.share = share }
 
 /// The clock for the shaders.
 @_expose(wasm, "fx_ticks") @_cdecl("fx_ticks")

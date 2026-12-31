@@ -33,7 +33,8 @@ export class Show<E extends { name: string }, P extends Plays<E>> {
   /** `time` is the clock of the clip that plays. When it jumps back, the clip began again. */
   step(dt: number, clip = this.clip, time = this.time + dt) {
     const again = clip !== this.clip || time < this.time,
-      before = again ? -1 : this.time;
+      before = again ? -1 : this.time,
+      last = again && clip === this.clip ? this.time : Infinity; // a new round: what the last one still owes comes too
     for (const c of this.bundle.cues) {
       const pose = c.from === undefined ? undefined : this.node(c.from),
         now = c.clip === undefined ? c.on === "always" : c.clip === clip && c.until !== undefined && time >= c.at! && time < c.until;
@@ -45,7 +46,7 @@ export class Show<E extends { name: string }, P extends Plays<E>> {
           this.runs.delete(c);
         }
       } else if (now && pose) this.runs.set(c, this.start(c, pose)!);
-      if (c.until === undefined && c.clip === clip && pose && c.at! > before && c.at! <= time) this.start(c, pose);
+      if (c.until === undefined && c.clip === clip && pose && ((c.at! > before && c.at! <= time) || c.at! > last)) this.start(c, pose);
     }
     [this.clip, this.time] = [clip, time];
     this.player.step(dt);

@@ -12,7 +12,6 @@ export const SHAPES = ["point", "sphere", "cone", "ring", "box"] as const;
 export const DRAWS = ["sprite", "mesh", "trail", "light"] as const;
 export const LOOKS = ["soft", "disc", "ring", "star", "smoke", "spark"] as const;
 export const MESHES = ["rock", "shard", "box"] as const;
-export const BLENDS = ["alpha", "add", "opaque"] as const;
 export const FACES = ["camera", "velocity", "axis"] as const;
 
 export interface Layer {
@@ -105,22 +104,16 @@ export interface Bundle {
 /** A sorted layer sorts in one go on the graphics chip, and this many fit. */
 export const MOST = 2048;
 const top = (v: Value) => (typeof v === "number" ? v : v[1]);
-/** The most of a layer that can live at once in one play. */
-export function mostAlive(e: Effect, l: Layer): number {
+/** The most births of a layer in any `span` of seconds. A child is written down when its parent is born, so it waits that life too. */
+function mostBorn(e: Effect, l: Layer, span: number): number {
   const { count = 0, rate = 0, long = e.duration, onDeathOf } = l.spawn,
-    life = top(l.life),
-    turns = e.loop ? Math.ceil(life / e.duration) + 1 : 1;
-  if (onDeathOf)
-    return (
-      count *
-      mostAlive(
-        e,
-        e.layers.find((p) => p.name === onDeathOf)!,
-      ) *
-      (1 + Math.ceil(life / 0.5))
-    );
-  return rate ? Math.ceil(rate * Math.min(life, e.loop ? Infinity : long)) + 2 : count * turns;
+    parent = e.layers.find((p) => p.name === onDeathOf);
+  if (parent) return count * mostBorn(e, parent, span + top(parent.life));
+  if (rate) return Math.ceil(rate * Math.min(span, e.loop ? Infinity : long)) + 2;
+  return count * (e.loop ? Math.ceil(span / e.duration) + 1 : 1);
 }
+/** The most of a layer that can live, or wait for their birth, at once in one play. */
+export const mostAlive = (e: Effect, l: Layer) => mostBorn(e, l, top(l.life));
 
 // ---- The check. Each line says which word, and what to write. ----
 type Rule = (v: unknown, at: string, say: (s: string) => void) => void;
@@ -130,6 +123,10 @@ const num =
       if (typeof v !== "number" || !Number.isFinite(v)) say(`${at} must be a number, not ${JSON.stringify(v)}.`);
       else if (v < min || v > max) say(`${at} is ${v}: use ${min} to ${max === Infinity ? "any size" : max}.`);
     },
+  whole =
+    (min: number, max: number): Rule =>
+    (v, at, say) =>
+      typeof v === "number" && v % 1 ? say(`${at} is ${v}: write a whole number.`) : num(min, max)(v, at, say),
   list =
     (n: number, rule: Rule): Rule =>
     (v, at, say) =>
@@ -186,7 +183,7 @@ const DRAW: Record<string, Rule> = {
   layer = record(
     {
       name: text,
-      spawn: record({}, { at: num(0), count: num(1, MOST), rate: num(0.1), long: num(0), onDeathOf: text }),
+      spawn: record({}, { at: num(0), count: whole(1, MOST), rate: num(0.1), long: num(0), onDeathOf: text }),
       life: value(0.01),
       size: value(0),
       draw: (v, at, say) => (DRAW[(v as { as: string })?.as] ?? record({ as: word(...DRAWS) }))(v, at, say),
@@ -229,7 +226,9 @@ export function check(e: unknown): string[] {
   if (out.length) return out;
   if ((e as Effect).duration === 0 && (e as Effect).loop) say(`A loop needs a "duration" over 0.`);
   layers.forEach((l, i) => {
-    const { count, rate, onDeathOf, at } = l.spawn,
+    const { count, rate, onDeathOf, at = 0, long } = l.spawn,
+      { duration, loop } = e as Effect,
+      { draw } = l,
       name = `Layer "${l.name}"`,
       parent = layers.findIndex((p) => p.name === onDeathOf);
     if (layers.findIndex((p) => p.name === l.name) !== i) say(`${name} is there twice: give each layer its own name.`);
@@ -237,12 +236,20 @@ export function check(e: unknown): string[] {
     if (!count && !rate) say(`${name} never gives birth: add "count" or "rate" to its spawn.`);
     if (onDeathOf) {
       if (parent < 0 || parent >= i) {
-        say(`${name} waits for "${onDeathOf}": ${parent < 0 ? "no layer has that name" : "put that layer before it"}.`);
+        const why = parent < 0 ? "no layer has that name" : parent === i ? "that is itself" : "put that layer before it";
+        say(`${name} waits for "${onDeathOf}": ${why}.`);
         return;
       }
       if (rate || at) say(`${name} starts on a death, so it takes "count" only: remove "rate" and "at".`);
       if (layers[parent]!.space === "local") say(`"${onDeathOf}" is local, so nobody knows yet where it will die: make it "world".`);
+      if (l.space === "local") say(`${name} starts where another one died, and "local" would bring it back to the emitter: leave out "space".`);
     }
+    if (at > duration && !loop)
+      say(`${name} starts at ${at} s, but the effect is over after ${duration} s: a longer "duration", or an earlier "at".`);
+    if (long !== undefined && (count || loop)) say(`${name}: "long" ends a "rate" early in an effect that ends. Here it does nothing: remove it.`);
+    if ("stretch" in draw && draw.stretch && draw.face !== "velocity") say(`${name}: "stretch" goes along the way it flies: add face: "velocity".`);
+    if (draw.as === "mesh" && (l.alpha !== undefined || l.alphaOverLife))
+      say(`${name} is solid and cannot fade: let it shrink with "sizeOverLife", and remove "alpha" and "alphaOverLife".`);
     const most = mostAlive(e as Effect, l);
     if (most > MOST) say(`${name} can have ${most} particles at once. The most is ${MOST}: lower "count", "rate" or "life".`);
   });

@@ -1099,7 +1099,8 @@ function tick() {
     else if (restAt > 0.7) act(state.clip);
   }
   orbit.update();
-  stage.renderer.render(stage.scene, cam);
+  stage.draw(cam);
+  stage.show();
 }
 const start = (old: Partial<State> = {}) => {
   Object.assign(state, old);

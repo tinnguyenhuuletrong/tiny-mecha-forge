@@ -13,10 +13,12 @@ import { assemble } from "../src/build.ts";
 import { bundleOf, bundleOfModule, cueFaults, dress, validateEffect } from "../src/effects.ts";
 import { clipsOf } from "../src/moves.ts";
 import type { Cue, Recipe } from "../src/types.ts";
-import { ROOT, library, load, names, values } from "./lib.ts";
+import { ROOT, library, load, names } from "./lib.ts";
 
 const lib = await library(),
-  effects = values(lib.effects!).map((e) => dress(e)),
+  /** Those of the forge. A new effect of somebody is checked by `inspect`, and cannot break these tests. */
+  OURS = ["clang", "dust", "explosion", "firework", "ink", "ink-trail", "jet", "muzzle", "power-up", "sparkler", "streak"],
+  effects = OURS.map((name) => dress(lib.effects![name]!)),
   wasm = readFileSync(`${ROOT}fx/fx.wasm`),
   /** An emitter that flies, turns and is big: so births between two pictures are tested too. */
   moving = (t: number): Pose => ({ ...aimed([Math.sin(t * 3) * 0.4, 1, t * 0.5], [Math.sin(t), 0.6, Math.cos(t)]), scale: 1.5 }),
@@ -36,6 +38,10 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(bad({ wobble: 1 })).toMatch(/no word "wobble"/);
   expect(bad({ spawn: { count: 1, rate: 2 } })).toMatch(/make it two layers/);
   expect(bad({ spawn: { count: 1, onDeathOf: "ghost" } })).toMatch(/no layer has that name/);
+  expect(bad({ spawn: { count: 2.5 } })).toMatch(/whole number/);
+  expect(bad({ spawn: { count: 1, at: 9 } })).toMatch(/is over after/);
+  expect(bad({ draw: { as: "sprite", look: "spark", stretch: 1 } })).toMatch(/add face: "velocity"/);
+  expect(bad({ draw: { as: "mesh", mesh: "rock" }, alphaOverLife: [[0, 1], [1, 0]] })).toMatch(/cannot fade/); // prettier-ignore
   expect(bad({ spawn: { count: 2000 }, life: 1 })).toEqual("");
   expect(bad({ spawn: { count: 3000 } })).not.toEqual("");
 });
@@ -94,16 +100,52 @@ test("the edge of a fast blade draws an arc, not the corners between the picture
   expect(count).toBeGreaterThan(50);
   for (let i = 0; i < count; i++) expect(Math.hypot(data[i * INSTANCE]!, data[i * INSTANCE + 1]!)).toBeCloseTo(2, 3);
 });
+/** An effect of one layer, or of the layers that differ from it. */
+const tiny = (more: Partial<Effect>, ...layers: object[]) =>
+  ({ fx: 1, name: "tiny", duration: 1, ...more, layers: layers.map((l, i) => ({ name: `l${i}`, spawn: { count: 1 }, life: 1, size: 1, draw: { as: "sprite", look: "soft" }, ...l })) }) as Effect; // prettier-ignore
+test("a flame that moves with its engine stays there, however many shots are fired", async () => {
+  const flame = tiny({ loop: true, duration: 1 }, { space: "local", spawn: { rate: 20 } }),
+    flash = tiny({ duration: 0.05 }, { space: "local", life: 0.1 }),
+    file = toBin({ fx: 1, effects: [{ ...flame, name: "flame" }, { ...flash, name: "flash" }], cues: [] }); // prettier-ignore
+  for (const p of [new Player(2), await WasmPlayer.create(wasm, file, 2)]) {
+    p.play({ ...flame, name: "flame" }, { pos: [5, 0, 0], rot: [0, 0, 0, 1] });
+    for (let i = 0; i < 40; i++) {
+      p.play({ ...flash, name: "flash" }, { pos: [-20, 0, 0], rot: [0, 0, 0, 1] });
+      p.step(0.05);
+    }
+    const { data, count } = p.instances(p.batches[0] as never);
+    expect(count).toBeGreaterThan(15);
+    for (let i = 0; i < count; i++) expect(data[i * INSTANCE]).toBe(5);
+  }
+});
+test("children that live longer than their parent are all born", () => {
+  const e = tiny({ loop: true }, { spawn: { rate: 40 }, life: 0.2 }, { spawn: { onDeathOf: "l0", count: 1 }, life: 0.5 }),
+    p = new Player(1);
+  expect(check(e)).toEqual([]);
+  p.play(e, moving(0));
+  for (let i = 0; i < 90; i++) p.step(1 / 30);
+  expect(p.instances(p.batches[1]!).count).toBeGreaterThan(18);
+});
+test("a file that is cut off is refused, and so is a name that is not in it", async () => {
+  const file = toBin(bundle());
+  for (const bytes of [40, 4000, file.length - 4000, file.length - 2])
+    expect(WasmPlayer.create(wasm, file.slice(0, bytes))).rejects.toThrow(/damaged/);
+  const player = await WasmPlayer.create(wasm, file);
+  expect(() => player.play({ name: "ghost" }, moving(0))).toThrow(/no effect "ghost"/);
+  player.step(Number.NaN);
+  expect(player.ticks).toBe(0);
+});
 test("fx.wasm works out the same as core.ts, for every effect", async () => {
   const chip = await WasmPlayer.create(wasm, toBin(bundle()), 4),
     own = new Player(4);
   let particles = 0;
+  const STEP = 0.03337; // no life ends in this very moment, or the last bit of a number says if it counts
   for (const [i, e] of effects.entries()) {
     const [a, b] = [own.play(e, moving(0), i), chip.play(e, moving(0), i)];
     for (let t = 0; t < 40; t++) {
-      a.pose = b.pose = moving(t / 30);
-      own.step(1 / 30);
-      chip.step(1 / 30);
+      a.pose = b.pose = moving(t * STEP);
+      own.step(STEP);
+      chip.step(STEP);
       expect(chip.ticks).toBe(own.ticks);
       if (t % 5) continue;
       for (const [j, layer] of own.batches.filter((x) => x.effect === e).entries()) {
@@ -112,7 +154,6 @@ test("fx.wasm works out the same as core.ts, for every effect", async () => {
           got = chip.instances(twin),
           name = `${e.name}/${layer.layer.name} at ${t}`;
         expect([twin.room, twin.head, twin.tail], name).toEqual([layer.room, layer.head, layer.tail]);
-        // One more or one less can live when a life ends in this very moment.
         expect(got.count, name).toBe(want.count);
         for (let k = 0; k < want.count * INSTANCE; k++)
           if (k % INSTANCE !== 14 && Math.abs(got.data[k]! - want.data[k]!) > 0.002 * Math.max(1, Math.abs(want.data[k]!)))
@@ -230,6 +271,10 @@ test("a show plays a shot once in each round of the move, and stops what goes on
     };
   run("shoot", 1.5, 0.5);
   expect(started).toEqual(["flash", "flash", "flash"]);
+  // Pictures do not fall on the end of a round. What comes in its last moment is played all the same.
+  show.bundle.cues[0]!.at = 0.499;
+  for (let i = 1; i < 100; i++) show.step(1 / 60, "shoot", (i / 60) % 0.5);
+  expect(started.splice(3).length).toBe(4); // with the one that the last round still owed
   run("run", 1, 0.4);
   expect(started.slice(3)).toEqual(["flame"]);
   run("idle", 0.1, 1);

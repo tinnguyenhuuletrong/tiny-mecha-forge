@@ -32,7 +32,10 @@ const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, C
   const form = slot && SLOT_TYPES[SLOTS[slot].type].form;
   return Object.entries(clips).flatMap(([name, c]): [string, number, number?][] => {
     if (on === "swing") return c.danger && slot && c.strikes?.includes(slot) ? [[name, ...c.danger]] : [];
-    if (on === "land") return c.fold && name !== "to-ship" ? [[name, c.fold[1]]] : []; // a ship stays in the air
+    if (on === "land") {
+      const at = name === "to-ship" ? undefined : (c.land ?? c.fold?.[1]); // a ship stays in the air
+      return at === undefined ? [] : [[name, at]];
+    }
     if (on === "always") return form && c.group === form && !c.fold ? [[name, 0, c.time]] : []; // it is hidden on the robot
     return Array.isArray(on) && on.includes(name) ? [[name, 0, c.time]] : [];
   });
@@ -58,7 +61,10 @@ export function bundleOf(a: Assembly): Bundle | null {
           for (const [clip, { shots = [] }] of Object.entries(clips))
             for (const at of new Set(shots.filter((s) => slot && s.from.startsWith(muzzleName(slot, 0).slice(0, -1))).map((s) => s.at))) cues.push({ ...rest, clip, at }); // prettier-ignore
         } else if (c.on === "always" && !(slot && SLOT_TYPES[SLOTS[slot].type].form)) cues.push(rest);
-        else for (const [clip, at, until] of runs(c.on, slot, clips)) cues.push({ ...rest, clip, at, ...(until && { until }) });
+        else {
+          const goesOn = recipeOf(a.effects, c.play)[0]?.loop;
+          for (const [clip, at, until] of runs(c.on, slot, clips)) cues.push({ ...rest, clip, at, ...(goesOn && until && { until }) });
+        }
       });
     };
   for (const c of a.chunks) if (c.module) add(c.module.effects, c.slot as SlotName, c.palette);
@@ -83,26 +89,32 @@ export function bundleOfModule(m: Module, effects: Record<string, Recipe>, mech?
   );
 }
 const dye = (c: Cue, colors?: Colors): Cue => (c.color && colors?.[c.color] ? { ...c, play: dyed(c.play, colors[c.color]!.color) } : c);
+/** The recipe of a name in a cue, and the colour in it: streak-ff6a3c. */
+const recipeOf = (effects: Record<string, Recipe>, n: string): [recipe?: Recipe, accent?: string] => {
+  const [, name = n, hex] = effects[n] ? [] : (/^(.*)-([0-9a-f]{6})$/i.exec(n) ?? []);
+  return [effects[name], hex && `#${hex}`];
+};
 const made = (cues: GameCue[], effects: Record<string, Recipe>, mech?: Owner): Bundle | null =>
   cues.length
     ? {
         fx: 1,
         effects: [...new Set(cues.map((c) => c.play))].sort().flatMap((n) => {
-          const [, name = n, hex] = effects[n] ? [] : (/^(.*)-([0-9a-f]{6})$/i.exec(n) ?? []);
-          return effects[name] ? [dress(effects[name], mech, hex && `#${hex}`)] : [];
+          const [recipe, accent] = recipeOf(effects, n);
+          return recipe ? [dress(recipe, mech, accent)] : [];
         }),
         cues,
       }
     : null;
 
 /** One cue of each kind, in the move that shows it best: for a picture, and for the list of `inspect`. */
-export function toShow(bundle: Bundle, clip?: string): { cue: GameCue; in: string[] }[] {
+export function toShow(bundle: Bundle): { cue: GameCue; in: string[] }[] {
   const BEST = ["shoot", "slash", "run", "boost", "to-ship", "to-tank", "ship", "tank"],
-    rank = (c: GameCue) => (BEST.indexOf(c.clip ?? "") + 1 || 99) + (c.at ?? 0) / 100,
+    plays = (clip?: string) => new Set(bundle.cues.filter((c) => c.clip === clip).map((c) => c.play)).size,
+    // Where the fewest others play too. Then the move that everybody knows.
+    rank = (c: GameCue) => plays(c.clip) * 100 + (BEST.indexOf(c.clip ?? "") + 1 || 99) + (c.at ?? 0) / 100,
     groups = new Map<string, GameCue[]>();
   for (const c of bundle.cues) {
-    if (clip && c.clip !== clip) continue;
-    const key = [c.play, c.on, c.slot ?? c.from?.replace(/_\d+$/, "")].join();
+    const key = [c.play, c.on, c.from?.replace(/_\d+$/, "")].join();
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   return [...groups.values()].map((all) => ({
@@ -136,7 +148,8 @@ export function cueFaults(list: unknown, owner: Pick<Module, "muzzles" | "palett
     const moves = Array.isArray(c.on),
       goesOn = moves || c.on === "always" || c.on === "swing";
     if (moves) {
-      const wrong = (c.on as readonly string[]).filter((m) => !(m in CLIPS) && !Object.values(FORM_CLIPS).some((f) => m in f));
+      const ofForms = Object.entries(FORM_CLIPS).flatMap(([form, own]) => [`to-${form}`, `from-${form}`, ...Object.keys(own)]),
+        wrong = (c.on as readonly string[]).filter((m) => !(m in CLIPS) && !ofForms.includes(m));
       if (wrong.length) say(`there is no move "${wrong.join('", "')}". They are in docs/guides/moves.md.`);
     } else if (!ONS.includes(c.on as string)) say(`"on" is one of ${ONS.join(", ")}, or a list of moves.`);
     if (c.at !== undefined && !vec(c.at)) say('"at" must be [x, y, z] in u.');
@@ -148,9 +161,12 @@ export function cueFaults(list: unknown, owner: Pick<Module, "muzzles" | "palett
     // A gun without a muzzle gets a better line from the checker: it has measured where the muzzle should be.
     if (c.on === "shot" && owner && owner.hold !== "gun" && !c.at && !owner.muzzles?.length)
       say('"shot" plays at a muzzle, and this module has none: muzzles: [[x, y, z]].');
-    if ((c.on === "shot" || c.on === "swing") && !owner) say(`"${c.on}" is for a weapon: write it in its module.`);
+    if ((c.on === "shot" || c.on === "swing") && !owner)
+      say(
+        `"${c.on}" is for a weapon: write it in its module. A body plays in moves: on: ${c.on === "shot" ? '["shoot", "burst"]' : '["slash", "chop"]'}.`,
+      );
     if (c.on === "land" && owner) say('"land" is for a body: write it in the mech.');
-    if (effect && goesOn && !effect.loop) say(`it goes on and on, so effects/${c.play}.ts needs loop: true.`);
+    if (effect && c.on === "always" && !effect.loop) say(`it goes on and on, so effects/${c.play}.ts needs loop: true.`);
     if (effect?.loop && !goesOn) say(`it would never end: effects/${c.play}.ts has loop: true, and "${String(c.on)}" is one moment.`);
   }
   return out;
@@ -160,6 +176,8 @@ export function validateEffect(r: Recipe): { errors: string[]; hints: string[]; 
   const e = dress(r),
     errors = check(e),
     hints: string[] = [];
+  if (new TextEncoder().encode(r.name ?? "").length > 24)
+    errors.push('"name" is too long: 24 letters is the most, so that a colour still fits behind it.');
   if (!r.title || !r.concept) errors.push('It needs a "title" and a "concept": one sentence, what is it made of, and what should a player feel?');
   if (errors.length)
     return {
@@ -173,19 +191,26 @@ export function validateEffect(r: Recipe): { errors: string[]; hints: string[]; 
   let most = 0,
     cover = 0,
     reach = 0,
-    seconds = 0;
+    seconds = 0,
+    bright = 0;
+  const lived = new Set<string>(),
+    seen = new Set<string>();
   for (let t = 0; t < long; t += 1 / 60) {
     let n = 0,
       area = 0;
     for (const b of p.batches) {
-      const { data, count } = p.instances(b);
-      if (b.layer.draw.as === "light") continue;
-      n += count;
+      const { data, count } = p.instances(b),
+        lamp = b.layer.draw.as === "light";
+      if (count) lived.add(b.layer.name);
+      if (!lamp) n += count;
       for (let i = 0; i < count; i++) {
         const d = data.subarray(i * INSTANCE);
         if (d[7]! < 0.02 || d[3]! < 0.002) continue;
+        seen.add(b.layer.name);
+        if (lamp) continue;
         reach = Math.max(reach, Math.hypot(d[0]!, d[1]!, d[2]!) + d[3]!);
         if (b.layer.draw.as === "sprite") area += 4 * d[3]! ** 2;
+        if ((b.layer.glow ?? 1) > 2) bright = Math.max(bright, d[3]!);
       }
     }
     most = Math.max(most, n);
@@ -195,6 +220,7 @@ export function validateEffect(r: Recipe): { errors: string[]; hints: string[]; 
     p.step(1 / 60);
   }
   play.stop();
+  for (const name of lived) if (!seen.has(name)) errors.push(`Layer "${name}" is never seen: its alpha or its size is 0 all its life.`);
   if (seconds > 4 && !e.loop) hints.push(`It lasts ${seconds.toFixed(1)} s. Smoke that stays hides the next blow: 1 to 2 s is enough.`);
   if (most > 300) hints.push(`${most} particles at once. Good for the end of a boss; for a gun that fires all day stay under 100.`);
   if (cover > 60)
@@ -202,7 +228,8 @@ export function validateEffect(r: Recipe): { errors: string[]; hints: string[]; 
       `Its pictures cover ${cover.toFixed(0)} m2, one over the other, and each layer costs time. Fewer and smaller ones, or a shorter life.`,
     );
   if (e.layers.length === 1 && !e.loop) hints.push("One layer. What reads well has three steps: a flash, a body, and bits that fly off.");
-  if (e.layers.some((l) => (l.glow ?? 1) > 2) && !e.layers.some((l) => l.draw.as === "light"))
+  if (!e.loop && bright > 0.3 && !e.layers.some((l) => l.draw.as === "light"))
+    // a big flash. Sparks and small flames light nothing
     hints.push('It is bright, but it lights nothing. A layer { draw: { as: "light" } } makes the armour next to it shine.');
   return {
     errors,

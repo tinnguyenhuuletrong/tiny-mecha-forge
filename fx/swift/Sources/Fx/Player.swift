@@ -11,6 +11,8 @@ struct Batch {
     let count: Int, rate: Double, at: Double, long: Double
     /// It is born where a particle of this batch dies. -1: it is not.
     let parent: Int
+    /// So many that a low quality may leave some out. Fewer than this is a flash or a ring: without it the effect is gone.
+    let many: Bool
 
     mutating func add(birth: Double, seed: UInt32, pose: Pose, carried: Vec, slot: Int) {
         let i = head % room, r = records + i * recordCount
@@ -50,18 +52,33 @@ struct Player {
     var effects: [Effect] = [], batches: [Batch] = [], live: [Play] = []
     let poses: UnsafeMutablePointer<Pose>, slots: Int
     var count = 0
+    /// 0 to 1: this share of the particles, in layers with many of them.
+    var share: Float = 1
+    /// From when on each slot is free again: its play is over, and so is the last particle that moves with it.
+    var free: [Double] = []
 
-    /// Nil: this is no .fxpack file of version 1.
+    /// Nil: this is no .fxpack file of version 1, or a damaged one.
     init?(file: UnsafeRawPointer, bytes: Int, plays: Int) {
         let words = file.assumingMemoryBound(to: Int32.self)
         guard bytes >= 32, words[0] == 0x3150_5846 else { return nil }  // "FXP1"
         let floats = file.assumingMemoryBound(to: Float.self), size = 8 + packedCount
         let (e, l) = (Int(words[4]), Int(words[5]))
-        guard bytes >= (Int(words[6]) + Int(words[3]) * 32) * 4 else { return nil }
+        let (effectCount, layerCount) = (Int(words[1]), Int(words[2]))
+        func fits(_ start: Int, _ count: Int, _ each: Int) -> Bool { start >= 8 && count >= 0 && start + count * each <= bytes / 4 }
+        guard plays > 0, fits(e, effectCount, 12), fits(l, layerCount, size), fits(Int(words[6]), Int(words[3]), 32) else { return nil }
+        for i in 0..<effectCount {
+            let o = e + i * 12, first = Int(words[o + 10]), count = Int(words[o + 11]), duration = floats[o + 8]
+            guard first >= 0, count >= 0, first + count <= layerCount, duration >= 0, duration > 0 || words[o + 9] == 0 else { return nil }
+            for j in 0..<count {
+                let o = l + (first + j) * size
+                guard 1...1_000_000 ~= Int(words[o + 6]) * plays, words[o + 1] >= 0, Int(words[o + 5]) < j else { return nil }
+            }
+        }
         slots = plays * 4
+        free = .init(repeating: 0, count: slots)
         poses = .allocate(capacity: slots)
         poses.initialize(repeating: Pose(), count: slots)
-        for i in 0..<Int(words[1]) {
+        for i in 0..<effectCount {
             let o = e + i * 12
             effects.append(
                 Effect(duration: Double(floats[o + 8]), loop: words[o + 9] != 0, first: Int(words[o + 10]), count: Int(words[o + 11])))
@@ -76,7 +93,7 @@ struct Player {
                     Batch(
                         effect: i, kind: words[o], packed: packed, records: records, room: room, ends: .allocate(capacity: room),
                         count: Int(words[o + 1]), rate: Double(floats[o + 2]), at: Double(floats[o + 3]), long: Double(floats[o + 4]),
-                        parent: words[o + 5] < 0 ? -1 : effect.first + Int(words[o + 5])))
+                        parent: words[o + 5] < 0 ? -1 : effect.first + Int(words[o + 5]), many: words[o + 6] > 8))
             }
         }
     }
@@ -84,21 +101,29 @@ struct Player {
         let e = effects[effect], born = UnsafeMutablePointer<Int>.allocate(capacity: e.count)
         born.initialize(repeating: 0, count: e.count)
         let id = Int32(truncatingIfNeeded: count)
+        // The first that is free. If none is, the one that will be soonest.
+        var slot = 0
+        for i in free.indices where free[i] < free[slot] && free[slot] > now { slot = i }
+        free[slot] = .infinity
         live.append(
             Play(
                 id: id, effect: effect, pose: pose, was: pose, seed: hash(seed ?? UInt32(truncatingIfNeeded: count)),
-                start: now, slot: count % slots, end: e.loop ? .infinity : now + e.duration, born: born))
+                start: now, slot: slot, end: e.loop ? .infinity : now + e.duration, born: born))
         count += 1
         births(live.count - 1, from: now)  // what comes at 0 is there in the first picture
         return id
     }
     mutating func step(_ dt: Double) {
+        guard dt > 0, dt < .infinity else { return }  // a clock that stands still, runs back, or is no number
         let before = now
         now += dt
         for i in live.indices {
             births(i, from: before)
             live[i].was = live[i].pose
-            if live[i].end < now { live[i].born.deallocate() }
+            if live[i].end >= now { continue }
+            live[i].born.deallocate()
+            let e = effects[live[i].effect]
+            free[live[i].slot] = live[i].end + Double((e.first..<e.first + e.count).map { batches[$0].packed[1] }.max() ?? 0)
         }
         live.removeAll { $0.end < now }
         for i in batches.indices { batches[i].tidy(now) }
@@ -127,6 +152,7 @@ struct Player {
         }
     }
     private mutating func bear(_ index: Int, _ birth: Double, _ seed: UInt32, _ pose: Pose, _ carried: Vec, _ slot: Int) {
+        if share < 1, batches[index].many, lot(seed, 15) >= share { return }
         batches[index].add(birth: birth, seed: seed, pose: pose, carried: carried, slot: slot)
         // Where it dies is known today, so its children are written down today, for later.
         let b = batches[index], e = effects[b.effect]

@@ -215,6 +215,8 @@ export class Batch {
   readonly packed: Float32Array;
   readonly records: Float32Array;
   readonly room: number;
+  /** When it gives birth, in 32-bit numbers: the .fxpack file has the same, so no port is one particle ahead. */
+  readonly spawn: { at: number; count: number; rate: number; long: number; every: number };
   /** Births so far, and how many of those are gone for good. The live ones are between, modulo `room`. */
   head = 0;
   tail = 0;
@@ -227,6 +229,15 @@ export class Batch {
   ) {
     this.of = { effect: effect.name, layer: index, look: lookOf(layer.draw) };
     this.packed = pack(layer);
+    const { at = 0, count = 0, rate = 0, long = Infinity } = layer.spawn,
+      f32 = Math.fround;
+    this.spawn = {
+      at: f32(at),
+      count,
+      rate: f32(rate),
+      long: f32(effect.loop ? 1e9 : Math.min(long, Math.max(0, effect.duration - at))),
+      every: f32(effect.duration),
+    };
     this.room = Math.max(1, mostAlive(effect, layer) * plays);
     this.records = new Float32Array(this.room * RECORD);
     this.ends = new Float64Array(this.room);
@@ -279,11 +290,14 @@ export class Player {
   /** Where each play is now, by slot. For local layers. */
   readonly poses: Pose[];
   private readonly live: Playing[] = [];
+  /** From when on each slot is free again: its play is over, and so is the last particle that moves with it. */
+  private readonly free: number[];
   /** 0 to 1: this share of the particles, in layers with many of them. Those that are there are the same as with 1. */
   share = 1;
   private count = 0;
   constructor(private readonly plays = 16) {
     this.poses = Array.from({ length: plays * 4 }, () => ({ pos: [0, 0, 0], rot: [0, 0, 0, 1] }));
+    this.free = this.poses.map(() => 0);
   }
   get ticks() {
     return Math.round(this.now * TICKS) | 0;
@@ -297,28 +311,35 @@ export class Player {
   }
   play(effect: Effect, pose: Pose, seed = this.count): Play {
     this.of(effect);
+    // The first that is free. If none is, the one that will be soonest.
+    const slot = this.free.reduce((best, at, i) => (at < this.free[best]! && this.free[best]! > this.now ? i : best), 0);
+    this.free[slot] = Infinity;
     const p: Playing = {
       effect,
       pose,
       was: pose,
       seed: hash(seed),
       start: this.now,
-      end: effect.loop ? Infinity : this.now + effect.duration,
-      slot: this.count++ % this.poses.length,
+      end: effect.loop ? Infinity : this.now + Math.fround(effect.duration),
+      slot,
       born: effect.layers.map(() => 0),
       stop: () => (p.end = Math.min(p.end, this.now)),
     };
+    this.count++;
     this.live.push(p);
     this.births(p, this.now, this.now); // what comes at 0 is there in the first picture
     return p;
   }
   step(dt: number) {
+    if (!(dt > 0)) return; // a clock that stands still, runs back, or is no number
     const before = this.now;
     this.now += dt;
     for (const p of [...this.live]) {
       this.births(p, before, this.now);
       p.was = p.pose;
-      if (p.end < this.now) this.live.splice(this.live.indexOf(p), 1);
+      if (p.end >= this.now) continue;
+      this.live.splice(this.live.indexOf(p), 1);
+      this.free[p.slot] = p.end + Math.max(...this.of(p.effect).map((b) => b.packed[1]!));
     }
     for (const b of this.batches) b.tidy(this.now);
   }
@@ -330,19 +351,19 @@ export class Player {
       way = between(p.was, p.pose),
       batches = this.of(effect);
     effect.layers.forEach((l, i) => {
-      const { at = 0, count = 0, rate = 0, long = Infinity, onDeathOf } = l.spawn;
-      if (onDeathOf) return;
+      if (l.spawn.onDeathOf) return;
+      const { at, count, rate, long, every } = batches[i]!.spawn;
       const due = (t: number) => {
         // how many are born up to and with this moment
         const run = t - start - at;
         if (run < 0) return 0;
-        if (rate) return Math.floor(Math.min(run, effect.loop ? Infinity : Math.min(long, effect.duration - at)) * rate) + 1;
-        return (effect.loop ? Math.floor(run / effect.duration) + 1 : 1) * count;
+        if (rate) return Math.floor(Math.min(run, long) * rate) + 1;
+        return (effect.loop ? Math.floor(run / every) + 1 : 1) * count;
       };
       const all = due(Math.min(now, p.end));
       for (; p.born[i]! < all; p.born[i]!++) {
         const n = p.born[i]!,
-          birth = start + at + (rate ? n / rate : Math.floor(n / count) * effect.duration),
+          birth = start + at + (rate ? n / rate : Math.floor(n / count) * every),
           share = step ? Math.min(1, Math.max(0, (birth - before) / step)) : 1,
           { pose, moved } = way(share),
           carried = (step ? moved.map((v) => v / step) : [0, 0, 0]) as unknown as Vec3;
@@ -416,8 +437,9 @@ function between(a: Pose, b: Pose): (share: number) => { pose: Pose; moved: Vec3
 }
 /** An emitter at a place that points along a way. */
 export function aimed(pos: Vec3, way: Vec3): Pose {
-  const long = Math.hypot(...way),
-    [x, y, z] = way.map((v) => v / long) as unknown as Vec3;
+  const long = Math.hypot(...way);
+  if (!long) return { pos, rot: [0, 0, 0, 1] };
+  const [x, y, z] = way.map((v) => v / long) as unknown as Vec3;
   if (z < -0.9999) return { pos, rot: [0, 1, 0, 0] };
   const w = Math.sqrt((1 + z) / 2);
   return { pos, rot: [-y / (2 * w), x / (2 * w), 0, w] };

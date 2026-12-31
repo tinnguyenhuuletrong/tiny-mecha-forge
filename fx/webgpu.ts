@@ -99,7 +99,8 @@ export class FxRenderer {
       );
     return kit.groups.get(key)!;
   }
-  /** Before any render pass: asks for the frame, sends what is new, and lets the graphics chip find and sort the living. */
+  /** Before any render pass: asks for the frame, sends what is new, and lets the graphics chip find and sort the living.
+   * Once for each submit: a second camera (split screen) needs a Queue of its own. */
   prepare(
     encoder: GPUCommandEncoder,
     source: Source,

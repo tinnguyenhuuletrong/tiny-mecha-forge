@@ -32,21 +32,21 @@ Metres, seconds, degrees. `+z` of the emitter is where it points, `+y` of the wo
 
 ## Birth
 
-| Word              | Meaning                                                                                             |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `name`            | of the layer                                                                                        |
-| `spawn.count`     | so many at once                                                                                     |
-| `spawn.rate`      | or so many in a second, `long` seconds at most                                                      |
-| `spawn.at`        | seconds after the start of the effect                                                               |
-| `spawn.onDeathOf` | `count` of them where each particle of that earlier layer dies: a rocket becomes a flower of sparks |
-| `life`            | value, seconds                                                                                      |
-| `from.shape`      | `point`, `sphere`: all ways. `cone`: along `+z`. `ring`: outward, flat. `box`: along `+z`           |
-| `from.radius`     | of the sphere, the ring, the foot of the cone                                                       |
-| `from.angle`      | cone: degrees from the middle to the edge                                                           |
-| `from.size`       | box: `[x, y, z]`, whole length of the sides                                                         |
-| `from.fill`       | `volume` or `surface`                                                                               |
-| `speed`           | value, metres per second                                                                            |
-| `space`           | `world`: they stay behind when the emitter moves. `local`: they go with it, like the flame of a jet |
+| Word              | Meaning                                                                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | of the layer                                                                                                                                                     |
+| `spawn.count`     | so many at once                                                                                                                                                  |
+| `spawn.rate`      | or so many in a second, `long` seconds at most (not in a loop)                                                                                                   |
+| `spawn.at`        | seconds after the start of the effect                                                                                                                            |
+| `spawn.onDeathOf` | `count` of them where each particle of that earlier layer dies: a rocket becomes a flower of sparks                                                              |
+| `life`            | value, seconds                                                                                                                                                   |
+| `from.shape`      | `point`, `sphere`: all ways. `cone`: along `+z`. `ring`: outward, flat across `+z`: a ring on the ground needs a cue with `toward: [0, 1, 0]`. `box`: along `+z` |
+| `from.radius`     | of the sphere, the ring, the foot of the cone                                                                                                                    |
+| `from.angle`      | cone: degrees from the middle to the edge                                                                                                                        |
+| `from.size`       | box: `[x, y, z]`, whole length of the sides                                                                                                                      |
+| `from.fill`       | `volume` or `surface`                                                                                                                                            |
+| `speed`           | value, metres per second                                                                                                                                         |
+| `space`           | `world`: they stay behind when the emitter moves. `local`: they go with it, like the flame of a jet                                                              |
 
 ## Movement
 
@@ -77,12 +77,12 @@ A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 
 
 ## Draw
 
-| `draw`             | What you see                                                                                                                                                                                                                                                                                          |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{ as: "sprite" }` | A flat picture. `look`: `soft`, `disc`, `ring`, `star`, `smoke`, `spark`. `blend`: `alpha` covers, `add` only brings light. `face`: `camera`, `velocity` (along its way; `stretch`: longer when fast), `axis` (flat across the emitter). `soft`: metres over which it fades where it meets the ground |
-| `{ as: "mesh" }`   | A small solid: `rock`, `shard`, `box`. With `face: "velocity"` it flies point first                                                                                                                                                                                                                   |
-| `{ as: "trail" }`  | A ribbon behind each particle, `long` seconds of its way                                                                                                                                                                                                                                              |
-| `{ as: "light" }`  | A lamp. `size` is how far it shines                                                                                                                                                                                                                                                                   |
+| `draw`             | What you see                                                                                                                                                                                                                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ as: "sprite" }` | A flat picture. `look`: `soft`, `disc`, `ring`, `star`, `smoke`, `spark`. `blend`: `alpha` covers (if you leave it out), `add` only brings light. `face`: `camera`, `velocity` (along its way; `stretch`: longer when fast), `axis` (flat across the emitter). `soft`: metres over which it fades where it meets the ground |
+| `{ as: "mesh" }`   | A small solid: `rock`, `shard`, `box`. With `face: "velocity"` it flies point first. It cannot fade: let it shrink. With `glow` above 1 it is flat and bright, without shadow                                                                                                                                               |
+| `{ as: "trail" }`  | A ribbon behind each particle, `long` seconds of its way                                                                                                                                                                                                                                                                    |
+| `{ as: "light" }`  | A lamp. `size` is how far it shines                                                                                                                                                                                                                                                                                         |
 
 The pictures are a few lines in the shader. So an effect needs no image file, and a whole robot's effects are 2 to 10 KB.
 
@@ -102,15 +102,15 @@ The pictures are a few lines in the shader. So an effect needs no image file, an
 }
 ```
 
-| Word    | Meaning                                                                            |
-| ------- | ---------------------------------------------------------------------------------- |
-| `play`  | the name of the effect                                                             |
-| `clip`  | the move, the same name as in the GLB                                              |
-| `at`    | seconds in that move. The effect starts here                                       |
-| `until` | and is stopped here, or when the move ends. Without it, it ends by itself          |
-| `from`  | the node of the model. Its `+z` is the way                                         |
-| `slot`  | `hit`, `break`: which weapon or piece it belongs to. The game knows when and where |
-| `size`  | times bigger                                                                       |
+| Word    | Meaning                                                                                                                |
+| ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `play`  | the name of the effect                                                                                                 |
+| `clip`  | the move, the same name as in the GLB                                                                                  |
+| `at`    | seconds in that move. The effect starts here                                                                           |
+| `until` | and is stopped here, or when the move ends. Without it, it ends by itself                                              |
+| `from`  | the node of the model. Its `+z` is the way                                                                             |
+| `slot`  | `hit`, `break`: which weapon or piece it belongs to. The game knows when and where. `+z` points out of what was struck |
+| `size`  | times bigger                                                                                                           |
 
 `on: "always"` without a `clip` starts with the game and never stops.
 

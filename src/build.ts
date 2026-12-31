@@ -641,7 +641,9 @@ export const placesOf = <C extends Cue>(cues: readonly C[] = []): (C & { at: Vec
     if (c.on === "hit" || c.on === "break" || (c.on === "shot" && !c.at)) return [];
     const { at = [0, 0, 0], toward = c.on === "land" ? ([0, 1, 0] as const) : ([0, 0, 1] as const) } = c,
       one = { ...c, at, toward };
-    return c.mirror ? [one, { ...one, at: [-at[0], at[1], at[2]] as const, toward: [-toward[0], toward[1], toward[2]] as const }] : [one];
+    if (!c.mirror) return [one];
+    const bone = "bone" in c && { bone: String(c.bone).replace(/[LR]$/, (side) => (side === "L" ? "R" : "L")) }; // from foot to foot
+    return [one, { ...one, ...bone, at: [-at[0], at[1], at[2]] as const, toward: [-toward[0], toward[1], toward[2]] as const }];
   });
 function point(name: string, { at, toward }: { at: Vec3; toward: Vec3 }) {
   const o = new THREE.Object3D();

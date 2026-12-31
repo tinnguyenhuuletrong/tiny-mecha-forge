@@ -133,9 +133,16 @@ export class Queue implements Source {
   private readonly sent = new Map<number, number>();
   private shared = { poses: false, mesh: false };
   constructor(
-    private readonly player: { readonly batches: readonly Births[]; readonly poses: readonly Pose[]; readonly ticks: number; lamps(): Lamp[] },
+    private readonly player: {
+      readonly batches: readonly Births[];
+      readonly poses: readonly Pose[];
+      readonly ticks: number;
+      share: number;
+      lamps(): Lamp[];
+    },
   ) {}
   frame(camera: Camera, quality: Quality = QUALITY.high): Command[] {
+    this.player.share = quality.share; // for the births from now on
     const { batches, poses, ticks } = this.player,
       out: Command[] = [],
       make = (buffer: Command["buffer"], batch: number, size: number) => out.push({ op: "buffer", stage: "upload", buffer, batch, at: 0, size }),

@@ -175,7 +175,7 @@ There are seven. Make them at the start. `PIPELINES` in `frame.ts` is this table
 | `solid`   | `draw`, `solid`   | list, cull back      | test and write | no    |
 | `sprite`  | `draw`, `sprite`  | strip of 4           | test           | yes   |
 | `half`    | `draw`, `sprite`  | strip of 4           | none           | yes   |
-| `combine` | `draw`, `combine` | 3, the whole picture | none           | yes   |
+| `combine` | `draw`, `combine` | 3, the whole picture | no test        | yes   |
 | `trail`   | `draw`, `trail`   | strip of 24          | test           | yes   |
 
 The pixel shader has the same name with `Pixel` behind it, or the name in `pixel`. Test is `less`. `sprite`, `half` and `trail` read the depth of the scene, `combine` also the half-size picture.
@@ -270,7 +270,7 @@ old.draw(source, "transparent");
 |              500 |    0.5 ms |    0.1 ms |
 |             2500 |    2.1 ms |    0.5 ms |
 
-An old phone is slower than that, and we do not know yet how much. `share: 0.5` halves it.
+An old phone is slower than that, and we do not know yet how much. `share: 0.5` halves it: in a layer that can have more than 8 alive in one play, half of the particles are not born. A flash or a ring stays. `frame()` tells the player.
 
 **`webgl.ts`** draws the same shapes and the same smoke in **one pass, straight to the screen**. That is the cheapest there is: 4 bytes for each pixel, against 12 for `low` in WebGPU.
 
@@ -376,7 +376,13 @@ Time is a whole number: 65536 in a second, i32, and it may wrap. Age is `(now - 
   - its speed is `(angle (out cos a - arm sin a) + slide n) / dt`. Under 0.01 radians it goes straight, with the new turn.
   - A sword needs this: at 60 pictures a second a cut is over in six of them.
 - `onDeathOf`: where the parent dies is known when it is born. So its children are written at once, with a birth in the future. Their seed is `hash(seed of the parent + (n + 1) * 104729)`, they start at its last place, and carry its last speed.
+  Speed is taken along only where the layer says `inherit`.
+- Birth 0 comes in the call to `play` itself, so a flash is in the first picture. A layer with a `rate` has `floor(time * rate) + 1` births so far, with `time` no longer than `long`. Compute with `at`, `rate`, `long` and `duration` as 32-bit numbers, as they are in the file. Otherwise one port has one particle more.
 - Stop: no births after this moment. Those who live end by themselves.
+- The ring of a layer has room for "the most alive in one play" times the plays you allow. Birth `n` is at `n % room`; when it is full, the oldest goes.
+- `share` below 1: leave a birth out if `lot(seed, 15) >= share`, in layers with "the most alive" above 8. Children of one that is left out are left out too.
+- A play has a slot, its place in the list of poses. There are 4 for each play you allow. Take the first that is free, and it is free again when the play is over and its longest life has passed. Too early, and a flame that moves with its engine jumps to where the next shot is fired.
+- A step of 0, below 0 or of no number does nothing.
 
 ### A birth record, 16 numbers
 
@@ -442,7 +448,8 @@ Each picture, after the animation, with the clip that plays and its clock:
 ```text
    cue has until?   start it when at <= time < until, move it with its node,
                     stop it when that ends, or the clip, or the node is gone
-   cue has none?    start it when the clock passes `at`
+   cue has none?    start it when the clock passes `at`,
+                    also when the clip starts again in between
    clock went back? the clip began again: count from its start
    on hit, break?   the game starts it, where the blow lands
 ```

@@ -142,8 +142,9 @@ export interface Mech<C extends string = string> {
 export interface Cue {
   play: string;
   /**
-   * "shot": each time it fires, at its muzzle. "swing": as long as the weapon hurts, at its tip. "land": he comes down as something else.
-   * "always": it never stops. A list of moves, ["run", "boost"]: as long as one of them plays.
+   * "shot": each time it fires, at its muzzle. "swing": as long as the weapon hurts. "land": he comes down, from a jump or as something else.
+   * "always": it never stops. A list of moves, ["run", "to-ship"]: as long as one of them plays.
+   * An effect without `loop` plays once instead, when the blow or the move begins.
    * "hit" and "break": the game knows where: a blow or a shot lands, a piece falls off.
    */
   on: "shot" | "swing" | "land" | "always" | "hit" | "break" | readonly string[];
@@ -151,7 +152,7 @@ export interface Cue {
   at?: Vec3;
   /** Which way it points: +z if left out. */
   toward?: Vec3;
-  /** Also across x = 0 (twin nozzles). */
+  /** Also across x = 0 (twin nozzles), and on the other foot if `bone` is a foot. */
   mirror?: boolean;
   /** 2: twice as big. */
   size?: number;
