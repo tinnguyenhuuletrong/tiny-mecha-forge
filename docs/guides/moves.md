@@ -85,7 +85,7 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 | `ship-boost`     | It gathers, then leaps ahead.                                      | 1.2          |                          |
 | `ship-fire`      | The bow gun, once. Nothing holds a ship, so it is pushed far back. | 1.5          | a gun in `ship-gun`      |
 | `ship-fire-side` | The side guns, left and right in turn.                             | 1.6          | a gun in `ship-side-gun` |
-| `from-ship`      | And back to the robot.                                             | 1.67 to 2.03 |                          |
+| `from-ship`      | And back to the robot.                                             | 1.67 to 2.1  |                          |
 
 **Tank**
 
@@ -99,7 +99,7 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 | `tank-fire-top` | The small gun on the turret, three quick shots. | 1.2          | a gun in `tank-top-gun` |
 | `tank-ram`      | Backs up and runs into the enemy.               | 1.4          |                         |
 | `tank-hit`      | Takes a blow.                                   | 0.7          |                         |
-| `from-tank`     | And back to the robot.                          | 1.77 to 2.03 |                         |
+| `from-tank`     | And back to the robot.                          | 1.77 to 2.07 |                         |
 
 <!-- /moves -->
 

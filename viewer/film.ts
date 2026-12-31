@@ -73,7 +73,13 @@ interface Film {
   /** Or a chat. The robot comes before and after it. */
   chat?: Chat;
 }
-const BOX = ["3 forms, and every change between them", "18 effects made for him"];
+const BOX = [
+  "3 forms, 30 moves, 18 effects of his own",
+  "Game files (.glb) near, middle and far:",
+  "13,000, 4,400 and 1,500 triangles",
+  "Team colour: change one dot",
+  "Big detail for the menu and the shop",
+];
 const CHANGE = 0.6,
   DUSK = "#2c3350";
 const both = (who: string, mode: string): Beat[] => [
@@ -283,7 +289,7 @@ export const FILMS: Record<string, Film> = {
       ...[
         {
           title: "Iron Plow",
-          lines: ["The wish:", "“By day, a battered green tractor.", "At sundown, a towering mech.”", "For a strategy game."],
+          lines: ["The wish, from a friend:", "a battered green tractor by day,", "a towering mech at sundown.", "For a strategy game."],
           picture: "wish",
         },
         { title: "One farm,\nthree shapes", lines: ["Robot: the farmhand", "Tank: the tractor", "Airplane: the crop duster"], picture: "forms" },

@@ -208,6 +208,18 @@ What you do not write comes from a ready-made ship or tank:
          feet
 ```
 
+There is a third way, good for cars and airplanes: he **stays upright**. The chest looks ahead in every form, the head slides back behind it, and the legs kick back. Iron Plow does it: his chest is the hood of a tractor and the nose of an airplane, his head is the cab.
+
+```text
+        ROBOT                TRACTOR                     AIRPLANE
+
+        [cab]                     [cab]                     [cab]
+     [ hood  ]             plow [ hood ] legs     propeller [ hood ] legs = tail
+      legs                      o      O               ===== wings =====
+```
+
+Is he for a game that looks from above? Look at him like that, small and on grass: `bun run shot iron-plow rts`. If you cannot tell the three black shapes apart, change the shapes, not the paint.
+
 ## Three rules
 
 1. **Draw both ends first.** A good robot and a good ship. Then the way between.
