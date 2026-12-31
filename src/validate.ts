@@ -258,7 +258,7 @@ function fitSchema(bp: Mech, loadout: Partial<Loadout>, library: Library, err: S
 }
 
 /** The pieces of a solid with the ways its faces look: all that is needed to find a gap between two of them. */
-const faced = new WeakMap<Placed, { pts: V[]; ways: V[]; box: Box }[]>();
+const faced = new WeakMap<Placed, { pts: V[]; ways: V[]; tops: number[]; box: Box }[]>();
 function facesOf(s: Shaped) {
   let out = faced.get(s);
   if (!out) {
@@ -266,7 +266,9 @@ function facesOf(s: Shaped) {
       const ways = new Map<string, V>();
       if (pts.length > 3)
         for (const { normal: n } of new ConvexHull().setFromPoints(pts).faces) ways.set(`${n.x.toFixed(2)},${n.y.toFixed(2)},${n.z.toFixed(2)}`, n);
-      return { pts, ways: [...ways.values()], box: boxOf(pts) };
+      const list = [...ways.values()];
+      // How far it reaches along each of its own faces: asked for every neighbour, so found once.
+      return { pts, ways: list, tops: list.map((n) => Math.max(...pts.map((v) => v.dot(n)))), box: boxOf(pts) };
     });
     faced.set(s, out);
   }
@@ -282,9 +284,9 @@ function airBetween(a: Shaped, b: Shaped): number {
         [p, q],
         [q, p],
       ] as const)
-        for (const n of one.ways) {
+        for (const [i, n] of one.ways.entries()) {
           if (gap >= least) break;
-          gap = Math.max(gap, Math.min(...two.pts.map((v) => v.dot(n))) - Math.max(...one.pts.map((v) => v.dot(n))));
+          gap = Math.max(gap, Math.min(...two.pts.map((v) => v.dot(n))) - one.tops[i]!);
         }
       least = Math.min(least, gap);
       if (least < 0.5) return least;
@@ -443,7 +445,9 @@ const EYES = [0, 45, 90, 135, 180, 225, 270, 315].flatMap((yaw) =>
 type Seen = (bone: Bone, at: V, n: V) => boolean;
 function eyesOn(solids: Shaped[], poses: Partial<Record<Bone, THREE.Matrix4>>[]): Seen {
   const on = Map.groupBy(solids, (s) => s.bone),
-    back = poses.map((m) => new Map([...on.keys()].map((b) => [b, m[b]!.clone().invert()])));
+    back = poses.map((m) => new Map([...on.keys()].map((b) => [b, m[b]!.clone().invert()]))),
+    // A ray that misses the box of a solid misses the solid: most do, and need no look at its triangles.
+    room = new Map(solids.map((s) => [s, boxOf(s.pts).expandByScalar(1e-3)]));
   return (bone, at, n) =>
     poses.some((m, i) => {
       const from = at.clone().addScaledVector(n, 0.1).applyMatrix4(m[bone]!),
@@ -453,7 +457,7 @@ function eyesOn(solids: Shaped[], poses: Partial<Record<Bone, THREE.Matrix4>>[])
           way.dot(eye) > 0.15 &&
           ![...on].some(([b, list]) => {
             const ray = new THREE.Ray(from.clone(), eye.clone()).applyMatrix4(back[i]!.get(b)!);
-            return list.some((s) => bvhOf(s).raycastFirst(ray, THREE.DoubleSide));
+            return list.some((s) => ray.intersectsBox(room.get(s)!) && bvhOf(s).raycastFirst(ray, THREE.DoubleSide));
           }),
       );
     });

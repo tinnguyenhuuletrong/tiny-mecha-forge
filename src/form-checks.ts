@@ -166,8 +166,14 @@ export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: 
       );
       continue;
     }
-    const gap = Math.min(...parts.flatMap((p) => armour.map((b) => apart(p, b)))),
-      name = `"${parts[0]!.s.gear}" on ${slot}`;
+    // Only a gap wider than the limit is told, so the search ends at the first pair that is nearer.
+    let gap = Infinity;
+    near: for (const p of parts)
+      for (const b of armour) {
+        gap = Math.min(gap, apart(p, b));
+        if (gap <= LIMITS.loose) break near;
+      }
+    const name = `"${parts[0]!.s.gear}" on ${slot}`;
     if (gap > LIMITS.loose) say(`${name} hangs in the air, ${gap.toFixed(1)}u from the body. Give it a longer foot, or put armour under it.`);
     const home = m[parts[0]!.s.bone].clone().invert(),
       hull = skin.map((t) => {

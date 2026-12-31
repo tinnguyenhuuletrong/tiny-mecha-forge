@@ -20,12 +20,67 @@ const corners = (t: number[], i: number, a: V, b: V, c: V) => {
 const [a, b, c, hit, e] = [0, 0, 0, 0, 0].map(() => new THREE.Vector3()) as [V, V, V, V, V];
 const tri = new THREE.Triangle();
 
+// A test that can only say "this one cannot be hit" lets most triangles pass without the exact test. The exact test
+// decides all the rest, so no answer changes. SLACK is far wider than any rounding of numbers of this size.
+const SLACK = 1e-6;
+const U = new THREE.Vector3(1, 0, 0).cross(way).normalize(),
+  W = way.clone().cross(U);
+const shadows = new WeakMap<Skin, Float64Array>(),
+  rooms = new WeakMap<Skin, Float64Array>();
+/** Each triangle seen along `way`: the box of its shadow. A ray along `way` that starts outside the shadow misses it. */
+function shadowOf(s: Skin): Float64Array {
+  let out = shadows.get(s);
+  if (!out) {
+    const t = s.tris;
+    out = new Float64Array((t.length / 9) * 4);
+    for (let i = 0, k = 0; i < t.length; i += 9, k += 4) {
+      let u0 = Infinity,
+        u1 = -Infinity,
+        w0 = Infinity,
+        w1 = -Infinity;
+      for (let j = i; j < i + 9; j += 3) {
+        const u = t[j]! * U.x + t[j + 1]! * U.y + t[j + 2]! * U.z,
+          w = t[j]! * W.x + t[j + 1]! * W.y + t[j + 2]! * W.z;
+        if (u < u0) u0 = u;
+        if (u > u1) u1 = u;
+        if (w < w0) w0 = w;
+        if (w > w1) w1 = w;
+      }
+      out[k] = u0 - SLACK;
+      out[k + 1] = u1 + SLACK;
+      out[k + 2] = w0 - SLACK;
+      out[k + 3] = w1 + SLACK;
+    }
+    shadows.set(s, out);
+  }
+  return out;
+}
+/** The box of each triangle: least x, y, z, then most. */
+function roomOf(s: Skin): Float64Array {
+  let out = rooms.get(s);
+  if (!out) {
+    const t = s.tris;
+    out = new Float64Array((t.length / 9) * 6);
+    for (let i = 0, k = 0; i < t.length; i += 9, k += 6)
+      for (let x = 0; x < 3; x++) {
+        out[k + x] = Math.min(t[i + x]!, t[i + 3 + x]!, t[i + 6 + x]!) - SLACK;
+        out[k + 3 + x] = Math.max(t[i + x]!, t[i + 3 + x]!, t[i + 6 + x]!) + SLACK;
+      }
+    rooms.set(s, out);
+  }
+  return out;
+}
+
 /** Going out means as many faces from behind as from the front. One solid may be made of several that overlap, so counting faces is not enough. */
 export function inside(p: V, s: Skin): boolean {
   if (!s.box.containsPoint(p)) return false;
-  const ray = new THREE.Ray(p, way);
+  const ray = new THREE.Ray(p, way),
+    shadow = shadowOf(s),
+    u = p.x * U.x + p.y * U.y + p.z * U.z,
+    w = p.x * W.x + p.y * W.y + p.z * W.z;
   let n = 0;
-  for (let i = 0; i < s.tris.length; i += 9) {
+  for (let i = 0, k = 0; i < s.tris.length; i += 9, k += 4) {
+    if (u < shadow[k]! || u > shadow[k + 1]! || w < shadow[k + 2]! || w > shadow[k + 3]!) continue;
     corners(s.tris, i, a, b, c);
     if (ray.intersectTriangle(a, b, c, true, hit)) n++;
     else if (ray.intersectTriangle(c, b, a, true, hit)) n--;
@@ -112,14 +167,30 @@ export function seat(tris: number[], others: Skin[]): { held: number; air: numbe
         const ray = new THREE.Ray(p, out);
         let d = REACH,
           on: Skin | null = null;
-        for (const o of close)
-          for (let j = 0; j < o.tris.length; j += 9) {
+        // A hit that counts is nearer than d, so it lies between p and the point d further out.
+        const lo = [0, 0, 0],
+          hi = [0, 0, 0],
+          reach = () => {
+            for (const [k, x] of [p.x, p.y, p.z].entries()) {
+              const far = x + out.getComponent(k) * d;
+              lo[k] = Math.min(x, far);
+              hi[k] = Math.max(x, far);
+            }
+          };
+        reach();
+        for (const o of close) {
+          const room = roomOf(o);
+          for (let j = 0, k = 0; j < o.tris.length; j += 9, k += 6) {
+            if (hi[0]! < room[k]! || lo[0]! > room[k + 3]! || hi[1]! < room[k + 1]! || lo[1]! > room[k + 4]! || hi[2]! < room[k + 2]! || lo[2]! > room[k + 5]!)
+              continue;
             corners(o.tris, j, a, b, c);
             if (ray.intersectTriangle(a, b, c, false, hit) && hit.distanceTo(p) < d) {
               d = hit.distanceTo(p);
               on = o;
+              reach();
             }
           }
+        }
         if (d < 0.4) held += w;
         else if (on) {
           behind.set(on, (behind.get(on) ?? 0) + w);
