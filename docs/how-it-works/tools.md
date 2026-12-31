@@ -7,7 +7,7 @@ Your agent runs these. You can run them too.
 
 ```text
    new  -->  WRITE  -->  bun check  -->  inspect  -->  shot  -->  LOOK  -->  export
-              ^          0.1 s           1-4 s         5-9 s        |
+              ^                                                     |
               |          the words       the thing     the look     |
               +-----------------------------------------------------+
 ```

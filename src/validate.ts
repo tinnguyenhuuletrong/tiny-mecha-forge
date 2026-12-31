@@ -1181,7 +1181,8 @@ interface Clash {
 }
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
-const LOOKS = 20;
+/** How often a second `inspect` looks for a clash in a move. */
+export const LOOKS = 20;
 /** Samples every shared clip this robot has. A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
 function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = false): Clash[] {
   const { holds, chunks, loose } = robot;

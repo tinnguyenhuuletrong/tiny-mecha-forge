@@ -173,6 +173,8 @@ Inside one mesh, points closer than 0.05u become one point, so a tube you close 
 
 **The room on each bone**, from the joint, after `pos` and `rot` (on `.R` the mirror image). A module has the room of its slot and size instead.
 
+<!-- rooms: written by `bun run docs` from src/slots.ts. Do not edit. -->
+
 | Bone         | x         | y         | z         |
 | ------------ | --------- | --------- | --------- |
 | `head`       | -34 to 34 | -8 to 58  | -28 to 28 |
@@ -192,6 +194,8 @@ Inside one mesh, points closer than 0.05u become one point, so a tube you close 
 | `lowerLeg.L` | -11 to 14 | -15 to 11 | -17 to 14 |
 | `foot.L`     | -11 to 12 | -8 to 7   | -15 to 21 |
 | `drone.L`    | -24 to 24 | -24 to 24 | -24 to 24 |
+
+<!-- /rooms -->
 
 Edges sharper than 32° stay hard, softer ones are shaded round. `pos`, `rot`, `mirror`, `copies` and the copy to `.R` work as on every part. One free shape may hold a whole helmet or only an emblem, but make each thing that has its own name its own part: then the checker can name it. `modules/conch-cannon.ts` is an example of `skin`, `warp`, `cut` and a list with colours.
 
@@ -323,6 +327,7 @@ export default defineLoadout({
   base: "kestrel",
   regions: { pauldron: "rampart", leg: "rampart", pack: "none" }, // "none" = bare frame
   slots: { "hand.R": "gatling", "arm.L": "leaf-buckler", back: "booster" }, // "none" empties a slot
+  mounts: { "arm.L": { pos: [3, -2, 4] } }, // the buckler, clear of the borrowed shoulder
 });
 ```
 
@@ -332,7 +337,7 @@ An exact name beats one without a side: `{ hand: "gatling", "hand.L": "none" }`.
 
 The head share counts head solids thicker than 5u and wider than 40% of the widest one. 30,000 triangles with the frame and the gear (42,000 with a loadout). The parts of a ship or a tank do not count here: they are hidden while he is a robot. At most 260 solids. Armour stays within 75u of the middle.
 
-`inspect` samples every shared clip this robot has and reports solids that cut more than 4u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine.
+`inspect` samples every shared clip this robot has and reports solids that cut more than 4.5u into another limb, the head, chest, back or floor. Neighbours that share a joint may overlap, and so may anything that already does at rest. Curved cowls and bent plates are judged by their real shape, so a head inside a hood is fine.
 
 ## The clips
 

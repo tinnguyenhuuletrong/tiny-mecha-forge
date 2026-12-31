@@ -31,15 +31,15 @@ That thing around the model is the **harness**. This page says **why** it is lik
           |                  | writes TypeScript
           |                  v
           |     +------------+-------------+
-          |     |        bun check         |  0.1 s   "no such bone"
+          |     |        bun check         |  "no such bone"
           |     +------------+-------------+
           |                  v
           |     +------------+-------------+
-          |     |        inspect           |  1-4 s   "cuts 5u into the chest,
-          |     +------------+-------------+           move it 2u up"
+          |     |        inspect           |  "cuts 5u into the chest,
+          |     +------------+-------------+   move it 2u up"
           |                  v
           |     +------------+-------------+
-          |     |         shot             |  5-9 s   a picture
+          |     |         shot             |  a picture
           |     +------------+-------------+
           |                  |
           +---- fix it ------+
@@ -52,7 +52,7 @@ That thing around the model is the **harness**. This page says **why** it is lik
 
 ### 1. Speak a language the model knows
 
-We do not have our own file format. The model writes TypeScript. It has seen a lot of TypeScript. And the compiler finds a wrong name in 0.1 seconds, before anything is built.
+We do not have our own file format. The model writes TypeScript. It has seen a lot of TypeScript. And the compiler finds a wrong name at once, before anything is built.
 
 ### 2. Do the hard, boring work once
 

@@ -62,7 +62,7 @@ A limit is good when it takes away a choice that has one right answer.
 | The agent cannot                                     | Because                                                      |
 | ---------------------------------------------------- | ------------------------------------------------------------ |
 | change the skeleton or the shared moves              | all robots share them                                        |
-| name a bone, slot, colour or key that does not exist | TypeScript says no in 0.1 seconds                            |
+| name a bone, slot, colour or key that does not exist | TypeScript says no at once                                   |
 | put a big gun in a small slot                        | each slot has a room for S, M and L                          |
 | let a free shape leave the room of its bone          | an arm that is wider than the robot cannot move              |
 | leave a shape open                                   | you could look into it, and a game shows holes               |
@@ -101,13 +101,13 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 Four gates, from quick to slow ([all commands](tools.md)). Each one finds what the one before cannot:
 
 ```text
-   bun check       0.1 s     the WORDS     is there a bone called "haed"?
+   bun check       at once   the WORDS     is there a bone called "haed"?
       |
-   inspect         1-4 s     the THING     does it float, cut, hide, stick out?
+   inspect         seconds   the THING     does it float, cut, hide, stick out?
       |
-   shot            5-9 s     the LOOK      only the agent's own eyes
+   shot            seconds   the LOOK      only the agent's own eyes
       |
-   verify          2 min     EVERYTHING    all robots, all moves, all game files
+   verify          minutes   EVERYTHING    all robots, all moves, all game files
 ```
 
 `inspect` builds the robot, plays **every move he has**, looks for clashes 20 times a second, and measures:

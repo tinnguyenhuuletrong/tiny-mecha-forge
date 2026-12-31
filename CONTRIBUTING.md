@@ -17,7 +17,7 @@ Paste this into your agent, with your idea at the end:
 ```text
 Clone https://github.com/tinnguyenhuuletrong/tiny-mecha-forge and go into the folder.
 Read CONTRIBUTING.md and follow it. Run `bun install` and `bun run setup`.
-Then: add a check that finds a weapon which touches the floor.
+Then: make the wheels of a tank turn when it drives.
 ```
 
 You want to **make a robot**, not change the code? Go to [Make it with an AI](docs/guides/make-with-ai.md).
@@ -60,13 +60,17 @@ Short sentences, common words. This goes for errors and commits too. If a drawin
 ### 4. Docs come from the source when possible, so they are never old
 
 ```text
-   mechs/ modules/ loadouts/  ---+
-                                 +--> bun run docs --> gallery, file list, limits
-   comments in src/*.ts       ---+
-                                        `bun run verify` fails if they are old
+   mechs/ modules/ loadouts/ --+                    tables between two marks
+                               +--> bun run docs --> values in a sentence
+   src/*.ts, tools/help.ts   --+                    or in a drawing
+
+   it also checks: every `name`, command, path, link and TypeScript example
+   in a page must be right        `bun run verify` fails if a page is old
 ```
 
 - Do not edit a generated part. Change the source, then run `bun run docs`.
+- A number from the code in a sentence or a drawing? Add one line to `PINS` in `tools/facts.ts`. Then the page follows the code.
+- A time is not a fact: it is another on every machine. Write "at once", "seconds", "minutes".
 - What cannot be generated is written **once**. Other pages link to it. `docs/reference` is read by people and by agents: there is no second copy.
 
 ### 5. The harness is the product
@@ -97,7 +101,7 @@ Nothing from an existing film, game or model kit: no names, no look-alikes, also
 
 Set up as in the [README](README.md#set-up). Then `bun run help` lists all commands. Only the films need more: `ffmpeg`.
 
-Before you commit (2 to 5 minutes, GitHub runs the same):
+Before you commit (it takes some minutes, GitHub runs the same):
 
 ```bash
 bun fmt && bun run verify
@@ -110,6 +114,22 @@ bun run shot kestrel turn motion
 ```
 
 A bug fix comes with a test that fails without the fix. Test the tools with **bad** designs, not only with finished ones.
+
+All tests take minutes. One alone takes seconds:
+
+```bash
+bun test tools/forge.test.ts -t "mistakes are explained"
+```
+
+## Three common jobs
+
+| Job                  | Write it in                                                                        | See it                              | Prove it                                      |
+| -------------------- | ---------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------- |
+| a new check          | `validate()` in `src/validate.ts`: one `warn()` that says what to do               | `bun run inspect <name>`            | a bad design in `tools/forge.test.ts`         |
+| a new move           | one entry in `CLIPS` in `src/clips.ts`: a group, a sentence, a time, a few poses   | `bun run shot kestrel strip:<move>` | `bun test tools/moves.test.ts`                |
+| a new physics effect | a function that takes a move and gives a move, like `swinging()` in `src/loose.ts` | `bun run shot kestrel strip:run`    | a test file of its own: `tools/loose.test.ts` |
+
+`clipsOf()` in `src/moves.ts` is the one place that puts a move and its physics together. After a new move or limit, `bun run docs` writes it into the tables.
 
 ## Checklists
 

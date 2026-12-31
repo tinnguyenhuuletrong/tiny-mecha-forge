@@ -59,7 +59,7 @@ The folder `src/`, file by file:
 
 <!-- /files -->
 
-And around it: `tools/` has one small file for each `bun run` command (`bun run help` lists them), `viewer/` has the hangar page, the picture page and the film page.
+And around it: `tools/` has one small file for each `bun run` command (`bun run help` lists them) and the tests (`*.test.ts`), `viewer/` has the hangar page, the picture page and the film page.
 
 ## No weights to paint
 

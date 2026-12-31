@@ -74,7 +74,7 @@ export function bothOf(holds?: Holds): Both | null {
   return null;
 }
 /** How far a staff leans away from the face, in degrees. */
-const STAFF_LEAN = 16;
+export const STAFF_LEAN = 16;
 /** Any pose, with one hand or both on the weapon, or with a staff. */
 export function posed(pose: Pose, holds?: Holds): Sample & { miss: number } {
   const both = bothOf(holds);

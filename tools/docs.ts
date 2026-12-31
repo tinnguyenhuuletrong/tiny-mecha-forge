@@ -1,8 +1,10 @@
 // bun run docs             Writes docs/reference/gallery.md from the designs, and the tables in the pages that have a
 //                          "written by" mark, from the code. Takes a picture of all that is new or changed.
+//                          Writes the values that a page says in a sentence or a drawing (the list: tools/facts.ts), and
+//                          checks every name, command, path, link and TypeScript example in the pages.
 // bun run docs <name ...>  Also takes these pictures again.
 // bun run docs --check     Fails if a page is out of date. `bun run verify` runs this.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { assemble } from "../src/build.ts";
 import { CLIPS, GROUPS } from "../src/clips.ts";
@@ -15,6 +17,9 @@ import { BONES } from "../src/skeleton.ts";
 import { SLOT_TYPES } from "../src/slots.ts";
 import type { Bone, Fold, FormName, Loadout, SlotType } from "../src/types.ts";
 import { LIMITS } from "../src/limits.ts";
+import { gameModel } from "../src/game.ts";
+import { ROOMS } from "../src/slots.ts";
+import { PINS, lint, pinned } from "./facts.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
 import { ROOT, library, load, names, values } from "./lib.ts";
 
@@ -317,6 +322,41 @@ await fill(
     .join("\n\n"),
 );
 await fill("how-it-works/tools.md", "sheets", table(["Sheet", "What it shows"], SHEETS.map(([s, what]) => [code(s), what]))); // prettier-ignore
+const span = ([lo, hi]: readonly [readonly number[], readonly number[]], k: number) => `${lo[k]} to ${hi[k]}`;
+await fill(
+  "reference/blueprint.md",
+  "rooms",
+  table(
+    ["Bone", "x", "y", "z"],
+    (Object.keys(ROOMS) as (keyof typeof ROOMS)[]).map((bone) => [
+      code(BONES.some((b) => b.name === bone) ? bone : `${bone}.L`),
+      ...[0, 1, 2].map((k) => span(ROOMS[bone], k)),
+    ]),
+  ),
+);
+// The game files of one robot, counted now.
+const kestrel = assemble(mechs.kestrel!, {}, { mechs, modules }),
+  [one, parts] = await Promise.all((["one", "parts"] as const).map((style) => gameModel(kestrel, style))),
+  count = (n: number) => n.toLocaleString("en");
+await fill(
+  "guides/use-in-a-game.md",
+  "game",
+  table(
+    ["", "`--one`", "`--parts`"],
+    ["Meshes (draw calls)", "near", "middle, `-lod1`", "far, `-lod2`"].map(
+      (row, i) =>
+      [row, ...[one!, parts!].map((m) => count(i ? m.levels[i - 1]!.triangles : m.levels[0]!.meshes))], // prettier-ignore
+    ),
+  ),
+);
+// The values in the middle of a sentence or a drawing: tools/facts.ts has the list.
+const old: string[] = [],
+  faults: string[] = [];
+for (const pin of [...PINS, ["docs/guides/use-in-a-game.md", "the design: {} triangles", count(one!.drawn)] as (typeof PINS)[number]]) {
+  const path = ROOT + pin[0];
+  pages.set(path, pinned(pin[0], pages.get(path) ?? (await Bun.file(path).text()), pin, old, faults));
+}
+faults.push(...lint((file) => pages.get(ROOT + file) ?? readFileSync(ROOT + file, "utf8")));
 if (limits.length !== Object.keys(LIMITS).length) throw new Error("Each limit in src/limits.ts needs a comment on its line that says what it is.");
 
 const args = process.argv.slice(2),
@@ -325,13 +365,13 @@ const args = process.argv.slice(2),
 if (args.includes("--check")) {
   const read = async (file: string) => (existsSync(file) ? await Bun.file(file).text() : "");
   const plain = (t: string) => t.replace(/-{3,}/g, "---").replace(/\s+/g, " "); // `bun fmt` lines the tables up
-  const old = [];
-  for (const [file, text] of pages) if (plain(await read(file)) !== plain(text)) old.push(file.slice(ROOT.length));
-  if (missing.length) old.push(`${PICTURES} (no picture of ${missing.join(", ")})`);
-  if (old.length) {
-    console.error(`Out of date: ${old.join(", ")}. Run: bun run docs`);
-    process.exit(1);
-  }
+  const stale = [];
+  for (const [file, text] of pages) if (plain(await read(file)) !== plain(text)) stale.push(file.slice(ROOT.length));
+  if (missing.length) stale.push(`${PICTURES} (no picture of ${missing.join(", ")})`);
+  for (const line of [...faults, ...old]) console.error(line);
+  if (stale.length) console.error(`Out of date: ${stale.join(", ")}. Run: bun run docs`);
+  if (faults.length) console.error(`${faults.length} thing(s) that bun run docs cannot repair. Each line above says where it is and what to write.`);
+  if (stale.length || faults.length) process.exit(1);
 } else {
   for (const [file, text] of pages) await Bun.write(file, text);
   Bun.spawnSync(["bun", "fmt", ...pages.keys()]);
@@ -358,4 +398,6 @@ if (args.includes("--check")) {
     console.log(`${PICTURES}/${n}.jpg`);
   };
   while (todo.length) await Promise.all(todo.splice(0, 4).map(shoot));
+  for (const line of faults) console.error(line);
+  if (faults.length) process.exit(1);
 }
