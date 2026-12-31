@@ -8,6 +8,7 @@ import { type Bundle, type Effect, type GameCue, check } from "../fx/format.ts";
 import { type Assembly, type Colors, STOCK, effectName, modulePalette, placesOf } from "./build.ts";
 import { CLIPS } from "./clips.ts";
 import { type Clip, FORM_CLIPS, clipsOf } from "./moves.ts";
+import { FPS } from "./pose.ts";
 import { muzzleName } from "./skeleton.ts";
 import { SLOTS, SLOT_TYPES, isGun } from "./slots.ts";
 import type { Cue, Mech, Module, Recipe, SlotName } from "./types.ts";
@@ -32,7 +33,7 @@ const MOMENTS: Record<string, (c: Clip) => readonly [at?: number, until?: number
   hit: (c) => [c.hit ?? c.shots?.[0]?.at],
   leap: (c) => [c.leap ?? c.fold?.[0]],
   land: (c) => [c.land ?? c.fold?.[1]],
-  swing: (c) => c.danger ?? [],
+  swing: (c) => (c.danger ? [+(c.danger[0] - 1 / FPS).toFixed(3), c.danger[1]] : []), // a blade goes most of its way in the picture before it hurts
 };
 /** A move by its name, before anybody plays it. A change of form always has a leap and a landing. */
 const MOVES: Record<string, object> = {
@@ -52,10 +53,9 @@ const HAS: Record<string, readonly string[]> = {
 const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, Clip>, twice = false): [string, number, number?][] => {
   const form = slot && SLOT_TYPES[SLOTS[slot].type].form;
   return Object.entries(clips).flatMap(([name, c]): [string, number, number?][] => {
-    if (on === "swing") return c.danger && slot && c.strikes?.includes(slot) ? [[name, ...c.danger]] : [];
-    if (on === "land") {
-      const [at] = name === "to-ship" ? [] : MOMENTS.land!(c); // a ship stays in the air
-      return at === undefined ? [] : [[name, at]];
+    if (on === "swing" || on === "land") {
+      const [at, until] = (on === "swing" ? !slot || !c.strikes?.includes(slot) : name === "to-ship") ? [] : MOMENTS[on]!(c); // a ship stays in the air
+      return at === undefined ? [] : [[name, at, until]];
     }
     if (on === "always") return form && c.group === form && !c.fold ? [[name, 0, c.time]] : []; // it is hidden on the robot
     if (!Array.isArray(on) || (form && (c.group !== form || (twice && c.fold)))) return []; // the gun of a ship is hidden while he is a robot

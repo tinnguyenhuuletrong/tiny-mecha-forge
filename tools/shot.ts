@@ -309,9 +309,13 @@ async function scenes(page: Page, w: string) {
   const after = [0.02, 0.07, 0.16, 0.35, 0.7],
     /** Until the last particle is gone, but no longer than half a second: the eye wants to see how it fades. */
     fades = (play: string) => Math.min(0.5, Math.max(...all.effects.find((e) => e.name === play)!.layers.map((l) => [l.life].flat().at(-1)!))),
-    rows: Scene[] = list.map(({ cue: { play, on, clip, at = 0, until, from, slot } }) => {
+    /** The first layer may wait. */
+    waits = (play: string) =>
+      Math.min(...all.effects.find((e) => e.name === play)!.layers.flatMap(({ spawn }) => (spawn.onDeathOf ? [] : (spawn.at ?? 0)))),
+    rows: Scene[] = list.map(({ cue: { play, on, clip, at: told = 0, until, from, slot } }) => {
+      const at = told + waits(play);
       const blow = on === "hit" && Object.entries(moves).find(([, m]) => m.hit && m.strikes?.includes(slot as SlotName));
-      if (blow) return { label: `${play}: hit, ${blow[0]}`, clip: blow[0], hit: on, blow: { at: blow[1].hit!, slot: slot! }, times: after.map((t) => blow[1].hit! + t) }; // prettier-ignore
+      if (blow) return { label: `${play}: hit, ${blow[0]}`, clip: blow[0], hit: on, blow: { at: blow[1].hit!, slot: slot! }, times: after.map((t) => blow[1].hit! + at + t) }; // prettier-ignore
       return {
         label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
         ...(clip && { clip }),
@@ -327,12 +331,15 @@ async function scenes(page: Page, w: string) {
     });
   if (asked === "break")
     // A piece of the arm, and what everybody aims at.
-    for (const slot of ["pauldron.R", "head"]) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0.1, slot }, back: side === "back", times: [0.05, 0.12, 0.2, 0.35, 0.6, 1] }); // prettier-ignore
+    for (const slot of ["pauldron.R", "head"]) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, back: side === "back", times: [0.02, 0.07, 0.14, 0.3, 0.55, 0.95] }); // prettier-ignore
   else if (asked) {
     // The whole move, with all that plays in it. A flash is short: the moment nearest to the start of an effect is that start.
     const step = moves[asked]!.time / 12,
       times = Array.from({ length: 12 }, (_, i) => (i + 0.5) * step);
-    for (const c of all.cues) if (c.clip === asked && c.at) times[Math.min(11, Math.floor(c.at / step))] = c.at + 0.03;
+    for (const { clip, at = 0, play } of all.cues) {
+      const starts = at + waits(play);
+      if (clip === asked && starts) times[Math.min(11, Math.floor(starts / step))] = starts + 0.03;
+    }
     for (const half of [times.slice(0, 6), times.slice(6)]) rows.push({ label: half[0] === times[0] ? asked : "", clip: asked, back: side === "back", times: half }); // prettier-ignore
   }
   // Six rows in one picture: with more, it is made smaller for you, and small things are gone.

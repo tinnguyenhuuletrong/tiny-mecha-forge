@@ -13,6 +13,7 @@ import { WasmPlayer, readNames } from "../fx/wasm.ts";
 import { assemble } from "../src/build.ts";
 import { bundleOf, bundleOfModule, cueFaults, dress, silent, validateEffect } from "../src/effects.ts";
 import { clipsOf } from "../src/moves.ts";
+import { FPS } from "../src/pose.ts";
 import type { Cue, Mech, Module, Recipe } from "../src/types.ts";
 import { poseOf } from "../viewer/particles.ts";
 import { ROOT, library, load, names } from "./lib.ts";
@@ -292,10 +293,11 @@ test("a moment in a move is the second at which it happens", () => {
   ] as never); // prettier-ignore
   // A weapon that is also the gun of the ship swings only in the hand.
   const pestle = { ...lib.modules["moon-pestle"]!, effects: [{ play: "streak", on: ["slash@swing"], at: [0, 0, 9] as const }] },
+    [falls, stops] = clipsOf(a).slash!.danger!,
     swings = bundleOf(
       assemble({ ...lib.mechs.perigee!, effects: [] }, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }),
     )!.cues.filter((c) => c.clip);
-  expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", ...clipsOf(a).slash!.danger!]]);
+  expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", expect.closeTo(falls - 1 / FPS, 2), stops]]);
 });
 test("a mirrored piece has a place, and a folded one has none", () => {
   const at = (...size: [number, number, number]) => {

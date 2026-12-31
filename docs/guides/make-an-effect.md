@@ -96,7 +96,7 @@ effects: [
 | `on`               | It plays                                                                     | Needs                    |
 | ------------------ | ---------------------------------------------------------------------------- | ------------------------ |
 | `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it          | `muzzles`                |
-| `"swing"`          | as long as the blow hurts. Only in a weapon                                  | `at`                     |
+| `"swing"`          | while the weapon falls and hurts. Only in a weapon                           | `at`                     |
 | `["run", "boost"]` | as long as one of [these moves](moves.md) plays                              | `at` in a weapon         |
 | `"always"`         | all the time. On an engine of a ship: as long as he is a ship                | `at`, and `loop: true`   |
 | `"land"`           | when he comes down: from a jump, as a tank, as a robot again. Only in a mech |                          |
