@@ -62,9 +62,8 @@ A limit is good when it takes away a choice that has one right answer.
 | The agent cannot                                     | Because                                                      |
 | ---------------------------------------------------- | ------------------------------------------------------------ |
 | change the skeleton or the shared moves              | all robots share them                                        |
-| name a bone, slot, colour or key that does not exist | TypeScript says no in 0.1 seconds                            |
+| name a bone, slot, colour or key that does not exist | TypeScript says no at once                                   |
 | put a big gun in a small slot                        | each slot has a room for S, M and L                          |
-| let a free shape leave the room of its bone          | an arm that is wider than the robot cannot move              |
 | leave a shape open                                   | you could look into it, and a game shows holes               |
 | let a part of the body appear or vanish in a fold    | then it is a trick, not a transformer                        |
 | become a tank without wheels                         | a form has slots that must be filled                         |
@@ -72,7 +71,7 @@ A limit is good when it takes away a choice that has one right answer.
 
 The numbers. A `u` is about 1/100 of the height of a robot:
 
-<!-- limits: written by `bun run docs` from src/validate.ts. Do not edit. -->
+<!-- limits: written by `bun run docs` from src/limits.ts. Do not edit. -->
 
 | Limit        | Of what                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------- |
@@ -101,13 +100,13 @@ The numbers. A `u` is about 1/100 of the height of a robot:
 Four gates, from quick to slow ([all commands](tools.md)). Each one finds what the one before cannot:
 
 ```text
-   bun check       0.1 s     the WORDS     is there a bone called "haed"?
+   bun check       at once   the WORDS     is there a bone called "haed"?
       |
-   inspect         1-4 s     the THING     does it float, cut, hide, stick out?
+   inspect         seconds   the THING     does it float, cut, hide, stick out?
       |
-   shot            5-9 s     the LOOK      only the agent's own eyes
+   shot            seconds   the LOOK      only the agent's own eyes
       |
-   verify          2 min     EVERYTHING    all robots, all moves, all game files
+   verify          longer    WHAT YOU TOUCHED   its moves, its game files, and the pages
 ```
 
 `inspect` builds the robot, plays **every move he has**, looks for clashes 20 times a second, and measures:
@@ -125,11 +124,11 @@ Four gates, from quick to slow ([all commands](tools.md)). Each one finds what t
 | Check                 | What it finds                                                                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------- |
 | **Values**            | a wrong number, a missing key, a colour that is not in the palette                                   |
-| **Free shapes**       | outside the room of the bone, not closed, too heavy                                                  |
+| **Free shapes**       | not closed, too heavy                                                                                |
 | **Floats**            | a part that touches nothing: how far, and what it could touch                                        |
 | **Seams**             | a part that touches its body with one corner only                                                    |
 | **Flicker**           | two colours in one plane, where a camera can see them in some move                                   |
-| **Shoulder**          | an arm that comes out through a thin shoulder plate, with two hands on a weapon                      |
+| **Shoulder**          | an arm that comes out through a thin shoulder plate, with what he carries                            |
 | **Inner head**        | a helmet with no room to hide the head under it                                                      |
 | **Hidden**            | a part that is nearly all inside others                                                              |
 | **Proportions**       | the head is too small or too big, the feet hover or sink                                             |
@@ -146,7 +145,7 @@ Four gates, from quick to slow ([all commands](tools.md)). Each one finds what t
 
 It lets some things pass. Two parts may rub up to 4.5u, as in a real model kit. Neighbours, for example a knee and a skirt, may overlap. A robot is judged only in [the moves he has](../guides/moves.md#who-gets-which): nobody slashes with a gun.
 
-It judges each design with the gear its author gave it. In the hangar you can put any shoulder with any shield. Some of these mixes cut each other, and that is fine.
+It judges each design with the gear its author gave it. That is all we promise: the robot as designed is good. In the hangar the **Crazy mix** tab puts any shoulder with any shield. We do not test a mix, and the page says so: you are the tester.
 
 ## 4. What it answers
 
@@ -155,7 +154,7 @@ Each line has a kind, so the agent knows how serious it is:
 ```text
    error   it cannot work          fix it, there is no way around
    warn    a measured fault        fix it. A few can be meant: then say why in "note"
-   look    it may look plain       open the picture and decide
+   look    it may be a slip        open the picture and decide
    next    the next command        so nobody has to guess
 ```
 
@@ -167,14 +166,14 @@ And each line says **what to do**:
    tried, and it clears this pair in every clip.                  it is sure to work
 ```
 
-"Tried" is true: the checker makes the change, plays all moves again, and prints it only if it works.
+"Tried" is true: the checker makes the change, plays all moves again, and prints it only if it works, hides no other part, and takes nothing off the body. One answer has one move for each part, so two moves never add up. A line for a part that moves already says: do that first, then look again. `bun run advice` [counts how often this is true](trials.md#the-advice-tested-without-an-agent).
 
 | When                      | The harness                                                  |
 | ------------------------- | ------------------------------------------------------------ |
 | something is broken       | makes the picture anyway, so the agent is not blind          |
 | ten lines have one reason | prints one line: move the whole thing                        |
 | it is not sure            | says nothing. A false alarm costs more than a missed fault   |
-| the shapes are plain      | asks "what is missing?", and gives no number to chase        |
+| the shapes are plain      | says nothing: that is for the eyes, on the picture           |
 | all is clean              | says which picture to look at next. Clean does not mean good |
 
 Why it is like this: [the six rules we learned](harness.md#six-rules-we-learned).

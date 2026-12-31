@@ -16,7 +16,7 @@ bun run export kestrel --parts
 ```
 
 ```text
-                      the design: 11,304 triangles, many colours
+                      the design: 11,208 triangles, many colours
                                       |
         shapes welded to closed skins, one material, three levels of detail
                                       |
@@ -31,12 +31,16 @@ bun run export kestrel --parts
 
 Kestrel, as an example:
 
+<!-- game: written by `bun run docs`, counted on Kestrel. Do not edit. -->
+
 |                     | `--one` | `--parts` |
 | ------------------- | ------- | --------- |
 | Meshes (draw calls) | 1       | 12        |
-| near                | 8,994   | 10,768    |
-| middle, `-lod1`     | 3,484   | 6,476     |
-| far, `-lod2`        | 1,140   | 2,544     |
+| near                | 9,000   | 10,514    |
+| middle, `-lod1`     | 3,500   | 6,386     |
+| far, `-lod2`        | 1,182   | 2,552     |
+
+<!-- /game -->
 
 You get three files. The first has the moves; the bones have the same names in all three.
 

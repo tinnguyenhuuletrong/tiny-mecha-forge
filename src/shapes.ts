@@ -36,13 +36,21 @@ export const SHAPES: Record<Shape["shape"], Record<string, [Kind, 1?]>> = {
 /** Returns [{geometry, color}] because an inset adds a second colour. */
 export function buildShape(p: Shape & { color: string }): { geometry: Geo; color: string }[] {
   if (p.shape === "free") return p.mesh.map((m) => ({ geometry: baked(m), color: m.color ?? p.color }));
-  const main = (MAKERS[p.shape] as (q: Shape) => Geo)(p);
-  const out = [{ geometry: finish(main), color: p.color }];
-  if ("inset" in p && p.inset)
-    for (const face of p.inset.face === "both" ? (["front", "back"] as const) : [p.inset.face])
-      out.push({ geometry: finish(insetOf({ ...p, inset: { ...p.inset, face } } as Insettable)), color: p.inset.color });
-  return out;
+  // The checker asks for the same solid ten times and more. What is written the same is the same shape, so it is made once.
+  const key = JSON.stringify(p);
+  let out = made.get(key);
+  if (!out) {
+    const main = (MAKERS[p.shape] as (q: Shape) => Geo)(p);
+    out = [{ geometry: finish(main), color: p.color }];
+    if ("inset" in p && p.inset)
+      for (const face of p.inset.face === "both" ? (["front", "back"] as const) : [p.inset.face])
+        out.push({ geometry: finish(insetOf({ ...p, inset: { ...p.inset, face } } as Insettable)), color: p.inset.color });
+    if (made.size > 4000) made.clear(); // the hangar runs for hours
+    made.set(key, out);
+  }
+  return out.map(({ geometry, color }) => ({ geometry: geometry.clone(), color }));
 }
+const made = new Map<string, { geometry: Geo; color: string }[]>();
 
 const kept = new WeakMap<MeshPiece, Geo>();
 function baked(m: MeshPiece): Geo {

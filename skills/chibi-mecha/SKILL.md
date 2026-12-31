@@ -1,6 +1,6 @@
 ---
 name: chibi-mecha
-description: Design super-deformed (SD / chibi) mecha in TypeScript on the shared, already animated skeleton in this repository - whole mechs, add-on modules for a hardpoint (gun, blade, scythe, shield, rocket pod, booster, drone), refits that mix parts, and robots that transform into a ship. Use whenever the user wants a new mech, weapon, shield, backpack or transformation, a change to one ("bigger shoulders", "make it red", "swap the arms"), a new animation for all mechs, or a GLB for a game engine.
+description: Design super-deformed (SD / chibi) mecha in TypeScript on the shared, already animated skeleton in this repository - whole mechs, add-on modules for a hardpoint (gun, blade, scythe, shield, rocket pod, booster, drone), refits that mix parts, and robots that transform into a ship or a tank. Use whenever the user wants a new mech, weapon, shield, backpack or transformation, a change to one ("bigger shoulders", "make it red", "swap the arms"), a new animation for all mechs, or a GLB for a game engine.
 ---
 
 # Chibi mecha
@@ -54,7 +54,7 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 - `inspect` has no `warn` and no `look` line left, or you can say why what is left is harmless. `verify` does not stop for them.
 - You looked at the sheet and at `motion` (and `mode` if it transforms) after your last change, and you cannot name one thing you would still fix.
 - A module you made is worn by a mech: in its own `slots`, or in a loadout. So the user sees the two together.
-- `bun fmt` and `bun run docs` were run (`docs` adds the design to the gallery), and then `bun run verify` (2 to 5 minutes) is green.
+- `bun fmt` and `bun run docs` were run (`docs` adds the design to the gallery), and then `bun run verify` is green. For a new design it checks only what you made.
 - Name, silhouette and emblem are its own.
 - You read the request again, word by word, and each thing in it shows in the main view.
 - Tell the user what it is, what you kept and changed from their reference, and what you are still not happy with. Show the picture. If the docs or a message misled you, say where: the harness gets better that way.

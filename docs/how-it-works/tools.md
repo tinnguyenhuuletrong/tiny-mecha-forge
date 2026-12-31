@@ -7,7 +7,7 @@ Your agent runs these. You can run them too.
 
 ```text
    new  -->  WRITE  -->  bun check  -->  inspect  -->  shot  -->  LOOK  -->  export
-              ^          0.1 s           1-4 s         5-9 s        |
+              ^                                                     |
               |          the words       the thing     the look     |
               +-----------------------------------------------------+
 ```
@@ -44,12 +44,13 @@ A start file that is right already.
 
 In this order.
 
-| Command                  | What you get                                                        |
-| ------------------------ | ------------------------------------------------------------------- |
-| `bun check`              | types: wrong bone, slot, key or colour                              |
-| `bun run inspect <name>` | the built thing: floats, clashes, too big, hidden                   |
-| `bun run shot <name>`    | one sheet to judge it by, in out/<name>/review.png. Then LOOK at it |
-| `bun run verify`         | everything, for every design. Run it before a commit                |
+| Command                  | What you get                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| `bun check`              | types: wrong bone, slot, key or colour                                              |
+| `bun run inspect <name>` | the built thing: floats, clashes, too big, hidden                                   |
+| `bun run shot <name>`    | one sheet to judge it by, in out/<name>/review.png. Then LOOK at it                 |
+| `bun run verify`         | what your change touches: designs, moves, game files, pages. Run it before a commit |
+| `bun run verify:all`     | the same for every design. GitHub does it every night                               |
 
 ## Use
 
@@ -67,12 +68,13 @@ The files you take away.
 
 For people who change the forge.
 
-| Command                     | What you get                                                  |
-| --------------------------- | ------------------------------------------------------------- |
-| `bun run site`              | this project's website at http://localhost:3000               |
-| `bun run docs`              | the pages and pictures that come from the code                |
-| `bun run film [name]`       | the short films (needs ffmpeg)                                |
-| `bun run log <agent.jsonl>` | what an agent did: time, tokens, and which messages came back |
+| Command                         | What you get                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| `bun run site`                  | this project's website at http://localhost:3000                                         |
+| `bun run docs`                  | the pages and pictures that come from the code                                          |
+| `bun run film [name]`           | the short films (needs ffmpeg)                                                          |
+| `bun run log <agent.jsonl>`     | what an agent did: time, time it waited for tools, tokens, and which messages came back |
+| `bun run advice [seed] [cases]` | is the advice true? Breaks good robots, does what `inspect` says, and counts            |
 
 <!-- /commands -->
 

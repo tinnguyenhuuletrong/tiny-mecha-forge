@@ -1,4 +1,8 @@
 // bun run help     Every command, in the order you need them. docs/how-it-works/tools.md has the same list.
+import { SHAPES } from "../src/shapes.ts";
+import { SLOT_TYPES } from "../src/slots.ts";
+import type { SlotType } from "../src/types.ts";
+
 type Command = [command: string, what: string];
 export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
   First: { why: "Once, after you clone.", list: [["bun run setup", "makes the pictures work"]] },
@@ -17,7 +21,8 @@ export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
       ["bun check", "types: wrong bone, slot, key or colour"],
       ["bun run inspect <name>", "the built thing: floats, clashes, too big, hidden"],
       ["bun run shot <name>", "one sheet to judge it by, in out/<name>/review.png. Then LOOK at it"],
-      ["bun run verify", "everything, for every design. Run it before a commit"],
+      ["bun run verify", "what your change touches: designs, moves, game files, pages. Run it before a commit"],
+      ["bun run verify:all", "the same for every design. GitHub does it every night"],
     ],
   },
   Use: {
@@ -36,7 +41,8 @@ export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
       ["bun run site", "this project's website at http://localhost:3000"],
       ["bun run docs", "the pages and pictures that come from the code"],
       ["bun run film [name]", "the short films (needs ffmpeg)"],
-      ["bun run log <agent.jsonl>", "what an agent did: time, tokens, and which messages came back"],
+      ["bun run log <agent.jsonl>", "what an agent did: time, time it waited for tools, tokens, and which messages came back"],
+      ["bun run advice [seed] [cases]", "is the advice true? Breaks good robots, does what `inspect` says, and counts"],
     ],
   },
 };
@@ -55,7 +61,9 @@ export const SHEETS: Command[] = [
   ["game", "the game files, loaded back, at each level of detail"],
 ];
 if (import.meta.main) {
-  const wide = 42;
+  const wide = 42,
+    slots = Object.keys(SLOT_TYPES) as SlotType[],
+    robot = slots.filter((t) => !SLOT_TYPES[t].form && t !== "hand");
   for (const [group, { why, list }] of Object.entries(COMMANDS))
     console.log(`\n  ${group.toUpperCase()}  ${why}\n${list.map(([c, what]) => `    ${c.padEnd(wide)}${what}`).join("\n")}`);
   console.log(`
@@ -63,8 +71,10 @@ if (import.meta.main) {
 ${SHEETS.map(([s, what]) => `    ${s.padEnd(wide)}${what}`).join("\n")}
     on:<mech> paints a module in a mech's colours; without:<slot> leaves a slot empty
 
-  slots:  gun blade staff (all three go in the hand) arm shoulder back hip shin crest drone
-          for a ship: ship-gun ship-side-gun ship-wing ship-engine   for a tank: tank-gun tank-wheel tank-top-gun tank-plate
-  shapes: box loft plate cyl lathe ball ring tube, and free: any mesh you make
+  slots:  gun blade staff (all three go in the hand) ${robot.join(" ")}
+          ${["ship", "tank"].map((f) => `for a ${f}: ${slots.filter((t) => SLOT_TYPES[t].form === f).join(" ")}`).join("   ")}
+  shapes: ${Object.keys(SHAPES)
+    .filter((x) => x !== "free")
+    .join(" ")}, and free: any mesh you make
 `);
 }

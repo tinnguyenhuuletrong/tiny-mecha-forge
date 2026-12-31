@@ -33,7 +33,7 @@ Read README.md and follow the part for AI agents. Install what it needs.
 Then make me a new robot: a lighthouse that turns into a boat.
 ```
 
-**3.** Wait 10 to 15 minutes, look at the picture, and talk: _"bigger lamp"_, _"I cannot see the eyes"_, _"give it a hammer"_.
+**3.** Wait 10 to 25 minutes, look at the picture, and talk: _"bigger lamp"_, _"I cannot see the eyes"_, _"give it a hammer"_.
 
 ```text
    YOU: an idea  -->  AI: writes, checks, looks, fixes  -->  YOU: look, say what is wrong
@@ -102,9 +102,9 @@ bun run setup
                      "cuts 4u   |         |  TypeScript
                       into the  |         v
                       chest,   +-----------+
-                      move it  | check     |  0.1 s   is the text right?
-                      2u up"   | inspect   |  1-4 s   does the thing work?
-                      + a      | shot      |  5-9 s   how does it look?
+                      move it  | check     |  is the text right?
+                      2u up"   | inspect   |  does the thing work?
+                      + a      | shot      |  how does it look?
                       picture  +-----------+
 ```
 

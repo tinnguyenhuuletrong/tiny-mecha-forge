@@ -1,0 +1,19 @@
+// How far a design may go before a check speaks.
+// The comments become the table in docs/how-it-works/loop.md, by `bun run docs`.
+export const LIMITS = {
+  triangles: 30000, // triangles in a mech, with its gear
+  refit: 42000, // triangles in a mech with parts of other mechs
+  module: 8000, // triangles in a weapon, a pack or another module
+  solids: 260, // solids in a mech
+  mesh: 4000, // triangles in one free shape
+  headShare: [0.28, 0.45], // share of the height that is head: this is what makes it chibi
+  reach: 75, // u from the middle, for armour. Past it, it leaves the camera
+  slack: 1, // u that a part may stick out of its room before anybody complains
+  clip: 4.5, // u that two parts may cut into each other in a move. Real model robots rub a little too
+  pass: 7, // u that two parts may pass through each other in the middle of a fold
+  sunk: 0.2, // share of a part that must show outside the body in a form, such as the gun of a tank
+  neck: 4, // u of air between the head and the body when the robot stands still. More, and the head floats
+  loose: 1.5, // u that armour may be away from everything else in a fold. More looks thrown, not hinged
+  stuck: 0.05, // share of a shield that may sit inside other parts when the robot stands still
+  mask: 0.35, // share of the eyes that a weapon may hide
+};
