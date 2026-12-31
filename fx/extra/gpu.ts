@@ -5,12 +5,14 @@
 //
 // Each plain pipeline is there once more for the layers with an extra: the plain layers do not pay for what they do not use.
 import { type Camera, type Command, PIPELINES, type Shape, type Source } from "../frame.ts";
-import type { Batch, Player } from "../core.ts";
+import { type Batch, type Player, RECORD } from "../core.ts";
+import type { Vec3 } from "../format.ts";
 import compute from "../compute.wgsl" with { type: "text" };
 import draw from "../draw.wgsl" with { type: "text" };
 import motion from "../motion.wgsl" with { type: "text" };
 import { Air, BALLS } from "./air.ts";
-import { AIR, MANY } from "./core.ts";
+import { MANY } from "./core.ts";
+import { BOXES, type Solid, nearest } from "./solids.ts";
 import extraDraw from "./draw.wgsl" with { type: "text" };
 import extraMotion from "./motion.wgsl" with { type: "text" };
 import sim from "./sim.wgsl" with { type: "text" };
@@ -24,7 +26,7 @@ const changed = (text: string, from: string, to: string) => {
     [
       [
         "pixel: f32, soft: f32,",
-        "pixel: f32, soft: f32,\n  was: mat4x4f, wasEye: vec3f, then: i32, wasRight: vec3f, spareC: f32, wasUp: vec3f, spareD: f32, wasAhead: vec3f, spareE: f32, balls: array<vec4f, 32>,",
+        "pixel: f32, soft: f32,\n  was: mat4x4f, wasEye: vec3f, then: i32, wasRight: vec3f, spareC: f32, wasUp: vec3f, spareD: f32, wasAhead: vec3f, spareE: f32, balls: array<vec4f, 32>, boxes: array<vec4f, 48>,",
       ],
       [
         "  sizeOver: array<vec4f, 8>,",
@@ -34,7 +36,7 @@ const changed = (text: string, from: string, to: string) => {
   many: f32, bounce: f32, grip: f32, spread: f32,
   curl: f32, curlWide: f32, curlDrift: f32, pull: f32,
   turns: f32, hole: f32, fire: f32, cells: f32,
-  air: f32, heat: f32, spareF: f32, blow: f32,`,
+  air: f32, heat: f32, body: f32, blow: f32,`,
       ],
       ["fn motion(", "fn plainMotion("],
       ["fn look(", "fn plainLook("],
@@ -74,6 +76,8 @@ function drawn({ layer: { extra, draw } }: Batch, c: Command, soft: boolean): Pi
 export function withExtra(
   player: { readonly batches: readonly Batch[]; readonly ticks: number; readonly playing: Player["playing"] },
   source: Source,
+  /** What stands in your game now. Without it, sparks hit only what the camera sees. */
+  solids: () => readonly Solid[] = () => [],
 ): Source {
   const air = new Air(),
     still = new Float32Array(BALLS * 8);
@@ -91,8 +95,9 @@ export function withExtra(
           0,
           ...w.ahead,
           0,
-          ...(player.batches.some((b) => b.packed[AIR]) ? air.step(player) : still),
+          ...(player.batches.some((b) => b.packed[MANY]) ? air.step(player) : still),
         ]),
+        stands = solids(),
         list = source.frame(camera, quality).flatMap((c): Command | Command[] => {
           const b = player.batches[c.batch];
           if (!b?.part || c.pipeline === "combine") return c;
@@ -104,8 +109,10 @@ export function withExtra(
               ? { ...c, pipeline: "sim", size: Math.ceil(((b.head - b.tail) * many) / 64) }
               : { ...c, pipeline: name(c.pipeline!) };
           if (c.buffer === "view") {
-            if (c.op === "buffer") return { ...c, size: c.size + old.byteLength };
-            const data = new Float32Array([...c.data!, ...old]);
+            if (c.op === "buffer") return { ...c, size: c.size + old.byteLength + BOXES * 32 };
+            const o = ((b.head - 1) % b.room) * RECORD, // round the youngest: that is where it plays
+              boxes = nearest(sim ? stands : [], b.records.subarray(o, o + 3) as unknown as Vec3),
+              data = new Float32Array([...c.data!, ...old, ...boxes]);
             const bits = new Int32Array(data.buffer);
             bits.set(new Int32Array(c.data!.buffer, c.data!.byteOffset, c.data!.length)); // some are whole numbers: bit by bit
             if (b.layer.extra!.draw?.as === "mark") data[37] = 1; // it covers, but in the whole picture: it is sharp

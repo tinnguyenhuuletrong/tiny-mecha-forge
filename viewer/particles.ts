@@ -1,8 +1,10 @@
 // Draws a Player of fx/core.ts with three.js, for the hangar and the pictures. No compute shader here: core.ts works out
 // every particle, and each layer is one instanced draw call. So this is also the simplest kind of port. fx/webgpu.ts is the fast one.
 import * as THREE from "three";
-import { AIR, CELLS, FIRE, HEAT, PUSH, bolt } from "../fx/extra/core.ts";
+import { CELLS, FIRE, HEAT, PUSH, bolt } from "../fx/extra/core.ts";
 import { Air } from "../fx/extra/air.ts";
+import { type Solid, nearest } from "../fx/extra/solids.ts";
+import type { Vec3 } from "../fx/format.ts";
 import { Sim, hits, tail } from "../fx/extra/sim.ts";
 import type { Skinned } from "../fx/extra/skin.ts";
 import { type Batch, INSTANCE, type Player, type Pose, RECORD, before, edge, motion } from "../fx/core.ts";
@@ -206,6 +208,8 @@ export class Particles {
   readonly group = new THREE.Group();
   private readonly drawn = new Map<Batch, Drawn>();
   private readonly air = new Air();
+  /** What stands there: sparks and smoke hit it. */
+  around: readonly Solid[] = [];
   /** The lamps of the effects. A few are enough: the brightest win. */
   private readonly lamps = Array.from({ length: 3 }, () => new THREE.PointLight("#fff", 0, 1, 1.5));
   constructor() {
@@ -228,7 +232,7 @@ export class Particles {
         glow = b.packed[AT.glow]! > 1;
       solid.setAttribute("position", new THREE.InterleavedBufferAttribute(xyz, 3, 0));
       solid.setAttribute("normal", new THREE.InterleavedBufferAttribute(xyz, 3, 3));
-      object = new THREE.InstancedMesh(solid, glow ? new THREE.MeshBasicMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.5 }), b.room);
+      object = new THREE.InstancedMesh(solid, glow ? new THREE.MeshBasicMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.5 }), room);
       object.castShadow = !glow;
     } else {
       const strip = draw.as !== "sprite",
@@ -305,9 +309,18 @@ export class Particles {
     for (const b of player.batches) {
       if (!b.part || !b.layer.extra?.sim || b.head === b.tail) continue;
       const d = this.drawn.get(b) ?? this.make(b);
-      if (b.packed[AIR]) balls ??= this.air.step(player);
+      balls ??= this.air.step(player);
       walls ??= [...skins].map(hits);
-      d.count = d.sim!.step(player, (p) => walls!.reduce<ReturnType<ReturnType<typeof hits>>>((h, w) => h ?? w(p), undefined), balls, d.own).count;
+      const o = ((b.head - 1) % b.room) * RECORD;
+      d.count = d.sim!.step(
+        player,
+        {
+          hit: (p) => walls!.reduce<ReturnType<ReturnType<typeof hits>>>((h, w) => h ?? w(p), undefined),
+          balls,
+          boxes: nearest(this.around, b.records.subarray(o, o + 3) as unknown as Vec3),
+        },
+        d.own,
+      ).count;
     }
   }
   /** Before each picture. */

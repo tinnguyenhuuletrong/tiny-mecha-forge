@@ -1,6 +1,7 @@
 // The smallest game round the effects: a floor, a pillar, a sun, bloom. It goes through the passes of plan.ts, as a real game would.
 import { Player, aimed } from "../core.ts";
 import { type Line, lines } from "../extra/core.ts";
+import type { Solid } from "../extra/solids.ts";
 import { EXTRA_CODE, EXTRA_PIPELINES, withExtra } from "../extra/gpu.ts";
 import { type Skin, type Skinned, scatter } from "../extra/skin.ts";
 import { type Effect, check } from "../format.ts";
@@ -95,6 +96,8 @@ export class Host {
   private queue!: Source;
   private lines: () => Line[] = () => [];
   private body!: { of: Body; corners: GPUBuffer; bones: GPUBuffer };
+  /** What stands there: this game tells the particles. */
+  solids: readonly Solid[] = [];
   toon = false;
   /** The last line stays when its effect is over: who is ash stays ash. */
   hold = false;
@@ -200,7 +203,7 @@ export class Host {
     this.body = { of, corners, bones: this.device.createBuffer({ size: of.groups * 64, usage: STORAGE | COPY_DST }) };
   }
   use(player: Player) {
-    const chip = withExtra(player, new Queue(player)),
+    const chip = withExtra(player, new Queue(player), () => this.solids),
       here = onProcessor(player, chip);
     this.lines = () => lines(player);
     this.queue = comic(timed({ frame: (...a) => (this.processor ? here : chip).frame(...a) }, this.busy), () => this.toon);

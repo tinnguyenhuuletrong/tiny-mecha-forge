@@ -23,7 +23,7 @@ These are the wilder effects. They are **not** part of the plain [effect format]
 
 ![A blast in four moments, the shield, the fountain, the hole, mist after a blast, and the laser with its burn, on WebGPU](../assets/experiments-2.jpg)
 
-Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`, beside him: `bun run shot blast on:tako at:0.9,0.3,0.3`.
+Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`, beside him: `bun run shot blast on:tako at:0.9,0.3,0.3`, beside a wall: `bun run shot blast wall`.
 
 ## The words
 
@@ -97,14 +97,15 @@ export default defineEffect({
 });
 ```
 
-| Word                          | Meaning                                                                                                                                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bounce`, `grip`              | how much speed it keeps when it hits something (0 lies still), and how much a surface holds what slides on it. Both 0 to 1                                                       |
-| `air`                         | how soon it goes with the air, per second: 0 for sparks, 3 to 5 for smoke. All who play something and have a skin move the air. It then hits nothing, unless you give a `bounce` |
-| `curl: { push, wide, drift }` | turbulence: a push in curls so wide. `drift`: how fast they rise                                                                                                                 |
-| `pull: { force, spin, hole }` | to the emitter. An orbit there has the speed of the root of `force`. `spin` pushes it round. What comes nearer than `hole` is gone                                               |
+| Word                          | Meaning                                                                                                                                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bounce`, `grip`              | how much speed it keeps when it hits something (0 lies still), and how much a surface holds what slides on it. Both 0 to 1                                                                                        |
+| `body`                        | how thick it is, in metres: a cloud stops so far from the wall. It then hits only what the game told                                                                                                              |
+| `air`                         | how soon it goes with the air, per second: 0 for sparks, 3 to 5 for smoke. All who play something and have a skin move the air. It goes round walls, and hits only what the game told, unless you give a `bounce` |
+| `curl: { push, wide, drift }` | turbulence: a push in curls so wide. `drift`: how fast they rise                                                                                                                                                  |
+| `pull: { force, spin, hole }` | to the emitter. An orbit there has the speed of the root of `force`. `spin` pushes it round. What comes nearer than `hole` is gone                                                                                |
 
-More than 2048 must be light (`blend: "add"`), because nobody can sort so many. Fewer can be smoke. Keep sparks small and not too bright: a thousand sparks with `glow: 7` are one white spot.
+More than 2048 must be light (`blend: "add"`), because nobody can sort so many. Fewer can be smoke. A `cloud` and a `mesh` can have a memory too, with `many: 1`: so fire rolls along a wall, and scrap bounces. Keep sparks small and not too bright: a thousand sparks with `glow: 7` are one white spot.
 
 ### A laser in your game
 
@@ -163,20 +164,21 @@ const fx = new FxRenderer(device, "rgba16float", "depth32float", {
 
 But for `sim`, still no particle has a memory. Where it is follows from its birth record and its age, also in a swirl and backwards. So each experiment fits in one place:
 
-| Word              | Where it is done                                                                                     | What a port must add                              |
-| ----------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `from`            | the **birth record**: its place and its turn are those of the skin                                   | nothing in the shaders                            |
-| `paint`           | three bytes in the word `before` of the record                                                       | 2 lines in `look()`                               |
-| `back`            | the age is counted from the other end                                                                | 1 line in `motion()`                              |
-| `swirl`           | a flow of sines, added to the place                                                                  | 10 lines in `motion()`                            |
-| `bolt`            | the other end is in the word `carried`                                                               | one vertex function                               |
-| `bend`            | a small picture of "how far to look beside it"                                                       | one pipeline, one pass, 1 line at the end         |
-| `cloud`, `shield` | one flat piece in front of a ball, and each pixel looks along its line through it: `volume.wgsl`     | two pixel functions                               |
-| `mark`            | the same flat piece: the depth says which place each pixel is, and what lies near its plane is burnt | one pixel function                                |
-| `beam`            | a strip from the emitter to its end. How long it is stands in the word `carried` of the record       | one vertex and one pixel function                 |
-| `air`, `blow`     | at most 16 balls of air, 8 numbers each, behind the constants of the camera: `air.ts`                | a loop in the compute shader                      |
-| `sim`             | one compute shader, and one buffer more: `sim.wgsl`. The reference is `sim.ts`                       | that shader, the buffer, and last picture's depth |
-| `sweep`           | `lines(player)` gives height, width and colour, like a lamp                                          | a few lines in **your** shader of the robot       |
+| Word              | Where it is done                                                                                     | What a port must add                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `from`            | the **birth record**: its place and its turn are those of the skin                                   | nothing in the shaders                                    |
+| `paint`           | three bytes in the word `before` of the record                                                       | 2 lines in `look()`                                       |
+| `back`            | the age is counted from the other end                                                                | 1 line in `motion()`                                      |
+| `swirl`           | a flow of sines, added to the place                                                                  | 10 lines in `motion()`                                    |
+| `bolt`            | the other end is in the word `carried`                                                               | one vertex function                                       |
+| `bend`            | a small picture of "how far to look beside it"                                                       | one pipeline, one pass, 1 line at the end                 |
+| `cloud`, `shield` | one flat piece in front of a ball, and each pixel looks along its line through it: `volume.wgsl`     | two pixel functions                                       |
+| `mark`            | the same flat piece: the depth says which place each pixel is, and what lies near its plane is burnt | one pixel function                                        |
+| `beam`            | a strip from the emitter to its end. How long it is stands in the word `carried` of the record       | one vertex and one pixel function                         |
+| `air`, `blow`     | at most 16 balls of air, 8 numbers each, behind the constants of the camera: `air.ts`                | a loop in the compute shader                              |
+| `sim`             | one compute shader, and one buffer more: `sim.wgsl`. The reference is `sim.ts`                       | that shader, the buffer, and last picture's depth         |
+| walls             | one loop over 24 boxes and 16 balls: `solids.ts`                                                     | that loop, 192 numbers behind the constants of the camera |
+| `sweep`           | `lines(player)` gives height, width and colour, like a lamp                                          | a few lines in **your** shader of the robot               |
 
 ### The mesh emitter
 
@@ -190,13 +192,29 @@ But for `sim`, still no particle has a memory. Where it is follows from its birt
 
 ### What a spark bounces off
 
+Two things, and they work together:
+
 ```text
-   depth of the last picture --+
-                               +--> behind it, but less than 0.3 m?  --> put it back on the surface, turn its speed
-   place of the spark ---------+         the slope of the pixels beside it says which way is out
+   1. what the GAME tells     walls, crates, tanks as boxes  --+
+      who plays something     his body as 16 balls           --+--> on its way in this picture? --> stop there, turn the speed
+                                                               |
+   2. what the CAMERA sees    depth of the last picture      --+    only for small sparks: the fine things, such as a gun barrel
 ```
 
-So all that you see is a wall, and the game has nothing to do but to keep that depth: `fx.prepare(encoder, queue, camera, quality, undefined, depth)`, and `plan(steps, quality, true)`. Unity has [the same](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Block-CollideWithDepthBuffer.html) and says that it is good for sparks and rain, not for what must be exact. Unreal can look at the depth too. Godot has shapes that you put into the scene. In the test 218 sparks fly into a pillar without it, and none with it.
+**The game tells, the engine does the rest.** One function, called for each picture:
+
+```text
+   withExtra(player, new Queue(player), () => walls)
+
+   walls = [{ pos: [2, 0.4, 0], half: [0.25, 0.4, 2.6], turn: 0 }, ...]    metres, turn in radians round y
+```
+
+- Give all your walls. Each layer takes the 24 that are nearest to it. A long wall is **one** box, not twenty blocks.
+- The whole way of a picture is tested, so a fast spark does not jump through a thin wall. In the test 772 sparks fly through a pillar when nobody told, and none when the game did.
+- A box that moves is fine: make the list again. A body that comes nearer pushes the sparks.
+- `ray(walls, from, way)` in `solids.ts` says how far a shot goes, where it lands and which way is out there: the `reach` of a laser, and the pose of its burn.
+
+For the second way the game keeps the depth: `fx.prepare(encoder, queue, camera, quality, undefined, depth)`, and `plan(steps, quality, true)`. The slope of the pixels beside it says which way is out. Unity has [the same](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Block-CollideWithDepthBuffer.html) and says that it is good for sparks and rain, not for what must be exact. Boxes and balls that you put into the scene are [the way of Godot](https://docs.godotengine.org/en/stable/classes/class_gpuparticlescollision3d.html). Unreal can do both.
 
 There is room for two plays of such a layer at once. With a third, the oldest sparks go.
 
@@ -241,11 +259,14 @@ Look three times, for red at 0.86 of the way and for blue at 1.14, and the shock
 - Places inside the armour count too, so some births nobody sees.
 - `bend` moves everything behind it, and in the hangar also what stands in front of it. On WebGPU it looks at the depth.
 - A swirl shifts the particle. It does not push it: for that there is `sim.curl`.
-- With `sim`, what the camera does not see is not a wall: a spark behind his back flies through him. It also differs a little at 30 and at 144 pictures a second, so use it for looks and never for the rules of a game.
+- A body is only 16 balls for the sparks behind his back, so there they turn a few centimetres early or late.
+- Only what has a `sim` hits something. All other layers know only their `floor`, and so do old phones without compute shaders.
+- Things are boxes that stand upright. A ramp or a round tower needs a few of them.
+- With `sim` it differs a little at 30 and at 144 pictures a second, so use it for looks and never for the rules of a game.
 - The hangar has no depth to look at: there a cloud is cut at its middle by what stands in it, and a shield has only its front.
 - A cloud costs much: 28 steps for each pixel. Use a quality with `half`. **Not measured yet on real phones.**
 - A mark lies on what is flat. Over an edge it is cut off, 12 cm above and under its plane.
-- Air has no walls: the wind of a robot goes through a house.
+- Smoke stops at a wall, but wind does not: a robot behind a house still moves it.
 - The hangar has no depth, so there the end of a laser has no bright spot, and a mark is a flat plate.
 - The old phones with WebGL2 play the plain layers.
 

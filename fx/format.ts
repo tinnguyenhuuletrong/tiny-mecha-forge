@@ -114,7 +114,9 @@ export interface Sim {
   bounce?: number;
   /** How much a surface holds what slides on it, 0 to 1. */
   grip?: number;
-  /** How soon it goes with the air, per second: 0 for sparks, 3 for smoke. All who play something and have a skin move the air. What goes with the air hits nothing, unless you give a `bounce`. */
+  /** How thick it is, in metres: smoke stops so far from a wall. Then it hits only what the game told, not what the camera sees. */
+  body?: number;
+  /** How soon it goes with the air, per second: 0 for sparks, 3 for smoke. All who play something and have a skin move the air. It goes round walls, and hits only what the game told, unless you give a `bounce`. */
   air?: number;
   /** Turbulence: a push in metres per second, per second, in curls so wide. `drift`: how fast they rise. */
   curl?: { push: number; wide: number; drift?: number };
@@ -305,6 +307,7 @@ const EXTRA: Record<string, Rule> = {
             {
               bounce: num(0, 1),
               grip: num(0, 1),
+              body: num(0),
               air: num(0),
               curl: record({ push: num(0), wide: num(0.01) }, { drift: num() }),
               pull: record({ force: num() }, { spin: num(), hole: num(0) }),
@@ -390,14 +393,16 @@ export function check(e: unknown): string[] {
     if (other?.as === "shield" && (draw.as !== "sprite" || draw.blend !== "add"))
       say(`${name}: a shield is light: draw: { as: "sprite", blend: "add" }.`);
     if (sim) {
-      const not = [back && "back", swirl && "swirl", other && "draw", l.move?.wave && "move.wave", l.from?.even && "from.even", l.space === "local" && 'space: "local"'].filter(Boolean); // prettier-ignore
+      const not = [back && "back", swirl && "swirl", other && other.as !== "cloud" && "draw", l.move?.wave && "move.wave", l.from?.even && "from.even", l.space === "local" && 'space: "local"'].filter(Boolean); // prettier-ignore
       if (not.length) say(`${name} has a memory, and ${not.join(", ")} is for those without one: remove it. For curls it has sim.curl.`);
       if (layers.some((c) => c.spawn.onDeathOf === l.name))
         say(`${name} has a memory, so nobody knows today where it will die: nothing can start there.`);
       const all = mostAlive(e as Effect, l) * sim.many;
-      if (draw.as !== "sprite" && draw.as !== "trail") say(`${name} has a memory: draw it as a sprite or a trail.`);
-      else if (draw.blend !== "add" && (draw.as === "trail" || all > MOST))
-        say(`${name}: ${all} cannot be put in order, so they must be light: blend: "add". Smoke is a sprite, and ${MOST} are the most.`);
+      if (draw.as === "ribbon" || draw.as === "light") say(`${name} has a memory: draw it as a sprite, a mesh or a trail.`);
+      else if (draw.as === "mesh" ? all > MOST : draw.blend !== "add" && (draw.as === "trail" || all > MOST))
+        say(
+          `${name}: ${all} cannot be put in order, so they must be light: blend: "add". Smoke is a sprite, scrap is a mesh, and ${MOST} are the most.`,
+        );
       if (all > MOST_SIM) say(`${name} can have ${all} particles at once. The most with "sim" is ${MOST_SIM}: lower "many", "rate" or "life".`);
     }
     if (draw.as === "ribbon" && l.extra) say(`${name} is one sheet, and no extra works on that: remove it.`);

@@ -11,7 +11,7 @@
 //   game            the files for a game, loaded back, at each level of detail
 //   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass). fx:break  a piece comes off
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
-// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>
+// An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>. wall  a wall stands beside it: does it bounce?
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { assemble } from "../src/build.ts";
 import { BONE } from "../src/skeleton.ts";
@@ -40,7 +40,7 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|at|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|rts|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [at:<x>,<y>,<z>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|rts|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [at:<x>,<y>,<z>] [wall] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -434,6 +434,7 @@ async function photographEffect(name: string) {
   if (!report) return fail(`${name}:\n  ${errors.join("\n  ")}`);
   const has = (as: string) => recipe.layers.some((l) => l.extra?.draw?.as === as),
     [shield, beam] = [has("shield"), has("beam")],
+    wall = rest.includes("wall"),
     body = !!on || shield || beam || !!recipe.extra?.sweep || recipe.layers.some((l) => l.extra?.from || l.extra?.sim), // it needs somebody
     who = on ?? (body ? "rookie" : undefined),
     mech = who ? (lib.mechs[who] ?? fail(`on:${who}: there is no such mech.`)) : undefined,
@@ -445,11 +446,11 @@ async function photographEffect(name: string) {
     rows = [times.slice(0, 4), times.slice(4)].map((times, i): Scene => ({
       label: i ? "" : name,
       times,
-      alone: { recipe, half, body, at: place ?? (shield ? [0, 1, 0] : beam ? [0.2, 0.95, 0.7] : undefined) },
+      alone: { recipe, half, body, wall, at: place ?? (wall ? [0.8, 0.3, 0.45] : shield ? [0, 1, 0] : beam ? [0.2, 0.95, 0.7] : undefined) },
     })),
     { page, close } = await openPage("viewer/studio.ts");
   try {
-    await photograph(page, { mech, library: lib }, rows, 420, `${ROOT}out/effects/${name}${on ? `.on-${on}` : ""}.png`);
+    await photograph(page, { mech, library: lib }, rows, 420, `${ROOT}out/effects/${name}${on ? `.on-${on}` : ""}${wall ? ".wall" : ""}.png`);
   } finally {
     await close();
   }

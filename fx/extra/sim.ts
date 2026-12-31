@@ -9,13 +9,21 @@
 import { type Batch, INSTANCE, type Player, RECORD, TICKS, hash, lot, mix, motion, over, turn } from "../core.ts";
 import type { Vec3 } from "../format.ts";
 import { BALLS, wind } from "./air.ts";
-import { AIR, MANY, flow } from "./core.ts";
+import { AIR, BODY, MANY, flow } from "./core.ts";
+import { BOXES, bump, strike } from "./solids.ts";
 import { SPOT, type Skin } from "./skin.ts";
 
 const [BOUNCE, GRIP, SPREAD, CURL, CURL_WIDE, CURL_DRIFT, PULL, SPIN, HOLE] = Array.from({ length: 9 }, (_, i) => MANY + 1 + i) as [number, number, number, number, number, number, number, number, number]; // prettier-ignore
 /** Is it in something? Then the nearest place outside, and which way is out. */
 export type Hit = (pos: Vec3) => { pos: Vec3; out: Vec3 } | undefined;
 
+export interface Around {
+  hit?: Hit;
+  balls?: Float32Array;
+  boxes?: Float32Array;
+}
+const NOBODY = new Float32Array(BALLS * 8),
+  NOTHING = new Float32Array(BOXES * 8);
 export class Sim {
   /** Place 3, speed 3, whose it is, 1 if it fell into the hole. */
   private readonly state: Float64Array;
@@ -34,11 +42,13 @@ export class Sim {
     this.room = batch.room * this.many;
     this.state = new Float64Array(this.room * 8);
   }
-  /** Once in each picture, after player.step(). `balls`: who moves the air, from Air. */
+  /**
+   * Once in each picture, after player.step(). `hit`: what the camera sees, or the plates of a skin. `balls`: who moves the air and stands
+   * there, from Air. `boxes`: what the game told, from nearest().
+   */
   step(
     player: Player,
-    hit: Hit = () => undefined,
-    balls = new Float32Array(BALLS * 8),
+    { hit = () => undefined, balls = NOBODY, boxes = NOTHING }: Around = {},
     out = new Float32Array(this.room * INSTANCE),
   ): { data: Float32Array; count: number } {
     const { batch: b, many, state: S } = this,
@@ -55,7 +65,7 @@ export class Sim {
         whole = b.life(bits[o + 11]! >>> 0) - L[SPREAD]!;
       for (let j = 0; j < many; j++) {
         const seed = hash((bits[o + 11]! + Math.imul(j, 7877)) >>> 0),
-          life = whole * (0.6 + 0.4 * lot(seed, 0)),
+          life = whole * (many > 1 ? 0.6 + 0.4 * lot(seed, 0) : 1),
           age = ((now - bits[o + 3]!) | 0) / TICKS - L[SPREAD]! * lot(seed, 9),
           s = (at * many + j) * 8;
         if (age < 0 || age >= life) continue;
@@ -100,17 +110,24 @@ export class Sim {
           v = v.map((c, n) => c + (u[n]! - c) * k) as unknown as Vec3;
         }
         const was = p,
+          seen = L[BOUNCE]! >= 0 && !L[BODY], // smoke and thick things do not ask the camera
           along = Math.max(1, Math.ceil((Math.hypot(...v) * step) / 0.05)); // a fast one looks more than once on its way
         p = p.map((c, n) => c + v[n]! * step) as unknown as Vec3;
+        const box = strike(boxes, was, p, L[BODY]),
+          ball = L[AIR] ? undefined : bump(balls, was, p, L[BODY]),
+          struck = box && ball ? (ball.t < box.t ? ball : box) : (box ?? ball);
+        if (struck) p = struck.pos.map((c, n) => c + struck.out[n]! * 1e-3) as unknown as Vec3; // on the wall itself, rounding could let it in
         let held: ReturnType<Hit>;
-        for (let n = 1; n <= along && !held && L[BOUNCE]! >= 0; n++) held = hit(was.map((c, i) => c + ((p[i]! - c) * n) / along) as unknown as Vec3);
+        for (let n = 1; n <= along && !held && seen && !struck; n++) held = hit(was.map((c, i) => c + ((p[i]! - c) * n) / along) as unknown as Vec3);
         if (held) p = held.pos;
         // What it hits. The floor is one more thing to hit.
-        for (const h of [held, p[1] < L[26]! ? { pos: [p[0], L[26]!, p[2]] as Vec3, out: [0, 1, 0] as Vec3 } : undefined]) {
+        for (const h of [struck ?? held, p[1] < L[26]! ? { pos: [p[0], L[26]!, p[2]] as Vec3, out: [0, 1, 0] as Vec3 } : undefined]) {
           if (!h) continue;
-          const into = v[0] * h.out[0] + v[1] * h.out[1] + v[2] * h.out[2];
-          p = h.pos;
-          if (into < 0) v = v.map((c, n) => (c - h.out[n]! * into) * (1 - L[GRIP]!) - h.out[n]! * into * Math.max(0, L[BOUNCE]!)) as unknown as Vec3;
+          const own: Vec3 = "vel" in h ? (h as { vel: Vec3 }).vel : [0, 0, 0], // a body that comes nearer pushes it
+            u = v.map((c, n) => c - own[n]!),
+            into = u[0]! * h.out[0] + u[1]! * h.out[1] + u[2]! * h.out[2];
+          if (h !== struck) p = h.pos;
+          if (into < 0) v = u.map((c, n) => own[n]! + (c - h.out[n]! * into) * (1 - L[GRIP]!) - h.out[n]! * into * Math.max(0, L[BOUNCE]!)) as unknown as Vec3; // prettier-ignore
         }
         S.set([...p, ...v], s);
         const k = age / life,

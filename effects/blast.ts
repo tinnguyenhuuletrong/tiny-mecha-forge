@@ -45,7 +45,7 @@ export default defineEffect({
         [1, 0],
       ],
       draw: { as: "sprite", look: "smoke", soft: 0.3 },
-      extra: { draw: { as: "cloud", fire: 1.15 } },
+      extra: { draw: { as: "cloud", fire: 1.15 }, sim: { many: 1, bounce: 0, grip: 0, body: 0.4 } },
     },
     {
       name: "haze",
@@ -102,6 +102,7 @@ export default defineEffect({
       angle: [0, 360],
       spin: [-900, 900],
       draw: { as: "mesh", mesh: "box" },
+      extra: { sim: { many: 1, bounce: 0.45, grip: 0.3, body: 0.05 } },
     },
     {
       name: "flash",

@@ -62,6 +62,55 @@ fn windAt(p: vec3f) -> vec3f {
   }
   return sum;
 }
+struct Struck { t: f32, pos: vec3f, out: vec3f, vel: vec3f };
+fn round(v: vec3f, c: f32, s: f32) -> vec3f { return vec3f(c * v.x + s * v.z, v.y, c * v.z - s * v.x); }
+/** strike() and bump() of solids.ts: the first box or body on the way from a to b. t = 2: nothing. */
+fn struck(a: vec3f, b: vec3f) -> Struck {
+  var best = Struck(2.0, b, vec3f(0.0), vec3f(0.0));
+  let way = b - a;
+  for (var i = 0; i < 24; i++) {
+    let box = view.boxes[i * 2];
+    if (view.boxes[i * 2 + 1].x == 0.0) { continue; }
+    let half = view.boxes[i * 2 + 1].xyz + layer.body;
+    let c = cos(box.w);
+    let s = sin(box.w);
+    let p = round(a - box.xyz, c, -s);
+    let w = round(way, c, -s);
+    if (all(abs(p) < half)) {
+      var gaps = half - abs(p);
+      if (p.y < 0.0) { gaps.y = 1e9; } // never down into the ground
+      let side = select(vec3f(0.0, 0.0, 1.0), select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), gaps.x <= gaps.y), min(gaps.x, gaps.y) <= gaps.z);
+      let out = side * select(vec3f(1.0), vec3f(-1.0), p < vec3f(0.0));
+      return Struck(0.0, box.xyz + round(mix(p, out * half, side), c, s), round(out, c, s), vec3f(0.0));
+    }
+    let safe = select(w, vec3f(1e-9), abs(w) < vec3f(1e-9));
+    let x = (-half - p) / safe;
+    let y = (half - p) / safe;
+    let low = min(x, y);
+    let near = max(low.x, max(low.y, low.z));
+    let high = max(x, y);
+    if (near > min(high.x, min(high.y, high.z)) || near < 0.0 || near > 1.0 || near >= best.t) { continue; }
+    let side = select(vec3f(0.0, 0.0, 1.0), select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), low.x >= low.y), max(low.x, low.y) >= low.z);
+    best = Struck(near, a + way * near, round(side * select(vec3f(1.0), vec3f(-1.0), w > vec3f(0.0)), c, s), vec3f(0.0));
+  }
+  for (var i = 0; i < 16 && layer.air == 0.0; i++) {
+    let ball = view.balls[i * 2];
+    let u = view.balls[i * 2 + 1];
+    if (ball.w <= 0.0 || u.w > 0.0) { continue; } // nobody, or only wind
+    let r = ball.w + layer.body;
+    let p = a - ball.xyz;
+    let aa = max(1e-12, dot(way, way));
+    let bb = dot(p, way);
+    let cc = dot(p, p) - r * r;
+    let root = bb * bb - aa * cc;
+    if (cc <= 0.0 || root < 0.0) { continue; }
+    let t = (-bb - sqrt(root)) / aa;
+    if (t < 0.0 || t > 1.0 || t >= best.t) { continue; }
+    let pos = a + way * t;
+    best = Struck(t, pos, (pos - ball.xyz) / r, u.xyz);
+  }
+  return best;
+}
 fn bounced(vel: vec3f, out: vec3f) -> vec3f {
   let into = dot(vel, out);
   if (into >= 0.0) { return vel; }
@@ -75,7 +124,7 @@ fn sim(@builtin(global_invocation_id) id: vec3u) {
   let at = (view.first + id.x / many) % view.room;
   let r = records[at];
   let seed = hash(r.seed + id.x % many * 7877u);
-  let life = (lifeOf(r.seed) - layer.spread) * (0.6 + 0.4 * lot(seed, 0u));
+  let life = (lifeOf(r.seed) - layer.spread) * select(1.0, 0.6 + 0.4 * lot(seed, 0u), many > 1u);
   let age = ageOf(r) - layer.spread * lot(seed, 9u);
   if (age < 0.0 || age >= life) { return; }
   let mine = at * many + id.x % many;
@@ -100,9 +149,11 @@ fn sim(@builtin(global_invocation_id) id: vec3u) {
   }
   s.vel = (s.vel + push * dt) * exp(-layer.drag * dt);
   if (layer.air > 0.0) { s.vel += (windAt(s.pos) - s.vel) * (1.0 - exp(-layer.air * dt)); }
-  s.pos += s.vel * dt;
+  let first = struck(s.pos, s.pos + s.vel * dt);
+  s.pos = first.pos + first.out * 1e-3; // on the wall itself, rounding could let it in
   let h = hitAt(s.pos);
-  if (h.there && layer.bounce >= 0.0) { s.pos = h.pos; s.vel = bounced(s.vel, h.out); }
+  if (first.t <= 1.0) { s.vel = first.vel + bounced(s.vel - first.vel, first.out); } // a body that comes nearer pushes it
+  else if (h.there && layer.bounce >= 0.0 && layer.body == 0.0) { s.pos = h.pos; s.vel = bounced(s.vel, h.out); }
   if (s.pos.y < layer.ground) { s.pos.y = layer.ground; s.vel = bounced(s.vel, vec3f(0.0, 1.0, 0.0)); }
   states[mine] = s;
 

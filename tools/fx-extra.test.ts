@@ -6,6 +6,7 @@ import { openPage } from "../fx/demo/page.ts";
 import { Air, wind } from "../fx/extra/air.ts";
 import { extra, lines } from "../fx/extra/core.ts";
 import { Sim, hits } from "../fx/extra/sim.ts";
+import { type Solid, bump, nearest, ray, strike } from "../fx/extra/solids.ts";
 import { SPOT, type Skin, type Skinned, scatter, tall } from "../fx/extra/skin.ts";
 import { withExtra } from "../fx/extra/gpu.ts";
 import { type Effect, check } from "../fx/format.ts";
@@ -115,7 +116,7 @@ test("with a memory: it bounces off the skin and off the floor, and a hole keeps
       most = -Infinity;
     for (let t = 0; t < seconds; t += 1 / 60) {
       p.step(1 / 60);
-      out = s.step(p, skin && hits(skin));
+      out = s.step(p, { hit: skin && hits(skin) });
       for (let i = 0; i < out.count; i++) most = Math.max(most, out.data[i * INSTANCE + 2]!);
     }
     return { rows: Array.from({ length: out.count }, (_, i) => [...out.data.subarray(i * INSTANCE, (i + 1) * INSTANCE)]), most };
@@ -174,6 +175,33 @@ test("a burn lies under the smoke, and in the whole picture also when smoke has 
   expect(draws.indexOf("mark")).toBeLessThan(draws.indexOf("combine"));
   expect([pixel("mark"), pixel("smoke")]).toEqual([1, 2]);
 });
+test("the game tells its walls: nobody goes through, not even fast, and who is in one comes out", () => {
+  const wall: Solid = { pos: [2, 0.5, 0], half: [0.05, 0.5, 1] },
+    turned: Solid = { ...wall, half: [1, 0.5, 0.05], turn: Math.PI / 2 }, // the same wall, said in another way
+    near = (a: readonly number[], b: readonly number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 5));
+  for (const s of [wall, turned]) {
+    const boxes = nearest([s], [0, 0, 0]),
+      hit = strike(boxes, [0, 0.5, 0], [10, 0.5, 0])!; // 10 metres in one picture, and the wall has 10 cm
+    near(hit.pos, [1.95, 0.5, 0]);
+    near(hit.out, [-1, 0, 0]);
+    near(strike(boxes, [0, 0.5, 0], [10, 0.5, 0], 0.4)!.pos, [1.55, 0.5, 0]); // thick smoke stops before it
+    near(strike(boxes, [1.98, 0.5, 0.2], [1.98, 0.5, 0.2])!.pos, [1.95, 0.5, 0.2]);
+    near(strike(boxes, [2, 3, 0], [2, 0, 0])!.out, [0, 1, 0]);
+    expect(strike(boxes, [0, 0.5, 1.2], [10, 0.5, 1.2])).toBeUndefined();
+    near([ray([s], [0, 0.5, 0.3], [2, 0, 0])!.reach], [1.95]);
+    expect(ray([s], [0, 0.5, 0], [-1, 0, 0])).toBeUndefined();
+  }
+  const many = nearest(
+    [...Array(40).keys()].map((i) => ({ ...wall, pos: [40 - i, 0.5, 0] })),
+    [0, 0.5, 0],
+  ); // the 24 that are near
+  expect([...Array(24).keys()].map((i) => many[i * 8]!).sort((a, b) => a - b)).toEqual([...Array(24).keys()].map((i) => i + 1));
+  const ball = new Float32Array(16);
+  ball.set([2, 0, 0, 0.5, -3, 0, 0, 0, 5, 0, 0, 1, 0, 0, 0, 9]);
+  near(bump(ball, [0, 0, 0], [3, 0, 0])!.vel, [-3, 0, 0]);
+  expect(bump(ball, [2, 0, 0], [3, 0, 0])).toBeUndefined(); // born in him: it may leave
+  expect(bump(ball, [5, 3, 0], [5, 0, 0])).toBeUndefined(); // only wind
+});
 test("a beam is as long as the game says, and no longer than its recipe", () => {
   const long = (pose: Skinned) => {
     const p = new Player(2, extra);
@@ -223,14 +251,15 @@ test("what has a memory does the same on the graphics chip, and nothing flies in
     opened = await openPage([shot, ...many]);
   if (!opened) return console.warn("NOT TESTED: the graphics chip. This computer has no browser: bun run setup");
   try {
-    type Row = { layer: string; particles: number; same: boolean; off: number; inside: number; through: number };
+    type Row = { layer: string; particles: number; same: boolean; off: number; inside: number; told: number; through: number };
     await opened.page.evaluate(() =>
       Object.assign((window as unknown as { PLACES: object }).PLACES, { jet: { pos: [-0.75, 0.5, 0.2], rot: [0, 1, 0, 0] } }),
     );
     const rows = await opened.page.evaluate((s: number) => (window as unknown as { sims(s: number): Promise<Row[]> }).sims(s), 0.55);
     expect(rows.filter((r) => !r.same || r.off > 0.02)).toEqual([]);
     expect(rows.reduce((n, r) => n + r.particles, 0)).toBeGreaterThan(10_000);
-    const [{ inside, through }] = rows as [Row];
+    const [{ inside, told, through }] = rows as [Row];
+    expect(told).toBe(0); // the game says where the pillar is: then nobody has to see it
     expect(through).toBeGreaterThan(200);
     expect(inside).toBeLessThan(through / 50);
     expect(opened.errors).toEqual([]);

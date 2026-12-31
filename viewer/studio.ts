@@ -74,8 +74,8 @@ export interface Scene {
   from?: string;
   /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
   side?: "back" | "front" | "rts";
-  /** Only the effect. `half` is how much to show, in metres. `body`: he stands there too, and it plays at `at`, for him at 0 0 0 if you say nothing. */
-  alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[] };
+  /** Only the effect. `half` is how much to show, in metres. `body`: he stands there too, and it plays at `at`, for him at 0 0 0 if you say nothing. `wall`: one stands beside it. */
+  alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[]; wall?: boolean };
   label: string;
 }
 export interface Subject {
@@ -433,6 +433,14 @@ window.scenes = (subject, rows, cell) => {
     }
     const particles = new Particles();
     stage.scene.add(particles.group);
+    if (row.alone?.wall) {
+      const half = [0.12, 0.6, 1.1] as const,
+        block = new THREE.Mesh(new THREE.BoxGeometry(...half.map((h) => h * 2)), new THREE.MeshStandardMaterial({ color: "#8b95a3" }));
+      particles.around = [{ pos: [1.35, half[1], 0.3], half }];
+      block.position.set(...particles.around[0]!.pos);
+      block.castShadow = block.receiveShadow = true;
+      particles.group.add(block);
+    }
     cam.position
       .copy(eye)
       .multiplyScalar(half / NARROW)

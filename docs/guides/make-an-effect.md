@@ -71,6 +71,30 @@ What reads well has three steps, in this order:
 - **Hot, then cold.** `glow` stays the same for a whole life. A coal that goes black is two layers: the hot one, and a dark one with `onDeathOf` the hot one and `count: 1`.
 - **Paper, cloth, fire.** Torn paper is small `card`s, a `shard` looks like glass. A thick `trail` without glow is a scarf or a streamer. Fire has no blue in its colour, or it turns pink.
 
+### The wilder tools
+
+Every layer can have a word `extra`. With it a particle can do much more. It is for the **big moment** of a robot: his heavy gun, his entrance, his end. Small effects (dust, a step, a small gun) do not need it.
+
+| You want                                               | The word in `extra`                    | Start from                             |
+| ------------------------------------------------------ | -------------------------------------- | -------------------------------------- |
+| a laser, a ray, a cutting line                         | `draw: { as: "beam" }`                 | `effects/laser.ts`                     |
+| a burn that stays where it hit, with cracks that glow  | `draw: { as: "mark" }`                 | `effects/laser-hit.ts`                 |
+| sparks or scrap that hit walls and robots, and bounce  | `sim: { many, bounce }`                | `effects/blast.ts`                     |
+| fire and smoke with a volume, that roll along a wall   | `draw: { as: "cloud", fire }`          | `effects/blast.ts`                     |
+| a shock, hot air, a lens: the picture itself bends     | `draw: { as: "bend" }`                 | `effects/blast.ts`, `effects/nova.ts`  |
+| smoke or dust that parts when somebody runs through it | `sim: { many, air }`                   | `effects/mist.ts`                      |
+| a shield that shows where it was hit                   | `draw: { as: "shield" }`               | `effects/barrier.ts`                   |
+| lightning over his armour                              | `from: "skin"`, `draw: { as: "bolt" }` | `effects/overload.ts`                  |
+| he is built out of blocks, or burns to ash             | `sweep`, `from: "sweep"`, `paint`      | `effects/warp-in.ts`, `effects/ash.ts` |
+| things that fall into a hole, or fly round a point     | `sim: { pull }`                        | `effects/singularity.ts`               |
+
+- **Make it his own.** The files on the right are places to start, not the answer. An octopus does not shoot our blue laser: he squirts a ray of ink that eats into the floor.
+- **The plain layer comes first.** Leave `extra` out in your head: is it still a good layer? An old phone plays only that. What is nothing without its extra gets `only: true`.
+- **One or two wild layers** in an effect, and plain ones round them. If all of it is wild, nobody sees the robot.
+- Does it hit things? Look at it beside a wall: `bun run shot blast wall`.
+
+[All words, what they cost, and what does not work yet](../reference/effect-experiments.md).
+
 ## 2. Attach it
 
 A weapon brings its own effects. The robot has those of the body.
@@ -160,8 +184,6 @@ bun run shot tako fx
 - Is it gone before the next blow?
 
 In the [hangar](../getting-started/quickstart.md) (`bun run dev`) the effects play live with the moves.
-
-Wilder things, for a victory or an entrance: a robot that is built out of blocks, burns to ash, or crawls with lightning. They are [experiments](../reference/effect-experiments.md), and not every engine will play them, so a plain layer always stays behind.
 
 ## 4. Export it
 

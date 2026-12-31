@@ -6,7 +6,8 @@ import { extra } from "../extra/core.ts";
 import { withExtra } from "../extra/gpu.ts";
 import { Sim } from "../extra/sim.ts";
 import { SPOT, type Skin, type Skinned } from "../extra/skin.ts";
-import { Queue } from "../frame.ts";
+import { type Solid, nearest } from "../extra/solids.ts";
+import { Queue, type Source } from "../frame.ts";
 import { QUALITY, type Quality } from "../plan.ts";
 import { onProcessor } from "../processor.ts";
 import { GLSL, GlRenderer } from "../webgl.ts";
@@ -83,16 +84,22 @@ Object.assign(window, {
   },
   /**
    * What has a memory: the graphics chip against sim.ts, step by step, where there is only the floor. `off`: how far apart, for 95 of 100.
-   * Then once more with the pillar: how many are in it, and how many would be if nobody looked at the depth.
+   * Then with walls that the game tells, the same way. How many are in the pillar: `inside` when they look at the depth, `told` when the game
+   * told them, `through` when neither.
    */
   async sims(seconds: number) {
     host ??= await Host.create(canvas);
     const cam = camera([-0.75, 0.7, 2.4], [-0.75, 0.5, -1], 1),
-      out: { layer: string; particles: number; same: boolean; off: number; inside: number; through: number }[] = [];
+      out: { layer: string; particles: number; same: boolean; off: number; inside: number; told: number; through: number }[] = [],
+      walls: Solid[] = [
+        { pos: [-0.75, 0.45, -1], half: [0.25, 0.45, 0.25] },
+        { pos: [0.5, 0.3, 0.3], half: [0.4, 0.3, 0.1], turn: 0.6 },
+      ];
     for (const e of EFFECTS) {
       const player = new Player(1, extra),
-        [chip, walled] = [0, 1].map(() => withExtra(player, new Queue(player))) as [ReturnType<typeof withExtra>, ReturnType<typeof withExtra>],
-        sims = new Map<Batch, Sim>(),
+        chips = [[], [], walls].map((w) => withExtra(player, new Queue(player), () => w)),
+        [chip, walled, told] = chips as [Source, Source, Source],
+        sims = new Map<Batch, [Sim, Sim]>(),
         rows = new Map<Sim, { data: Float32Array; count: number }>();
       if (!e.layers.some((l) => l.extra?.sim)) continue;
       // Somebody runs through it: a ball of 0.6 m.
@@ -109,33 +116,42 @@ Object.assign(window, {
       };
       player.play(e, { ...PLACE[e.name]!, skin } as Skinned);
       const air = new Air();
-      for (const b of player.batches) if (b.layer.extra?.sim) sims.set(b, new Sim(b));
+      for (const b of player.batches) if (b.layer.extra?.sim) sims.set(b, [new Sim(b), new Sim(b)]);
       player.step(0);
       host.use(player);
       host.draw(cam); // the depth of the pillar
       for (let t = 0; t < seconds; t += 1 / 60) {
         player.step(1 / 60);
         const balls = air.step(player);
-        for (const s of sims.values()) rows.set(s, s.step(player, undefined, balls));
+        for (const [b, [bare, held]] of sims) {
+          rows.set(bare, bare.step(player, { balls }));
+          rows.set(held, held.step(player, { balls, boxes: nearest(walls, b.records.subarray(0, 3) as unknown as Vec3) }));
+        }
         const encoder = host.device.createCommandEncoder();
         host.fx.prepare(encoder, chip, cam);
+        host.fx.prepare(encoder, told, cam);
         host.fx.prepare(encoder, walled, cam, QUALITY.high, undefined, host.depth.createView());
         host.device.queue.submit([encoder.finish()]);
       }
-      for (const [b, s] of sims) {
-        const { data, count } = rows.get(s)!,
-          [got, held] = [await host.fx.read(chip, b.index), await host.fx.read(walled, b.index)],
+      for (const [b, pair] of sims) {
+        const [got, held, kept] = [await host.fx.read(chip, b.index), await host.fx.read(walled, b.index), await host.fx.read(told, b.index)],
           name = (d: Float32Array, i: number) => `${new Uint32Array(d.buffer, d.byteOffset)[i * INSTANCE + 14]} ${d[i * INSTANCE + 13]!.toFixed(6)}`,
-          where = new Map(Array.from({ length: got.length / INSTANCE }, (_, i) => [name(got, i), i])),
-          gaps = Array.from({ length: count }, (_, i) => {
-            const j = where.get(name(data, i));
-            return j === undefined ? Infinity : Math.hypot(...[0, 1, 2].map((k) => data[i * INSTANCE + k]! - got[j * INSTANCE + k]!));
-          }).sort((x, y) => x - y),
-          inside = (d: Float32Array) =>
+          gaps = pair.map((s, n) => {
+            const { data, count } = rows.get(s)!,
+              chip = n ? kept : got,
+              where = new Map(Array.from({ length: chip.length / INSTANCE }, (_, i) => [name(chip, i), i]));
+            if (chip.length / INSTANCE !== count) return [Infinity];
+            return Array.from({ length: count }, (_, i) => {
+              const j = where.get(name(data, i));
+              return j === undefined ? Infinity : Math.hypot(...[0, 1, 2].map((k) => data[i * INSTANCE + k]! - chip[j * INSTANCE + k]!));
+            }).sort((x, y) => x - y);
+          }),
+          { count } = rows.get(pair[0])!,
+          inside = (d: Float32Array, back = -1) =>
             Array.from({ length: d.length / INSTANCE }, (_, i) => d.subarray(i * INSTANCE, i * INSTANCE + 3)).filter(
-              ([x, y, z]) => Math.abs(x! + 0.75) < 0.24 && y! < 0.89 && z! < -0.76 && z! > -1, // the half that the camera sees
+              ([x, y, z]) => Math.abs(x! + 0.75) < 0.24 && y! < 0.89 && z! < -0.76 && z! > back, // -1: only the half that the camera sees
             ).length;
-        out.push({ layer: `${e.name}/${b.layer.name}`, particles: count, same: got.length / INSTANCE === count && gaps.every((g) => g < Infinity), off: gaps[Math.floor(count * 0.95)] ?? 0, inside: inside(held), through: inside(got) }); // prettier-ignore
+        out.push({ layer: `${e.name}/${b.layer.name}`, particles: count, same: gaps.every((g) => g.every((far) => far < Infinity)), off: Math.max(...gaps.map((g) => g[Math.floor(g.length * 0.95)] ?? 0)), inside: inside(held), told: inside(kept, -1.24), through: inside(got, -1.24) }); // prettier-ignore
       }
     }
     return out;

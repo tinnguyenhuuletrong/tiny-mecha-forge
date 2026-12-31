@@ -6,7 +6,7 @@
 //   bolt, bend      more ways to draw            draw.wgsl, one pipeline each
 //   cloud, shield,  a volume, a ball,
 //   mark, beam      a burn, a line of light      volume.wgsl and draw.wgsl, one pipeline each
-//   sim             a memory                     sim.ts and sim.wgsl, and who moves the air: air.ts
+//   sim             a memory                     sim.ts and sim.wgsl, who moves the air: air.ts, and what stands there: solids.ts
 //   sweep           a line over the body         numbers for the shader of the game, like a lamp
 //
 // All but sim have no memory: where a particle is follows from its birth record and its age, also in a swirl and backwards.
@@ -27,6 +27,7 @@ export const MANY = LAYER + 8,
   CELLS = LAYER + 19,
   AIR = LAYER + 20,
   HEAT = LAYER + 21,
+  BODY = LAYER + 22,
   BLOW = LAYER + 23;
 const numbers = ({ spawn, life, extra: { back, paint, swirl, sim, draw, blow } = {} }: Layer) => [
   ...[back ? 1 : 0, paint ? 1 : 0, swirl?.size ?? 0, swirl?.wide ?? 1],
@@ -39,7 +40,7 @@ const numbers = ({ spawn, life, extra: { back, paint, swirl, sim, draw, blow } =
   ], // those of one birth come one after another, until the next
   ...[sim?.curl?.push ?? 0, sim?.curl?.wide ?? 1, sim?.curl?.drift ?? 0, sim?.pull?.force ?? 0],
   ...[sim?.pull?.spin ?? 0, sim?.pull?.hole ?? 0, draw?.as === "cloud" ? (draw.fire ?? 0) : 0, draw?.as === "shield" ? (draw.cells ?? 5) : 0],
-  ...[sim?.air ?? 0, draw?.as === "mark" ? (draw.heat ?? 0) : 0, 0, blow ?? 0],
+  ...[sim?.air ?? 0, draw?.as === "mark" ? (draw.heat ?? 0) : 0, sim?.body ?? 0, blow ?? 0],
 ];
 
 /** A flow that never piles up: what comes in goes out (an ABC flow, twice, the second one finer). */
