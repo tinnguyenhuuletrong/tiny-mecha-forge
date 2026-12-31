@@ -163,26 +163,26 @@ A creature can fold up into anything: a suitcase, a mailbox, a stove. The best t
 ```text
     MONSTER                 you say                        SUITCASE
 
-     [head]        1. the mould: the thing in plain         __n__
-    /[chest]\         blocks                              |o   o|
-     [belly]==~    2. where each joint is in it           |vvvvv|
-      L   L        3. in which order they go              |__|__|
+     [head]        1. the mould: the thing in plain
+    /[chest]\         blocks                               ____________
+     [belly]==~    2. where each joint is in it           /___o__o____/|
+      L   L        3. in which order they go              |####|_n_|###|/
 ```
 
 ```ts
 forms: {
   suitcase: {
-    what: "One big old suitcase on the platform.",
+    what: "One big old suitcase that lies on the floor.",
     mould: [
-      { shape: "box", size: [64, 58, 31], pos: [0, 29, 0] }, // the case
-      { shape: "box", size: [5, 7, 20], pos: [0, 61, 0] },   // its handle
+      { shape: "box", size: [69, 26.6, 54], pos: [0, 13.3, 0] }, // the case, on its big side
+      { shape: "box", size: [17, 5, 7], pos: [0, 13.9, 30] },    // its handle
     ],
     joints: {
-      "thigh.L": { at: [21.2, 34.4, 0], when: 0.24 },        // the right one follows by itself
-      hips: { at: [0, 10, -0.6], when: 0.36 },
-      chest: { at: [0, 23.6, -1], turn: [-6, 0, 0], when: 0.44 },
+      hips: { at: [0, 12.6, -18], turn: [-90, 0, 180], when: 0.1 }, // on his back, his head ahead
+      "thigh.L": { at: [-22, 13.3, 3.6], turn: [-90, 0, 180], when: 0.16 }, // the right one follows by itself
+      head: { at: [0, 4.9, 13.9], turn: [-90, 0, 180], when: 0.16, via: [0, 7, 0] },
     },
-    peek: { head: [-13, 0, 0] },
+    peek: { head: [9, 0, 0] },
   },
 },
 ```

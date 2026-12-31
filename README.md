@@ -99,7 +99,7 @@ Press one to play with it. All of them, and their weapons: [the gallery](docs/re
 
 **Creatures become any thing.** Your agent draws the thing in a few plain blocks and says where each joint goes. The forge holds the folded creature against the drawing from five sides, and says what sticks out. [How it works](docs/guides/make-a-creature.md#make-it-turn-into-a-thing)
 
-<img src="docs/assets/suitcase.gif" alt="A monster made of old luggage sits down, its tail cases slide into each other, and it is one big suitcase. Then it jumps up again" width="100%">
+<img src="docs/assets/suitcase.gif" alt="A monster made of old luggage falls on its back, its tail cases slide into each other, and one big suitcase lies on the floor. Then it jumps up again" width="100%">
 
 **It goes into your game.** GLB files for Unity, Godot, Unreal, Blender and three.js: one light mesh, or parts that break off, each in three levels of detail. [Use it in a game](docs/guides/use-in-a-game.md)
 

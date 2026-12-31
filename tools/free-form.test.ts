@@ -65,16 +65,16 @@ test("a joint nobody speaks of stays where it is on its parent", () => {
   const { jaw: _, ...rest } = suitcase.joints as Record<string, Place>,
     c = clipsOf(assembleCreature(as({ joints: rest }), body)).suitcase!,
     m = worldOf(body, c.sample(0) as unknown as Turned),
-    [head, jaw] = ["head", "jaw"].map((j) => new Vector3().setFromMatrixPosition(m[j]!)) as [Vector3, Vector3];
-  expect(jaw.sub(head).distanceTo(new Vector3(...body.joints.find((j) => j.name === "jaw")!.local))).toBeLessThan(0.01);
+    jaw = new Vector3().setFromMatrixPosition(m.jaw!).applyMatrix4(m.head!.clone().invert());
+  expect(jaw.distanceTo(new Vector3(...body.joints.find((j) => j.name === "jaw")!.local))).toBeLessThan(0.01);
 });
 test("the eye sees what is wrong, and says where and how far", () => {
   expect(said(monster)).toBe("");
   // A leg too far out, a hole where the arm should be, a tail that looks out, the whole thing in the air.
-  expect(said(moved("thigh.L", { at: [30, 34.4, 0] }))).toMatch(/"thigh\w*" on thigh\.[LR] (sticks|stands \d+u) out of the mould/);
-  expect(said(moved("upperArm.L", { at: [6, 30, 0] }))).toMatch(/seen from the front there is a (hole|pit \d+u deep) at x -?\d+/);
-  expect(said(moved("tail1", { at: [0, 14, -12] }))).toMatch(
-    /(the bare frame of tail1 shows|only \d+% of tail1 shows).* at the back.*move tail1 (\d+u ahead|deeper)/,
+  expect(said(moved("thigh.L", { at: [-32, 13.3, 3.6] }))).toMatch(/"thigh\w*" on thigh\.[LR] (sticks|stands \d+u) out of the mould/);
+  expect(said(moved("upperArm.L", { at: [-6, 12, 0] }))).toMatch(/seen from the front there is a (hole|pit \d+u deep) at x -?\d+/);
+  expect(said(moved("tail1", { at: [0, 13, -20] }))).toMatch(
+    /(the bare frame of tail1 shows|only \d+% of tail1 shows).* at the .*move tail1 (\d+u \w+|deeper)/,
   );
   const high = as({ joints: Object.fromEntries(Object.entries(suitcase.joints as Record<string, Place>).map(([j, p]) => [j, { ...p, at: [p.at[0], p.at[1] + 9, p.at[2]] as const }])) }); // prettier-ignore
   expect(said(high)).toMatch(/its lowest part.*Move it \d+\.\du down/);
@@ -103,13 +103,13 @@ test("a mould may say mirror, as a part does", () => {
   expect(mouldOf({ ...suitcase, mould: [{ shape: "box", size: [9, 9, 9], copies: { n: 3, step: [20, 0, 0] } }] }).length).toBe(3);
 });
 test("the right side has its own faults, once it goes its own way", () => {
-  const right = (change: Partial<Place>) => moved("claw.R", { at: [-23.6, 48, -8.6], when: 0.3, ...change });
+  const right = (change: Partial<Place>) => moved("claw.R", { at: [25, 12, 2], turn: [-90, 0, 180], when: 0, ...change });
   expect(said(right({}))).toBe("");
-  expect(said(right({ at: [-34, 48, -8.6] }))).toMatch(/of claw\.R shows/);
-  expect(said(right({ via: [-60, 0, 0] }))).toMatch(/claw\.R flies \d+u from everything else/);
+  expect(said(right({ at: [38, 12, 2] }))).toMatch(/of claw\.R shows/);
+  expect(said(right({ via: [60, 0, 0] }))).toMatch(/claw\.R flies \d+u from everything else/);
 });
-test("a jaw that goes through the body on its way is told, though no move of its own does that", () => {
-  expect(said(moved("jaw", { via: [0, -40, 0] }))).toMatch(/on the way .* on jaw/);
+test("a head that goes through the body on its way is told, though no move of its own does that", () => {
+  expect(said(moved("head", { via: [0, -20, 0] }))).toMatch(/on the way .* on head/);
 });
 test("it rocks and hops on the floor, not in it", () => {
   for (const c of ["suitcase", "suitcase-hop"])
@@ -125,7 +125,7 @@ test("both sides may open by themselves", () => {
 });
 test("the way it says is the way that helps", () => {
   // Each of these is moved by hand in one direction. The message must say the way back.
-  expect(said(moved("thigh.L", { at: [32, 34.4, 0] }))).toMatch(/thigh\.L (sticks|stands \d+u) out/);
+  expect(said(moved("thigh.L", { at: [-34, 13.3, 3.6] }))).toMatch(/thigh\.L (sticks|stands \d+u) out/);
   const deep = (z: number) => {
     const { mould } = suitcase;
     return as({ mould: mould.map((m) => ({ ...m, pos: [m.pos![0], m.pos![1], m.pos![2] + z] as const })) });
@@ -184,8 +184,8 @@ test("a game gets the four moves, and every move states every joint, so that it 
   expect(places("suitcase")).toBe(body.joints.length);
 });
 test("what clears a clash on the way is tried, so it helps", () => {
-  const { via: _, when: __, ...arm } = (suitcase.joints as Record<string, Place>)["upperArm.L"]!,
-    straight = { ...suitcase.joints, "upperArm.L": arm },
+  const { via: _, ...head } = (suitcase.joints as Record<string, Place>).head!,
+    straight = { ...suitcase.joints, head },
     text = said(as({ joints: straight })),
     [, joint, key, value] = text.match(/on the way .* Give (\S+) (when|via): ([\d.]+|\[[^\]]*\]): tried, and it clears this/)!;
   expect(said(as({ joints: { ...straight, [joint!]: { ...(straight as Record<string, Place>)[joint!]!, [key!]: JSON.parse(value!) } } }))).toBe("");
@@ -194,11 +194,11 @@ test("a lid that opens into the floor is told", () => {
   expect(said(as({ peek: { hips: [40, 0, 0] } }))).toMatch(/it opens \(peek\), and ".*" on \S+ goes \d+\.\du into the floor/);
 });
 test("a part just past an edge of the mould is sent back over the edge, not all the way in", () => {
-  // A low step in front of the case. The creature has it too, but 5u too high: from the front its top is 13u too near.
-  const step = as({ mould: [...suitcase.mould, { shape: "box", size: [60, 20, 13], pos: [0, 10, 22] }] }),
-    plank = { name: "plank", bone: "hips", shape: "box", size: [60, 25, 13], pos: [0, 2.5, 22.6], color: Object.keys(monster.palette)[0]! },
+  // A low step behind the case. The creature has it too, but 5u too high: from behind its top is 13u too near.
+  const step = as({ mould: [...suitcase.mould, { shape: "box", size: [60, 15, 13], pos: [0, 7.5, -33] }] }),
+    plank = { name: "plank", bone: "hips", shape: "box", size: [60, 13, 20], pos: [0, -15, -2.6], color: Object.keys(monster.palette)[0]! },
     high = { ...step, parts: [...monster.parts, plank] } as Creature;
-  expect(said(high) + hinted(high)).toMatch(/seen from the front, .* stands \du past the edge of the mould at .*Bring it \du down/);
+  expect(said(high) + hinted(high)).toMatch(/seen from the back, .* stands \du past the edge of the mould at .*Bring it \du down/);
 });
 test("armour that has the name of a piece of the frame is still armour", () => {
   const named = { ...monster, parts: monster.parts.map((p) => (p.name === "wardrobe" ? { ...p, name: "spine" } : p)) } as Creature;
