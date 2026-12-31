@@ -324,6 +324,7 @@ export function check(e: unknown): string[] {
     }
     const { from, draw: other, back, paint } = l.extra ?? {};
     if (from === "sweep" && !(e as Effect).extra?.sweep) say(`${name} is born on the sweep, and the effect has none: extra: { sweep: { ... } }.`);
+    if (from && onDeathOf) say(`${name} starts where "${onDeathOf}" dies, so it cannot be born on the skin too: remove one of the two.`);
     if (from && l.space === "local") say(`${name} is born on the skin, and "local" goes with the emitter: leave out "space".`);
     if (paint && !from) say(`${name} takes the paint of the skin, so it must be born there: extra: { from: "skin" }.`);
     if (other?.as === "bolt" && (draw.as !== "trail" || !from))

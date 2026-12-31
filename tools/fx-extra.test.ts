@@ -106,6 +106,9 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(say({ extra: { from: "skin", draw: { as: "bolt", long: 1 } } })).toMatch(/draw: { as: "trail" }/);
   expect(say({ extra: { draw: { as: "bend", push: 1 } } })).toMatch(/look "ring"/);
   expect(say({ extra: { from: "skin" }, space: "local" })).toMatch(/leave out "space"/);
+  const parent = { name: "p", spawn: { count: 1 }, life: 1, size: 1, draw: { as: "sprite", look: "disc" } },
+    child = { ...parent, name: "c", spawn: { count: 1, onDeathOf: "p" }, extra: { from: "skin" } };
+  expect(say({}, { layers: [parent, child] })).toMatch(/remove one of the two/);
   const { layers, ...rest } = lib.effects!.nova!;
   expect(validateEffect({ ...rest, layers: layers.filter((l) => l.extra?.only) }).errors.join()).toMatch(/shows nothing at all/);
 });
