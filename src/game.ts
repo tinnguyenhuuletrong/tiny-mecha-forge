@@ -9,6 +9,7 @@ import {
   type Chunk,
   type FullPaint,
   STOCK,
+  addEffects,
   addSockets,
   expand,
   paintFor,
@@ -132,6 +133,7 @@ export async function gameModel(subject: Assembly | Module, style: Style): Promi
       level.triangles += index.length / 3;
       level.meshes++;
     }
+    if (assembly) addEffects(assembly, map);
     if (rig) return level; // another body has no forms and no sockets
     hideForms(map);
     if (assembly) addSockets(assembly, map);

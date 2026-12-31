@@ -106,7 +106,7 @@ const VIEWS = {
 } as const;
 
 const designOf = ({ creature, mech, loadout, library }: Subject): Assembly => {
-    if (creature) return assembleCreature(creature, BODIES[creature.body]!);
+    if (creature) return assembleCreature(creature, BODIES[creature.body]!, library.effects);
     if (mech) return assemble(mech, loadout, library);
     throw new Error("nothing to draw");
   },
@@ -295,12 +295,13 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
   return { W, H };
 };
 /** Effects at exact moments: each row is played from its start, 60 steps a second. */
-window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
+window.scenes = (subject, rows, cell) => {
   const cols = Math.max(...rows.map((r) => r.times.length)),
     W = cols * cell,
     H = rows.length * cell,
     r = stage.renderer,
-    a = bp && assemble(bp, loadout, library),
+    { mech: bp, creature } = subject,
+    a = (bp || creature) && designOf(subject),
     mech = a && buildMech(a),
     clips = a ? clipsOf(a) : {},
     bundle = (a && bundleOf(a)) ?? { fx: 1 as const, effects: [], cues: [] };
@@ -313,8 +314,7 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
     const alone = row.alone && dress(row.alone.recipe, bp),
       clip = row.clip && clips[row.clip];
     if (mech && !alone) stage.scene.add(mech.object);
-    const pose = (t: number) =>
-      mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : posed(READY, a.holds), a);
+    const pose = (t: number) => mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : standing(a, clips), a);
     const from = alone
       ? { pos: [0, alone.loop || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const, rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const }
       : null;
@@ -391,7 +391,7 @@ window.scenes = ({ mech: bp, loadout, library }, rows, cell) => {
       const most = him.clone().expandByScalar(1.4);
       all.intersect(most).union(him);
       const size = all.getSize(new THREE.Vector2());
-      half = Math.min(2.4, Math.max(1.5, Math.max(size.x, size.y) * 0.52));
+      half = Math.min(2.4 * (creature?.size ?? 1), Math.max(1.5, Math.max(size.x, size.y) * 0.52));
       const mid = all.getCenter(new THREE.Vector2()).clamp(him.max.clone().subScalar(half), him.min.clone().addScalar(half));
       at.copy(right).multiplyScalar(mid.x).addScaledVector(above, mid.y);
     }

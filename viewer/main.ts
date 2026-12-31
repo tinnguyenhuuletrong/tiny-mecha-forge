@@ -144,7 +144,7 @@ const loadoutOf = (n: string): Partial<Loadout> => {
 /** What stands on the stage for this name: a robot with what it wears now, or a creature. */
 const designOf = (n = state.pick): Assembly => {
   const c = creature(n);
-  return c ? assembleCreature(c, BODIES[c.body]!) : assemble(definition(n), loadoutOf(n), LIB);
+  return c ? assembleCreature(c, BODIES[c.body]!, LIB.effects) : assemble(definition(n), loadoutOf(n), LIB);
 };
 /** Takes the robot off the stage. */
 function clear() {

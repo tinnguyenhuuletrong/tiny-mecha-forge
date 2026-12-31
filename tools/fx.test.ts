@@ -10,7 +10,9 @@ import { onProcessor } from "../fx/processor.ts";
 import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
-import { assemble } from "../src/build.ts";
+import { BODIES } from "../bodies/index.ts";
+import { type Creature, assembleCreature, inspectCreature } from "../src/body.ts";
+import { assemble, buildMech } from "../src/build.ts";
 import { bundleOf, bundleOfModule, cueFaults, dress, silent, validateEffect } from "../src/effects.ts";
 import { clipsOf } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
@@ -379,6 +381,40 @@ test("a moment in a move is the second at which it happens", () => {
       assemble({ ...lib.mechs.perigee!, effects: [] }, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }),
     )!.cues.filter((c) => c.clip);
   expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", expect.closeTo(falls - 1 / FPS, 2), stops]]);
+});
+test("a creature has effects too: in its own moves, at its own bones, and as big as it is", async () => {
+  const monster = await load<Creature>("creatures", "portmanteau"),
+    body = BODIES[monster.body]!,
+    as = (...cues: object[]) => ({ ...monster, effects: cues as Creature["effects"] }),
+    a = assembleCreature(
+      as({ play: "dust", on: ["bite@hit", "to-suitcase@land", "suitcase-hop@land"], bone: "claw.L", at: [0, -4, 0], mirror: true, size: 0.5 }),
+      body,
+      lib.effects,
+    ),
+    { bite, "to-suitcase": falls, "suitcase-hop": hop } = clipsOf(a),
+    dust = bundleOf(a)!.cues.filter((c) => c.play === "dust");
+  expect(dust.filter((c) => c.from === "fx_body_0").map((c) => [c.clip, c.at, c.size])).toEqual([
+    ["bite", bite!.hit, 0.5 * monster.size!],
+    ["to-suitcase", falls!.fold![1], 0.5 * monster.size!],
+    ["suitcase-hop", hop!.land, 0.5 * monster.size!],
+  ] as never); // prettier-ignore
+  expect(bundleOf(a)!.cues).toContainEqual({ play: "scrap", on: "break", size: monster.size });
+  // The nodes sit on both hands, 4u under the bone, and a giant's u is longer.
+  const { object } = buildMech(a);
+  object.updateMatrixWorld(true);
+  const places = ["fx_body_0", "fx_body_1"].map((n) => object.getObjectByName(n)!);
+  expect(places.map((p) => p.parent!.name)).toEqual(["claw_L", "claw_R"]);
+  expect(places[0]!.position.y).toBeCloseTo(-4 * a.rig!.u, 5);
+  const say = (cue: object) => {
+    const { errors, warnings } = inspectCreature(as(cue), body, { motion: false, effects: lib.effects });
+    return [...errors, ...warnings].join("\n");
+  };
+  expect(say({ play: "dust", on: ["walk"] })).toEqual("");
+  expect(say({ play: "dust", on: ["slash"] })).toMatch(/no move "slash". It has idle, walk, .*suitcase-hop/);
+  expect(say({ play: "dust", on: ["walk@hit"] })).toMatch(/write the move alone/);
+  expect(say({ play: "dust", on: "swing" })).toMatch(/A creature plays in its moves, such as on: \["bite@swing"\]/);
+  expect(say({ play: "dust", on: ["bite"], bone: "hand.R" })).toMatch(/no bone "hand.R". It has root, /);
+  expect(say({ play: "dust", on: ["bite"], bone: "jaw", at: [0, 60, 0] })).toMatch(/away from it. Bring "at"/);
 });
 test("a mirrored piece has a place, and a folded one has none", () => {
   const at = (...size: [number, number, number]) => {

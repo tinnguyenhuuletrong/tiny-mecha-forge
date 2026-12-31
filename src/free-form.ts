@@ -177,7 +177,7 @@ export function formMoves(
     out[waits] = clip({ what: `${form.what} It waits. Did it move?`, time: 4, loop: true }, (t) =>
       whole(1, { roll: 0.9 * wave(t * 6) * bump(t, 1.7, 2, 2.2) }, bump(t, 2, PEEK, 2.9)),
     );
-    out[hops] = clip({ what: "It hops ahead when nobody looks.", time: HOP, loop: true, speed: 24 }, (t) => {
+    out[hops] = clip({ what: "It hops ahead when nobody looks.", time: HOP, loop: true, speed: 24, leap: 0.2, land: 0.56 }, (t) => {
       const u = clamp((t - 0.2) / 0.36),
         pose = whole(1, { up: 4 * 9 * u * (1 - u), tip: -5 * bump(t, 0, 0.18, 0.4) + 5 * bump(t, 0.3, 0.52, 0.66) });
       // A game moves it at one speed. It goes ahead only in the air, so on the floor it stays behind by as much: it does not slide.

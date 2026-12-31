@@ -314,23 +314,26 @@ async function photograph(page: Page, subject: object, rows: Scene[], cell: numb
 }
 /** Each effect of a robot where it plays. A weapon is put on somebody first. */
 async function scenes(page: Page, w: string) {
-  if (f.kind === "creature") return fail(`${name} is a creature, and only robots and modules have effects yet.`);
   const slot = f.kind === "module" && Object.keys(SLOTS).find((s) => SLOTS[s as SlotName].type === f.module.fits[0]),
     subject =
       f.kind === "module"
         ? { mech: wearer!, loadout: { slots: { [slot as string]: f.module.name } }, library: lib }
-        : { mech: f.mech, loadout: f.loadout, library: lib },
-    a = assemble(subject.mech, subject.loadout, lib),
+        : f.kind === "creature"
+          ? { creature: f.creature, library: lib }
+          : { mech: f.mech, loadout: f.loadout, library: lib },
+    a = "creature" in subject ? assembled(f as typeof f & { kind: "creature" }, lib) : assemble(subject.mech, subject.loadout, lib),
     all = bundleOf(a),
     own = f.kind === "module" && f.module.effects?.map((c) => c.play),
     [asked = "", side] = w.slice(3).split("@"),
     moves = clipsOf(a),
+    // For a break: a piece at the side, and what everybody aims at.
+    bits = [f.kind === "creature" ? a.chunks.map((c) => c.slot as string).filter((s) => s.endsWith(".R"))[0]! : "pauldron.R", "head"],
     list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
   if (asked && asked !== "break" && !moves[asked])
     return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}. Or fx:break: a piece comes off.`);
   if (!all || !(asked || list.length))
     return fail(
-      `${name} has no effects. Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]. Those we have: ${names("effects").join(", ")}.`,
+      `${name} has no effects. ${f.kind === "creature" ? `Give it one: effects: [{ play: "dust", on: ["${Object.keys(moves)[1]}"] }]` : 'Give a weapon one: effects: [{ play: "muzzle", on: "shot" }]'}. Those we have: ${names("effects").join(", ")}.`,
     );
   const after = [0.02, 0.07, 0.16, 0.35, 0.7],
     /** Until the last particle is gone, but no longer than half a second: the eye wants to see how it fades. */
@@ -340,14 +343,15 @@ async function scenes(page: Page, w: string) {
       Math.min(...all.effects.find((e) => e.name === play)!.layers.flatMap(({ spawn }) => (spawn.onDeathOf ? [] : (spawn.at ?? 0)))),
     rows: Scene[] = list.map(({ cue: { play, on, clip, at: told = 0, until, from, slot } }) => {
       const at = told + waits(play);
-      const blow = on === "hit" && Object.entries(moves).find(([, m]) => m.hit && m.strikes?.includes(slot as SlotName));
-      if (blow) return { label: `${play}: hit, ${blow[0]}`, clip: blow[0], hit: on, blow: { at: blow[1].hit!, slot: slot! }, times: after.map((t) => blow[1].hit! + at + t) }; // prettier-ignore
+      const blow =
+        on === "hit" && Object.entries(moves).find(([, m]) => m.hit && (f.kind === "creature" ? m.strikes : m.strikes?.includes(slot as SlotName)));
+      if (blow) return { label: `${play}: hit, ${blow[0]}`, clip: blow[0], hit: on, blow: { at: blow[1].hit!, slot: slot ?? blow[1].strikes![0]! }, times: after.map((t) => blow[1].hit! + at + t) }; // prettier-ignore
       return {
         label: `${play}: ${clip ?? on}${from || slot ? `, ${from ?? slot}` : ""}`,
         ...(clip && { clip }),
         from,
         ...(on === "hit" && { hit: on }),
-        ...(on === "break" && { hit: on, blow: { at: 0, slot: slot ?? "pauldron.R" } }),
+        ...(on === "break" && { hit: on, blow: { at: 0, slot: slot ?? bits[0]! } }),
         times: until
           ? after.map((_, i) => at + (until - at + fades(play)) * ((i + 0.7) / 5))
           : on === "always"
@@ -360,8 +364,7 @@ async function scenes(page: Page, w: string) {
       0.95,
       ...all.cues.flatMap(({ on, play }) => (on === "break" ? [all.effects.find((e) => e.name === play)!.duration + fades(play) - 0.1] : [])),
     );
-    // A piece of the arm, and what everybody aims at.
-    for (const slot of ["pauldron.R", "head"]) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, back: side === "back", times: [0.02, 0.07, 0.14, last * 0.32, last * 0.58, last] }); // prettier-ignore
+    for (const slot of bits) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, back: side === "back", times: [0.02, 0.07, 0.14, last * 0.32, last * 0.58, last] }); // prettier-ignore
   } else if (asked) {
     // The whole move, with all that plays in it. A flash is short: the moment nearest to the start of an effect is that start.
     const step = moves[asked]!.time / 12,

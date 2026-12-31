@@ -94,6 +94,14 @@ effects: [
 ],
 ```
 
+```ts
+// creatures/portmanteau.ts
+effects: [
+  { play: "clang", on: ["bite@hit"], bone: "jaw", at: [0, 0, 18] },
+  { play: "dust", on: ["to-suitcase@land", "suitcase-hop@land"] },
+],
+```
+
 | `on`               | It plays                                                                     | Needs                    |
 | ------------------ | ---------------------------------------------------------------------------- | ------------------------ |
 | `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it          | `muzzles`                |
@@ -109,6 +117,8 @@ You never write a time. The harness knows when each move fires, when it hurts an
 **Going on, or once?** In a `"swing"` or a move, an effect with `loop: true` goes on as long as it lasts. Without `loop` it plays once, when the blow or the move begins: a kick of dust, a ring, a flash.
 
 **At a moment in a move?** `["thrust@hit"]` plays once when the blow lands or the first shot flies, `["jump@leap"]` when his feet leave the ground, `["jump@land"]` when they are back. A change of form, such as `to-ship`, has `@leap` and `@land` too. `["slash@swing", "chop@swing"]` is `"swing"` for those blows only: an arc suits a slash, a thrust wants something else.
+
+**A creature?** It has no weapons, so all its effects are in its own file. `on` is a list of its own moves: `inspect` writes them down, also those of the [thing it turns into](make-a-creature.md#make-it-turn-into-a-thing). `ram`, `bite`, `snip` and `tail-sweep` have `@swing` and `@hit`, `to-<form>` and `from-<form>` have `@leap` and `@land`, and so has `<form>-hop`. `bone` is a joint of its body. A creature with `size: 1.6` has effects 1.6 times as big. `@main`, `@second` and `@accent` are the first three colours of its palette.
 
 **A piece breaks off?** `+z` is the way it flies, and the effect rides on it: what comes at once (`count`) stays at the wound, what comes with a `rate` is a trail behind the piece. A big piece makes it bigger. Everybody has `effects/scrap.ts` until his mech has a `"break"` of its own: a lantern spills its oil, a tree loses its leaves.
 

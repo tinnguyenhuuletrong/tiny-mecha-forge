@@ -1,4 +1,4 @@
-// Which effect plays when, and where: the cues of a robot, and the file a game reads them from.
+// Which effect plays when, and where: the cues of a robot or a creature, and the file a game reads them from.
 //
 //   module "ink-cannon"  effects: [{ play: "ink-shot", on: "shot" }]  --+
 //   mech "tako"          effects: [{ play: "dust", on: "land" }]      --+--> bundleOf(robot) --> tako.fx.json, tako.fxpack
@@ -70,11 +70,12 @@ const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, C
 export const SCRAP = "scrap";
 /** All that a game needs: the effects of this robot, dressed, and when each plays. Null: he has none. */
 export function bundleOf(a: Assembly): Bundle | null {
-  if (!a.mech) return null; // a creature
-  const cues: GameCue[] = [],
+  const body = a.mech ?? a.creature,
+    big = a.creature?.size ?? 1, // a giant has giant fire
+    cues: GameCue[] = [],
     clips = clipsOf(a),
     add = (own: readonly Cue[] | undefined, slot?: SlotName, colors?: Colors, twice?: boolean) => {
-      const list = own?.map((c) => dye(c, colors));
+      const list = own?.map((c) => dye(big === 1 ? c : { ...c, size: (c.size ?? 1) * big }, colors));
       for (const c of list ?? []) {
         if (c.on === "hit" || c.on === "break") cues.push({ play: c.play, on: c.on, ...(slot && { slot }), ...sized(c) });
         if (c.on === "shot" && !c.at)
@@ -97,10 +98,10 @@ export function bundleOf(a: Assembly): Bundle | null {
     };
   // The sword that is also the gun of the ship: while he changes, it is the one in his hand.
   for (const c of a.chunks) if (c.module) add(c.module.effects, c.slot as SlotName, c.palette, a.chunks.some((o) => o !== c && o.module === c.module && !SLOT_TYPES[SLOTS[o.slot as SlotName].type].form)); // prettier-ignore
-  add(a.mech.effects);
+  add(body?.effects);
   // Something flies when a piece breaks off, on everybody.
-  if (a.effects[SCRAP] && !a.mech.effects?.some((c) => c.on === "break")) add([{ play: SCRAP, on: "break" }]);
-  return made(cues, a.effects, a.mech);
+  if (a.effects[SCRAP] && !body?.effects?.some((c) => c.on === "break")) add([{ play: SCRAP, on: "break" }]);
+  return made(cues, a.effects, body);
 }
 /** The same for a weapon by itself: the game knows when it fires. */
 export function bundleOfModule(m: Module, effects: Record<string, Recipe>, mech?: Owner): Bundle | null {
@@ -172,11 +173,14 @@ export function cueFaults(
   list: unknown,
   owner: Pick<Module, "muzzles" | "palette" | "hold" | "fits"> | null,
   effects?: Record<string, Recipe>,
+  /** Of a creature: its own moves, and its bones. */
+  creature?: { moves: Record<string, object>; bones: readonly string[] },
 ): string[] {
   if (list === undefined) return [];
   if (!Array.isArray(list)) return ['"effects" must be a list, such as [{ play: "muzzle", on: "shot" }].'];
   const vec = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(n)),
-    out: string[] = [];
+    out: string[] = [],
+    all = creature?.moves ?? MOVES;
   for (const [i, c] of (list as (Cue & { bone?: string })[]).entries()) {
     const id = `effects[${i}] ("${c?.play}")`,
       say = (s: string) => out.push(`${id}: ${s}`),
@@ -195,15 +199,16 @@ export function cueFaults(
       goesOn = moves || c.on === "always" || c.on === "swing";
     if (moves) {
       const said = (c.on as readonly string[]).map((m) => m.split("@")),
-        wrong = said.map(([m]) => m!).filter((m) => !(m in MOVES));
+        wrong = said.map(([m]) => m!).filter((m) => !(m in all));
       for (const [move, moment] of said) {
-        if (moment === undefined || !(move! in MOVES)) continue;
-        const own = Object.keys(HAS).filter((k) => HAS[k]!.some((h) => h in MOVES[move!]!));
+        if (moment === undefined || !(move! in all)) continue;
+        const own = Object.keys(HAS).filter((k) => HAS[k]!.some((h) => h in all[move!]!));
         if (!own.includes(moment))
           say(`"${move}" has no "@${moment}". ${own.length ? `It has @${own.join(", @")}` : "It has no such moment: write the move alone"}.`); // prettier-ignore
         else if (effect?.loop && moment !== "swing") say(`it would never end: effects/${c.play}.ts has loop: true, and "@${moment}" is one moment.`);
       }
-      if (wrong.length) say(`there is no move "${wrong.join('", "')}". They are in docs/guides/moves.md.`);
+      if (wrong.length)
+        say(`there is no move "${wrong.join('", "')}". ${creature ? `It has ${Object.keys(all).join(", ")}` : "They are in docs/guides/moves.md"}.`);
     } else if (!ONS.includes(c.on as string)) say(`"on" is one of ${ONS.join(", ")}, or a list of moves.`);
     if (c.at !== undefined && !vec(c.at)) say('"at" must be [x, y, z] in u.');
     if (c.toward !== undefined && (!vec(c.toward) || !c.toward.some(Boolean))) say('"toward" must be [x, y, z], and not all 0.');
@@ -217,8 +222,12 @@ export function cueFaults(
       say('"shot" plays at a muzzle, and this module has none: muzzles: [[x, y, z]].');
     if ((c.on === "shot" || c.on === "swing") && !owner)
       say(
-        `"${c.on}" is for a weapon: write it in its module. A body plays in moves: on: ${c.on === "shot" ? '["shoot", "burst"]' : '["slash", "chop"]'}.`,
+        creature
+          ? `"${c.on}" is for a weapon. A creature plays in its moves, such as on: ["${Object.entries(all).find(([, m]) => "danger" in m)?.[0] ?? Object.keys(all)[0]}@swing"].`
+          : `"${c.on}" is for a weapon: write it in its module. A body plays in moves: on: ${c.on === "shot" ? '["shoot", "burst"]' : '["slash", "chop"]'}.`,
       );
+    if (creature && c.bone !== undefined && !creature.bones.includes(c.bone))
+      say(`there is no bone "${c.bone}". It has ${creature.bones.join(", ")}.`);
     if (c.on === "land" && owner) say('"land" is for a body: write it in the mech.');
     if (effect && c.on === "always" && !effect.loop) say(`it goes on and on, so effects/${c.play}.ts needs loop: true.`);
     if (effect?.loop && !goesOn) say(`it would never end: effects/${c.play}.ts has loop: true, and "${String(c.on)}" is one moment.`);

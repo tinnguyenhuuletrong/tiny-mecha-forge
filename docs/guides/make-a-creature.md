@@ -233,6 +233,8 @@ Each bone also has a bare frame, which you never wrote: the spine of a beast rea
 
 `creatures/portmanteau.ts` is the one to learn from.
 
+The fall and the hop want dust, a stove wants smoke: [give it effects](make-an-effect.md).
+
 ## A new body
 
 You need one if no body has the right joints: a snake, a crab, a horse with a rider. A long neck or big ears are no reason, they are armour.
