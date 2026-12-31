@@ -1,8 +1,8 @@
-import { BoxGeometry } from "three";
+import { SphereGeometry } from "three";
 import { BEAST } from "../bodies/beast.ts";
 import { hem, heart, petals, shell, tuft } from "../parts/tet.ts";
 import { defineCreature } from "../src/body.ts";
-import { each, free, group, hull, put, range, sheet, skin, warp } from "../src/forge.ts";
+import { each, free, group, hull, put, range, sheet, skin } from "../src/forge.ts";
 import type { Vec3 } from "../src/forge.ts";
 
 const unit = ([x, y, z]: Vec3): Vec3 => {
@@ -27,15 +27,39 @@ const cap = (c: Vec3, r: number, dir: Vec3, deg: number) => {
     ),
   );
 };
-// Both eyes look at the same thing: you. One lid hangs lower than the other, and that is the whole character.
-const EYE: Vec3 = [8.2, 15.5, 11.6];
+// Both eyes look at the same thing: you. Big pupils and round lids that fall a little to the outside: a kind face.
+const EYE: Vec3 = [8.3, 15, 11.4];
 const at = (s: number): Vec3 => [EYE[0] * s, EYE[1], EYE[2]],
-  look = (s: number): Vec3 => [-0.1 * s - 0.1, -0.02, 1],
+  look = (s: number): Vec3 => [-0.06 * s - 0.06, 0, 1],
   both = (make: (s: number) => ReturnType<typeof cap>) => free(group(make(1), make(-1)));
-const lid = (s: number, r: number, extra: number) => cap(at(s), r, [0.22 * s, 1, 0.22], (s > 0 ? 52 : 63) + extra);
+const lid = (s: number, r: number, deg: number) => cap(at(s), r, [0.5 * s, 1, 0.2], deg);
 
-/** The corners of the mouth go up, the left one more. */
-const grin = (g: ReturnType<typeof shell>) => warp(g, ([x, y, z]) => [x, y + 4.6 * (Math.abs(x) / 11) ** 2 + x * 0.09, z]);
+/** The snout is an egg. This is a point on its front, so the smile can lie on it. */
+const SNOUT = { at: [0, 4.4, 16] as Vec3, size: [23, 15.6, 20] as Vec3 };
+const onSnout = (x: number, y: number): Vec3 => {
+  const [, cy, cz] = SNOUT.at,
+    [w, h, d] = SNOUT.size;
+  return [x, y, cz + (d / 2) * Math.sqrt(1 - (x / (w / 2)) ** 2 - ((y - cy) / (h / 2)) ** 2)];
+};
+/** A thin line through points, thick `r`, that gets thinner to its end when `end` is smaller. Six sides are enough for a line. */
+const wire = (path: readonly Vec3[], r: number, end = r) =>
+  skin(
+    path.map((p, i) => {
+      const a = path[Math.max(0, i - 1)]!,
+        b = path[Math.min(path.length - 1, i + 1)]!,
+        d = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]),
+        across: Vec3 = Math.abs(d[0]) > 0.8 ? [0, 1, 0] : [1, 0, 0],
+        other: Vec3 = [d[1] * across[2] - d[2] * across[1], d[2] * across[0] - d[0] * across[2], d[0] * across[1] - d[1] * across[0]],
+        k = r + ((end - r) * i) / (path.length - 1);
+      return range(6, (n): Vec3 => {
+        const t = (n / 6) * Math.PI * 2,
+          [c, e] = [Math.cos(t) * k, Math.sin(t) * k];
+        return [p[0] + across[0] * c + other[0] * e, p[1] + across[1] * c + other[1] * e, p[2] + across[2] * c + other[2] * e];
+      });
+    }),
+  );
+/** Wool: round balls, one against the other. [where, how big] */
+const wool = (list: readonly (readonly [Vec3, number])[]) => group(...list.map(([p, r]) => put(new SphereGeometry(r, 12, 8), p)));
 
 /** A horn that rolls up like a cloud, out to the side, so that you see the curl from the front. Between t0 and t1, `fat` thicker. */
 const TURN = 0.95;
@@ -72,10 +96,10 @@ const over = (a: number, v: number, r: number): Vec3 => {
   const b = (a * Math.PI) / 180;
   return [Math.sin(b) * r, 1.5 + Math.cos(b) * r, -11.5 + 23.5 * v];
 };
-const blanket = sheet((u, v) => over((u - 0.5) * 2 * drop(v), v, 14.4), 14, 18);
-const trim = sheet((u, v) => over(drop(v) - 9 + 11 * u, v, 14.7), 2, 18);
+const blanket = sheet((u, v) => over((u - 0.5) * 2 * drop(v), v, 14.4), 10, 12);
+const trim = sheet((u, v) => over(drop(v) - 9 + 11 * u, v, 14.7), 2, 12);
 
-// The peach tree, trained in a curve as the gardeners of Nhật Tân do it.
+// The mai tree of the South, old and bent, as the gardeners of Bình Định train it.
 const TRUNK: Vec3[] = [
   [0, 24, 0],
   [3, 31, 1],
@@ -92,33 +116,35 @@ const TWIGS: Vec3[][] = [
 ];
 type Flower = [at: Vec3, r: number];
 const FLOWERS: Flower[] = [
-  [[18, 44, -3], 7],
-  [[11, 39.6, 3], 5.6],
-  [[-18, 49, -3], 7],
-  [[-11, 43.4, 2.6], 5.8],
-  [[3, 53, -21.5], 7],
-  [[5.4, 48, -14.6], 5.4],
-  [[14, 60, -9], 7],
-  [[8, 54, -3.6], 6],
-  [[-11, 64, -10], 7],
-  [[-5, 57, -4.4], 6],
-  [[1, 57.5, -9], 7],
-  [[1.4, 48.4, -0.4], 6],
-];
+  ...each([[18, 44, -3], [-18, 49, -3], [3, 53, -21.5], [14, 60, -9], [-11, 64, -10], [1, 59, -9]] as Vec3[], (p): Flower => [p, 7.4]),
+  ...each([[11, 40, 3], [-11, 44, 3], [8, 54, -3], [-5, 58, -4], [1.4, 49, 0], [-14, 53, -8], [9, 47, -12], [-7, 49, -12], [6, 62, -12]] as Vec3[], (p): Flower => [p, 6.2]),
+  ...each([[14.5, 47, 1.6], [-15.6, 44.6, 1.4], [7, 44, 2.6], [-6, 47.6, 2.6], [11.6, 55.6, -4], [-10.6, 58.6, -5], [5, 48, -16.6]] as Vec3[], (p): Flower => [p, 4.8]),
+]; // prettier-ignore
+/** The same five petals as in parts/tet.ts with a quarter of the triangles: there are many on a tree. */
+const light = (r: number) =>
+  group(
+    ...range(5, (i) =>
+      put(
+        hull([[0, 0, -0.06 * r], [-0.33 * r, 0.52 * r, 0.1 * r], [0.33 * r, 0.52 * r, 0.1 * r], [-0.24 * r, 0.9 * r, 0.26 * r], [0.24 * r, 0.9 * r, 0.26 * r], [0, r, 0.3 * r], [0, 0.55 * r, -0.12 * r]]),
+        [0, 0, 0],
+        [0, 0, i * 72],
+      ),
+    ),
+  ); // prettier-ignore
 /** Each blossom looks away from the middle of the tree. */
 const facing = ([x, y, z]: Vec3): Vec3 => {
   const [a, b, c] = unit([x, (y - 45) * 0.8, z + 7]);
   return [(-Math.atan2(b, Math.hypot(a, c)) * 180) / Math.PI, (Math.atan2(a, c) * 180) / Math.PI, 0];
 };
 /** Turns by the left hand first, then up: the two angles of `facing`. */
-const turned = (g: ReturnType<typeof petals>, p: Vec3) => {
+const turned = (g: ReturnType<typeof light>, p: Vec3) => {
   const [up, left] = facing(p);
   return put(put(g, [0, 0, 0], [up, 0, 0]), p, [0, left, 0]);
 };
 const bouquet = (list: readonly Flower[]) =>
   free([
-    { geometry: group(...list.map(([p, r]) => turned(petals(r), p))) },
-    { geometry: group(...list.map(([p, r]) => turned(cap([0, 0, -0.3 * r], r * 0.52, [0, 0, 1], 50), p))), color: "gold" },
+    { geometry: group(...list.map(([p, r]) => turned(light(r), p))) },
+    { geometry: group(...list.map(([p, r]) => turned(cap([0, 0, -0.3 * r], r * 0.4, [0, 0, 1], 44), p))), color: "son" },
   ]);
 const LEAVES: [Vec3, Vec3, number][] = [
   [[16, 42.6, -2], [1, 0.5, 0.8], 9],
@@ -126,19 +152,22 @@ const LEAVES: [Vec3, Vec3, number][] = [
   [[12.6, 58, -9], [1, 0.9, -0.5], 8],
   [[-9.6, 62, -10], [-0.9, 0.8, 0.6], 8],
   [[3, 51, -19], [0.8, 0.5, -1], 8],
+  [[0.6, 55, -8], [0.5, 0.9, 1], 9],
+  [[-13, 44, 0], [-0.4, -0.6, 1], 8],
+  [[12, 39, 0], [0.5, -0.7, 0.9], 8],
 ];
 
 export default defineCreature(BEAST, {
   name: "dinh-mui",
   title: "Đinh Mùi",
   concept:
-    "The goat of the lunar year 2027. On the last afternoon of the year somebody tied the best peach tree of the market on its back, in its blue and white Bát Tràng pot, with a lantern so that it finds the way in the dark: Đinh is the fire of a lamp. It was the wrong animal to ask. One branch is already in its mouth, and it is not sorry at all. It walks beside the lion Giao Thừa, in the same red silk and gold. One curl repeats: the horns, and the clouds on its shoulders and hips.",
+    "The goat of the lunar year 2027. On the last afternoon of the year somebody tied the best mai tree of the market on its back, in its blue and white Bát Tràng pot, with a lantern so that it finds the way in the dark: Đinh is the fire of a lamp. It is the kindest animal of the street, and the wrong one to ask: one branch is already in its mouth. It walks beside the lion Giao Thừa, in the same red silk and gold. One curl repeats: the horns, and the clouds on its shoulders and hips.",
   palette: {
     fur: { color: "#f3ead6", finish: "matte" },
     son: { color: "#b80f0a", finish: "gloss" },
     gold: { color: "#e2950a", finish: "armor" },
     dao: { color: "#ee6d93", finish: "armor" },
-    mai: { color: "#f7c800", finish: "armor" },
+    mai: { color: "#ffd415", finish: "armor" },
     bark: { color: "#4a2c1f", finish: "matte" },
     leaf: { color: "#2c8230", finish: "armor" },
     glaze: { color: "#f6f6f0", finish: "gloss" },
@@ -166,10 +195,11 @@ export default defineCreature(BEAST, {
         ]),
       ),
     },
-    { name: "liner", bone: "head", shape: "free", color: "ink", mesh: both((s) => cap([at(s)[0], at(s)[1], at(s)[2] - 0.7], 7.6, [0, 0, 1], 88)) },
-    { name: "eye", bone: "head", shape: "free", color: "eye", mesh: both((s) => cap(at(s), 7.2, [0, 0, 1], 80)) },
-    { name: "iris", bone: "head", shape: "free", color: "iris", mesh: both((s) => cap(at(s), 7.4, look(s), 41)) },
-    { name: "pupil", bone: "head", shape: "free", color: "ink", mesh: both((s) => cap(at(s), 7.6, look(s), 29)) },
+
+    { name: "eyeball", bone: "head", shape: "free", color: "fur", mesh: both((s) => cap(at(s), 7.7, [0.4 * s, 0, 1], 88)) },
+    { name: "eye", bone: "head", shape: "free", color: "eye", mesh: both((s) => cap(at(s), 8.1, [0.24 * s, 0, 1], 59)) },
+    { name: "iris", bone: "head", shape: "free", color: "iris", mesh: both((s) => cap(at(s), 8.2, look(s), 45)) },
+    { name: "pupil", bone: "head", shape: "free", color: "ink", mesh: both((s) => cap(at(s), 8.3, look(s), 37)) },
     {
       name: "glint",
       bone: "head",
@@ -179,67 +209,35 @@ export default defineCreature(BEAST, {
         group(
           ...[1, -1].flatMap((s) => {
             const [x, y, z] = look(s);
-            return [cap(at(s), 7.85, [x + 0.24, y + 0.2, z], 11), cap(at(s), 7.85, [x - 0.24, y - 0.26, z], 6)];
+            return [cap(at(s), 8.45, [x + 0.24, y + 0.26, z], 12), cap(at(s), 8.45, [x - 0.26, y - 0.3, z], 6.5)];
           }),
         ),
       ),
     },
-    { name: "lash", bone: "head", shape: "free", color: "ink", mesh: both((s) => lid(s, 7.95, 5)) },
-    { name: "lid", bone: "head", shape: "free", color: "son", mesh: both((s) => lid(s, 8.25, 0)) },
-    // The brows: the left one goes up. "Who, me?"
+
+    { name: "lid", bone: "head", shape: "free", color: "fur", mesh: both((s) => lid(s, 8.5, 41)) },
+
+    { name: "muzzle", bone: "head", shape: "ball", color: "fur", size: SNOUT.size, pos: SNOUT.at },
     {
-      name: "brow",
+      name: "smile",
       bone: "head",
       shape: "free",
-      color: "fur",
+      color: "ink",
       mesh: free(
-        group(tuft([1.8, 25.4, 13], [1, 0.3, -0.3], [0, 0.3, 1], 18, 7.6, 5.4), tuft([-1.8, 24, 13.4], [-1, -0.1, -0.3], [0, 0.3, 1], 17, 7.4, 5.4)),
-      ),
-    },
-    {
-      name: "muzzle",
-      bone: "head",
-      shape: "free",
-      color: "fur",
-      mesh: free(
-        grin(
-          shell([
-            [0.4, 20, 17, 17],
-            [3.4, 23, 20.4, 17.4],
-            [7.4, 20.4, 19.4, 16.4],
-            [10.8, 13, 14, 14.4],
-          ]),
+        wire(
+          range(11, (_, t): Vec3 => {
+            const x = -7.8 + 15.6 * t;
+            return onSnout(x, 0.6 + 3.6 * (x / 7.8) ** 2);
+          }),
+          0.6,
         ),
       ),
     },
-    { name: "mouth", bone: "head", shape: "free", color: "ink", mesh: free(grin(shell([[-4.4, 16, 13, 14.6], [1.6, 18.4, 15.4, 16.4]]))) }, // prettier-ignore
-    {
-      name: "teeth",
-      bone: "head",
-      shape: "free",
-      color: "eye",
-      mesh: free(group(...each([-2.1, 2.1], (x) => put(new BoxGeometry(3.9, 5, 2.2), [x, -0.7, 23.4], [6, x * 3, 0])))),
-      note: "the two big teeth of a goat that has eaten well",
-    },
-    { name: "nose", bone: "head", shape: "ball", color: "dao", size: [10.4, 6, 5.4], pos: [0, 9.4, 25.2] },
-    { name: "nostril", bone: "head", shape: "ball", color: "ink", size: [2.6, 1.6, 2], pos: [2.5, 8.6, 27.4], rot: [0, 20, 24], mirror: true },
-    { name: "cheek", bone: "head", shape: "ball", color: "dao", size: [7.4, 5.4, 2.4], pos: [14.2, 6.6, 11], rot: [0, 58, 0], mirror: true },
-    {
-      name: "jaw",
-      bone: "jaw",
-      shape: "free",
-      color: "fur",
-      mesh: free(
-        grin(
-          shell([
-            [-4.6, 12, 12, 11],
-            [-2, 18, 17.4, 12.6],
-            [0.6, 19.4, 18.4, 13.4],
-            [1.4, 17.6, 16.6, 13.4],
-          ]),
-        ),
-      ),
-    },
+    { name: "lip", bone: "head", shape: "tube", color: "ink", path: [onSnout(0, 5.6), onSnout(0, 3), onSnout(0, 0.6)], r: 0.5 },
+    { name: "nose", bone: "head", shape: "ball", color: "dao", size: [8, 5, 4.6], pos: [0, 8, 24.4] },
+    { name: "nostril", bone: "head", shape: "ball", color: "ink", size: [1.7, 1.2, 1.6], pos: [1.9, 7.4, 26.4], rot: [0, 20, 24], mirror: true },
+    { name: "cheek", bone: "head", shape: "ball", color: "dao", size: [7, 5, 2.4], pos: [12.8, 6.6, 13.4], rot: [0, 46, 0], mirror: true },
+    { name: "jaw", bone: "jaw", shape: "ball", color: "fur", size: [15, 8, 17], pos: [0, -0.6, 11.4] },
     {
       name: "beard",
       bone: "jaw",
@@ -253,9 +251,15 @@ export default defineCreature(BEAST, {
       ),
     },
     // The branch it was not allowed to eat.
-    { name: "twig", bone: "jaw", shape: "tube", color: "bark", path: [[1, 2.4, 18.4], [8, 2.6, 19.4], [15, 5.6, 19.6], [21, 11, 18.6]], r: [1.2, 1.2, 1, 0.8] }, // prettier-ignore
-    { name: "twigflower", bone: "jaw", shape: "free", color: "dao", mesh: free([{ geometry: group(put(petals(7.4), [22, 12, 19.6], [-14, 14, 10]), put(petals(5.2), [13.4, 5.2, 21], [6, 8, 40])) }, { geometry: group(put(heart(4.6), [22, 12, 19.6], [-14, 14, 10]), put(heart(3.2), [13.4, 5.2, 21], [6, 8, 40])), color: "gold" }]) }, // prettier-ignore
-    { name: "twigleaf", bone: "jaw", shape: "free", color: "leaf", mesh: free(tuft([16.4, 6.6, 19.4], [0.75, -0.8, 0.1], [0, 0.3, 1], 9.5, 4.8, 2)) },
+    { name: "twig", bone: "head", shape: "tube", color: "bark", path: [[4.6, 1.6, 22.4], [10, 1.9, 24], [17, 4.4, 24.4], [23, 10, 22.6]], r: [1.2, 1.2, 1, 0.8] }, // prettier-ignore
+    { name: "twigflower", bone: "head", shape: "free", color: "mai", mesh: free([{ geometry: group(put(petals(7.4), [24, 11.4, 23.6], [-14, 14, 10]), put(petals(5.2), [15.6, 3.8, 25.8], [6, 8, 40])) }, { geometry: group(put(heart(4.6), [24, 11.4, 23.6], [-14, 14, 10]), put(heart(3.2), [15.6, 3.8, 25.8], [6, 8, 40])), color: "son" }]) }, // prettier-ignore
+    {
+      name: "twigleaf",
+      bone: "head",
+      shape: "free",
+      color: "leaf",
+      mesh: free(tuft([18.6, 5.2, 24.4], [0.75, -0.8, 0.1], [0, 0.3, 1], 9.5, 4.8, 2)),
+    },
 
     // --- horns, ears, fur ---
     { name: "horn", bone: "head", shape: "free", color: "gold", mesh: free(horn(0, 1, 20)), mirror: true },
@@ -267,47 +271,11 @@ export default defineCreature(BEAST, {
       mesh: free(group(horn(0.1, 0.16, 3, 0.7), horn(0.34, 0.39, 3, 0.7), horn(0.56, 0.6, 3, 0.7))),
       mirror: true,
     },
-    {
-      name: "ear",
-      bone: "head",
-      shape: "free",
-      color: "fur",
-      mesh: free(tuft([14, 9.6, -1], [1, -0.55, 0.05], [0.2, 0.4, 1], 19, 11, 4.4)),
-      mirror: true,
-    },
-    {
-      name: "earin",
-      bone: "head",
-      shape: "free",
-      color: "dao",
-      mesh: free(tuft([16, 8.8, 0.6], [1, -0.55, 0.05], [0.2, 0.4, 1], 13, 6.8, 4.4)),
-      mirror: true,
-    },
-    {
-      name: "forelock",
-      bone: "head",
-      shape: "free",
-      color: "fur",
-      mesh: free(group(...each([-1, 0, 1], (s) => tuft([s * 3, 26, 2], [s * 0.45, 1, 0.45], [0, -0.3, 1], s ? 11 : 14, 7.4, 5)))),
-    },
-    {
-      name: "mane",
-      bone: "head",
-      shape: "free",
-      color: "fur",
-      mirror: true,
-      mesh: free(
-        group(
-          ...range(5, (_, t) => {
-            const a = ((-78 + 66 * t) * Math.PI) / 180,
-              x = Math.cos(a),
-              y = Math.sin(a);
-            return tuft([x * 12, 9 + y * 11, 1], [x, y, -0.2], [0.3 * x, 0, 1], 12.5, 9, 5);
-          }),
-        ),
-      ),
-    },
-    { name: "mai", bone: "head", shape: "free", color: "mai", pos: [0, 26, 11.6], rot: [-34, 0, 0], mesh: free([{ geometry: petals(6) }, { geometry: heart(3.8), color: "son" }]), weld: "skull" }, // prettier-ignore
+    { name: "ear", bone: "head", shape: "ball", color: "fur", size: [20, 9.4, 5], pos: [21, 6.4, -1], rot: [0, 8, -26], mirror: true },
+    { name: "earin", bone: "head", shape: "ball", color: "dao", size: [14, 5.8, 3], pos: [21.4, 6.2, 1], rot: [0, 8, -26], mirror: true },
+    { name: "forelock", bone: "head", shape: "free", color: "fur", mesh: free(wool([[[0, 28.6, 3], 6], [[-5, 27, 4.4], 4.4], [[5, 27, 4.4], 4.4], [[0, 31.6, -2.6], 5]])) }, // prettier-ignore
+    { name: "wool", bone: "head", shape: "free", color: "fur", mirror: true, mesh: free(wool([[[14.6, 1.4, 4], 5.4], [[10.6, -4, 5], 5], [[16.4, 7, -3], 5.4], [[13, -2, -3], 6]])) }, // prettier-ignore
+    { name: "peach", bone: "head", shape: "free", color: "dao", pos: [0, 25.4, 12.4], rot: [-30, 0, 0], mesh: free([{ geometry: petals(5.6) }, { geometry: heart(3.6), color: "mai" }]), weld: "skull" }, // prettier-ignore
 
     { name: "throat", bone: "neck", shape: "ball", color: "fur", size: [22, 24, 23], pos: [0, 1.5, -0.5] },
 
@@ -360,12 +328,12 @@ export default defineCreature(BEAST, {
       bone: "hips",
       shape: "free",
       color: "cobalt",
-      mesh: free(group(...range(4, (i) => put(put(petals(4), [0, 21, 9.1], [6, 0, 0]), [0, 0, 0], [0, i * 90 + 45, 0])))),
+      mesh: free(group(...range(4, (i) => put(put(light(4.2), [0, 21, 9.1], [6, 0, 0]), [0, 0, 0], [0, i * 90 + 45, 0])))),
     },
     { name: "soil", bone: "hips", shape: "ball", color: "leaf", size: [15, 5, 15], pos: [0, 25.4, 0] },
     { name: "trunk", bone: "hips", shape: "tube", color: "bark", path: TRUNK, r: [3.2, 2.8, 2.5, 2, 1.3] },
     ...TWIGS.map((path, i) => ({ name: `twig${i + 1}`, bone: "hips", shape: "tube", color: "bark", path, r: [1.6, 1.3, 0.9] }) as const),
-    { name: "blossom", bone: "hips", shape: "free", color: "dao", mesh: bouquet(FLOWERS) },
+    { name: "blossom", bone: "hips", shape: "free", color: "mai", mesh: bouquet(FLOWERS) },
     {
       name: "leaves",
       bone: "hips",
@@ -381,9 +349,9 @@ export default defineCreature(BEAST, {
     { name: "lamptassel", bone: "hips", shape: "cyl", color: "son", r: 2, r2: 1, h: 6, sides: 10, pos: [-17.4, 21.4, 1] },
 
     // --- the tail: one proud tuft ---
-    { name: "tailroot", bone: "tail1", shape: "tube", color: "fur", path: [[0, -3, 7], [0, 0, 0], [0, 3, -10]], r: 3.4 }, // prettier-ignore
+    { name: "tailroot", bone: "tail1", shape: "cyl", axis: "z", color: "fur", r: 3.6, h: 16, sides: 14, pos: [0, 0.8, -2.6], rot: [17, 0, 0] },
     { name: "tailband", bone: "tail2", shape: "ball", color: "gold", size: [8, 8, 8] },
-    { name: "tailmid", bone: "tail2", shape: "tube", color: "fur", path: [[0, 0, 0], [0, 5, -8]], r: 3.6, straight: true }, // prettier-ignore
+    { name: "tailmid", bone: "tail2", shape: "cyl", axis: "z", color: "fur", r: 3.6, h: 10, sides: 14, pos: [0, 2.5, -4], rot: [32, 0, 0] },
     {
       name: "tailtuft",
       bone: "tail3",
@@ -417,7 +385,7 @@ export default defineCreature(BEAST, {
             ]),
           ),
         },
-        { name: `${leg}cloud`, bone: `${leg}Leg.L`, shape: "tube", color: "gold", path: scroll(8, 6), r: 0.95 },
+        { name: `${leg}cloud`, bone: `${leg}Leg.L`, shape: "free", color: "gold", mesh: free(wire(scroll(8, 6), 1.1, 0.8)) },
         { name: `${leg}hem`, bone: `${leg}Leg.L`, shape: "free", color: "fur", pos: [2, 0, 0], mesh: free(hem(-6.6, 8, deep * 0.76, 10, 6, 0.4)) },
         { name: `${leg}shin`, bone: `${leg}Shin.L`, shape: "cyl", color: "fur", r: 4, r2: 3.8, h: 12, sides: 14, pos: [0.8, -5, 0] },
         { name: `${leg}band`, bone: `${leg}Paw.L`, shape: "cyl", color: "son", r: 5, h: 2.6, sides: 16, bevel: 0.6, pos: [0.8, 0.6, 0] },
