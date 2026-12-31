@@ -388,6 +388,19 @@ test("when the second fist has to move, the other clashes wait for it", () => {
   expect(lines.filter((w) => w.includes("The second fist moves already, for a line above")).length).toBe(lines.length - 1);
   expect(lines.length).toBeGreaterThan(1);
 });
+test("a weapon that cuts into the shoulder of its own arm is told", () => {
+  const m = starter(),
+    says = (z: number) => {
+      const board = block({ name: "board", fits: ["hand"], size: "L", hold: "blade" });
+      board.parts = [
+        { name: "bar", shape: "cyl", color: "main", r: 1.5, h: 50, axis: "z", pos: [0, 0, 20] },
+        { name: "wide", shape: "box", color: "main", size: [4, 30, 16], pos: [0, 4, z] },
+      ];
+      return validate({ ...m, slots: { "hand.R": "board" } }, { library: { ...lib, modules: { ...lib.modules, board } } }).hints!.join("\n");
+    };
+  expect(says(12)).toMatch(/"board\/wide" cuts [\d.]+u into "\w+'"/);
+  expect(says(44)).not.toContain("board/wide");
+});
 test("skin() closes the end of a bent plate along its outline", () => {
   const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),
     [m] = free(skin([0, 10].map((y) => [...row(20, y), ...row(18, y).reverse()])));

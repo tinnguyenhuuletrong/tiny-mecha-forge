@@ -129,6 +129,8 @@ test("a tank stands on its wheels, and its parts sit on the body and show", () =
   };
   expect(wheel(-9)).toBeGreaterThan(10);
   expect(says({ modes: { tank: { bones: { hips: { pos: [0, 40, 2] } } } } })).toContain("found no hull at its side");
+  const moved = { ...m, mounts: { ...m.mounts, "tank-wheel": { pos: [15, 4, -5] } } } as Mech;
+  expect(validate(moved, { motion: false, library: lib }).errors.join()).toContain("only z moves a wheel");
   expect(says({ slots: { ...m.slots, "tank-wheel.R": "none" } })).toContain('slot "tank-wheel.R" is empty');
   expect(says({ slots: { ...m.slots, shoulder: "long-cannon" } })).not.toContain("points up");
   const lantern = mech("lantern");
