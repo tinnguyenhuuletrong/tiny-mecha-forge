@@ -193,30 +193,31 @@ forms: {
 | `joints` | `at`: where the joint is in the finished thing, **counted from the floor**, not from its parent. A joint you leave out stays put on its parent. The right side follows the left one by itself. To make them different, write the right one too, such as `"wingA.R"`: one blade of a pair of shears lies on the other. A joint of the middle, such as a tail, may go to one side  |
 | `turn`   | how the bone is turned there, in degrees, in the order of the `rot` of a part. It counts from the world, not from the parent. `[0, 0, 0]` is how you wrote its parts, so a part with `pos: [0, -6, 0]` hangs 6u under `at`. Common ones are below                                                                                                                                |
 | `when`   | 0 to 0.6: when it starts. Each joint takes 0.4 of the fold. Left out: together with its parent                                                                                                                                                                                                                                                                                   |
-| `via`    | a way round, if the straight way goes through something: `[x, y, z]`, how far off it is at half way, in the directions of its parent. `[0, 8, 0]` is 8u higher                                                                                                                                                                                                                   |
+| `via`    | a way round, if the straight way goes through something: `[x, y, z]`, how far off it is at half way, in the directions of its parent, as the parent is turned then. `[0, 8, 0]` is 8u higher if the parent stands. Do not search for it: `inspect` tries a few, and names one that helps                                                                                         |
 | `peek`   | what opens a little while the thing waits, in degrees, on the axes of the bone. The right side follows                                                                                                                                                                                                                                                                           |
 
-| `turn`         | What it does                                            |
-| -------------- | ------------------------------------------------------- |
-| `[-90, 0, 0]`  | the nose goes up, and the belly looks ahead: he sits up |
-| `[90, 0, 0]`   | the nose goes down                                      |
-| `[0, 180, 0]`  | it looks back                                           |
-| `[0, 0, 180]`  | upside down                                             |
-| `[180, 90, 0]` | a left wing lies ahead, with its underside up           |
+| `turn`          | What it does                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `[-90, 0, 0]`   | the nose goes up, and the belly looks ahead: he sits up                                                                            |
+| `[90, 0, 0]`    | the nose goes down                                                                                                                 |
+| `[0, 180, 0]`   | it looks back                                                                                                                      |
+| `[0, 0, 180]`   | upside down                                                                                                                        |
+| `[180, 90, 0]`  | a left wing lies ahead, with its underside up                                                                                      |
+| `[-90, 0, 180]` | who walks on two legs lies on his back, with his head ahead. His left side is then at minus x, so `thigh.L` needs `at: [-22, ...]` |
 
 You get four moves for each form: `to-suitcase`, `suitcase` (it waits, and something moves), `suitcase-hop` and `from-suitcase`. They are in the game files too.
 
 ### What the forge asks
 
-| It asks                                 | How it knows                                                                                                                                                              |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Does it look like the thing?            | It holds the folded creature against the mould from the front, the back, both sides and the top, and tells the biggest holes, pits and lumps. Each side must be 80% right |
-| Does what is packed inside stay inside? | The bare frame may not show. And a bone that shows less than 12% of itself looks like a mistake: hide it all, or show more of it                                          |
-| Does it stand?                          | Its lowest part is where the mould begins, and the middle of its mass is over what it stands on                                                                           |
-| Is there an ear left?                   | A thin thing that stands more than 8u out of the outline is a fault. A smaller one gets a `look` line: it may be right                                                    |
-| Can you follow the parts on their way?  | Nothing goes deep through another part, unless they share a joint, or one of them ends hidden inside. Nothing flies away from the rest                                    |
+| It asks                                 | How it knows                                                                                                                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does it look like the thing?            | It holds the folded creature against the mould from the front, the back, both sides and the top, and tells the biggest holes, pits and lumps. Each side must be 80% right                                 |
+| Does what is packed inside stay inside? | The bare frame may not show. And a bone that shows less than 12% of itself looks like a mistake: hide it all, or show more of it                                                                          |
+| Does it stand?                          | Its lowest part is where the mould begins, and the middle of its mass is over what it stands on                                                                                                           |
+| Is there an ear left?                   | A thin thing that stands more than 8u out of the outline is a fault. A smaller one gets a `look` line: it may be right                                                                                    |
+| Can you follow the parts on their way?  | Nothing goes deep through another part, unless they share a joint, or one of them ends hidden inside. Nothing flies away from the rest. It tries a few `when` and `via` for you, and names one that helps |
 
-`bun run inspect` says it with numbers: `seen from the back, "satchel" on hips stands 6u out of the mould at x -9..9, y 15..24. Bring it 6u ahead`. `bun run shot <name> mode` shows the fold, and the thing with its mould drawn over it in yellow lines. `strip:suitcase` and `strip:suitcase-hop` show how it waits and hops, and `close:head@suitcase` goes near. The sheet ends with the mould alone: if a stranger would not know the thing in it, mend the mould first. The numbers know the outline only. Whether a stranger says "a suitcase!" is for your eyes: a handle, a lock, a letter plate do more than two more percent.
+`bun run inspect` says it with numbers: `seen from the back, "satchel" on hips stands 6u out of the mould at x -9..9, y 15..24. Bring it 6u ahead`. Mend each `warn`. A `look` line is a question: if the picture is right, you are done. `bun run shot <name> mode` shows the fold, and the thing with its mould drawn over it in yellow lines. Bits that poke through, slots between two blocks and what the opening lid shows are for your eyes only. `strip:suitcase` and `strip:suitcase-hop` show how it waits and hops, and `close:head@suitcase` goes near. The sheet ends with the mould alone: if a stranger would not know the thing in it, mend the mould first. The numbers know the outline only. Whether a stranger says "a suitcase!" is for your eyes: a handle, a lock, a letter plate do more than two more percent.
 
 Each bone also has a bare frame, which you never wrote: the spine of a beast reaches 22u ahead of its hips, the first tail bone of a monster is 25u long. When a bone turns, its frame turns with it. The sizes are at the end of `bodies/<body>.ts`, under `frame`.
 

@@ -6,7 +6,7 @@
 import { Box3, Matrix4, Vector3 } from "three";
 import type { Placed } from "./build.ts";
 import { type Chunk, solidGeometry, solidsOf } from "./build.ts";
-import { type FreeForm, LONG, type Place, foldOf, movesFor } from "./free-form.ts";
+import { type FreeForm, LONG, type Place, foldOf, movesFor, open } from "./free-form.ts";
 import { LIMITS } from "./limits.ts";
 import type { Lump } from "./mass.ts";
 import { massOf } from "./mass.ts";
@@ -14,6 +14,7 @@ import { type Measured, type Say, apart, axesOf, boxOf, gapOf, meet, overlap, pl
 import { type Sample, worldMatrices } from "./modes.ts";
 import type { Joint, Turned } from "./rig.ts";
 import { floats } from "./shapes.ts";
+import type { Vec3 } from "./types.ts";
 
 type K = "x" | "y" | "z";
 /** right and up on the picture, and the axis the eye looks along. `from` 1: the eye is on its + side. */
@@ -30,6 +31,8 @@ const WAYS: Record<K, [string, string]> = { x: ["to its right", "to its left"], 
 interface Skin {
   id: string;
   bone: string;
+  /** A rod of the bare frame: thin, and still ugly. Armour may have the same name. */
+  frame?: boolean;
   /** Triangles in the world, nine numbers each. */
   xyz: number[];
 }
@@ -172,16 +175,14 @@ export function checkForm(
     { fold } = foldOf(form, joints, solids, stands),
     at = (f: number) => worldMatrices(fold(f) as Turned & Sample, joints as never) as Record<string, Matrix4>,
     M = at(1),
-    own = solids.filter((s) => !s.frame),
-    skins: Skin[] = solids.map((s) => ({ id: plainId(s), bone: s.bone, xyz: placed(s, M[s.bone]) })),
+    armour = solids.filter((s) => !s.frame),
+    skins: Skin[] = solids.map((s) => ({ id: plainId(s), bone: s.bone, frame: s.frame, xyz: placed(s, M[s.bone]) })),
     mould: Skin[] = [{ id: "mould", bone: "", xyz: mouldOf(form).flatMap((s) => placed(s)) }],
     boxed = (list: readonly Skin[]) => list.reduce((b, s) => b.union(new Box3().setFromArray(s.xyz)), new Box3()),
     [thing, want] = [boxed(skins), boxed(mould)],
     room = thing.clone().union(want);
   room.min.floor();
   room.max.ceil();
-
-  const bare = new Set(solids.keys().filter((n) => solids[n]!.frame)); // a rod of the frame is thin, and still ugly
 
   // 0. Does it fold at all? A mould drawn round the creature as it is would fit from every side.
   const shape = (at: (j: Joint) => Vector3) => {
@@ -196,10 +197,13 @@ export function checkForm(
   if (far < LIMITS.fold)
     say(`its joints move only ${far.toFixed(1)}u, so it is still the creature as it was. Fold it: they move ${LIMITS.fold}u or more.`);
 
+  const own = (bone: string) => skins.filter((s) => s.bone === bone && !s.frame);
+
   // 1. From every side: is it as far out as the mould is?
-  const peeks = new Map<string, { side: string; id: string; spot: Box3; seen: number; out: number }>(),
+  const peeks = new Map<string, { side: string; id: string; frame?: boolean; spot: Box3; seen: number; out: number; short: number }>(),
     could = new Map<string, number>(), // how much of each bone would show if nothing were in front of it, and how much does
     does = new Map<string, number>(),
+    hides = new Map<string, Map<string, number>>(), // and what is in front of it
     fit: Record<string, number> = {},
     faults: { side: string; size: number; outline: boolean; text: string }[] = [],
     tips = new Map<string, { side: string; far: number; spot: Box3 }>(); // ears, spikes, corners: small, but a person sees them first
@@ -233,14 +237,25 @@ export function checkForm(
     for (const [bone, { who }] of alone) {
       could.set(bone, (could.get(bone) ?? 0) + who.filter((n) => n >= 0).length);
       does.set(bone, (does.get(bone) ?? 0) + a.who.filter((n) => skins[n]?.bone === bone).length);
+      const mine = hides.get(bone) ?? new Map<string, number>();
+      hides.set(bone, mine);
+      who.forEach((n, p) => {
+        const s = n >= 0 && skins[a.who[p]!];
+        if (s && s.bone !== bone) mine.set(`"${s.id}" on ${s.bone}`, (mine.get(`"${s.id}" on ${s.bone}`) ?? 0) + 1);
+      });
     }
     // Of each solid: the biggest place where it shows. A bone that is nearly all inside, or the bare frame, should not show at all.
     for (const [n, skin] of skins.entries()) {
-      const group = groupsOf(broad(new Uint8Array(a.who.map((w) => (w === n ? 1 : 0))), a.wide, bare.has(n) ? 3 : 4), a.wide)[0];
-      if (!group || group.length <= (peeks.get(`${skin.bone} ${skin.id}`)?.seen ?? 0)) continue;
+      const key = `${skin.bone} ${skin.frame ? "bare " : ""}${skin.id}`;
+      const group = groupsOf(broad(new Uint8Array(a.who.map((w) => (w === n ? 1 : 0))), a.wide, skin.frame ? 3 : 4), a.wide)[0];
+      if (!group || group.length <= (peeks.get(key)?.seen ?? 0)) continue;
       const behind = (p: number) => Math.max(...[...alone].map(([bone, { out }]) => (bone === skin.bone ? -Infinity : out[p]!)));
-      peeks.set(`${skin.bone} ${skin.id}`, {
+      const armour = skin.frame && look(own(skin.bone), room, way).out,
+        dressed = armour ? group.filter((p) => armour[p]! > behind(p)) : []; // its own armour is there, and too small
+      peeks.set(key, {
         side,
+        frame: skin.frame,
+        short: armour && dressed.length > group.length / 2 ? Math.max(...dressed.map((p) => a.out[p]! - armour[p]!)) : 0,
         id: skin.id,
         spot: spotOf(group),
         seen: group.length,
@@ -260,6 +275,24 @@ export function checkForm(
               // prettier-ignore
               if ((p % a.wide) + i >= 0 && (p % a.wide) + i < a.wide && b.out[p + i + j * a.wide]! > -Infinity) return r;
         return FAR;
+      },
+      // The mould may have an edge near by, and a part goes past it. Then the way home is short, and it is not the way of the eye.
+      beside = (group: number[]) => {
+        const go = [1, -1, a.wide, -a.wide].map((step) =>
+            Math.max(
+              ...group.map((p) => {
+                for (let r = 1; r < FAR; r++) {
+                  const q = p + r * step;
+                  if (Math.abs(step) === 1 && Math.floor(q / a.wide) !== Math.floor(p / a.wide)) break; // past the end of the row
+                  if (b.out[q]! > a.out[p]! - LIMITS.flat) return r;
+                }
+                return FAR;
+              }),
+            ),
+          ),
+          far = Math.min(...go),
+          k = go.indexOf(far);
+        return { far, to: WAYS[k < 2 ? way.u : way.v][k % 2 ? 0 : 1] };
       },
       tip = new Uint8Array(a.out.map((d, p) => (d > -Infinity && beyond(p) > LIMITS.flat ? 1 : 0)));
     for (const group of groupsOf(tip, a.wide)) {
@@ -282,6 +315,7 @@ export function checkForm(
         const spot = spotOf(group),
           seen = new Map<string, number>();
         let [sum, open] = [0, 0];
+        const off = out ? beside(group) : undefined;
         for (const p of group) {
           const skin = skins[a.who[p]!],
             d = Math.abs(a.out[p]! - b.out[p]!);
@@ -303,7 +337,9 @@ export function checkForm(
               : `seen from the ${side} there is a pit ${deep}u deep at ${place}, down to ${most}. ${+deep > 10 ? "What covered it is gone: move a part there" : `Bring it ${deep}u ${line}, or cover it`}.`
             : open > group.length / 2
               ? `seen from the ${side}, ${most} sticks out of the mould at ${place}. Move it in, or make it smaller. Only if a stranger would draw it too, draw it into the mould.`
-              : `seen from the ${side}, ${most} stands ${deep}u out of the mould at ${place}. Bring it ${deep}u ${WAYS[way.w][way.from > 0 ? 0 : 1]}, or make it thinner.`,
+              : off && off.far < +deep / 2
+                ? `seen from the ${side}, ${most} stands ${off.far}u past the edge of the mould at ${place}. Bring it ${off.far}u ${off.to}, or make it smaller.`
+                : `seen from the ${side}, ${most} stands ${deep}u out of the mould at ${place}. Bring it ${deep}u ${WAYS[way.w][way.from > 0 ? 0 : 1]}, or make it thinner.`,
         });
       }
   }
@@ -330,41 +366,60 @@ export function checkForm(
   }
 
   // 2. What is packed inside stays inside.
-  const frame = new Set(solids.filter((s) => s.frame).map((s) => `${s.bone} ${plainId(s)}`)),
-    out = [...peeks].filter(([key]) => {
-      const bone = key.split(" ")[0]!;
-      return frame.has(key) || does.get(bone)! < could.get(bone)! * LIMITS.packed;
-    });
+  const out = [...peeks].filter(([key, { frame }]) => {
+    const bone = key.split(" ")[0]!;
+    return frame || does.get(bone)! < could.get(bone)! * LIMITS.packed;
+  });
   for (const [bone] of oneSide(new Map(out.map(([key, p]) => [key.split(" ")[0]!, p])), () => 0)) {
     const mine = out
         .filter(([key]) => key.startsWith(`${bone} `))
         .map(([, p]) => p)
         .sort((p, q) => q.seen - p.seen),
-      { side, spot, id, out: by } = mine[0]!,
+      { side, spot, id, out: by, short } = mine[0]!,
+      cover = [...hides.get(bone)!].sort((p, q) => q[1] - p[1])[0]?.[0],
       { u, v, w, from } = SIDES[side]!,
       what = `"${id}" at the ${side}, ${range(spot, u)}, ${range(spot, v)}`,
       deeper = by && by <= 10 ? `Move ${bone} ${Math.ceil(by)}u ${WAYS[w][from > 0 ? 0 : 1]}` : `Move ${bone} deeper`,
       share = Math.round((does.get(bone)! / could.get(bone)!) * 100);
     say(
-      mine.every((p) => frame.has(`${bone} ${p.id}`))
-        ? `the bare frame of ${bone} shows: ${what}. Nobody dressed it. ${deeper}, turn it so that its long side has room, or cover the place.`
-        : `only ${share}% of ${bone} shows, so it looks like a mistake: ${what}. ${deeper}, or cover the place. Or give it a job in the thing: ${LIMITS.packed * 100}% or more must show.`,
+      mine.every((p) => p.frame)
+        ? `the bare frame of ${bone} shows: ${what}. ${
+            short
+              ? `Its own armour is ${short.toFixed(1)}u too small there: make that part bigger.`
+              : `Nobody dressed it. Cover the place with a part on ${bone}, or ${deeper.replace("Move", "move")}, or turn it so that its long side has room.`
+          }`
+        : `only ${share}% of ${bone} shows, so it looks like a mistake: ${what}. To hide it: ${deeper.replace("Move", "move")}, or cover the place. If it belongs to the thing, show ${LIMITS.packed * 100}% or more of it: ${cover} hides the most of it.`,
     );
   }
 
   // 3. It stands, where the mould stands.
-  standing(own, mass, M, want, say);
+  standing(armour, mass, M, want, say);
+  const wide = worldMatrices(open(form, fold(1), 1) as Turned & Sample, joints as never) as Record<string, Matrix4>,
+    deep = armour.map((s) => ({ s, y: Math.min(...s.pts.map((p) => p.clone().applyMatrix4(wide[s.bone]!).y)) })).sort((p, q) => p.y - q.y)[0]!;
+  if (form.peek && deep.y < want.min.y - 1 && deep.y < lowest(armour, M).y - 0.5)
+    say(
+      `it opens (peek), and "${plainId(deep.s)}" on ${deep.s.bone} goes ${(want.min.y - deep.y).toFixed(1)}u into the floor. Turn it less, or the other way.`,
+    );
   // 4. On the way: nothing goes far through another part, and nothing leaves the creature.
-  onTheWay(joints, solids, at, (s) => does.get(s.bone)! < could.get(s.bone)! * LIMITS.packed, say);
+  onTheWay(form, joints, solids, stands, at, (s) => does.get(s.bone)! < could.get(s.bone)! * LIMITS.packed, say);
   return { size: thing.getSize(new Vector3()).toArray().map(Math.round), mould: want.getSize(new Vector3()).toArray().map(Math.round), fit };
 }
 
+/** The part that is the lowest, and how low. */
+function lowest(own: readonly Measured[], M: Record<string, Matrix4>) {
+  let [y, part] = [Infinity, own[0]!];
+  for (const s of own)
+    for (const p of s.pts) {
+      const h = p.clone().applyMatrix4(M[s.bone]!).y;
+      if (h < y) [y, part] = [h, s];
+    }
+  return { y, part };
+}
 function standing(own: readonly Measured[], mass: readonly Lump[], M: Record<string, Matrix4>, want: Box3, say: Say) {
-  const low = Math.min(...own.map((s) => Math.min(...s.pts.map((p) => p.clone().applyMatrix4(M[s.bone]!).y)))),
-    lowest = own.find((s) => s.pts.some((p) => p.clone().applyMatrix4(M[s.bone]!).y < low + 0.01))!;
+  const { y: low, part } = lowest(own, M);
   if (Math.abs(low - want.min.y) > 1)
     say(
-      `its lowest part, "${plainId(lowest)}" on ${lowest.bone}, is at y = ${low.toFixed(1)}, and the mould begins at ${want.min.y.toFixed(1)}. Move it ${Math.abs(low - want.min.y).toFixed(1)}u ${low < want.min.y ? "up" : "down"}.`,
+      `its lowest part, "${plainId(part)}" on ${part.bone}, is at y = ${low.toFixed(1)}, and the mould begins at ${want.min.y.toFixed(1)}. Move it ${Math.abs(low - want.min.y).toFixed(1)}u ${low < want.min.y ? "up" : "down"}.`,
     );
   const ground = new Box3(),
     middle = mass.reduce((v, l) => v.addScaledVector(l.middle.clone().applyMatrix4(M[l.bone]!), l.mass), new Vector3()).divideScalar(massOf(mass));
@@ -376,70 +431,127 @@ function standing(own: readonly Measured[], mass: readonly Lump[], M: Record<str
         say(`it would fall over: the middle of its mass is at ${k} = ${middle[k].toFixed(0)}, and it stands on ${range(ground, k)}.`);
 }
 
-function onTheWay(
-  joints: readonly Joint[],
-  solids: readonly Measured[],
-  at: (f: number) => Record<string, Matrix4>,
-  /** Hidden in the finished thing. */
-  packed: (s: Measured) => boolean,
-  say: Say,
-) {
-  const own = solids.filter((s) => !s.frame);
-  const N = 14,
-    film = Array.from({ length: N + 1 }, (_, i) => {
-      const m = at(i / N),
-        live = new Map<Measured, { pts: Vector3[]; box: Box3; axes: Vector3[] }>();
-      return {
-        m,
-        get: (s: Measured) => {
-          if (!live.has(s)) {
-            const pts = s.pts.map((p) => p.clone().applyMatrix4(m[s.bone]!));
-            live.set(s, { pts, box: boxOf(pts), axes: axesOf(m[s.bone]!) });
-          }
-          return live.get(s)!;
-        },
-      };
-    }),
-    through = new Map<string, { a: Measured; b: Measured; depth: number; at: number }>();
-  // What ends inside has to go in somewhere.
-  const up = new Map(joints.map((j) => [j.name, j.parent])),
-    pairs = own.flatMap((a, i) =>
-      own.slice(i + 1).flatMap((b) => (a.bone === b.bone || up.get(a.bone) === b.bone || up.get(b.bone) === a.bone ? [] : [[a, b] as const])),
-    );
+type Film = readonly Record<string, Matrix4>[];
+interface Through {
+  a: Measured;
+  b: Measured;
+  depth: number;
+  at: number;
+}
+const STEPS = 14,
+  film = (at: (f: number) => Record<string, Matrix4>): Film => Array.from({ length: STEPS + 1 }, (_, i) => at(i / STEPS));
+/** Each part in each picture of the film, worked out once. */
+const placing = (shots: Film) => {
+  const live = shots.map(() => new Map<Measured, { pts: Vector3[]; box: Box3; axes: Vector3[] }>());
+  return (i: number, s: Measured) => {
+    if (!live[i]!.has(s)) {
+      const m = shots[i]![s.bone]!,
+        pts = s.pts.map((p) => p.clone().applyMatrix4(m));
+      live[i]!.set(s, { pts, box: boxOf(pts), axes: axesOf(m) });
+    }
+    return live[i]!.get(s)!;
+  };
+};
+const bonesOf = (a: Measured, b: Measured) => [a.bone, b.bone].map((n) => n.replace(/\.[LR]$/, "")).join("|");
+/** What goes far through what, once for each two bones. What is in there at the start or at the end is no news. */
+function throughs(pairs: readonly (readonly [Measured, Measured])[], shots: Film): Map<string, Through> {
+  const get = placing(shots),
+    out = new Map<string, Through>();
   for (const [a, b] of pairs) {
-    if (packed(a) || packed(b)) continue;
-    const deep = film.map(({ m, get }) => {
-        const [A, B] = [get(a), get(b)];
+    const deep = shots.map((m, i) => {
+        const [A, B] = [get(i, a), get(i, b)];
         if (!A.box.intersectsBox(B.box)) return 0;
         const { depth } = overlap(A, B);
         return depth > LIMITS.pass && meet(a, A, m[a.bone]!, b, B, m[b.bone]!) ? depth : 0;
       }),
       top = Math.max(...deep);
-    if (top - Math.max(deep[0]!, deep[N]!) < 2.5) continue;
-    const key = [a.bone, b.bone].map((n) => n.replace(/\.[LR]$/, "")).join("|");
-    if (top > (through.get(key)?.depth ?? 0)) through.set(key, { a, b, depth: top, at: deep.indexOf(top) / N });
+    if (top - Math.max(deep[0]!, deep[STEPS]!) < 2.5) continue;
+    const key = bonesOf(a, b);
+    if (top > (out.get(key)?.depth ?? 0)) out.set(key, { a, b, depth: top, at: deep.indexOf(top) / STEPS });
   }
-  for (const t of [...through.values()].sort((p, q) => q.depth - p.depth).slice(0, 4))
+  return out;
+}
+/** Small changes of `when` and `via` for the two bones of a clash, the smallest first. */
+function changes(form: FreeForm, { a, b }: Through): Record<string, Place>[] {
+  const said = form.joints as Record<string, Place>,
+    named = [...new Set([a.bone, b.bone].map((n) => (said[n] ? n : n.replace(/\.R$/, ".L"))))].filter((n) => said[n]),
+    ways = [7, 14, 21].flatMap((far) => [0, 1, 2].flatMap((k) => [far, -far].map((d) => [0, 1, 2].map((i) => (i === k ? d : 0)) as unknown as Vec3))),
+    whens = Array.from({ length: Math.round((1 - LONG) / 0.1) + 1 }, (_, i) => i / 10);
+  return [
+    ...named.flatMap((n) => whens.filter((w) => w !== said[n]!.when).map((when) => ({ [n]: { ...said[n]!, when } }))),
+    ...ways.flatMap((via) => named.map((n) => ({ [n]: { ...said[n]!, via } }))),
+    ...(named.length === 2
+      ? ways.map((via) => ({
+          [named[0]!]: { ...said[named[0]!]!, via },
+          [named[1]!]: { ...said[named[1]!]!, via: via.map((n) => -n || 0) as unknown as Vec3 },
+        }))
+      : []),
+  ];
+}
+
+function onTheWay(
+  form: FreeForm,
+  joints: readonly Joint[],
+  solids: readonly Measured[],
+  stands: Turned,
+  at: (f: number) => Record<string, Matrix4>,
+  /** Hidden in the finished thing. */
+  packed: (s: Measured) => boolean,
+  say: Say,
+) {
+  const own = solids.filter((s) => !s.frame),
+    shots = film(at),
+    get = placing(shots),
+    up = new Map(joints.map((j) => [j.name, j.parent])),
+    // What ends inside has to go in somewhere.
+    pairs = own.flatMap((a, i) =>
+      own
+        .slice(i + 1)
+        .flatMap((b) =>
+          a.bone === b.bone || up.get(a.bone) === b.bone || up.get(b.bone) === a.bone || packed(a) || packed(b) ? [] : [[a, b] as const],
+        ),
+    ),
+    through = throughs(pairs, shots),
+    /** Tries the small changes. One counts if this clash is gone, and no other one is new or deeper. */
+    cure = (key: string, t: Through) => {
+      const two = pairs.filter(([a, b]) => bonesOf(a, b) === key);
+      for (const edit of changes(form, t)) {
+        const { pose } = foldOf({ ...form, joints: { ...form.joints, ...edit } }, joints, [], stands),
+          tried = film((f) => worldMatrices(pose(f) as Turned & Sample, joints as never) as Record<string, Matrix4>);
+        if (throughs(two, tried).size) continue;
+        if ([...throughs(pairs, tried)].some(([k, n]) => n.depth > (through.get(k)?.depth ?? 0) + 0.5)) continue;
+        return Object.entries(edit)
+          .map(([n, p]) => {
+            const old = (form.joints as Record<string, Place>)[n]!;
+            return p.when === old.when ? `${n} via: [${p.via!.join(", ")}]` : `${n} when: ${p.when}`;
+          })
+          .join(" and ");
+      }
+      return undefined;
+    };
+  for (const [key, t] of [...through].sort(([, p], [, q]) => q.depth - p.depth).slice(0, 4)) {
+    const does = cure(key, t);
     say(
-      `on the way (${t.at.toFixed(2)} of the fold) "${plainId(t.a)}" on ${t.a.bone} goes ${t.depth.toFixed(0)}u through "${plainId(t.b)}" on ${t.b.bone}. Start one of them earlier or later (when), or send it round (via).`,
+      `on the way (${t.at.toFixed(2)} of the fold) "${plainId(t.a)}" on ${t.a.bone} goes ${t.depth.toFixed(0)}u through "${plainId(t.b)}" on ${t.b.bone}. ${does ? `Give ${does}: tried, and it clears this.` : "No small change of when or via clears it: tried. Change where one of them ends, or make it smaller."}`,
     );
+  }
   const thrown = new Map<string, { gap: number; at: number }>(),
     bones = [...new Set(own.map((s) => s.bone as string))];
   for (const bone of bones) {
     const [mine, rest] = [own.filter((s) => s.bone === bone), solids.filter((s) => s.bone !== bone)],
-      gapAt = ({ get }: (typeof film)[number]) => {
+      gapAt = (i: number) => {
         let gap = Infinity;
         for (const s of mine)
           for (const o of rest) {
-            if (gapOf(get(s).box, get(o).box) >= gap) continue;
-            gap = Math.min(gap, apart(get(s), get(o)));
+            if (gapOf(get(i, s).box, get(i, o).box) >= gap) continue;
+            gap = Math.min(gap, apart(get(i, s), get(i, o)));
             if (gap <= LIMITS.thrown) return 0;
           }
         return gap;
       };
-    film.forEach((view, i) => {
-      const gap = gapAt(view);
-      if (gap > (thrown.get(bone)?.gap ?? 0)) thrown.set(bone, { gap, at: i / N });
+    shots.forEach((_, i) => {
+      const gap = gapAt(i);
+      if (gap > (thrown.get(bone)?.gap ?? 0)) thrown.set(bone, { gap, at: i / STEPS });
     });
   }
   for (const [bone, { gap, at }] of oneSide(thrown, (t) => t.gap)

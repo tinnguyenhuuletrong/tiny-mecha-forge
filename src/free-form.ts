@@ -123,6 +123,8 @@ export function foldOf(form: FreeForm, joints: readonly Joint[], solids: readonl
     /** Puts its lowest point at this height. */
     set = (t: Turned, y: number) => ((t.at[joints[0]!.name]!.y += y - lowest(t)), t);
   return {
+    /** Not lifted: enough to see where the joints are to each other. */
+    pose,
     fold: (f: number) => (f > 0 && f < 1 ? set(pose(f), at(f)) : pose(clamp(f))),
     /** The same, turned as one piece: it rocks on its edge, and no corner goes into the floor. */
     tipped(f: number, turn: Quaternion) {
@@ -133,6 +135,15 @@ export function foldOf(form: FreeForm, joints: readonly Joint[], solids: readonl
       return set(t, at(f));
     },
   };
+}
+
+/** Opens what peeks: 0 shut, 1 as far as the author says. */
+export function open(form: FreeForm, t: Turned, much: number): Turned {
+  const peek = (form.peek ?? {}) as Record<string, Vec3>;
+  for (const [j, r] of Object.entries(peek))
+    for (const [b, turned] of [[j, r], ...(j.endsWith(".L") && !peek[twin(j)] ? [[twin(j), mirrored(r)]] : [])] as [string, Vec3][])
+      t.q[b]!.multiply(quat([turned[0] * much, turned[1] * much, turned[2] * much]));
+  return t;
 }
 
 /** What a creature with a form can do more: it folds up, it waits, it hops, it unfolds. */
@@ -149,16 +160,11 @@ export function formMoves(
   for (const [name, form] of Object.entries(forms)) {
     let made: ReturnType<typeof foldOf> | undefined;
     const [folds, waits, hops, unfolds] = movesFor(name),
-      whole = (f: number, { up = 0, tip = 0, roll = 0 }: { up?: number; tip?: number; roll?: number }, open = 0) => {
+      whole = (f: number, { up = 0, tip = 0, roll = 0 }: { up?: number; tip?: number; roll?: number }, wide = 0) => {
         made ??= foldOf(form, joints, solids(), stands());
-        const t = tip || roll ? made.tipped(f, quat([tip, 0, roll])) : made.fold(f),
-          peek = (form.peek ?? {}) as Record<string, Vec3>;
+        const t = tip || roll ? made.tipped(f, quat([tip, 0, roll])) : made.fold(f);
         t.at[root]!.y += up;
-        if (open)
-          for (const [j, r] of Object.entries(peek))
-            for (const [b, turned] of [[j, r], ...(j.endsWith(".L") && !peek[twin(j)] ? [[twin(j), mirrored(r)]] : [])] as [string, Vec3][])
-              t.q[b]!.multiply(quat([turned[0] * open, turned[1] * open, turned[2] * open]));
-        return t;
+        return wide ? open(form, t, wide) : t;
       },
       slow = Math.min(1.6, Math.max(0.8, Math.cbrt(massOf(mass()) / 110))), // a heavy one takes longer
       n = (s: number) => Math.round(s * slow * 30) / 30,
