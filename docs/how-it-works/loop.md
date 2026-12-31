@@ -146,7 +146,7 @@ Four gates, from quick to slow ([all commands](tools.md)). Each one finds what t
 
 It lets some things pass. Two parts may rub up to 4.5u, as in a real model kit. Neighbours, for example a knee and a skirt, may overlap. A robot is judged only in [the moves he has](../guides/moves.md#who-gets-which): nobody slashes with a gun.
 
-It judges each design with the gear its author gave it. In the hangar you can put any shoulder with any shield. Some of these mixes cut each other, and that is fine.
+It judges each design with the gear its author gave it. That is all we promise: the robot as designed is good. In the hangar the **Crazy mix** tab puts any shoulder with any shield. We do not test a mix, and the page says so: you are the tester.
 
 ## 4. What it answers
 

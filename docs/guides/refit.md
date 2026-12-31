@@ -37,4 +37,4 @@ Then check it. A mix can clash where the two alone did not:
 bun run inspect beach-party
 ```
 
-You can also try mixes by hand in the hangar (`bun run dev`) before you write one down.
+You can also try mixes by hand in the hangar (`bun run dev`), in the **Crazy mix** tab, before you write one down. **Copy as file** there gives you the loadout. Nobody tested it: `inspect` is your test.
