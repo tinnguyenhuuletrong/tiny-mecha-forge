@@ -17,7 +17,7 @@ const FLAGS =
   );
 export interface Page {
   evaluate<A, R>(fn: (a: A) => R, a?: A): Promise<Awaited<R>>;
-  screenshot(o: { path: string }): Promise<unknown>;
+  screenshot(o?: { path: string }): Promise<Uint8Array>;
 }
 const launch = async () => await playwright().chromium.launch({ args: FLAGS });
 /** Null: there is no browser on this computer. Anything else that goes wrong is an error. */

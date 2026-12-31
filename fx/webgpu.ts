@@ -1,6 +1,6 @@
 // The renderer for WebGPU. It goes through the commands of a frame (frame.ts) and decides nothing by itself.
 //
-// prepare() before your passes, then draw() in each step that plan.ts names: "opaque", "half", "transparent".
+// prepare() before your passes, then draw() in each step that plan.ts names: "opaque", "half", "transparent", "bend".
 import { INSTANCE } from "./core.ts";
 import { BUFFERS, type Camera, type Command, PIPELINES, type Shape, type Source } from "./frame.ts";
 import { QUALITY, type Quality } from "./plan.ts";
@@ -141,11 +141,12 @@ export class FxRenderer {
   /** Is there something to draw in this step? */
   has = (source: Source, stage: Command["stage"]) => !!this.kits.get(source)?.frame.some((c) => c.stage === stage);
   /** "opaque" in the pass of everything solid, "half" into a half-size picture that starts empty, "transparent" after that.
+   * "bend" (only with fx/extra) goes into another half-size picture that starts empty: how far your last step looks beside each pixel.
    * `depth`: the scene, if this pass does not write it. `small`: what "half" has drawn. */
   draw(
     pass: GPURenderPassEncoder,
     source: Source,
-    stage: "opaque" | "half" | "transparent",
+    stage: "opaque" | "half" | "transparent" | "bend",
     depth: GPUTextureView = this.nothing,
     small?: GPUTextureView,
   ) {

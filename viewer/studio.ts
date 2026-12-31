@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BODIES } from "../bodies/index.ts";
 import { INSTANCE, Player } from "../fx/core.ts";
+import { extra } from "../fx/extra/core.ts";
 import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule, solidGeometry } from "../src/build.ts";
@@ -15,6 +16,7 @@ import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { type Bit, fall, knock, placeIn } from "./bits.ts";
 import { GRASS } from "./colors.ts";
+import { burnOf, skinOf } from "./skin.ts";
 import { stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
@@ -73,7 +75,7 @@ export interface Scene {
   /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
   side?: "back" | "front" | "rts";
   /** Nobody is there, only the effect. `half` is how much to show, in metres. */
-  alone?: { recipe: Recipe; half: number };
+  alone?: { recipe: Recipe; half: number; body?: boolean };
   label: string;
 }
 export interface Subject {
@@ -310,6 +312,7 @@ window.scenes = (subject, rows, cell) => {
     clips = a ? clipsOf(a) : {},
     bundle = (a && bundleOf(a)) ?? { fx: 1 as const, effects: [], cues: [] };
   if (mech) inkLines(mech);
+  const burn = mech && burnOf(mech, [...bundle.effects, ...rows.flatMap((r) => r.alone?.recipe ?? [])]);
   r.setPixelRatio(1);
   r.setSize(W, H, true);
   stage.shade(4);
@@ -317,10 +320,15 @@ window.scenes = (subject, rows, cell) => {
     stage.setGround(row.side === "rts" ? GRASS : "#3a4552");
     const alone = row.alone && dress(row.alone.recipe, bp),
       clip = row.clip && clips[row.clip];
-    if (mech && !alone) stage.scene.add(mech.object);
+    const body = mech && (!alone || row.alone!.body) ? mech : null; // some effects are nothing without a body
+    if (body) stage.scene.add(body.object);
     const pose = (t: number) => mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : standing(a, clips), a);
     const from = alone
-      ? { pos: [0, alone.loop || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const, rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const }
+      ? {
+          pos: [0, alone.loop || body || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const,
+          rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const,
+          skin: body && skinOf(body),
+        }
       : null;
     /** The far end of the weapon. */
     const tip = (slot: string) => {
@@ -340,7 +348,7 @@ window.scenes = (subject, rows, cell) => {
       sweep();
       pose(0);
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
-        show = new Show({ ...bundle, cues }, new Player(24), mech ? placeIn(mech, a) : () => undefined);
+        show = new Show({ ...bundle, cues }, new Player(24, extra), mech ? placeIn(mech, a) : () => undefined);
       if (alone) show.player.play(alone, from!, 1);
       if (row.hit && !row.blow) show.tell(row.hit, { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
       let now = 0,
@@ -420,8 +428,9 @@ window.scenes = (subject, rows, cell) => {
     cam.updateMatrixWorld();
     run((player, i) => {
       particles.update(player, cam.position);
+      burn?.(player, !!alone); // by itself, the last picture holds: who is ash stays ash
       stage.floor.visible = true;
-      stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell]);
+      stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell], particles.bends);
     });
     particles.dispose();
     sweep();

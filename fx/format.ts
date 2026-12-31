@@ -76,6 +76,31 @@ export interface Layer {
     | { as: "ribbon"; blend?: "alpha" | "add" }
     /** A lamp for the game: `size` is how far it shines. */
     | { as: "light" };
+  /** Experiments, for engines that have fx/extra. Without this word the layer is a whole layer still: that is what another engine plays. */
+  extra?: Extra;
+}
+export interface Extra {
+  /** Born on the skin of who plays it, his armour or his weapon, and it points straight out. "sweep": only where the line is now. */
+  from?: "skin" | "sweep";
+  /** Its colour is times the paint of the skin there. */
+  paint?: boolean;
+  /** It runs its way backwards, and ends where it would be born. */
+  back?: boolean;
+  /** Curls in the air: how far they carry it, and how wide one is, in metres. `drift`: how fast they rise. */
+  swirl?: { size: number; wide: number; drift?: number };
+  /** bolt: lightning to another place on the skin, about `long` metres away. bend: no light, it bends what is behind it, `push` times its size. */
+  draw?: { as: "bolt"; long: number } | { as: "bend"; push: number };
+  /** Nothing is left of it without its extra: leave the whole layer out. */
+  only?: boolean;
+}
+/** A line that goes over the body, from the feet at 0 to the top at 1. What is above it is not there. */
+export interface Sweep {
+  /** [share of the duration, height]. */
+  path: Curve;
+  /** The burning edge under it, in metres. */
+  wide: number;
+  color: string;
+  glow?: number;
 }
 export interface Effect {
   fx: 1;
@@ -85,6 +110,8 @@ export interface Effect {
   loop?: boolean;
   /** Drawn in this order. */
   layers: readonly Layer[];
+  /** Experiments, like in a layer. */
+  extra?: { sweep?: Sweep };
 }
 
 /** When an effect plays. Names are nodes of the model and moves in it, so a game needs no other table. */
@@ -110,6 +137,8 @@ export interface Bundle {
   cues: GameCue[];
 }
 
+/** What an engine without fx/extra plays: no layer that is nothing without its extra. The .fxpack file is always this one. */
+export const plain = (e: Effect): Effect => ({ ...e, layers: e.layers.filter((l) => !l.extra?.only) });
 /** A sorted layer sorts in one go on the graphics chip, and this many fit. */
 export const MOST = 2048;
 const top = (v: Value) => (typeof v === "number" ? v : v[1]);
@@ -183,7 +212,8 @@ const num =
         else say(`${at || "The effect"} has no word "${k}". It knows: ${[...Object.keys(must), ...Object.keys(may)].join(", ")}.`);
       }
     };
-const DRAW: Record<string, Rule> = {
+const EXTRA: Record<string, Rule> = { bolt: record({ as: text, long: num(0.01) }), bend: record({ as: text, push: num() }) },
+  DRAW: Record<string, Rule> = {
     sprite: record({ as: text, look: word(...LOOKS) }, { blend: word("alpha", "add"), face: word(...FACES), stretch: num(0), soft: num(0) }),
     mesh: record({ as: text, mesh: word(...MESHES) }, { face: word("velocity") }),
     trail: record({ as: text, long: num(0.01) }, { blend: word("alpha", "add") }),
@@ -225,6 +255,17 @@ const DRAW: Record<string, Rule> = {
       angle: value(),
       spin: value(),
       space: word("world", "local"),
+      extra: record(
+        {},
+        {
+          from: word("skin", "sweep"),
+          paint: yes,
+          back: yes,
+          swirl: record({ size: num(0), wide: num(0.01) }, { drift: num() }),
+          draw: (v, at, say) => (EXTRA[(v as { as: string })?.as] ?? record({ as: word("bolt", "bend") }))(v, at, say),
+          only: yes,
+        },
+      ),
     },
   );
 /** What is wrong with it. Empty: it plays. */
@@ -233,7 +274,13 @@ export function check(e: unknown): string[] {
     say = (s: string) => out.push(s);
   const { fx, layers } = (e ?? {}) as Effect;
   if (fx !== 1) say(`"fx" is ${JSON.stringify(fx)}: this reader knows version 1.`);
-  record({ fx: () => {}, name: text, duration: num(0), layers: () => {} }, { loop: yes })(e, "", say);
+  record(
+    { fx: () => {}, name: text, duration: num(0), layers: () => {} },
+    {
+      loop: yes,
+      extra: record({}, { sweep: record({ path: curve(num(-0.5, 1.5)), wide: num(0), color: hex }, { glow: num(0) }) }),
+    },
+  )(e, "", say);
   if (!Array.isArray(layers) || !layers.length) return [...out, `"layers" needs one layer or more.`];
   layers.forEach((l, i) => layer(l, `layers[${i}]`, say));
   if (out.length) return out;
@@ -253,6 +300,8 @@ export function check(e: unknown): string[] {
         say(`${name} waits for "${onDeathOf}": ${why}.`);
         return;
       }
+      if (layers[parent]!.extra?.only && !l.extra?.only)
+        say(`${name} starts where "${onDeathOf}" dies, and that has "only": give this one "only" too.`);
       if (rate || at) say(`${name} starts on a death, so it takes "count" only: remove "rate" and "at".`);
       if (layers[parent]!.space === "local") say(`"${onDeathOf}" is local, so nobody knows yet where it will die: make it "world".`);
       if (l.space === "local") say(`${name} starts where another one died, and "local" would bring it back to the emitter: leave out "space".`);
@@ -273,6 +322,16 @@ export function check(e: unknown): string[] {
       if (chance.length || sway.length) say(`${name} is one sheet, and ${[...chance, ...sway].join(", ")} would tear it: remove that.`);
       if (l.space === "local") say(`${name} is what stays behind an edge, and "local" would leave nothing behind: leave out "space".`);
     }
+    const { from, draw: other, back, paint } = l.extra ?? {};
+    if (from === "sweep" && !(e as Effect).extra?.sweep) say(`${name} is born on the sweep, and the effect has none: extra: { sweep: { ... } }.`);
+    if (from && l.space === "local") say(`${name} is born on the skin, and "local" goes with the emitter: leave out "space".`);
+    if (paint && !from) say(`${name} takes the paint of the skin, so it must be born there: extra: { from: "skin" }.`);
+    if (other?.as === "bolt" && (draw.as !== "trail" || !from))
+      say(`${name}: a bolt goes from skin to skin. It needs from: "skin", and draw: { as: "trail" }.`);
+    if (other?.as === "bend" && (draw.as !== "sprite" || (draw.look !== "ring" && draw.look !== "soft")))
+      say(`${name}: "bend" needs draw: { as: "sprite" } with the look "ring" (a shock) or "soft" (hot air).`);
+    if (draw.as === "ribbon" && l.extra) say(`${name} is one sheet, and no extra works on that: remove it.`);
+    if (back && layers.some((c) => c.spawn.onDeathOf === l.name)) say(`${name} runs backwards, so nothing can start where it dies: remove "back".`);
     const most = mostAlive(e as Effect, l);
     if (most > MOST) say(`${name} can have ${most} particles at once. The most is ${MOST}: lower "count", "rate" or "life".`);
   });

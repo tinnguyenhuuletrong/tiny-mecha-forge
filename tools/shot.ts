@@ -427,12 +427,14 @@ async function photographEffect(name: string) {
   const recipe = await load<Recipe>("effects", name),
     { errors, report } = validateEffect(recipe);
   if (!report) return fail(`${name}:\n  ${errors.join("\n  ")}`);
-  const mech = on ? (lib.mechs[on] ?? fail(`on:${on}: there is no such mech.`)) : undefined,
+  const body = !!recipe.extra?.sweep || recipe.layers.some((l) => l.extra?.from), // it needs somebody
+    who = on ?? (body ? "rookie" : undefined),
+    mech = who ? (lib.mechs[who] ?? fail(`on:${who}: there is no such mech.`)) : undefined,
     long = report.loop ? 1.6 : (report.seconds as number),
     // The start is short and holds most of it, so the moments lie closer together there.
     times = [...Array(8).keys()].map((i) => (report.loop ? 0.1 + (long * i) / 7 : Math.max(0.01, long * ((i + 0.4) / 8) ** 1.7))),
-    half = Math.max(0.35, (report.reach as number) * 0.62),
-    rows = [times.slice(0, 4), times.slice(4)].map((times, i): Scene => ({ label: i ? "" : name, times, alone: { recipe, half } })),
+    half = body ? 1.45 : Math.max(0.35, (report.reach as number) * 0.62),
+    rows = [times.slice(0, 4), times.slice(4)].map((times, i): Scene => ({ label: i ? "" : name, times, alone: { recipe, half, body } })),
     { page, close } = await openPage("viewer/studio.ts");
   try {
     await photograph(page, { mech, library: lib }, rows, 420, `${ROOT}out/effects/${name}${on ? `.on-${on}` : ""}.png`);

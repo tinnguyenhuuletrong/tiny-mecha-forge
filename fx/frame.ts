@@ -3,7 +3,7 @@
 //   Player (births) --> Queue.frame(camera) --> [buffer, write, light, dispatch, draw ...] --> webgpu.ts, or your renderer
 //
 // The list is a suggestion: cook() lets a game change it. The renderer goes through it and decides nothing. Where each stage goes in the whole picture: plan.ts.
-import { INSTANCE, LAYER, type Lamp, type Of, type Pose, RECORD } from "./core.ts";
+import { INSTANCE, type Lamp, type Of, type Pose, RECORD } from "./core.ts";
 import { type Layer, MESHES, type Vec3 } from "./format.ts";
 import { solidMesh } from "./meshes.ts";
 import { QUALITY, type Quality } from "./plan.ts";
@@ -11,7 +11,7 @@ import { QUALITY, type Quality } from "./plan.ts";
 /** What a command does. */
 export const OPS = ["buffer", "write", "light", "dispatch", "draw"] as const;
 /** When. The list is in this order, and between two stages the graphics chip must wait: that is the only barrier rule. */
-export const STAGES = ["upload", "light", "simulate", "sort", "opaque", "half", "transparent"] as const;
+export const STAGES = ["upload", "light", "simulate", "sort", "opaque", "half", "transparent", "bend"] as const;
 /** Every buffer there is. `poses` and `mesh` are there once, each other one once for each batch. */
 export const BUFFERS = ["view", "layer", "records", "poses", "living", "order", "args", "mesh"] as const;
 /** All the state of a pipeline. Without a topology it is a compute shader. */
@@ -182,7 +182,7 @@ export class Queue implements Source {
         bits = new Int32Array(view.buffer);
       if (!this.sent.has(i)) {
         make("view", i, VIEW * 4);
-        make("layer", i, LAYER * 4);
+        make("layer", i, b.packed.byteLength);
         make("records", i, b.room * RECORD * 4);
         make("living", i, b.room * INSTANCE * 4);
         make("order", i, b.room * 4);

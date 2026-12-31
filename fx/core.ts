@@ -28,20 +28,21 @@ export interface Pose {
 }
 
 // ---- Pack ----
-const pair = (v: Value = 0): readonly [number, number] => (typeof v === "number" ? [v, v] : v),
-  linear = (hex: string) =>
-    [1, 3, 5].map((i) => {
-      const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    }) as [number, number, number],
-  /** A curve at a moment. */
-  along = (c: Curve, k: number) => {
-    const i = c.findIndex(([at]) => at >= k);
-    if (i <= 0) return i ? c.at(-1)![1] : c[0]![1];
-    const [a, x] = c[i - 1]!,
-      [b, y] = c[i]!;
-    return b === a ? y : x + ((y - x) * (k - a)) / (b - a);
-  };
+/** "#rrggbb" as light. */
+export const linear = (hex: string) =>
+  [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+const pair = (v: Value = 0): readonly [number, number] => (typeof v === "number" ? [v, v] : v);
+/** A curve at a moment. */
+export const along = (c: Curve, k: number) => {
+  const i = c.findIndex(([at]) => at >= k);
+  if (i <= 0) return i ? c.at(-1)![1] : c[0]![1];
+  const [a, x] = c[i - 1]!,
+    [b, y] = c[i]!;
+  return b === a ? y : x + ((y - x) * (k - a)) / (b - a);
+};
 /** A layer as plain numbers: 11 rows of 4, then colour over life (32 rows), then size over life (8 rows). */
 export function pack(l: Layer): Float32Array {
   const out = new Float32Array(LAYER),
@@ -85,16 +86,16 @@ export const hash = (n: number) => {
   return ((w >>> 22) ^ w) >>> 0;
 };
 /** The nth lot of a particle, 0 to 1. */
-const lot = (seed: number, n: number) => (hash((seed + Math.imul(n, 0x9e3779b9)) >>> 0) >>> 8) / 2 ** 24;
+export const lot = (seed: number, n: number) => (hash((seed + Math.imul(n, 0x9e3779b9)) >>> 0) >>> 8) / 2 ** 24;
 
-const turn = ([x, y, z, w]: ArrayLike<number> & Iterable<number>, v: Vec3): Vec3 => {
+export const turn = ([x, y, z, w]: ArrayLike<number> & Iterable<number>, v: Vec3): Vec3 => {
   const [a, b, c] = v,
     tx = 2 * (y! * c - z! * b),
     ty = 2 * (z! * a - x! * c),
     tz = 2 * (x! * b - y! * a);
   return [a + w! * tx + y! * tz - z! * ty, b + w! * ty + z! * tx - x! * tz, c + w! * tz + x! * ty - y! * tx];
 };
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const cross = ([a, b, c]: Vec3, [x, y, z]: Vec3): Vec3 => [b * z - c * y, c * x - a * z, a * y - b * x];
 /** One turn after another: first b, then a. */
 const times = ([a, b, c, d]: Pose["rot"], [x, y, z, w]: Pose["rot"]): Pose["rot"] => [
@@ -116,7 +117,16 @@ export function over(L: Float32Array, k: number): { size: number; paint: readonl
  * Writes an Instance: pos 3, size; colour 4; velocity 3, angle; share of life, lot, number of its record, life.
  * `pose` is where the emitter is now: a local layer moves with it. False: not born yet, or gone.
  */
-export function look(L: Float32Array, rec: Float32Array, at: number, now: number, pose: (slot: number) => Pose, out: Float32Array, to = 0): boolean {
+export function look(
+  L: Float32Array,
+  rec: Float32Array,
+  at: number,
+  now: number,
+  pose: (slot: number) => Pose,
+  out: Float32Array,
+  to = 0,
+  move: typeof motion = motion,
+): boolean {
   const o = at * RECORD,
     bits = new Int32Array(rec.buffer, rec.byteOffset + o * 4, RECORD),
     seed = bits[11]! >>> 0,
@@ -126,7 +136,7 @@ export function look(L: Float32Array, rec: Float32Array, at: number, now: number
   const home: Pose = L[27]
       ? pose(bits[13]!)
       : { pos: [rec[o]!, rec[o + 1]!, rec[o + 2]!], rot: rec.subarray(o + 4, o + 8) as unknown as Pose["rot"], scale: rec[o + 12]! },
-    { pos, vel } = motion(L, seed, age, home, [rec[o + 8]!, rec[o + 9]!, rec[o + 10]!], rec[o + 15]!),
+    { pos, vel } = move(L, seed, age, home, [rec[o + 8]!, rec[o + 9]!, rec[o + 10]!], rec[o + 15]!),
     k = age / life,
     { size, paint } = over(L, k),
     tint = lot(seed, 5);
@@ -238,6 +248,20 @@ export interface Of {
 }
 export const lookOf = (d: Layer["draw"]): Of["look"] => (d.as === "sprite" ? d.look : d.as === "mesh" ? d.mesh : d.as);
 
+/**
+ * What an optional part does with one layer: fx/extra is one. The engine asks here and knows nothing about it, and without a part it
+ * is the plain engine, number for number.
+ */
+export interface Part {
+  /** They go behind the numbers of the layer. */
+  numbers: readonly number[];
+  look: typeof look;
+  motion: typeof motion;
+  /** The last word on a birth: another place, its own numbers in the record, or null: it is not born. `since`: seconds from the start of its play. */
+  born?(at: Pose, seed: number, since: number): { pose: Pose; carried?: Vec3; stamp?: number } | null;
+}
+export type Parts = (layer: Layer, effect: Effect) => Part | undefined;
+
 /** All particles of one layer, of every play of its effect: a ring of birth records. One batch is one draw call. */
 export class Batch {
   readonly of: Of;
@@ -246,6 +270,7 @@ export class Batch {
   readonly room: number;
   /** When it gives birth, in 32-bit numbers: the .fxpack file has the same, so no port is one particle ahead. */
   readonly spawn: { at: number; count: number; rate: number; long: number; every: number };
+  readonly part?: Part;
   /** Births so far, and how many of those are gone for good. The live ones are between, modulo `room`. */
   head = 0;
   tail = 0;
@@ -255,15 +280,18 @@ export class Batch {
     readonly layer: Layer,
     readonly index: number,
     plays: number,
+    parts?: Parts,
   ) {
+    this.part = parts?.(layer, effect);
     this.of = { effect: effect.name, layer: index, look: lookOf(layer.draw) };
-    this.packed = pack(layer);
+    this.packed = this.part ? new Float32Array([...pack(layer), ...this.part.numbers]) : pack(layer);
     const { at = 0, count = 0, rate = 0, long = Infinity } = layer.spawn,
-      f32 = Math.fround;
+      f32 = Math.fround,
+      off = layer.extra?.only && !this.part; // it says itself that it is nothing without its extra
     this.spawn = {
       at: f32(at),
-      count,
-      rate: f32(rate),
+      count: off ? 0 : count,
+      rate: off ? 0 : f32(rate),
       long: f32(effect.loop ? 1e9 : Math.min(long, Math.max(0, effect.duration - at))),
       every: f32(effect.duration),
     };
@@ -297,7 +325,7 @@ export interface Play {
   /** No more births. What lives goes on to its end. */
   stop: () => void;
 }
-interface Playing extends Play {
+export interface Playing extends Play {
   effect: Effect;
   start: number;
   end: number;
@@ -327,12 +355,19 @@ export class Player {
   /** Where each play is now, by slot. For local layers. */
   readonly poses: Pose[];
   private readonly live: Playing[] = [];
+  /** What plays now: from when, until when, and where. */
+  get playing(): readonly Readonly<Playing>[] {
+    return this.live;
+  }
   /** From when on each slot is free again: its play is over, and so is the last particle that moves with it. */
   private readonly free: number[];
   /** 0 to 1: this share of the particles, in layers with many of them. Those that are there are the same as with 1. */
   share = 1;
   private count = 0;
-  constructor(private readonly plays = 16) {
+  constructor(
+    private readonly plays = 16,
+    private readonly parts?: Parts,
+  ) {
     this.poses = Array.from({ length: plays * 4 }, () => ({ pos: [0, 0, 0], rot: [0, 0, 0, 1] }));
     this.free = this.poses.map(() => 0);
   }
@@ -342,7 +377,7 @@ export class Player {
   private of(effect: Effect): Batch[] {
     const own = this.batches.filter((b) => b.effect === effect);
     if (own.length) return own;
-    const made = effect.layers.map((l, i) => new Batch(effect, l, i, this.plays));
+    const made = effect.layers.map((l, i) => new Batch(effect, l, i, this.plays, this.parts));
     this.batches.push(...made);
     return made;
   }
@@ -408,7 +443,7 @@ export class Player {
           share = step ? Math.min(1, Math.max(0, (birth - before) / step)) : 1,
           { pose, moved } = way(share),
           carried = (step ? moved.map((v) => v / step) : [0, 0, 0]) as unknown as Vec3;
-        p.last[i] = this.bear(batches, i, birth, hash((p.seed + Math.imul(i + 1, 7919) + n) >>> 0), pose, carried, p.slot, n, p.last[i]);
+        p.last[i] = this.bear(batches, i, birth, start, hash((p.seed + Math.imul(i + 1, 7919) + n) >>> 0), pose, carried, p.slot, n, p.last[i]);
       }
     });
   }
@@ -416,6 +451,7 @@ export class Player {
     batches: Batch[],
     i: number,
     birth: number,
+    start: number,
     seed: number,
     pose: Pose,
     carried: Vec3,
@@ -427,13 +463,16 @@ export class Player {
       { count } = b.spawn;
     if (this.share < 1 && b.room > MANY * this.plays && b.of.look !== "ribbon" && lot(seed, 15) >= this.share) return before;
     const round = b.packed[42] ? (n % count) / Math.max(1, count) : lot(seed, 6),
-      own = b.add(birth, seed, pose, carried, slot, round, before);
+      mine = b.part?.born?.(pose, seed, birth - start);
+    if (mine === null) return before;
+    if (mine) ({ pose, carried = carried } = mine);
+    const own = b.add(birth, seed, pose, carried, slot, round, mine?.stamp ?? before);
     // Where it dies is known today, so its children are written down today, for later.
     batches.forEach((child, j) => {
       if (child.layer.spawn.onDeathOf !== b.layer.name) return;
       const life = b.life(seed),
-        { pos, vel } = motion(b.packed, seed, life, pose, carried, round);
-      for (let n = 0; n < child.layer.spawn.count!; n++) this.bear(batches, j, birth + life, hash((seed + Math.imul(n + 1, 104729)) >>> 0), { ...pose, pos }, vel, slot, n); // prettier-ignore
+        { pos, vel } = (b.part?.motion ?? motion)(b.packed, seed, life, pose, carried, round);
+      for (let n = 0; n < child.layer.spawn.count!; n++) this.bear(batches, j, birth + life, start, hash((seed + Math.imul(n + 1, 104729)) >>> 0), { ...pose, pos }, vel, slot, n); // prettier-ignore
     });
     return own;
   }
@@ -441,7 +480,7 @@ export class Player {
   instances(b: Batch, out: Float32Array<ArrayBufferLike> = new Float32Array((b.head - b.tail) * INSTANCE)): { data: Float32Array; count: number } {
     let count = 0;
     for (let i = b.tail; i < b.head; i++)
-      if (look(b.packed, b.records, i % b.room, this.ticks, (s) => this.poses[s]!, out, count * INSTANCE)) count++;
+      if ((b.part?.look ?? look)(b.packed, b.records, i % b.room, this.ticks, (s) => this.poses[s]!, out, count * INSTANCE)) count++;
     return { data: out, count };
   }
   lamps(): Lamp[] {

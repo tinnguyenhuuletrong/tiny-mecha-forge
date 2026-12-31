@@ -66,6 +66,7 @@ Everything is in the folder `fx/`. It does not need the rest of the forge: copy 
 | `processor.ts`                             | in place of the compute shaders, where there are none                   |
 | `webgl.ts`, `gles/`                        | the renderer for old phones: WebGL2, OpenGL ES 3.0                      |
 | `show.ts`                                  | plays the cues beside an animation                                      |
+| `extra/`                                   | [experiments](effect-experiments.md): leave it out, and nothing breaks  |
 | `demo/`                                    | the smallest scene round it, and the exam                               |
 | `../viewer/particles.ts`                   | another way: no compute shaders, no list, in three.js with WebGL        |
 
@@ -161,6 +162,7 @@ The list is in the order of its stages. **Between two stages the graphics chip m
 | `opaque`      | draw solids, together with yours                   | compute written: read in the vertex step, indirect |
 | `half`        | draw smoke, in a picture with half the width       | the depth of the scene: written, now read          |
 | `transparent` | lay `half` over the scene, then sparks and ribbons | the picture of `half`                              |
+| `bend`        | only with [`fx/extra`](effect-experiments.md)      | the depth of the scene                             |
 
 Shadows, sky, bloom, tone and UI belong to your game. [The order of a picture](render-order.md) says where they go, what Godot, Unity and Unreal do, and which steps you can leave out.
 

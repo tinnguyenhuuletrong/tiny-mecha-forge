@@ -1,0 +1,53 @@
+// Goes after draw.wgsl. Two more ways to draw.
+/** A joint of a bolt. It jumps to another way 20 times a second. The same lines as bolt() in core.ts. */
+fn joint(r: Record, n: u32) -> vec3f {
+  let s = f32(n) / f32(JOINTS - 1u);
+  let loose = 4.0 * s * (1.0 - s) * length(r.carried); // both ends stay where they are
+  let seed = r.seed + bitcast<u32>(view.now) / 3277u * 977u;
+  let any = vec3f(lot(seed, n * 3u), lot(seed, n * 3u + 1u), lot(seed, n * 3u + 2u)) - 0.5;
+  return r.pos + r.carried * s + loose * (turn(r.rot, vec3f(0.0, 0.0, 1.0)) * 0.3 + any * 0.45);
+}
+@vertex
+fn bolt(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Out {
+  let p = shown[order[n]];
+  let r = records[p.record];
+  let i = v / 2u;
+  let at = joint(r, i);
+  let way = joint(r, min(i + 1u, JOINTS - 1u)) - joint(r, max(i, 1u) - 1u);
+  let side = normalize(cross(way + vec3f(0.0, 1e-5, 0.0), at - view.eye) + vec3f(1e-6, 0.0, 0.0));
+  let x = f32(v & 1u) * 2.0 - 1.0;
+  var o: Out;
+  o.at = view.matrix * vec4f(at + side * x * p.size, 1.0);
+  o.uv = vec2f(x, 0.0); // for trailPixel: it is as bright at its end
+  o.color = p.color;
+  return o;
+}
+
+struct Bent { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) lot: f32, @location(2) @interpolate(flat) way: vec2f };
+@vertex
+fn bend(@builtin(vertex_index) v: u32, @builtin(instance_index) n: u32) -> Bent {
+  let p = shown[order[n]];
+  let m = view.matrix;
+  var o: Bent;
+  o.uv = vec2f(f32(v & 1u), f32(v >> 1u)) * 2.0 - 1.0;
+  o.at = m * vec4f(p.pos + (view.right * o.uv.x + view.up * o.uv.y) * p.size, 1.0);
+  o.lot = p.lot;
+  // How large it is in shares of the picture. There y goes down.
+  let tall = vec2f(length(vec3f(m[0].x, m[1].x, m[2].x)), -length(vec3f(m[0].y, m[1].y, m[2].y)));
+  o.way = p.size * tall / (m * vec4f(p.pos, 1.0)).w * 0.5 * layer.push * p.color.a;
+  return o;
+}
+/** No colour: how far the picture behind it is moved. The picture it goes into has half the size, so it looks at each second pixel of the depth. */
+@fragment
+fn bendPixel(i: Bent) -> @location(0) vec4f {
+  let r = length(i.uv);
+  let behind = metres(textureLoad(scene, min(vec2i(i.at.xy * 2.0), vec2i(textureDimensions(scene)) - 1), 0)) - metres(i.at.z);
+  var way: vec2f;
+  if (layer.kind == 2.0) { // a shock: a round wall of thick air
+    way = -i.uv / max(r, 1e-3) * smoothstep(0.0, 1.0, 1.0 - abs(r - 0.8) / 0.2);
+  } else { // hot air: it shakes, and rises
+    let q = i.uv * 2.0 + i.lot * 97.0 - vec2f(0.0, f32(view.now & 0xffffff) / TICKS * 1.7);
+    way = (vec2f(noise(q), noise(q + 31.7)) - 0.5) * 2.0 * saturate(1.0 - r * r);
+  }
+  return vec4f(way * i.way * step(0.0, behind), 0.0, 0.0);
+}

@@ -1,8 +1,10 @@
 // Draws a Player of fx/core.ts with three.js, for the hangar and the pictures. No compute shader here: core.ts works out
 // every particle, and each layer is one instanced draw call. So this is also the simplest kind of port. fx/webgpu.ts is the fast one.
 import * as THREE from "three";
+import { PUSH, bolt } from "../fx/extra/core.ts";
 import { type Batch, INSTANCE, type Player, type Pose, RECORD, before, edge, motion } from "../fx/core.ts";
 import { solidMesh } from "../fx/meshes.ts";
+import { BENDS } from "../src/stage.ts";
 
 const JOINTS = 12,
   /** Names of the numbers in a packed layer that the shaders need. */
@@ -61,14 +63,24 @@ const PICTURE = /* glsl */ `${NOISE}
     }
     vec4 c = vec4(color.rgb * p.y, color.a * p.x);${END}`;
 const TRAIL = /* glsl */ `${COMMON}
+  uniform float bolt;
   void main() {
     vec3 side = normalize(cross(way.xyz + vec3(0.0, 1e-5, 0.0), place.xyz - cameraPosition) + vec3(1e-6, 0.0, 0.0));
     at = position.xy; color = paint; k = 0.0; id = 0.0; lit = vec3(0.0);
-    gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + side * at.x * place.w * (1.0 - at.y), 1.0);
+    gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + side * at.x * place.w * (1.0 - at.y * (1.0 - bolt)), 1.0);
   }`;
 const TRAIL_PIXEL = /* glsl */ `
-  varying vec2 at; varying vec4 color; uniform float add;
-  void main() { float across = max(0.0, 1.0 - at.x * at.x); vec4 c = vec4(color.rgb * (1.0 + across), color.a * across * (1.0 - at.y));${END}`;
+  varying vec2 at; varying vec4 color; uniform float add, bolt;
+  void main() { float across = max(0.0, 1.0 - at.x * at.x); vec4 c = vec4(color.rgb * (1.0 + across), color.a * across * (1.0 - at.y * (1.0 - bolt)));${END}`;
+/** It gives no colour: how far the picture behind it is moved, in shares of the picture. */
+const BEND = /* glsl */ `${COMMON}
+  varying vec2 wide;
+  void main() {
+    vec4 middle = projectionMatrix * viewMatrix * vec4(place.xyz, 1.0);
+    at = position.xy; color = paint; k = more.x; id = more.y; lit = vec3(0.0);
+    wide = place.w * vec2(projectionMatrix[0][0], projectionMatrix[1][1]) / middle.w * 0.5;
+    gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + (vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * at.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * at.y) * place.w, 1.0);
+  }`;
 const RIBBON = /* glsl */ `${COMMON}
   void main() { at = position.xy; color = paint; k = place.w; id = 0.0; lit = vec3(0.0); gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz, 1.0); }`;
 const RIBBON_PIXEL = /* glsl */ `${NOISE}
@@ -77,7 +89,15 @@ const RIBBON_PIXEL = /* glsl */ `${NOISE}
     float x = at.x * 0.5 + 0.5, lines = noise(vec2(x * 17.0, 0.5)) * 0.6 + noise(vec2(x * 41.0, 7.5)) * 0.4, tip = smoothstep(0.86, 0.94, x) * (1.0 - k * k);
     float body = smoothstep(0.0, 0.7, x) * mix(1.0, smoothstep(k - 0.15, k + 0.15, lines), smoothstep(0.0, 0.3, k));
     vec4 c = vec4(mix(colorB, colorA, tip) * color.rgb, color.a * max(body, tip) * (1.0 - smoothstep(0.97, 1.0, x)));${END}`;
-const SHADERS = { sprite: [SPRITE, PICTURE], trail: [TRAIL, TRAIL_PIXEL], ribbon: [RIBBON, RIBBON_PIXEL] } as const;
+const BEND_PIXEL = /* glsl */ `${NOISE}
+  varying vec2 wide; uniform float push, now;
+  void main() {
+    float r = length(at), d; vec2 way;
+    if (look == 2.0) { d = clamp(1.0 - abs(r - 0.8) / 0.2, 0.0, 1.0); way = -at / max(r, 1e-3) * d * d * (3.0 - 2.0 * d); }
+    else { vec2 q = at * 2.0 + id * 97.0 - vec2(0.0, now * 1.7); d = clamp(1.0 - r * r, 0.0, 1.0); way = (vec2(noise(q), noise(q + 31.7)) - 0.5) * 2.0 * d; }
+    gl_FragColor = vec4(way * wide * push * color.a, 0.0, 0.0);
+  }`;
+const SHADERS = { bend: [BEND, BEND_PIXEL], sprite: [SPRITE, PICTURE], trail: [TRAIL, TRAIL_PIXEL], ribbon: [RIBBON, RIBBON_PIXEL] } as const;
 
 interface Drawn {
   object: THREE.Mesh;
@@ -111,7 +131,8 @@ export class Particles {
     } else {
       const strip = draw.as !== "sprite",
         joints = draw.as === "trail" ? JOINTS : 2,
-        [vertexShader, fragmentShader] = SHADERS[draw.as],
+        bends = b.layer.extra?.draw?.as === "bend" && !!b.part,
+        [vertexShader, fragmentShader] = SHADERS[bends ? "bend" : draw.as],
         corners: number[] = [],
         index: number[] = [];
       for (let j = 0; j < joints; j++) {
@@ -150,6 +171,9 @@ export class Particles {
             face: number(AT.face),
             add: number(AT.add),
             look: number(AT.look),
+            push: { value: b.packed[PUSH] ?? 0 },
+            now: { value: 0 },
+            bolt: { value: b.part && b.layer.extra?.draw?.as === "bolt" ? 1 : 0 },
           },
           transparent: true,
           depthWrite: false,
@@ -160,6 +184,7 @@ export class Particles {
           blendDst: THREE.OneMinusSrcAlphaFactor,
         }),
       );
+      if (bends) object.layers.set(BENDS);
     }
     object.frustumCulled = false;
     object.renderOrder = 10 + b.index;
@@ -193,6 +218,7 @@ export class Particles {
           home!.array.set(this.home(b, r, player).rot, i * 4);
         });
         (d.object.geometry as THREE.InstancedBufferGeometry).instanceCount = count;
+        (d.object.material as THREE.ShaderMaterial).uniforms.now!.value = player.now;
       }
       for (const a of Object.values(d.data)) a.needsUpdate = true;
     }
@@ -242,8 +268,9 @@ export class Particles {
     rows.forEach((r, i) => {
       const o = new Uint32Array(r.buffer, r.byteOffset)[14]! * RECORD,
         home = this.home(b, r, player);
+      const at = b.part && b.layer.extra?.draw?.as === "bolt" ? Array.from({ length: JOINTS }, (_, j) => bolt(b.records, o / RECORD, j, player.ticks)) : undefined; // prettier-ignore
       for (let j = 0; j < JOINTS; j++) {
-        const { pos, vel } = motion(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!], b.records[o + 15]!); // prettier-ignore
+        const { pos, vel } = at ? { pos: at[j]!, vel: at[Math.min(j + 1, JOINTS - 1)]!.map((v, i) => v - at[Math.max(0, j - 1)]![i]!) } : (b.part?.motion ?? motion)(b.packed, bits[o + 11]!, Math.max(0, r[12]! * r[15]! - (j / (JOINTS - 1)) * b.packed[AT.long]!), home, [b.records[o + 8]!, b.records[o + 9]!, b.records[o + 10]!], b.records[o + 15]!); // prettier-ignore
         for (const side of [0, 1]) {
           const v = ((i * JOINTS + j) * 2 + side) * 4;
           place!.array.set([...pos, r[3]!], v);
@@ -269,6 +296,10 @@ export class Particles {
       }
     });
     object.geometry.setDrawRange(0, rows.length * 6);
+  }
+  /** Is there something now that bends the picture? */
+  get bends() {
+    return [...this.drawn.values()].some((d) => d.object.visible && d.object.layers.mask === 1 << BENDS);
   }
   dispose() {
     this.group.removeFromParent();

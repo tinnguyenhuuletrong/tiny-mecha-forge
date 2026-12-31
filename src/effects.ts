@@ -291,6 +291,10 @@ export function validateEffect(r: Recipe): { errors: string[]; hints: string[]; 
   }
   play.stop();
   for (const name of lived) if (!seen.has(name)) errors.push(`Layer "${name}" is never seen: its alpha or its size is 0 all its life.`);
+  if (e.layers.every((l) => l.extra?.only))
+    errors.push(
+      'Every layer has extra.only, so an engine without the experiments shows nothing at all. Give one layer a plain way: leave out its "only".',
+    );
   if (seconds > 4 && !e.loop) hints.push(`It lasts ${seconds.toFixed(1)} s. Smoke that stays hides the next blow: 1 to 2 s is enough.`);
   if (most > 300) hints.push(`${most} particles at once. Good for a victory or the end of a boss; for what plays all day stay under 100.`);
   if (cover > 60)

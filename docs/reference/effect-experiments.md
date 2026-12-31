@@ -1,0 +1,158 @@
+---
+title: Experiments
+description: Born on the skin of a robot, backwards, lightning, hot air, and a line that builds or burns him. An engine may leave all of it out.
+---
+
+These are the wilder effects. They are **not** part of the plain [effect format](effect.md): an engine plays every robot without them. They live in one folder, `fx/extra/`, and in one word of a layer, `extra`.
+
+![Blocks fly in and become a robot, he burns to ash from the top, lightning between his plates, and a nova](../assets/experiments.jpg)
+
+| Effect     | What you see                                                            | It uses                   |
+| ---------- | ----------------------------------------------------------------------- | ------------------------- |
+| `warp-in`  | a line of light climbs, blocks of his own paint rush in and become him  | sweep, back, paint, swirl |
+| `ash`      | he burns from the top down, and drifts off as flakes in his own colours | sweep, paint, swirl, bend |
+| `overload` | lightning from plate to plate, the air shakes                           | skin, bolt, bend          |
+| `nova`     | all light is pulled into one point, then a shock bends the picture      | back, swirl, bend         |
+
+Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`.
+
+## The words
+
+```ts
+export default defineEffect({
+  name: "build-up",
+  title: "Build up",
+  concept: "Blocks in his own paint fly in, from the feet to the head.",
+  duration: 1.5,
+  extra: {
+    // [share of the duration, height]: 0 the feet, 1 the top
+    sweep: { path: [[0, -0.1], [1, 1.2]], wide: 0.16, color: "#39d6ff", glow: 6 }, // prettier-ignore
+  },
+  layers: [
+    {
+      name: "blocks",
+      spawn: { rate: 1100 },
+      life: [0.35, 0.7],
+      from: { shape: "cone", angle: 50 },
+      speed: [0.6, 2.6],
+      size: 0.025,
+      draw: { as: "mesh", mesh: "box" }, // up to here a whole layer: another engine plays that
+      extra: { from: "sweep", paint: true, back: true, swirl: { size: 0.12, wide: 1.1 } },
+    },
+  ],
+});
+```
+
+| Word in `extra`                | Meaning                                                                                                                                                                                                                          |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from: "skin"`                 | **the mesh emitter.** Born on the skin of who plays it, and `+z` points straight out. A cue on a weapon: only on that weapon. A cue on a body: on all of him. Not on a piece that broke off. `from.shape` then counts from there |
+| `from: "sweep"`                | only where the line of the sweep is at that moment                                                                                                                                                                               |
+| `paint: true`                  | its colour is times the paint of the armour there                                                                                                                                                                                |
+| `back: true`                   | it runs its way backwards and ends where it would be born: an explosion becomes a robot                                                                                                                                          |
+| `swirl: { size, wide, drift }` | curls in the air. `size`: how far they carry it, `wide`: how wide one is, both in metres. `drift`: how fast they rise                                                                                                            |
+| `draw: { as: "bolt", long }`   | lightning to another place on the skin, about `long` metres away. The plain layer is a `trail`                                                                                                                                   |
+| `draw: { as: "bend", push }`   | no light: it moves what is behind it, `push` times its size. The plain layer is a sprite with the look `ring` (a shock) or `soft` (hot air)                                                                                      |
+| `only: true`                   | nothing is left of the layer without its extra: another engine leaves it out                                                                                                                                                     |
+
+`sweep` is a word of the whole effect: a line that goes over the body. What is above it is not there, what is just under it burns, `wide` metres deep.
+
+What goes from top to feet makes him vanish, and he stays away only as long as the effect plays. **Then it is the turn of the game**: it hides him.
+
+## How an engine leaves it out
+
+```text
+   a layer with "extra"
+        |
+        |-- the engine has fx/extra?   plays all of it
+        |
+        '-- it has not?                1. "only"? leave the layer out
+                                       2. else forget the word "extra": the rest is a whole layer
+```
+
+- The `.fxpack` file never has them, so `fx.wasm` and every port of today need no change. They play the plain layer.
+- The `.fx.json` file has them, as text.
+- `inspect` measures the plain layer: so an effect has to work without its extras too.
+
+In TypeScript it is one argument. Without it the engine is the plain one, number for number, and a test says so:
+
+```ts
+const player = new Player(24, extra); // fx/extra/core.ts
+const source = withExtra(player, new Queue(player)); // fx/extra/gpu.ts
+const fx = new FxRenderer(device, "rgba16float", "depth32float", {
+  code: { ...CODE, ...EXTRA_CODE },
+  pipelines: { ...PIPELINES, ...EXTRA_PIPELINES },
+});
+```
+
+`core.ts` knows only that a layer can have a **part**: more numbers, its own way through the air, the last word on a birth. `fx/extra` is one such part. Your game can write another one, in the same way.
+
+## How it works
+
+Still no particle has a memory. Where it is follows from its birth record and its age, also in a swirl and backwards. So each experiment fits in one place:
+
+| Word    | Where it is done                                                   | What a port must add                        |
+| ------- | ------------------------------------------------------------------ | ------------------------------------------- |
+| `from`  | the **birth record**: its place and its turn are those of the skin | nothing in the shaders                      |
+| `paint` | three bytes in the word `before` of the record                     | 2 lines in `look()`                         |
+| `back`  | the age is counted from the other end                              | 1 line in `motion()`                        |
+| `swirl` | a flow of sines, added to the place                                | 10 lines in `motion()`                      |
+| `bolt`  | the other end is in the word `carried`                             | one vertex function                         |
+| `bend`  | a small picture of "how far to look beside it"                     | one pipeline, one pass, 1 line at the end   |
+| `sweep` | `lines(player)` gives height, width and colour, like a lamp        | a few lines in **your** shader of the robot |
+
+### The mesh emitter
+
+```text
+   triangles of the model --scatter()--> 4096 places, once --+
+                                                             +--> one by chance --> birth record
+   where each bone is now -----------------------------------+
+```
+
+`scatter()` runs once, 25 ms for a robot of 9700 triangles. A place has 10 numbers: where, which way is out, the paint, and the bone it goes with. A large triangle gets more of them. In your own game you give it the triangles of your GLB and a function that says where a bone is: that is all of `Skin` in `fx/extra/skin.ts`.
+
+### The pass for `bend`
+
+It comes after everything transparent and before bloom: step `bend` in [the order of a picture](render-order.md). It is there only when something bends. The last step of your game then looks a little beside each pixel:
+
+```wgsl
+let c = textureSample(scene, smooth_, uv + textureSample(bent, smooth_, uv).xy);
+```
+
+## What it costs
+
+| Effect     | Births, in TypeScript | without extras |
+| ---------- | --------------------: | -------------: |
+| `warp-in`  |     0.21 ms a picture |        0.03 ms |
+| `ash`      |               0.17 ms |        0.02 ms |
+| `overload` |               0.01 ms |  under 0.01 ms |
+
+- The looking for places costs most: 24 tries for each birth on the line.
+- `bend` costs a phone 6 bytes more for each pixel (42.5 in place of 36.5), and only while something bends. The quality `low` has none.
+- Measured on the processor of a computer in the cloud. **Not measured yet: real phones.**
+
+## Not good yet
+
+- What flies in lands where the skin **was** when it was born. If he runs meanwhile, it lands beside him. Let him stand.
+- A bolt stays where it was born, and does not go with the arm. Keep its life under 0.2 s.
+- Places inside the armour count too, so some births nobody sees.
+- `bend` moves everything behind it, and in the hangar also what stands in front of it. On WebGPU it looks at the depth.
+- A swirl shifts the particle. It does not push it, as Unity, Unreal and Godot do: those keep a speed for each particle.
+- The old phones with WebGL2 play the plain layers.
+
+## What could come next
+
+| Idea                                    | Why it waits                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Sparks that bounce off the robot        | they need a memory and the depth of the picture: a second kind of particle, for WebGPU only |
+| 50 000 particles in one layer           | the same                                                                                    |
+| The experiments in Swift, for Treadline | when you say which ones are good                                                            |
+
+## Where the ideas come from
+
+| Engine | Has                                                                                                                                                                                                                                                                                                                        |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unity  | [births on a moving mesh](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Block-SetPosition%28SkinnedMesh%29.html), [distortion](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Context-OutputDistortion.html), which only one of its two pipelines has               |
+| Unreal | [Skeletal Mesh Location](https://dev.epicgames.com/documentation/en-us/unreal-engine/particle-spawn-group-reference-for-niagara-effects-in-unreal-engine), [Curl Noise Force, Collision](https://dev.epicgames.com/documentation/en-us/unreal-engine/particle-update-group-reference-for-niagara-effects-in-unreal-engine) |
+| Godot  | [points with a direction and a colour, made from a mesh; turbulence](https://docs.godotengine.org/en/stable/classes/class_particleprocessmaterial.html)                                                                                                                                                                    |
+
+All three keep these as blocks that you add. So do we.

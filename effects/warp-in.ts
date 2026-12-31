@@ -1,0 +1,97 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "warp-in",
+  title: "Warp in",
+  concept: "A line of light climbs from his feet to his head, and blocks of his own paint rush in from the air and become him.",
+  duration: 1.5,
+  extra: {
+    sweep: {
+      path: [
+        [0, -0.1],
+        [0.9, 1.12],
+        [1, 1.3],
+      ],
+      wide: 0.16,
+      color: "#39d6ff",
+      glow: 6,
+    },
+  },
+  layers: [
+    {
+      name: "blocks",
+      spawn: { rate: 1100 },
+      life: [0.35, 0.7],
+      from: { shape: "cone", angle: 50 },
+      speed: [0.6, 2.6],
+      move: { drag: 1.5 },
+      size: [0.014, 0.034],
+      sizeOverLife: [
+        [0, 0],
+        [0.25, 1],
+        [0.85, 1],
+        [1, 0.6],
+      ],
+      color: "#ffffff",
+      glow: 1.6,
+      spin: [-400, 400],
+      draw: { as: "mesh", mesh: "box" },
+      extra: { from: "sweep", paint: true, back: true, swirl: { size: 0.12, wide: 1.1 } },
+    },
+    {
+      name: "streaks",
+      spawn: { rate: 160 },
+      life: [0.3, 0.6],
+      from: { shape: "cone", angle: 25 },
+      speed: [1.2, 3.2],
+      move: { drag: 1 },
+      size: [0.008, 0.016],
+      color: ["#39d6ff", "#c8f6ff"],
+      glow: 6,
+      alphaOverLife: [
+        [0, 0],
+        [0.6, 1],
+        [1, 1],
+      ],
+      draw: { as: "trail", long: 0.12, blend: "add" },
+      extra: { from: "sweep", back: true, swirl: { size: 0.1, wide: 0.9 } },
+    },
+    {
+      name: "motes",
+      spawn: { rate: 220 },
+      life: [0.2, 0.5],
+      from: { shape: "cone", angle: 30 },
+      speed: [0.1, 0.5],
+      size: [0.008, 0.02],
+      sizeOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      color: ["#39d6ff", "#ffffff"],
+      glow: 7,
+      draw: { as: "sprite", look: "disc", blend: "add" },
+      extra: { from: "sweep" },
+    },
+    {
+      name: "floor",
+      spawn: { count: 1 },
+      life: 1.5,
+      from: { shape: "cone", angle: 0 },
+      speed: 0.03, // off the ground, or the two flicker
+      size: 0.85,
+      sizeOverLife: [
+        [0, 0.2],
+        [0.15, 1],
+        [1, 0.9],
+      ],
+      color: "#39d6ff",
+      glow: 2,
+      alphaOverLife: [
+        [0, 1],
+        [0.6, 0.5],
+        [1, 0],
+      ],
+      draw: { as: "sprite", look: "ring", blend: "add", face: "axis" },
+    },
+  ],
+});

@@ -1,6 +1,8 @@
 // Runs in the page of the test and of the pictures.
 import { INSTANCE, type Pose, Player, aimed } from "../core.ts";
 import type { Vec3 } from "../format.ts";
+import { extra } from "../extra/core.ts";
+import { withExtra } from "../extra/gpu.ts";
 import { Queue } from "../frame.ts";
 import { QUALITY, type Quality } from "../plan.ts";
 import { onProcessor } from "../processor.ts";
@@ -13,6 +15,7 @@ let host: Host;
 const canvas = document.querySelector("canvas")!;
 /** A pose that moves, so births between two pictures are tested too. */
 const moving = (p: Pose, t: number): Pose => ({
+  ...p,
   ...aimed([p.pos[0] + Math.sin(t * 3) * 0.4, p.pos[1], p.pos[2] + t * 0.5], [Math.sin(t), 0.6, Math.cos(t)]),
   scale: 1.5,
 });
@@ -30,7 +33,7 @@ Object.assign(window, {
     const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
     for (const [n, e] of EFFECTS.entries())
       for (const moment of moments) {
-        const player = new Player();
+        const player = new Player(16, extra);
         const play = player.play(e, PLACE[e.name]!),
           chip = files && (await WasmPlayer.create(bytes(files.wasm), bytes(files.pack), 16)),
           twin = chip?.play(e, PLACE[e.name]!, 0);
@@ -41,7 +44,7 @@ Object.assign(window, {
           chip?.step(Math.min(1 / 30, moment - t));
         }
         const encoder = host.device.createCommandEncoder();
-        const queue = new Queue(chip ?? player);
+        const queue = chip ? new Queue(chip) : withExtra(player, new Queue(player));
         host.fx.prepare(encoder, queue, cam);
         host.device.queue.submit([encoder.finish()]);
         const first = EFFECTS.slice(0, n).reduce((s, x) => s + x.layers.length, 0);
@@ -153,11 +156,21 @@ Object.assign(window, {
     return out;
   },
   /** One moment of one effect. */
-  async show(name: string, moment: number, eye: Vec3, target: Vec3, follow = false, quality: keyof typeof QUALITY = "high", processor = false) {
+  async show(
+    name: string,
+    moment: number,
+    eye: Vec3,
+    target: Vec3,
+    follow = false,
+    level: keyof typeof QUALITY = "high",
+    processor = false,
+    change: Partial<Quality> = {},
+  ) {
     host ??= await Host.create(canvas);
     const e = EFFECTS.find((f) => f.name === name)!,
-      player = new Player(4);
-    player.share = QUALITY[quality].share;
+      player = new Player(4, extra);
+    const quality = { ...QUALITY[level], ...change };
+    player.share = quality.share;
     host.processor = processor;
     host.use(player);
     const play = player.play(e, PLACE[name]!, 3);
@@ -165,7 +178,7 @@ Object.assign(window, {
       if (follow) play.pose = { ...PLACE[name]!, pos: [PLACE[name]!.pos[0] - 1.4 + t * 1.4, PLACE[name]!.pos[1], 0] };
       player.step(Math.min(1 / 60, moment - t));
     }
-    host.draw(camera(eye, target, canvas.width / canvas.height), QUALITY[quality]);
+    host.draw(camera(eye, target, canvas.width / canvas.height), quality);
     await host.device.queue.onSubmittedWorkDone();
     return player.batches.reduce((n, b) => n + player.instances(b).count, 0);
   },

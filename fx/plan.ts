@@ -1,12 +1,12 @@
 // The order of a whole picture: which steps there are, which of them run now, and which share a pass. No graphics API in here.
 //
-//   simulate > sort > shadow > opaque > decal > sky > half > transparent > bloom > final > ui
+//   simulate > sort > shadow > opaque > decal > sky > half > transparent > bend > bloom > final > ui
 //
 // The order is the one that Godot, Unity and Unreal have in common: docs/reference/render-order.md. A step that nobody uses is
 // not there at all. Two neighbours that draw into the same picture become one pass: that saves the most on a phone.
 
 /** Where a step draws. "none": a compute step. */
-export type Target = "none" | "shadow" | "scene" | "half" | "bloom" | "screen";
+export type Target = "none" | "shadow" | "scene" | "half" | "bend" | "bloom" | "screen";
 export const STEPS = {
   /** Compute: who is alive, and where. */
   simulate: { target: "none", depth: "none" },
@@ -22,6 +22,8 @@ export const STEPS = {
   /** Smoke with a quarter of the pixels. It is laid over the scene at the start of "transparent". */
   half: { target: "half", depth: "read" },
   transparent: { target: "scene", depth: "test" },
+  /** An experiment, fx/extra: how far hot air and shocks move what is behind them. "final" reads it. */
+  bend: { target: "bend", depth: "read" },
   bloom: { target: "bloom", depth: "none" },
   /** Bloom, tone, colours: from light to a picture for the screen. */
   final: { target: "screen", depth: "none" },
@@ -37,6 +39,8 @@ export interface Quality {
   sort: boolean;
   /** Smoke with a quarter of the pixels. */
   half: boolean;
+  /** Hot air and shocks move what is behind them. */
+  bend: boolean;
   bloom: boolean;
   /** How many lamps the effects may have. The brightest stay. */
   lights: number;
@@ -44,9 +48,9 @@ export interface Quality {
   share: number;
 }
 export const QUALITY = {
-  high: { soft: true, sort: true, half: false, bloom: true, lights: 8, share: 1 },
-  medium: { soft: true, sort: true, half: true, bloom: true, lights: 4, share: 0.75 },
-  low: { soft: false, sort: false, half: false, bloom: false, lights: 1, share: 0.5 },
+  high: { soft: true, sort: true, half: false, bend: true, bloom: true, lights: 8, share: 1 },
+  medium: { soft: true, sort: true, half: true, bend: true, bloom: true, lights: 4, share: 0.75 },
+  low: { soft: false, sort: false, half: false, bend: false, bloom: false, lights: 1, share: 0.5 },
 } as const satisfies Record<string, Quality>;
 
 export interface Pass {
@@ -59,13 +63,18 @@ export interface Pass {
   keepDepth: boolean;
 }
 /** `used`: the steps that have something to do in this picture. */
-export function plan(used: Iterable<Step>, quality: Pick<Quality, "soft" | "sort" | "half" | "bloom">): Pass[] {
+export function plan(used: Iterable<Step>, quality: Pick<Quality, "soft" | "sort" | "half" | "bend" | "bloom">): Pass[] {
   const has = new Set(used),
     steps = (Object.keys(STEPS) as Step[]).filter(
-      (s) => has.has(s) && (s !== "sort" || quality.sort) && (s !== "half" || quality.half) && (s !== "bloom" || quality.bloom),
+      (s) =>
+        has.has(s) &&
+        (s !== "sort" || quality.sort) &&
+        (s !== "half" || quality.half) &&
+        (s !== "bend" || quality.bend) &&
+        (s !== "bloom" || quality.bloom),
     ),
     /** It looks at the depth as a picture, so nobody may write there. */
-    reads = (s: Step) => s === "half" || (s === "transparent" && (quality.soft || steps.includes("half"))),
+    reads = (s: Step) => s === "half" || s === "bend" || (s === "transparent" && (quality.soft || steps.includes("half"))),
     out: Pass[] = [];
   for (const s of steps) {
     const { target, depth } = STEPS[s],
@@ -74,14 +83,14 @@ export function plan(used: Iterable<Step>, quality: Pick<Quality, "soft" | "sort
     if (last && last.target === target && last.depth === way) last.steps.push(s);
     else out.push({ steps: [s], target, clear: target !== "none" && !out.some((p) => p.target === target), depth: way, keepDepth: false });
   }
-  // "scene" and "half" look at the same depth; the shadow has its own, and "opaque" always reads it.
+  // "scene", "half" and "bend" look at the same depth; the shadow has its own, and "opaque" always reads it.
   for (const [i, p] of out.entries())
     p.keepDepth = p.target === "shadow" || (p.target === "scene" && out.slice(i + 1).some((q) => q.depth === "read"));
   return out;
 }
 
-/** Bytes for each pixel of the screen: 16 bits a colour in the scene, a quarter of the pixels in "half", a sixteenth in "bloom". */
-const COLOR: Record<Target, number> = { none: 0, shadow: 0, scene: 8, half: 2, bloom: 0.5, screen: 4 },
+/** Bytes for each pixel of the screen: 16 bits a colour in the scene, a quarter of the pixels in "half" and "bend", a sixteenth in "bloom". */
+const COLOR: Record<Target, number> = { none: 0, shadow: 0, scene: 8, half: 2, bend: 2, bloom: 0.5, screen: 4 },
   DEPTH = 4;
 /** What a phone copies between its chip and its memory for each pixel, to begin and to end these passes. That is what a pass costs there.
  * Not in it: textures that shaders read, the shadow map, and what the phone saves by packing. */

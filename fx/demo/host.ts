@@ -1,5 +1,8 @@
 // The smallest game round the effects: a floor, a pillar, a sun, bloom. It goes through the passes of plan.ts, as a real game would.
-import { type Pose, Player, aimed } from "../core.ts";
+import { Player, aimed } from "../core.ts";
+import { type Line, lines } from "../extra/core.ts";
+import { EXTRA_CODE, EXTRA_PIPELINES, withExtra } from "../extra/gpu.ts";
+import { type Skin, type Skinned, scatter } from "../extra/skin.ts";
 import { type Effect, check } from "../format.ts";
 import { type Camera, PIPELINES, Queue, type Source, cook } from "../frame.ts";
 import { type Pass, QUALITY, type Quality, type Step, type Target, plan } from "../plan.ts";
@@ -17,7 +20,7 @@ declare global {
 /** page.ts puts them there. */
 export const { EFFECTS } = window;
 /** Where each one plays best. */
-export const PLACE: Record<string, Pose> = {
+export const PLACE: Record<string, Skinned> = {
   muzzle: aimed([-0.9, 0.9, 0], [1, 0.05, 0.15]),
   explosion: aimed([0, 0.12, 0], [0, 1, 0]),
   jet: aimed([0.9, 1.2, 0], [-0.9, -0.35, 0]),
@@ -25,7 +28,26 @@ export const PLACE: Record<string, Pose> = {
   firework: aimed([0, 0.05, 0], [0, 1, 0]),
   "power-up": aimed([0, 0.05, 0], [0, 1, 0]),
 };
+/** The only body here is the pillar. */
+const PILLAR: Skin = {
+  spots: scatter(
+    new Float32Array(
+      Array.from({ length: 36 }, (_, v) => {
+        const face = Math.floor(v / 6),
+          axis = face % 3,
+          side = face < 3 ? 1 : -1,
+          q = [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]][v % 6]!, // prettier-ignore
+          p = [0, 0, 0],
+          n = [0, 0, 0];
+        [p[axis], n[axis], p[(axis + 1) % 3], p[(axis + 2) % 3]] = [side, side, q[0]!, q[1]!];
+        return [...p.map((x, i) => x * [0.25, 0.45, 0.25][i]! + [-0.75, 0.45, -1][i]!), ...n, 0.2, 0.24, 0.3, 0];
+      }).flat(),
+    ),
+  ),
+  group: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+};
 for (const { name } of EFFECTS) PLACE[name] ??= aimed([0, 0.6, 0], [0.2, 1, 0]);
+for (const { name, layers } of EFFECTS) if (layers.some((l) => l.extra?.from)) PLACE[name] = { ...aimed([-0.75, 0.02, -1], [0, 1, 0]), skin: PILLAR };
 for (const e of EFFECTS) for (const line of check(e)) console.error(`${e.name}: ${line}`);
 
 type V = Vec3;
@@ -67,6 +89,7 @@ export const timed = (source: Source, busy: { work: number }): Source => ({
 
 export class Host {
   private queue!: Source;
+  private lines: () => Line[] = () => [];
   toon = false;
   /** Find and sort the living on the processor, as on a computer without compute shaders. */
   processor = false;
@@ -82,6 +105,7 @@ export class Host {
   private depth!: GPUTexture;
   private small!: GPUTexture;
   private half!: GPUTexture;
+  private bent!: GPUTexture;
   private readonly clock?: { set: GPUQuerySet; from: GPUBuffer; to: GPUBuffer };
   /** The passes of the last picture. */
   passes: Pass[] = [];
@@ -98,8 +122,13 @@ export class Host {
           fragment: { module, entryPoint, targets: [{ format: target }] },
         });
     this.fx = new FxRenderer(device, "rgba16float", "depth32float", {
-      code: { ...CODE, draw: CODE.draw + toonCode },
-      pipelines: { ...PIPELINES, toon: { ...PIPELINES.sprite, pixel: "toonPixel" }, toonHalf: { ...PIPELINES.half, pixel: "toonPixel" } },
+      code: { ...CODE, ...EXTRA_CODE, draw: CODE.draw + toonCode },
+      pipelines: {
+        ...PIPELINES,
+        ...EXTRA_PIPELINES,
+        toon: { ...PIPELINES.sprite, pixel: "toonPixel" },
+        toonHalf: { ...PIPELINES.half, pixel: "toonPixel" },
+      },
     });
     this.floor = device.createRenderPipeline({
       layout: "auto",
@@ -109,7 +138,7 @@ export class Host {
     });
     this.bright = full("bright", "rgba16float");
     this.out = full("finish", format);
-    this.uniform = device.createBuffer({ size: 64 + 16 + 16 + 8 * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.uniform = device.createBuffer({ size: 64 + 16 + 16 + 8 * 32 + 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     if (device.features.has("timestamp-query"))
       this.clock = {
         set: device.createQuerySet({ type: "timestamp", count: 32 }),
@@ -130,8 +159,9 @@ export class Host {
     return new Host(device, context, format);
   }
   use(player: Player) {
-    const chip = new Queue(player),
+    const chip = withExtra(player, new Queue(player)),
       here = onProcessor(player, chip);
+    this.lines = () => lines(player);
     this.queue = comic(timed({ frame: (...a) => (this.processor ? here : chip).frame(...a) }, this.busy), () => this.toon);
   }
   draw(cam: Camera, quality: Quality = QUALITY.high) {
@@ -150,16 +180,25 @@ export class Host {
       this.depth = make("depth32float");
       this.small = make("rgba16float", 4);
       this.half = make("rgba16float", 2);
+      this.bent = make("rgba16float", 2);
     }
     const encoder = device.createCommandEncoder(),
       time = (i: number) => clock && { querySet: clock.set, beginningOfPassWriteIndex: i * 2, endOfPassWriteIndex: i * 2 + 1 };
     fx.prepare(encoder, queue, cam, quality, time(0));
 
-    const lamps = fx.lights(queue);
+    const lamps = fx.lights(queue),
+      bends = quality.bend && fx.has(queue, "bend"),
+      [line] = this.lines();
+    device.queue.writeBuffer(
+      this.uniform,
+      96 + 256,
+      new Float32Array([...(line?.color ?? [0, 0, 0]), line?.y ?? 1e9, line?.wide ?? 0, bends ? 1 : 0, 0, 0]),
+    );
     device.queue.writeBuffer(this.uniform, 0, new Float32Array([...cam.matrix, ...cam.sun, lamps.length, ...cam.eye, quality.bloom ? 1 : 0, ...lamps.flatMap((l) => [...l])])); // prettier-ignore
     const view: Record<Exclude<Target, "none" | "shadow">, GPUTextureView> = {
         scene: this.hdr.createView(),
         half: this.half.createView(),
+        bend: this.bent.createView(),
         bloom: this.small.createView(),
         screen: to.createView(),
       },
@@ -184,8 +223,9 @@ export class Host {
         ...(fx.has(queue, "transparent") && {
           transparent: (pass, way) => fx.draw(pass, queue, "transparent", way.depth === "read" ? depth : undefined, view.half),
         }),
+        ...(bends && { bend: (pass) => fx.draw(pass, queue, "bend", depth) }),
         bloom: (pass) => own(pass, this.bright, 3, this.uniform, view.scene, this.smooth),
-        final: (pass) => own(pass, this.out, 3, this.uniform, view.scene, this.smooth, view.bloom),
+        final: (pass) => own(pass, this.out, 3, this.uniform, view.scene, this.smooth, view.bloom, view.bend),
       };
     this.passes = plan(Object.keys(jobs) as Step[], quality);
     this.passes.forEach((p, i) => {

@@ -146,5 +146,5 @@ The pictures are a few lines in the shader. So an effect needs no image file, an
 - **No picture files**, no film strips. Only the six looks.
 - Only one layer is sorted in itself, from far to near. Two layers lie on top of each other in the order of the list.
 - 2048 particles at most in one layer of one effect.
-- They do not push each other, and there is no turbulence, only `wave`.
+- They do not push each other, and there is no turbulence, only `wave`. [The experiments](effect-experiments.md) have `swirl`, births on the skin of a robot, and more: the word `extra`.
 - A `local` trail does not bend when its emitter turns.

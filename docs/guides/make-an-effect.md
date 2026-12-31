@@ -161,6 +161,8 @@ bun run shot tako fx
 
 In the [hangar](../getting-started/quickstart.md) (`bun run dev`) the effects play live with the moves.
 
+Wilder things, for a victory or an entrance: a robot that is built out of blocks, burns to ash, or crawls with lightning. They are [experiments](../reference/effect-experiments.md), and not every engine will play them, so a plain layer always stays behind.
+
 ## 4. Export it
 
 `bun run export tako --parts` writes them next to the model:
