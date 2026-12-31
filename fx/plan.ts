@@ -79,3 +79,14 @@ export function plan(used: Iterable<Step>, quality: Pick<Quality, "soft" | "sort
     p.keepDepth = p.target === "shadow" || (p.target === "scene" && out.slice(i + 1).some((q) => q.depth === "read"));
   return out;
 }
+
+/** Bytes for each pixel of the screen: 16 bits a colour in the scene, a quarter of the pixels in "half", a sixteenth in "bloom". */
+const COLOR: Record<Target, number> = { none: 0, shadow: 0, scene: 8, half: 2, bloom: 0.5, screen: 4 },
+  DEPTH = 4;
+/** What a phone copies between its chip and its memory for each pixel, to begin and to end these passes. That is what a pass costs there.
+ * Not in it: textures that shaders read, the shadow map, and what the phone saves by packing. */
+export const traffic = (passes: Pass[]): number =>
+  passes.reduce((sum, p) => {
+    const depth = p.target === "scene" ? (p.depth === "read" ? DEPTH : 0) + (p.keepDepth ? DEPTH : 0) : 0;
+    return sum + COLOR[p.target] * (p.clear ? 1 : 2) + depth;
+  }, 0);

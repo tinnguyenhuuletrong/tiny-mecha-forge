@@ -193,11 +193,11 @@ export class Host {
   }
   /** Milliseconds on the graphics chip of each pass of the last picture. Null: this one has no clock. */
   async times(): Promise<Record<string, number> | null> {
-    if (!this.clock) return null;
+    if (!this.clock || this.clock.to.mapState !== "unmapped") return null;
+    const names = ["simulate + sort", ...this.passes.map((p) => p.steps.join(" + "))]; // the next picture can have others
     await this.clock.to.mapAsync(GPUMapMode.READ);
     const at = new BigUint64Array(this.clock.to.getMappedRange().slice(0));
     this.clock.to.unmap();
-    const names = ["simulate + sort", ...this.passes.map((p) => p.steps.join(" + "))];
     return Object.fromEntries(names.map((n, i) => [n, Number(at[i * 2 + 1]! - at[i * 2]!) / 1e6]));
   }
 }

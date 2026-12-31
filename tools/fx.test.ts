@@ -4,7 +4,7 @@ import { INSTANCE, type Pose, Player, RECORD, TICKS, aimed } from "../fx/core.ts
 import { toBin } from "../fx/bin.ts";
 import { type Bundle, type Effect, check } from "../fx/format.ts";
 import { type Camera, Queue, STAGES } from "../fx/frame.ts";
-import { QUALITY, type Quality, STEPS, type Step, plan } from "../fx/plan.ts";
+import { QUALITY, type Quality, STEPS, type Step, plan, traffic } from "../fx/plan.ts";
 import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
@@ -191,6 +191,10 @@ test("the plan: no step for nothing, one pass for neighbours, the depth only if 
   ]);
   expect(said(all, QUALITY.low)).toEqual(["simulate ", "shadow clear write keep", "opaque+decal+sky+transparent clear write", "final+ui clear"]);
   expect(said(["final", "opaque"], QUALITY.high)).toEqual(["opaque clear write", "final clear"]);
+  // What a phone copies for each pixel. To read the depth costs a pass; after that, smoke at half size is almost free.
+  const used: Step[] = ["simulate", "sort", "opaque", "half", "transparent", "bloom", "final"],
+    copied = (q: Partial<Quality>) => traffic(plan(used, { ...QUALITY.high, ...q }));
+  expect([copied({ soft: false, bloom: false }), copied({ bloom: false }), copied({ bloom: false, half: true })]).toEqual([12, 36, 38]);
 });
 test("a lower quality leaves work out, and what stays is the same", () => {
   const lens: Camera = { matrix: new Float32Array(16), eye: [0, 1, 5], right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], near: 0.1, far: 50, sun: [0, 1, 0] }, // prettier-ignore
