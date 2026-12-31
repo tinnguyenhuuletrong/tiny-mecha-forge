@@ -41,6 +41,27 @@ const onSnout = (x: number, y: number): Vec3 => {
     [w, h, d] = SNOUT.size;
   return [x, y, cz + (d / 2) * Math.sqrt(1 - (x / (w / 2)) ** 2 - ((y - cy) / (h / 2)) ** 2)];
 };
+/** The laugh: the upper line of the mouth, and the lower line that hangs under it. `t` goes 0..1 from corner to corner. */
+const upper = (t: number): [number, number] => {
+    const x = -8.6 + 17.2 * t;
+    return [x, 2.8 + 3.8 * (x / 8.6) ** 2];
+  },
+  lower = (t: number, deep: number): [number, number] => {
+    const [x, y] = upper(t);
+    return [x * 0.96, y - deep * Math.sin(Math.PI * t) ** 0.8];
+  };
+/** A patch that lies on the snout between two lines, `out` in front of it. */
+const patch = (from: number, to: number, top: (t: number) => [number, number], low: (t: number) => [number, number], out: number) =>
+  sheet(
+    (u, v) => {
+      const t = from + (to - from) * u,
+        [a, b] = [top(t), low(t)],
+        p = onSnout(a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v);
+      return [p[0], p[1], p[2] + out];
+    },
+    12,
+    3,
+  );
 /** A thin line through points, thick `r`, that gets thinner to its end when `end` is smaller. Six sides are enough for a line. */
 const wire = (path: readonly Vec3[], r: number, end = r) =>
   skin(
@@ -161,7 +182,7 @@ export default defineCreature(BEAST, {
   name: "dinh-mui",
   title: "Đinh Mùi",
   concept:
-    "The goat of the lunar year 2027. On the last afternoon of the year somebody tied the best mai tree of the market on its back, in its blue and white Bát Tràng pot, with a lantern so that it finds the way in the dark: Đinh is the fire of a lamp. It is the kindest animal of the street, and the wrong one to ask: one branch is already in its mouth. It walks beside the lion Giao Thừa, in the same red silk and gold. One curl repeats: the horns, and the clouds on its shoulders and hips.",
+    "The goat of the lunar year 2027. On the last afternoon of the year somebody tied the best mai tree of the market on its back, in its blue and white Bát Tràng pot, with a lantern so that it finds the way in the dark: Đinh is the fire of a lamp. It is the happiest animal of the street: it laughs all the way to your door. It walks beside the lion Giao Thừa, in the same red silk and gold. One curl repeats: the horns, and the clouds on its shoulders and hips.",
   palette: {
     fur: { color: "#f3ead6", finish: "matte" },
     son: { color: "#b80f0a", finish: "gloss" },
@@ -173,6 +194,7 @@ export default defineCreature(BEAST, {
     glaze: { color: "#f6f6f0", finish: "gloss" },
     cobalt: { color: "#1f4fa8", finish: "gloss" },
     ink: { color: "#1a0f12", finish: "matte" },
+    wine: { color: "#4d0d18", finish: "matte" },
     eye: { color: "#fffbe6", finish: "glow" },
     iris: { color: "#f0a41c", finish: "glow" },
     lamp: { color: "#ff5a1f", finish: "glow" },
@@ -225,18 +247,26 @@ export default defineCreature(BEAST, {
       color: "ink",
       mesh: free(
         wire(
-          range(11, (_, t): Vec3 => {
-            const x = -7.8 + 15.6 * t;
-            return onSnout(x, 0.6 + 3.6 * (x / 7.8) ** 2);
-          }),
+          range(13, (_, t): Vec3 => onSnout(...upper(t))),
           0.6,
         ),
       ),
     },
-    { name: "lip", bone: "head", shape: "tube", color: "ink", path: [onSnout(0, 5.6), onSnout(0, 3), onSnout(0, 0.6)], r: 0.5 },
+    {
+      name: "mouth",
+      bone: "head",
+      shape: "free",
+      color: "wine",
+      mesh: free(
+        patch(0.08, 0.92, upper, (t) => lower(t, 4.6), 0.1),
+        { thick: 0.8 },
+      ),
+    },
+    { name: "tongue", bone: "head", shape: "free", color: "dao", mesh: free(patch(0.24, 0.76, (t) => lower(t, 4.3 - 2.9 * Math.sin(((t - 0.24) / 0.52) * Math.PI) ** 0.6), (t) => lower(t, 4.35), 0.4), { thick: 0.8 }) }, // prettier-ignore
+    { name: "lip", bone: "head", shape: "free", color: "ink", mesh: free(wire([onSnout(0, 6), onSnout(0, 4), onSnout(0, 2.8)], 0.5)) },
     { name: "nose", bone: "head", shape: "ball", color: "dao", size: [8, 5, 4.6], pos: [0, 8, 24.4] },
     { name: "nostril", bone: "head", shape: "ball", color: "ink", size: [1.7, 1.2, 1.6], pos: [1.9, 7.4, 26.4], rot: [0, 20, 24], mirror: true },
-    { name: "cheek", bone: "head", shape: "ball", color: "dao", size: [7, 5, 2.4], pos: [12.8, 6.6, 13.4], rot: [0, 46, 0], mirror: true },
+    { name: "cheek", bone: "head", shape: "ball", color: "dao", size: [7.6, 5.4, 2.8], pos: [12.7, 7.6, 13.4], rot: [0, 46, 14], mirror: true },
     { name: "jaw", bone: "jaw", shape: "ball", color: "fur", size: [15, 8, 17], pos: [0, -0.6, 11.4] },
     {
       name: "beard",
@@ -249,16 +279,6 @@ export default defineCreature(BEAST, {
           ...each([1, -1], (s) => tuft([s * 3, -2.6, 14], [s * 0.36, -1, 0.2], [s * 0.3, 0, 1], 10.5, 5.4, 4.4)),
         ),
       ),
-    },
-    // The branch it was not allowed to eat.
-    { name: "twig", bone: "head", shape: "tube", color: "bark", path: [[4.6, 1.6, 22.4], [10, 1.9, 24], [17, 4.4, 24.4], [23, 10, 22.6]], r: [1.2, 1.2, 1, 0.8] }, // prettier-ignore
-    { name: "twigflower", bone: "head", shape: "free", color: "mai", mesh: free([{ geometry: group(put(petals(7.4), [24, 11.4, 23.6], [-14, 14, 10]), put(petals(5.2), [15.6, 3.8, 25.8], [6, 8, 40])) }, { geometry: group(put(heart(4.6), [24, 11.4, 23.6], [-14, 14, 10]), put(heart(3.2), [15.6, 3.8, 25.8], [6, 8, 40])), color: "son" }]) }, // prettier-ignore
-    {
-      name: "twigleaf",
-      bone: "head",
-      shape: "free",
-      color: "leaf",
-      mesh: free(tuft([18.6, 5.2, 24.4], [0.75, -0.8, 0.1], [0, 0.3, 1], 9.5, 4.8, 2)),
     },
 
     // --- horns, ears, fur ---

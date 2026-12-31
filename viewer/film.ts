@@ -230,7 +230,7 @@ export const FILMS: Record<string, Film> = {
         who: "dinh-mui",
         clip: "walk",
         time: 3,
-        say: [{ at: 0, title: "2027", text: "Năm Đinh Mùi, the year of the goat. It brings you a mai tree. Well, most of it." }],
+        say: [{ at: 0, title: "2027", text: "Năm Đinh Mùi, the year of the goat. It brings a mai tree to your door." }],
       },
       { who: "dinh-mui", clip: "ram", time: 0, say: [{ at: 0, title: "Chúc mừng", text: "năm mới! Happy New Year!" }] },
       { who: "dinh-mui", clip: "idle", time: 2.4, say: [{ at: 0, title: "Chúc mừng", text: "năm mới! Happy New Year!" }] },
