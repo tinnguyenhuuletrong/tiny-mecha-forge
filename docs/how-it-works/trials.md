@@ -228,9 +228,11 @@ A friend makes a strategy game and wrote us five sentences: a muddy green tracto
 
 Three agents worked at the same time: one drew the body and both folds, one drew the parts, one made the effects. A fourth gave out the work, repaired the forge while they used it, and joined the pieces. That took 40 minutes, and the result is [Iron Plow](../reference/gallery.md).
 
-<video src="../assets/iron-plow.mp4" poster="../assets/iron-plow.jpg" controls muted playsinline width="100%"></video>
+<video src="../../iron-plow.mp4" poster="../../iron-plow/film.jpg" width="100%" controls muted playsinline></video>
 
 Does it not play here? Open [the film](../assets/iron-plow.mp4).
+
+**Take him for your game:** open [his page](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#iron-plow), then **Export**, and press a button. You get a zip with the models and his effects. [How to use it](../guides/use-in-a-game.md).
 
 | Agent   | Time   | Tokens written | New to the cache | Read from the cache |
 | ------- | ------ | -------------- | ---------------- | ------------------- |
