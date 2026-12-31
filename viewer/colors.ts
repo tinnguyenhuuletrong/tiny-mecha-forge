@@ -39,6 +39,7 @@ const GROUND: Record<string, string> = {
   emberlow: "#8fc3c9",
   seamswift: "#eab08a",
   portmanteau: "#a9cbd6",
+  "dinh-mui": "#8fc9c4",
 };
 
 /** The wall behind a design: the opposite of its main colour, pale enough for dark letters. */

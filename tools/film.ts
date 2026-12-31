@@ -3,19 +3,37 @@
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { basename } from "node:path";
+import type { Creature } from "../src/body.ts";
 import type { Loadout } from "../src/types.ts";
 import { openPage } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
-const ALL = ["one-skeleton", "transform", "tako", "giao-thua", "ship", "tank", "moves", "loose", "break-and-refit", "two-hands", "journey", "tet"],
+const ALL = [
+    "one-skeleton",
+    "transform",
+    "tako",
+    "giao-thua",
+    "ship",
+    "tank",
+    "moves",
+    "loose",
+    "break-and-refit",
+    "two-hands",
+    "journey",
+    "tet",
+    "dinh-mui",
+  ],
   FPS = 30,
   [W, H] = [1280, 720],
   lib = await library(),
-  loadouts = Object.fromEntries(await Promise.all(names("loadouts").map(async (n) => [n, await load<Loadout>("loadouts", n)] as const)));
+  all = async <T extends Creature | Loadout>(kind: "creatures" | "loadouts") =>
+    Object.fromEntries(await Promise.all(names(kind).map(async (n) => [n, await load<T>(kind, n)] as const))),
+  loadouts = await all<Loadout>("loadouts"),
+  creatures = await all<Creature>("creatures");
 /** These also play where a video does not, such as on GitHub. Not the long ones: a GIF of them would be 5 MB. */
-const GIFS = ["one-skeleton", "transform", "tako", "break-and-refit", "two-hands"];
+const GIFS = ["one-skeleton", "transform", "tako", "break-and-refit", "two-hands", "dinh-mui"];
 /** Films with words: they use the fonts of the website, and the pictures in docs/assets/<name> if there are any. */
-const WORDS = ["ship", "tank", "moves", "loose", "journey", "tet"];
+const WORDS = ["ship", "tank", "moves", "loose", "journey", "tet", "dinh-mui"];
 const FONTS = `${ROOT}website/node_modules/@fontsource-variable/`,
   files: Record<string, string> = {};
 async function words(name: string) {
@@ -46,7 +64,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
   await mkdir(frames, { recursive: true });
   if (WORDS.includes(name)) await words(name);
   const sharp = name === "tet" ? 1.5 : 1; // a chat is all small words
-  const n = await page.evaluate((a) => window.openFilm(a), { name, library: lib, loadouts, W: W * sharp, H: H * sharp, files });
+  const n = await page.evaluate((a) => window.openFilm(a), { name, library: lib, creatures, loadouts, W: W * sharp, H: H * sharp, files });
   for (let i = 0; i < n; i++) {
     const url = await page.evaluate((k) => window.drawFrame(k), i);
     await Bun.write(`${frames}/${String(i).padStart(4, "0")}.jpg`, Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));
