@@ -1,4 +1,4 @@
-// Reads an .fxb file, starts effects and writes down the births. The same as Batch and Player in core.ts.
+// Reads an .fxpack file, starts effects and writes down the births. The same as Batch and Player in core.ts.
 
 /// All particles of one layer: a ring of birth records. One batch is one draw call.
 struct Batch {
@@ -51,10 +51,10 @@ struct Player {
     let poses: UnsafeMutablePointer<Pose>, slots: Int
     var count = 0
 
-    /// Nil: this is no .fxb file of version 1.
+    /// Nil: this is no .fxpack file of version 1.
     init?(file: UnsafeRawPointer, bytes: Int, plays: Int) {
         let words = file.assumingMemoryBound(to: Int32.self)
-        guard bytes >= 32, words[0] == 0x3142_5846 else { return nil }  // "FXB1"
+        guard bytes >= 32, words[0] == 0x3150_5846 else { return nil }  // "FXP1"
         let floats = file.assumingMemoryBound(to: Float.self), size = 8 + packedCount
         let (e, l) = (Int(words[4]), Int(words[5]))
         guard bytes >= (Int(words[6]) + Int(words[3]) * 32) * 4 else { return nil }

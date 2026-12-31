@@ -2,6 +2,7 @@
 @group(1) @binding(0) var<storage, read> shown: array<Instance>;
 @group(1) @binding(1) var<storage, read> order: array<u32>;
 @group(2) @binding(0) var scene: texture_depth_2d;
+@group(3) @binding(0) var small: texture_2d<f32>;
 
 struct Out {
   @builtin(position) at: vec4f,
@@ -88,11 +89,37 @@ fn blended(color: vec4f) -> vec4f { return vec4f(color.rgb * color.a, color.a * 
 fn spritePixel(i: Out) -> @location(0) vec4f {
   let p = picture(i.uv, i.lot, i.k);
   var a = i.color.a * p.x;
-  if (layer.soft > 0.0) { // no hard line where it cuts the ground
-    let behind = metres(textureLoad(scene, vec2i(i.at.xy), 0));
-    a *= saturate((behind - metres(i.at.z)) / layer.soft);
+  let soft = layer.soft * view.soft;
+  if (soft > 0.0 || view.pixel > 1.0) {
+    let behind = metres(textureLoad(scene, vec2i(i.at.xy * view.pixel), 0)) - metres(i.at.z);
+    a *= select(step(0.0, behind), saturate(behind / soft), soft > 0.0); // no hard line where it cuts the ground
   }
   return blended(vec4f(i.color.rgb * p.y, a));
+}
+
+@vertex
+fn combine(@builtin(vertex_index) v: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(v & 1u) * 4.0 - 1.0, f32(v >> 1u) * 4.0 - 1.0, 0.0, 1.0);
+}
+/** The four small pixels round this one. Those at another depth count little: so smoke behind a robot does not bleed over his edge. */
+@fragment
+fn combinePixel(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let here = metres(textureLoad(scene, vec2i(at.xy), 0));
+  let p = at.xy / 2.0 - 0.5;
+  let f = fract(p);
+  let last = vec2i(textureDimensions(small)) - 1;
+  let deep = vec2i(textureDimensions(scene)) - 1;
+  var sum = vec4f(0.0);
+  var all = 0.0;
+  for (var j = 0; j < 4; j++) {
+    let side = vec2i(j & 1, j >> 1);
+    let q = clamp(vec2i(floor(p)) + side, vec2i(0), last);
+    let far = abs(metres(textureLoad(scene, min(q * 2 + 1, deep), 0)) - here);
+    let w = mix(1.0 - f.x, f.x, f32(side.x)) * mix(1.0 - f.y, f.y, f32(side.y)) / (0.02 + far / here) + 1e-5;
+    sum += w * textureLoad(small, q, 0);
+    all += w;
+  }
+  return sum / all;
 }
 
 const JOINTS = 12u;

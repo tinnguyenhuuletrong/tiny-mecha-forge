@@ -1,7 +1,9 @@
-// The smallest game round the effects: a floor, a pillar, a sun, bloom. It shows the three calls a real game makes.
+// The smallest game round the effects: a floor, a pillar, a sun, bloom. It goes through the passes of plan.ts, as a real game would.
 import { type Pose, Player, aimed } from "../core.ts";
 import { type Effect, check } from "../format.ts";
-import { type Camera, FxRenderer } from "../webgpu.ts";
+import { type Camera, Queue } from "../frame.ts";
+import { type Pass, QUALITY, type Quality, type Step, type Target, plan } from "../plan.ts";
+import { FxRenderer } from "../webgpu.ts";
 import type { Vec3 } from "../format.ts";
 import sceneCode from "./host.wgsl" with { type: "text" };
 
@@ -45,10 +47,11 @@ export function camera(eye: V, target: V, aspect: number, near = 0.1, far = 60):
 }
 
 export class Host {
-  readonly player = new Player();
+  private queue!: Queue;
+  private player!: Player;
   readonly fx: FxRenderer;
   private readonly floor: GPURenderPipeline;
-  private readonly half: GPURenderPipeline;
+  private readonly bright: GPURenderPipeline;
   private readonly out: GPURenderPipeline;
   private readonly uniform: GPUBuffer;
   private readonly smooth: GPUSampler;
@@ -56,6 +59,10 @@ export class Host {
   private hdr!: GPUTexture;
   private depth!: GPUTexture;
   private small!: GPUTexture;
+  private half!: GPUTexture;
+  private readonly clock?: { set: GPUQuerySet; from: GPUBuffer; to: GPUBuffer };
+  /** The passes of the last picture. */
+  passes: Pass[] = [];
   private constructor(
     readonly device: GPUDevice,
     private readonly context: GPUCanvasContext,
@@ -75,23 +82,34 @@ export class Host {
       fragment: { module, entryPoint: "groundPixel", targets: [{ format: "rgba16float" }] },
       depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
     });
-    this.half = full("bright", "rgba16float");
+    this.bright = full("bright", "rgba16float");
     this.out = full("finish", format);
     this.uniform = device.createBuffer({ size: 64 + 16 + 16 + 8 * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    if (device.features.has("timestamp-query"))
+      this.clock = {
+        set: device.createQuerySet({ type: "timestamp", count: 32 }),
+        from: device.createBuffer({ size: 256, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }),
+        to: device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
+      };
+    this.use(new Player());
     this.smooth = device.createSampler({ magFilter: "linear", minFilter: "linear" });
   }
   static async create(canvas: HTMLCanvasElement): Promise<Host> {
     const adapter = await navigator.gpu?.requestAdapter();
     if (!adapter) throw new Error("This browser has no WebGPU.");
-    const device = await adapter.requestDevice(),
+    const device = await adapter.requestDevice({ requiredFeatures: adapter.features.has("timestamp-query") ? ["timestamp-query"] : [] }),
       context = canvas.getContext("webgpu")!,
       format = navigator.gpu.getPreferredCanvasFormat();
     device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
     context.configure({ device, format });
     return new Host(device, context, format);
   }
-  draw(cam: Camera) {
-    const { device, player, fx } = this,
+  use(player: Player) {
+    this.player = player;
+    this.queue = new Queue(player);
+  }
+  draw(cam: Camera, quality: Quality = QUALITY.high) {
+    const { device, queue, fx, clock } = this,
       to = this.context.getCurrentTexture(),
       { width, height } = to;
     if (this.size !== `${width}x${height}`) {
@@ -105,46 +123,81 @@ export class Host {
       this.hdr = make("rgba16float");
       this.depth = make("depth32float");
       this.small = make("rgba16float", 4);
+      this.half = make("rgba16float", 2);
     }
-    const lamps = player.lamps().slice(0, 8);
-    device.queue.writeBuffer(this.uniform, 0, new Float32Array([...cam.matrix, ...cam.sun, lamps.length, ...cam.eye, 0, ...lamps.flatMap((l) => [...l.pos, l.reach, ...l.color, 0])])); // prettier-ignore
+    this.player.share = quality.share;
     const encoder = device.createCommandEncoder(),
-      [hdr, depth, small] = [this.hdr, this.depth, this.small].map((t) => t.createView()) as [GPUTextureView, GPUTextureView, GPUTextureView],
+      time = (i: number) => clock && { querySet: clock.set, beginningOfPassWriteIndex: i * 2, endOfPassWriteIndex: i * 2 + 1 };
+    fx.prepare(encoder, queue, cam, quality, time(0));
+
+    const lamps = fx.lights(queue);
+    device.queue.writeBuffer(this.uniform, 0, new Float32Array([...cam.matrix, ...cam.sun, lamps.length, ...cam.eye, quality.bloom ? 1 : 0, ...lamps.flatMap((l) => [...l])])); // prettier-ignore
+    const view: Record<Exclude<Target, "none" | "shadow">, GPUTextureView> = {
+        scene: this.hdr.createView(),
+        half: this.half.createView(),
+        bloom: this.small.createView(),
+        screen: to.createView(),
+      },
+      depth = this.depth.createView(),
       bind = (p: GPURenderPipeline, ...views: (GPUTextureView | GPUSampler | GPUBuffer)[]) =>
         device.createBindGroup({
           layout: p.getBindGroupLayout(0),
           entries: views.map((v, binding) => ({ binding, resource: v instanceof GPUBuffer ? { buffer: v } : v })),
-        });
-
-    fx.prepare(encoder, player, cam); // 1
-
-    const solid = encoder.beginRenderPass({
-      colorAttachments: [{ view: hdr, loadOp: "clear", storeOp: "store", clearValue: [0.045, 0.06, 0.09, 1] }],
-      depthStencilAttachment: { view: depth, depthLoadOp: "clear", depthStoreOp: "store", depthClearValue: 1 },
-    });
-    solid.setPipeline(this.floor);
-    solid.setBindGroup(0, bind(this.floor, this.uniform));
-    solid.draw(6 + 36);
-    fx.solids(solid, player); // 2
-    solid.end();
-
-    const blended = encoder.beginRenderPass({
-      colorAttachments: [{ view: hdr, loadOp: "load", storeOp: "store" }],
-      depthStencilAttachment: { view: depth, depthReadOnly: true },
-    });
-    fx.blended(blended, player, depth); // 3
-    blended.end();
-
-    for (const [pipe, view, group] of [
-      [this.half, small, () => bind(this.half, this.uniform, hdr, this.smooth)],
-      [this.out, to.createView(), () => bind(this.out, this.uniform, hdr, this.smooth, small)],
-    ] as const) {
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }] });
-      pass.setPipeline(pipe);
-      pass.setBindGroup(0, group());
-      pass.draw(3);
+        }),
+      own = (pass: GPURenderPassEncoder, p: GPURenderPipeline, corners: number, ...views: Parameters<typeof bind>[1][]) => {
+        pass.setPipeline(p);
+        pass.setBindGroup(0, bind(p, ...views));
+        pass.draw(corners);
+      },
+      /** What this game does in each step. A step that is not here does not run. */
+      jobs: Partial<Record<Step, (pass: GPURenderPassEncoder, way: Pass) => void>> = {
+        opaque: (pass) => {
+          own(pass, this.floor, 6 + 36, this.uniform);
+          fx.draw(pass, queue, "opaque");
+        },
+        ...(fx.has(queue, "half") && { half: (pass) => fx.draw(pass, queue, "half", depth) }),
+        ...(fx.has(queue, "transparent") && {
+          transparent: (pass, way) => fx.draw(pass, queue, "transparent", way.depth === "read" ? depth : undefined, view.half),
+        }),
+        bloom: (pass) => own(pass, this.bright, 3, this.uniform, view.scene, this.smooth),
+        final: (pass) => own(pass, this.out, 3, this.uniform, view.scene, this.smooth, view.bloom),
+      };
+    this.passes = plan(Object.keys(jobs) as Step[], quality);
+    this.passes.forEach((p, i) => {
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: view[p.target as keyof typeof view],
+            loadOp: p.clear ? "clear" : "load",
+            storeOp: "store",
+            clearValue: p.target === "scene" ? [0.045, 0.06, 0.09, 1] : [0, 0, 0, 0],
+          },
+        ],
+        // The half-size picture has another size than the depth: its shader reads it instead.
+        ...(p.target === "scene" && {
+          depthStencilAttachment:
+            p.depth === "read"
+              ? { view: depth, depthReadOnly: true }
+              : { view: depth, depthLoadOp: "clear", depthStoreOp: p.keepDepth ? "store" : "discard", depthClearValue: 1 },
+        }),
+        timestampWrites: time(i + 1),
+      });
+      for (const s of p.steps) jobs[s]!(pass, p);
       pass.end();
+    });
+    if (clock && clock.to.mapState === "unmapped") {
+      encoder.resolveQuerySet(clock.set, 0, (this.passes.length + 1) * 2, clock.from, 0);
+      encoder.copyBufferToBuffer(clock.from, 0, clock.to, 0, 256);
     }
     device.queue.submit([encoder.finish()]);
+  }
+  /** Milliseconds on the graphics chip of each pass of the last picture. Null: this one has no clock. */
+  async times(): Promise<Record<string, number> | null> {
+    if (!this.clock) return null;
+    await this.clock.to.mapAsync(GPUMapMode.READ);
+    const at = new BigUint64Array(this.clock.to.getMappedRange().slice(0));
+    this.clock.to.unmap();
+    const names = ["simulate + sort", ...this.passes.map((p) => p.steps.join(" + "))];
+    return Object.fromEntries(names.map((n, i) => [n, Number(at[i * 2 + 1]! - at[i * 2]!) / 1e6]));
   }
 }

@@ -1,5 +1,5 @@
 struct Lamp { pos: vec3f, reach: f32, color: vec3f, pad: f32 };
-struct Scene { matrix: mat4x4f, sun: vec3f, count: f32, eye: vec3f, pad: f32, lamps: array<Lamp, 8> };
+struct Scene { matrix: mat4x4f, sun: vec3f, count: f32, eye: vec3f, bloom: f32, lamps: array<Lamp, 8> };
 @group(0) @binding(0) var<uniform> s: Scene;
 @group(0) @binding(1) var picture: texture_2d<f32>;
 @group(0) @binding(2) var smooth_: sampler;
@@ -36,18 +36,20 @@ struct Out { @builtin(position) at: vec4f, @location(0) world: vec3f, @location(
   return vec4f(mix(vec3f(0.045, 0.06, 0.09), base * light, exp(-length(i.world - s.eye) * 0.07)), 1.0);
 }
 @vertex fn full(@builtin(vertex_index) v: u32) -> @builtin(position) vec4f { return vec4f(f32(v & 1u) * 4.0 - 1.0, f32(v >> 1u) * 4.0 - 1.0, 0.0, 1.0); }
+/** What is brighter than white, spread out. In the small picture: the same blur at full size costs 16 times as much. */
 @fragment fn bright(@builtin(position) at: vec4f) -> @location(0) vec4f {
-  let c = textureSampleLevel(picture, smooth_, at.xy * 4.0 / vec2f(textureDimensions(picture)), 0.0).rgb + s.pad * 0.0;
-  return vec4f(max(vec3f(0.0), min(c, vec3f(12.0)) - 1.0), 1.0);
+  let size = vec2f(textureDimensions(picture));
+  var glow = vec3f(s.bloom * 0.0); var sum = 0.0;
+  for (var y = -4; y <= 4; y++) { for (var x = -4; x <= 4; x++) {
+    let w = exp(-f32(x * x + y * y) / 9.0); sum += w;
+    let c = textureSampleLevel(picture, smooth_, (at.xy + vec2f(f32(x), f32(y)) * 1.1) * 4.0 / size, 0.0).rgb;
+    glow += w * max(vec3f(0.0), min(c, vec3f(12.0)) - 1.0);
+  } }
+  return vec4f(glow / sum, 1.0);
 }
 @fragment fn finish(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let uv = at.xy / vec2f(textureDimensions(picture));
-  var glow = vec3f(s.pad * 0.0); var sum = 0.0;
-  for (var y = -4; y <= 4; y++) { for (var x = -4; x <= 4; x++) {
-    let w = exp(-f32(x * x + y * y) / 9.0); sum += w;
-    glow += w * textureSampleLevel(small, smooth_, uv + vec2f(f32(x), f32(y)) * 1.1 / vec2f(textureDimensions(small)), 0.0).rgb;
-  } }
-  let c = textureSampleLevel(picture, smooth_, uv, 0.0).rgb + glow / sum * 0.35;
+  let c = textureSampleLevel(picture, smooth_, uv, 0.0).rgb + textureSampleLevel(small, smooth_, uv, 0.0).rgb * 0.35 * s.bloom;
   let m = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
   return vec4f(pow(saturate(m), vec3f(1.0 / 2.2)), 1.0);
 }

@@ -1,6 +1,6 @@
-// The .fxb file: a bundle as plain numbers, ready to copy into memory. Little endian, all in steps of 4 bytes.
+// The .fxpack file: a bundle as plain numbers, ready to copy into memory. Little endian, all in steps of 4 bytes.
 //
-//   header    8 words   "FXB1", effects, layers, cues, then the word where each of those three lists starts, 0
+//   header    8 words   "FXP1", effects, layers, cues, then the word where each of those three lists starts, 0
 //   effect   12 words   name (8 words of UTF-8, zeros after it), duration, 1 if it loops, first layer, number of layers
 //   layer   212 words   what it is, count, rate, at, long, the layer it waits for or -1, the most alive in one play, 0, then the 204 of pack()
 //   cue      32 words   effect, on, at, until (-1: none), size, 0, 0, 0, clip (8), node (8), slot (8)
@@ -25,10 +25,10 @@ export function toBin({ effects, cues }: Bundle): Uint8Array<ArrayBuffer> {
     floats = new Float32Array(bytes.buffer),
     text = (at: number, s = "") => {
       const own = new TextEncoder().encode(s);
-      if (own.length > 31) throw new Error(`"${s}" is too long for an .fxb file: 31 bytes is the most.`);
+      if (own.length > 31) throw new Error(`"${s}" is too long for an .fxpack file: 31 bytes is the most.`);
       bytes.set(own, at * 4);
     };
-  text(0, "FXB1");
+  text(0, "FXP1");
   ints.set([effects.length, layers.length, cues.length, ...starts], 1);
   let first = 0;
   effects.forEach((e, i) => {

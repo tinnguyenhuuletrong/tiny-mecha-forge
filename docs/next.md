@@ -93,6 +93,8 @@ A robot made [without our harness](how-it-works/journey.md#what-it-cost-and-what
 
 A robot has [fire, smoke and streaks](guides/make-an-effect.md) now, and they go into the export. The player is ready for the web. For the others there is a [spec with an exam](reference/effect-engine.md).
 
+- The [list of commands and the order of the passes](reference/effect-engine.md) work in JavaScript. When they are good, they go into the Swift core of our tank game, which runs on five platforms already.
+- A measurement on a phone: is smoke at half size worth one more pass there?
 - A player for Godot and Unity: the core is a C library already.
 - Effects for the weapons that have none yet. Most guns of the gallery still fire without a flash.
 

@@ -87,7 +87,7 @@ A command that makes a short film of your robot by itself is [on the roadmap](..
 
 ## Effects
 
-If he has [effects](make-an-effect.md), you get two more files: `kestrel-parts.fx.json`, and the same packed as `kestrel-parts.fxb`. They say what the fire and smoke look like, and **when and where** each one plays: "`muzzle`, in `shoot`, at 0.267 s, at the node `muzzle_hand_R_0`".
+If he has [effects](make-an-effect.md), you get two more files: `kestrel-parts.fx.json`, and the same packed as `kestrel-parts.fxpack`. They say what the fire and smoke look like, and **when and where** each one plays: "`muzzle`, in `shoot`, at 0.267 s, at the node `muzzle_hand_R_0`".
 
 - **On the web with WebGPU** the player is ready: `fx/fx.wasm` and `fx/webgpu.ts`.
 - **On the web with three.js and WebGL**: `viewer/particles.ts`. Our hangar uses it.

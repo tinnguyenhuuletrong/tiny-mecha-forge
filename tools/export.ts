@@ -2,8 +2,8 @@
 //                             Modules: out/modules/<name>.glb, plug at the origin.
 // bun run export <name> --one     for a game: one mesh, one material, low poly. It cannot break. Three files, near to far.
 // bun run export <name> --parts   for a game: the same, but one mesh for each piece, so armour still falls off.
-//                             Effects: <name>.fx.json and <name>.fxb next to it, if he has any. See docs/reference/effect.md
-// bun run export <effect>         out/effects/<effect>.fx.json and .fxb, in plain colours.
+//                             Effects: <name>.fx.json and <name>.fxpack next to it, if he has any. See docs/reference/effect.md
+// bun run export <effect>         out/effects/<effect>.fx.json and .fxpack, in plain colours.
 // bun run export --clips      out/clips.glb: only the skeleton and the shared clips.
 // bun run export --clips <weapon>   the same clips with both hands on that weapon: out/clips-<weapon>.glb.
 import type { Bundle } from "../fx/format.ts";

@@ -6,10 +6,10 @@
 extern "C" {
 #endif
 
-/// Room for a file. Write the .fxb there, then call fx_load.
+/// Room for a file. Write the .fxpack there, then call fx_load.
 void *fx_room(int32_t bytes);
 /// Reads the file and gives the memory back. `plays`: how many of one effect can be on at once.
-/// The answer is the number of batches, one for each layer of each effect; -1: no .fxb file.
+/// The answer is the number of batches, one for each layer of each effect; -1: no .fxpack file.
 int32_t fx_load(void *file, int32_t bytes, int32_t plays);
 
 /// Starts effect number `effect` of the file. `seed` below 0: another look each time. The answer is the number of the play.

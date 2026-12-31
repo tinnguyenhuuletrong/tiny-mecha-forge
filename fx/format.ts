@@ -95,7 +95,7 @@ export interface GameCue {
   slot?: string;
   size?: number;
 }
-/** The .fx.json file of a robot, a weapon or one effect. The .fxb file has the same, packed. */
+/** The .fx.json file of a robot, a weapon or one effect. The .fxpack file has the same, packed. */
 export interface Bundle {
   fx: 1;
   effects: Effect[];

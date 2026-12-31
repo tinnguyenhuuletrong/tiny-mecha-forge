@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { INSTANCE, type Pose, Player, RECORD, TICKS, aimed } from "../fx/core.ts";
 import { toBin } from "../fx/bin.ts";
 import { type Bundle, type Effect, check } from "../fx/format.ts";
+import { type Camera, Queue, STAGES } from "../fx/frame.ts";
+import { QUALITY, type Quality, STEPS, type Step, plan } from "../fx/plan.ts";
 import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
@@ -115,8 +117,8 @@ test("the graphics chip works out the same as core.ts, and sorts from far to nea
   if (!opened) return console.warn("NOT TESTED: the graphics chip. This computer has no browser: bun run setup");
   try {
     type Row = { layer: string; particles: number; same: boolean; metres: number; gap: number; sorted: boolean };
-    // Once with the births of core.ts, and once the way of a finished game: .fxb file, fx.wasm, graphics chip.
-    const files = { wasm: wasm.toString("base64"), fxb: Buffer.from(toBin(bundle())).toString("base64") };
+    // Once with the births of core.ts, and once the way of a finished game: .fxpack file, fx.wasm, graphics chip.
+    const files = { wasm: wasm.toString("base64"), pack: Buffer.from(toBin(bundle())).toString("base64") };
     for (const ask of [{ moments: [0.02, 0.2, 0.7, 1.3] }, { moments: [0.2, 0.7], files }]) {
       const rows = await opened.page.evaluate((a: typeof ask) => (window as unknown as { exam(a: object): Promise<Row[]> }).exam(a), ask);
       expect(opened.errors).toEqual([]);
@@ -171,4 +173,57 @@ test("a show plays a shot once in each round of the move, and stops what goes on
   expect(started.slice(3)).toEqual(["flame"]);
   run("idle", 0.1, 1);
   expect(stopped).toEqual(["flame"]);
+});
+test("the plan: no step for nothing, one pass for neighbours, the depth only if somebody reads it", () => {
+  const all = Object.keys(STEPS) as Step[],
+    said = (used: Step[], q: Quality) =>
+      plan(used, q).map(
+        (p) => `${p.steps.join("+")} ${p.clear ? "clear" : ""}${p.depth === "none" ? "" : ` ${p.depth}`}${p.keepDepth ? " keep" : ""}`,
+      );
+  expect(said(all, QUALITY.medium)).toEqual([
+    "simulate+sort ",
+    "shadow clear write keep",
+    "opaque+decal+sky clear write keep",
+    "half clear read",
+    "transparent  read",
+    "bloom clear",
+    "final+ui clear",
+  ]);
+  expect(said(all, QUALITY.low)).toEqual(["simulate ", "shadow clear write keep", "opaque+decal+sky+transparent clear write", "final+ui clear"]);
+  expect(said(["final", "opaque"], QUALITY.high)).toEqual(["opaque clear write", "final clear"]);
+});
+test("a lower quality leaves work out, and what stays is the same", () => {
+  const lens: Camera = { matrix: new Float32Array(16), eye: [0, 1, 5], right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], near: 0.1, far: 50, sun: [0, 1, 0] }, // prettier-ignore
+    frame = (q: Quality) => {
+      const p = new Player(2),
+        queue = new Queue(p);
+      p.share = q.share;
+      for (const [i, e] of effects.entries()) p.play(e, moving(0), i);
+      const first = queue.frame(lens, q);
+      for (let i = 0; i < 12; i++) p.step(1 / 60);
+      const seeds = p.batches.map((b) => {
+        const bits = new Uint32Array(b.records.buffer);
+        return new Set(Array.from({ length: b.head - b.tail }, (_, k) => bits[((b.tail + k) % b.room) * RECORD + 11]!));
+      });
+      return { first, then: queue.frame(lens, q), seeds };
+    },
+    [high, medium, low] = [frame(QUALITY.high), frame(QUALITY.medium), frame(QUALITY.low)];
+  for (const { first, then } of [high, medium, low]) {
+    const at = then.map((c) => STAGES.indexOf(c.stage));
+    expect(at).toEqual(at.toSorted((a, b) => a - b)); // the list is in the order of the stages
+    const made = new Set([...first, ...then].filter((c) => c.op === "buffer").map((c) => `${c.buffer}${c.batch}`));
+    for (const c of then) if (c.op === "write") expect(made.has(`${c.buffer}${c.batch}`)).toBe(true);
+  }
+  expect(high.then.filter((c) => c.stage === "half")).toEqual([]);
+  expect(medium.then.filter((c) => c.pipeline === "combine")).toHaveLength(1);
+  expect(low.then.filter((c) => c.stage === "sort")).toEqual([]);
+  expect([high, low].map((f) => f.first.filter((c) => c.op === "light").length)).toEqual([expect.any(Number), 1]);
+  expect(high.first.filter((c) => c.op === "light").length).toBeGreaterThan(1);
+  let less = 0;
+  low.seeds.forEach((s, i) => {
+    for (const seed of s) expect(high.seeds[i]!.has(seed)).toBe(true);
+    expect(s.size > 0).toBe(high.seeds[i]!.size > 0); // no layer is gone
+    less += high.seeds[i]!.size - s.size;
+  });
+  expect(less).toBeGreaterThan(50);
 });

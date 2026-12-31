@@ -226,7 +226,7 @@ export const effectFiles = (fx: Bundle | null, name: string): GameFiles["effects
   fx
     ? [
         { name: `${name}.fx.json`, data: new TextEncoder().encode(JSON.stringify(fx)).buffer },
-        { name: `${name}.fxb`, data: toBin(fx).buffer },
+        { name: `${name}.fxpack`, data: toBin(fx).buffer },
       ]
     : [];
 /** The finished files, and what went into them. The moves are in the first one: the bones are the same in all three. */

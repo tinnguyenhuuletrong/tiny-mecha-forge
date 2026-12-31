@@ -10,6 +10,7 @@ struct View {
   sun: vec3f, first: u32,   // where the sun is; the first living record
   ahead: vec3f, room: u32,  // which way the camera looks; how many records the ring has
   count: u32,               // and how many of them can be alive
+  pixel: f32, soft: f32,    // 2 in the half-size picture; 0: nothing fades at the ground
 };
 struct Layer {
   life: vec2f, speed: vec2f,

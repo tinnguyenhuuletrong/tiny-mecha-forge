@@ -1,7 +1,7 @@
 // Which effect plays when, and where: the cues of a robot, and the file a game reads them from.
 //
 //   module "ink-cannon"  effects: [{ play: "ink-shot", on: "shot" }]  --+
-//   mech "tako"          effects: [{ play: "dust", on: "land" }]      --+--> bundleOf(robot) --> tako.fx.json, tako.fxb
+//   mech "tako"          effects: [{ play: "dust", on: "land" }]      --+--> bundleOf(robot) --> tako.fx.json, tako.fxpack
 //   his moves            shoot fires at 0.267 from muzzle_hand_R_0    --+
 import { INSTANCE, Player } from "../fx/core.ts";
 import { type Bundle, type Effect, type GameCue, check } from "../fx/format.ts";

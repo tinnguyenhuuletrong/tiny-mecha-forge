@@ -56,14 +56,14 @@ In this order.
 
 The files you take away.
 
-| Command                         | What you get                                                          |
-| ------------------------------- | --------------------------------------------------------------------- |
-| `bun run export <name> --one`   | game GLB: one mesh, low poly, 3 levels of detail                      |
-| `bun run export <name> --parts` | game GLB: the same, but the parts still break off                     |
-| `bun run export <name>`         | the full model, for Blender                                           |
-| `bun run export <effect>`       | one effect. A robot brings his own: .fx.json and .fxb next to the GLB |
-| `bun run export --clips`        | every shared move, without a robot                                    |
-| `bun run build`                 | the hangar as one file, dist/index.html                               |
+| Command                         | What you get                                                             |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `bun run export <name> --one`   | game GLB: one mesh, low poly, 3 levels of detail                         |
+| `bun run export <name> --parts` | game GLB: the same, but the parts still break off                        |
+| `bun run export <name>`         | the full model, for Blender                                              |
+| `bun run export <effect>`       | one effect. A robot brings his own: .fx.json and .fxpack next to the GLB |
+| `bun run export --clips`        | every shared move, without a robot                                       |
+| `bun run build`                 | the hangar as one file, dist/index.html                                  |
 
 ## Docs
 

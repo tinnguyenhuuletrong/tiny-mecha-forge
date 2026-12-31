@@ -12,7 +12,7 @@ Tell your agent what you want to see: "When Tako shoots, a black cloud of ink. T
 
    effects/ink.ts -> modules/ink-cannon.ts  shot tako fx  ->  tako.glb
    layers of         play "ink"         ->  the effect ON     tako.fx.json
-   particles         on "shot"              the robot, in     tako.fxb
+   particles         on "shot"              the robot, in     tako.fxpack
                                             his own move
 ```
 
@@ -138,7 +138,7 @@ In the [hangar](../getting-started/quickstart.md) (`bun run dev`) the effects pl
 ```text
    tako-parts.glb       the robot, his moves, a node where each effect sits
    tako-parts.fx.json   effects and cues as text, for you to read
-   tako-parts.fxb       the same, packed, ready for the graphics chip
+   tako-parts.fxpack       the same, packed, ready for the graphics chip
 ```
 
 The text is in the GLB too (`extras.effects` on the top node), so one file has everything. But no engine plays particles from a GLB by itself: that needs a small player. We have one for the web, and [a guide for every other engine](../reference/effect-engine.md).

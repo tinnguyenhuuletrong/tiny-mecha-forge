@@ -1,11 +1,11 @@
-// The core as WebAssembly, for a game that ships no recipes and no core.ts: it reads the .fxb file.
-// It is a Source for webgpu.ts, just as Player of core.ts is. Built from fx/swift by `bun run fx`.
+// The core as WebAssembly, for a game that ships no recipes and no core.ts: it reads the .fxpack file.
+// `new Queue(wasmPlayer)` of frame.ts makes its frames, just as for a Player of core.ts. Built from fx/swift by `bun run fx`.
 //
-//   tako.fxb --> fx.wasm --> records, poses, clock --> webgpu.ts, or your own renderer
+//   tako.fxpack --> fx.wasm --> records, poses, clock --> webgpu.ts, or your own renderer
 import { CUE, EFFECT, HEADER, KINDS, WHENS } from "./bin.ts";
 import { INSTANCE, LAYER, type Lamp, type Play, type Pose, RECORD, lampOf } from "./core.ts";
 import { type GameCue, type Layer, MESHES } from "./format.ts";
-import type { Births, Source } from "./webgpu.ts";
+import type { Births } from "./frame.ts";
 
 type Numbers = (...a: number[]) => number;
 interface Core {
@@ -24,13 +24,13 @@ interface Core {
   fx_instances: Numbers;
   fx_out: Numbers;
 }
-/** The names in an .fxb file, and its cues: what Show needs. The rest of the file is for the core. */
+/** The names in an .fxpack file, and its cues: what Show needs. The rest of the file is for the core. */
 export function readNames(file: Uint8Array): { effects: { name: string }[]; cues: GameCue[] } {
   const bytes = file.slice(),
     ints = new Int32Array(bytes.buffer),
     floats = new Float32Array(bytes.buffer),
     text = (at: number) => new TextDecoder().decode(bytes.subarray(at * 4, bytes.indexOf(0, at * 4)));
-  if (text(0).slice(0, 4) !== "FXB1") throw new Error("This is no .fxb file of version 1.");
+  if (text(0).slice(0, 4) !== "FXP1") throw new Error("This is no .fxpack file of version 1.");
   const effects = Array.from({ length: ints[1]! }, (_, i) => ({ name: text(HEADER + i * EFFECT) })),
     cues = Array.from({ length: ints[3]! }, (_, i): GameCue => {
       const o = ints[6]! + i * CUE,
@@ -56,7 +56,7 @@ const drawOf = (kind: number, packed: Float32Array): Layer["draw"] => {
 };
 const flat = ({ pos, rot, scale = 1 }: Pose) => [...pos, ...rot, scale] as const;
 
-export class WasmPlayer implements Source {
+export class WasmPlayer {
   readonly batches: (Births & { index: number })[];
   private constructor(
     private readonly core: Core,

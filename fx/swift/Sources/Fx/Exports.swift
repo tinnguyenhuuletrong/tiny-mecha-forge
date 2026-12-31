@@ -7,11 +7,11 @@ nonisolated(unsafe) private var flat: Numbers?
 /// What fx_batch fills: kind, room, head, tail, effect, where the packed layer is, where the records are.
 nonisolated(unsafe) private let facts = UnsafeMutablePointer<Int>.allocate(capacity: 7)
 
-/// Room for a file. Write the .fxb there, then call fx_load.
+/// Room for a file. Write the .fxpack there, then call fx_load.
 @_expose(wasm, "fx_room") @_cdecl("fx_room")
 public func fxRoom(_ bytes: Int32) -> UnsafeMutableRawPointer { .allocate(byteCount: Int(bytes), alignment: 16) }
 
-/// Reads the file and gives the memory back. `plays`: how many of one effect can be on at once. The answer is the number of batches; -1: no .fxb file.
+/// Reads the file and gives the memory back. `plays`: how many of one effect can be on at once. The answer is the number of batches; -1: no .fxpack file.
 @_expose(wasm, "fx_load") @_cdecl("fx_load")
 public func fxLoad(_ file: UnsafeMutableRawPointer, _ bytes: Int32, _ plays: Int32) -> Int32 {
     player = Player(file: file, bytes: Int(bytes), plays: Int(plays))

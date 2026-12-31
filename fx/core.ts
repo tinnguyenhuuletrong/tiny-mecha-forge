@@ -254,6 +254,8 @@ export interface Lamp {
   reach: number;
 }
 
+/** A layer with fewer in one play is a flash or a ring: without it the effect is gone. */
+const MANY = 8;
 /** Starts effects and writes down the births. Give it to a renderer, or read `instances` yourself. */
 export class Player {
   now = 0;
@@ -261,6 +263,8 @@ export class Player {
   /** Where each play is now, by slot. For local layers. */
   readonly poses: Pose[];
   private readonly live: Playing[] = [];
+  /** 0 to 1: this share of the particles, in layers with many of them. Those that are there are the same as with 1. */
+  share = 1;
   private count = 0;
   constructor(private readonly plays = 16) {
     this.poses = Array.from({ length: plays * 4 }, () => ({ pos: [0, 0, 0], rot: [0, 0, 0, 1] }));
@@ -337,6 +341,7 @@ export class Player {
   }
   private bear(batches: Batch[], i: number, birth: number, seed: number, pose: Pose, carried: Vec3, slot: number) {
     const b = batches[i]!;
+    if (this.share < 1 && b.room > MANY * this.plays && lot(seed, 15) >= this.share) return;
     b.add(birth, seed, pose, carried, slot);
     // Where it dies is known today, so its children are written down today, for later.
     batches.forEach((child, j) => {
