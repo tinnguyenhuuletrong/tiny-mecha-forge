@@ -17,11 +17,10 @@ import { zip } from "../src/pack.ts";
 import { REGIONS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
-import { runtimeName } from "../src/skeleton.ts";
 import { validate } from "../src/validate.ts";
-import { type Bit, fall, knock } from "./bits.ts";
+import { type Bit, fall, knock, placeIn } from "./bits.ts";
 import { wallOf } from "./colors.ts";
-import { Particles, poseOf } from "./particles.ts";
+import { Particles } from "./particles.ts";
 
 declare global {
   interface Window {
@@ -175,10 +174,7 @@ function show(aim = true) {
   mech.object.rotation.y = 0.12;
   stage.scene.add(mech.object);
   const particles = new Particles(),
-    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24), (n) => {
-      const slot = slotNames.find((s) => n.includes(`_${runtimeName(s)}_`)); // shot off: it does not play any more
-      return slot && !mech.pieces[slot]?.mesh.visible ? undefined : poseOf(mech.object.getObjectByName(n));
-    });
+    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24), placeIn(mech, a));
   stage.scene.add(particles.group);
   shown = {
     show,

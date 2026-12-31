@@ -12,12 +12,13 @@ import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature, inspectCreature } from "../src/body.ts";
-import { assemble, buildMech } from "../src/build.ts";
+import { assemble, buildMech, placesOf } from "../src/build.ts";
 import { bundleOf, bundleOfModule, cueFaults, dress, silent, toShow, validateEffect } from "../src/effects.ts";
 import { middleOf } from "../src/mass.ts";
 import { clipsOf } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
-import type { Cue, Mech, Module, Recipe } from "../src/types.ts";
+import type { Cue, Mech, Module, Recipe, SlotName } from "../src/types.ts";
+import { placeIn } from "../viewer/bits.ts";
 import { poseOf } from "../viewer/particles.ts";
 import { openPage as openStudio } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
@@ -431,7 +432,7 @@ test("a creature has effects too: in its own moves, at its own bones, and as big
     ["to-suitcase", falls!.land, 0.5 * monster.size!],
     ["suitcase-hop", hop!.land, 0.5 * monster.size!],
   ] as never); // prettier-ignore
-  expect(bundleOf(a)!.cues).toContainEqual({ play: "scrap", on: "break", size: monster.size });
+  expect(bundleOf(a)!.cues).toContainEqual({ play: "scrap", on: "break" });
   // It lands when its weight is down, not when the last part has slid home. And its picture has a row for each cue.
   expect(falls!.land!).toBeLessThan(falls!.fold![1] - 0.4);
   const low = (t: number) => middleOf(a.body(), falls!.sample(t), a.rig!.joints as never).y;
@@ -444,11 +445,16 @@ test("a creature has effects too: in its own moves, at its own bones, and as big
     ["scrap", 0, undefined],
   ] as never); // prettier-ignore
   // The nodes sit on both hands, 4u under the bone, and a giant's u is longer.
-  const { object } = buildMech(a);
+  const built = buildMech(a),
+    { object } = built;
   object.updateMatrixWorld(true);
   const places = ["fx_body_0", "fx_body_1"].map((n) => object.getObjectByName(n)!);
   expect(places.map((p) => p.parent!.name)).toEqual(["claw_L", "claw_R"]);
   expect(places[0]!.position.y).toBeCloseTo(-4 * a.rig!.u, 5);
+  // An arm is gone, so nothing plays at its hand. The other one goes on.
+  const place = placeIn(built, a);
+  built.detach("arm.L" as SlotName);
+  expect([place("fx_body_0"), !!place("fx_body_1")]).toEqual([undefined, true]);
   const say = (cue: object) => {
     const { errors, warnings } = inspectCreature(as(cue), body, { motion: false, effects: lib.effects });
     return [...errors, ...warnings].join("\n");
@@ -459,6 +465,10 @@ test("a creature has effects too: in its own moves, at its own bones, and as big
   expect(say({ play: "dust", on: "swing" })).toMatch(/A creature plays in its moves, such as on: \["bite@swing"\]/);
   expect(say({ play: "dust", on: ["bite"], bone: "hand.R" })).toMatch(/no bone "hand.R". It has root, /);
   expect(say({ play: "dust", on: ["bite"], bone: "jaw", at: [0, 60, 0] })).toMatch(/away from it. Bring "at"/);
+});
+test("a mirrored cue without a bone has both places on the ground", () => {
+  const two = placesOf([{ play: "dust", on: ["walk"], bone: undefined, at: [9, 0, 0] as Vec3, mirror: true }]);
+  expect(two.map((c) => [c.bone, c.at[0]])).toEqual([[undefined, 9], [undefined, -9]]); // prettier-ignore
 });
 test("a mirrored piece has a place, and a folded one has none", () => {
   const at = (...size: [number, number, number]) => {

@@ -120,7 +120,7 @@ You never write a time. The harness knows when each move fires, when it hurts an
 
 **At a moment in a move?** `["thrust@hit"]` plays once when the blow lands or the first shot flies, `["jump@leap"]` when his feet leave the ground, `["jump@land"]` when they are back. A change of form, such as `to-ship`, has `@leap` and `@land` too. `["slash@swing", "chop@swing"]` is `"swing"` for those blows only: an arc suits a slash, a thrust wants something else.
 
-**A creature?** It has no weapons, so all its effects are in its own file. `on` is a list of its own moves: `inspect` writes them down, also those of the [thing it turns into](make-a-creature.md#make-it-turn-into-a-thing). `ram`, `bite`, `snip` and `tail-sweep` have `@swing` and `@hit`, `to-<form>` and `from-<form>` have `@leap`, when the change begins, and `@land`, when its weight comes to rest: there the dust flies. `<form>-hop` has both too. Nothing marks a single step or an opening mouth: use a `loop`, or let the layers wait with `spawn.at`. `bone` is a joint of its body. A creature with `size: 1.6` has effects 1.6 times as big. `@main`, `@second` and `@accent` are the first three colours of its palette.
+**A creature?** It has no weapons, so all its effects are in its own file. `on` is a list of its own moves: `inspect` writes them down, also those of the [thing it turns into](make-a-creature.md#make-it-turn-into-a-thing). `ram`, `bite`, `snip` and `tail-sweep` have `@swing` and `@hit`, `to-<form>` and `from-<form>` have `@leap`, when the change begins, and `@land`, when its weight comes to rest: there the dust flies. `<form>-hop` has both too. Nothing marks a single step or an opening mouth: use a `loop`, or let the layers wait with `spawn.at`. `bone` is a joint of its body. A creature with `size: 1.6` has effects 1.6 times as big: write them as if it were 1. `@main`, `@second` and `@accent` are the first three colours of its palette.
 
 **A piece breaks off?** `+z` is the way it flies, and the effect rides on it: what comes at once (`count`) stays at the wound, what comes with a `rate` is a trail behind the piece. A big piece makes it bigger, up to 1.8 times: make it for the head, not for a finger. Everybody has `effects/scrap.ts` until his mech has a `"break"` of its own: a lantern spills its oil, a tree loses its leaves.
 
@@ -142,7 +142,7 @@ bun run shot ink
 bun run shot tako fx
 ```
 
-`inspect` says which word is wrong, how long it lasts, how many particles there are at `most`, how many metres they `reach`, and how many square metres its pictures `cover`: above 60 is too much. For a robot or a creature it says where each cue plays, and at which second. `shot ink` shows eight moments of the effect alone. **`shot tako fx` is the one that counts**: a row for each cue, on the robot, in the move that plays it, from before to after.
+`inspect` says which word is wrong, how long it lasts, how many particles there are at `most`, how many metres they `reach`, and how many square metres its pictures `cover`: above 60 is too much. For a robot or a creature it says where each cue plays, and at which second. `shot ink` shows eight moments of the effect alone. **`shot tako fx` is the one that counts**: a row for each cue (the same on all four feet is one row), on the robot, in the move that plays it, from before to after.
 
 ```text
    shot tako fx

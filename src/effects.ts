@@ -71,11 +71,11 @@ export const SCRAP = "scrap";
 /** All that a game needs: the effects of this robot, dressed, and when each plays. Null: he has none. */
 export function bundleOf(a: Assembly): Bundle | null {
   const body = a.mech ?? a.creature,
-    big = a.creature?.size ?? 1, // a giant has giant fire
+    big = a.creature?.size ?? 1, // a giant has giant fire. A break is as big as its piece, and the game knows that
     cues: GameCue[] = [],
     clips = clipsOf(a),
     add = (own: readonly Cue[] | undefined, slot?: SlotName, colors?: Colors, twice?: boolean) => {
-      const list = own?.map((c) => dye(big === 1 ? c : { ...c, size: (c.size ?? 1) * big }, colors));
+      const list = own?.map((c) => dye(big === 1 || c.on === "break" ? c : { ...c, size: +((c.size ?? 1) * big).toFixed(3) }, colors));
       for (const c of list ?? []) {
         if (c.on === "hit" || c.on === "break") cues.push({ play: c.play, on: c.on, ...(slot && { slot }), ...sized(c) });
         if (c.on === "shot" && !c.at)
@@ -165,7 +165,10 @@ export function toShow(bundle: Bundle): { cue: GameCue; in: string[]; from: stri
   }
   return [...groups.values()].map((all) => ({
     cue: all.reduce((a, b) => (rank(b) < rank(a) ? b : a)),
-    in: [...new Set(all.flatMap((c) => (c.clip ? `${c.clip}${c.at ? ` ${+c.at.toFixed(2)} s` : ""}` : [])))],
+    in: [...new Set(all.flatMap((c) => c.clip ?? []))].map((clip) => {
+      const at = [...new Set(all.flatMap((c) => (c.clip === clip && c.at ? +c.at.toFixed(2) : [])))].sort((x, y) => x - y);
+      return clip + (at.length ? ` ${at.join(" ")} s` : "");
+    }),
     from: [...new Set(all.flatMap((c) => c.from ?? c.slot ?? []))],
   }));
 }

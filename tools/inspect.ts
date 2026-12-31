@@ -4,6 +4,7 @@
 // Types are `bun check`'s job. This looks at the built thing: does it fit, touch, balance and clear itself in motion?
 import { availableParallelism } from "node:os";
 import { clipsOf } from "../src/moves.ts";
+import { movesFor } from "../src/free-form.ts";
 import { SCRAP, bundleOf, silent, toShow, validateEffect } from "../src/effects.ts";
 import type { Recipe } from "../src/types.ts";
 import { KINDS, assembled, find, isEffect, judge, library, load, names } from "./lib.ts";
@@ -58,7 +59,7 @@ for (const n of want) {
     all = a && bundleOf(a),
     fx = all && all.cues.some((c) => c.play !== SCRAP) ? all : null, // what everybody has is no news
     quiet = a && fx ? silent(a, fx) : [],
-    things = f.kind === "creature" ? Object.keys(f.creature.forms ?? {}).flatMap((t) => [`to-${t}`, t, `${t}-hop`, `from-${t}`]) : null,
+    things = f.kind === "creature" ? Object.keys(f.creature.forms ?? {}).flatMap(movesFor) : null,
     played = new Set(fx?.cues.map((c) => c.clip)),
     changes = a && fx ? (things?.filter((c) => played.has(c)) ?? Object.keys(clipsOf(a)).filter((c) => /^(to|from)-/.test(c))) : [];
   if (quiet.length) console.log(`  look   It fires, and nothing is to be seen: ${quiet.join(", ")}. A cue in that module: on: "shot".`);

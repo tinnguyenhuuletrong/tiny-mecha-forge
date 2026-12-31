@@ -51,15 +51,15 @@ Metres, seconds, degrees. `+z` of the emitter is where it points, `+y` of the wo
 
 ## Movement
 
-| Word           | Meaning                                                                                                  |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| `move.gravity` | 9.8 falls, -1 rises                                                                                      |
-| `move.drag`    | 0 flies on, 5 stops soon                                                                                 |
-| `move.wind`    | a steady push, in the world                                                                              |
-| `move.orbit`   | degrees per second round the `z` of the emitter                                                          |
-| `move.wave`    | `{ size, speed }`: it sways that far, that often in a second, each in its own time                       |
-| `move.floor`   | the height in the world that nothing falls through. The only number that `size` of a cue does not change |
-| `move.inherit` | 0 to 1: how much of the speed of the emitter it takes along                                              |
+| Word           | Meaning                                                                                |
+| -------------- | -------------------------------------------------------------------------------------- |
+| `move.gravity` | 9.8 falls, -1 rises                                                                    |
+| `move.drag`    | 0 flies on, 5 stops soon                                                               |
+| `move.wind`    | a steady push, in the world                                                            |
+| `move.orbit`   | degrees per second round the `z` of the emitter                                        |
+| `move.wave`    | `{ size, speed }`: it sways that far, that often in a second, each in its own time     |
+| `move.floor`   | the height in the world that nothing falls through. `size` of a cue does not change it |
+| `move.inherit` | 0 to 1: how much of the speed of the emitter it takes along                            |
 
 ## Look over life
 

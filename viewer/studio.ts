@@ -13,13 +13,13 @@ import { formOf } from "../src/clips.ts";
 import { mouldOf } from "../src/mould.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
-import { type Bit, fall, knock } from "./bits.ts";
+import { type Bit, fall, knock, placeIn } from "./bits.ts";
 import { stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Library, Loadout, Mech, Module, Recipe, SlotName } from "../src/types.ts";
-import { Particles, poseOf } from "./particles.ts";
+import { Particles } from "./particles.ts";
 
 export interface Shot {
   view: keyof typeof VIEWS;
@@ -336,7 +336,7 @@ window.scenes = (subject, rows, cell) => {
       sweep();
       pose(0);
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
-        show = new Show({ ...bundle, cues }, new Player(24), (n) => poseOf(mech?.object.getObjectByName(n)));
+        show = new Show({ ...bundle, cues }, new Player(24), mech ? placeIn(mech, a) : () => undefined);
       if (alone) show.player.play(alone, from!, 1);
       if (row.hit && !row.blow) show.tell(row.hit, { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
       let now = 0,
