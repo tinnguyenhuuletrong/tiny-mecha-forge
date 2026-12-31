@@ -48,8 +48,9 @@ const PICTURE = /* glsl */ `
     else if (look == 1.0) p = vec2(1.0 - smoothstep(1.0 - 2.0 * edge, 1.0, r), 1.0);
     else if (look == 2.0) { float d = clamp(1.0 - abs(r - 0.84) / 0.16, 0.0, 1.0); p = vec2(d * d, 1.0); }
     else if (look == 3.0) {
-      float tip = mix(0.42, 1.0, pow(abs(cos(atan(at.y, at.x) * (3.0 + floor(id * 3.0)))), 3.0));
-      p = vec2(1.0 - smoothstep(tip - 0.12, tip, r), 1.0 + 2.0 * clamp(1.0 - r * 2.2, 0.0, 1.0));
+      float gap = 3.14159265 / (3.0 + floor(id * 3.0)), turn = atan(at.y, at.x) / gap, ray = floor(turn + 0.5), off = (turn - ray) * gap;
+      float along = r * cos(off) / mix(1.0, 0.62, mod(ray, 2.0)), thin = clamp(1.0 - abs(r * sin(off)) / max(0.12 * (1.0 - along), 1e-4), 0.0, 1.0), core = clamp(1.0 - r / 0.42, 0.0, 1.0);
+      p = vec2(min(1.0, thin * 1.6 + core * core * 2.0), 1.0 + 2.0 * core);
     } else if (look == 4.0) {
       vec2 q = at * 2.3 + id * 97.0;
       float bumps = noise(q) * 0.65 + noise(q * 2.1) * 0.35, body = 1.0 - r + (bumps - 0.5) * 0.55, eaten = smoothstep(0.45, 1.0, k) * 0.7;
@@ -250,6 +251,6 @@ export function poseOf(o: THREE.Object3D | undefined): Pose | undefined {
     scale = new THREE.Vector3();
   o.updateWorldMatrix(true, false);
   o.matrixWorld.decompose(pos, rot, scale);
-  if (scale.x < 0.01) return undefined; // folded away, like the hands of a ship
+  if (Math.abs(scale.x) < 0.01) return undefined; // folded away, like the hands of a ship. Below 0 it is a mirrored piece
   return { pos: pos.toArray(), rot: [rot.x, rot.y, rot.z, rot.w] };
 }

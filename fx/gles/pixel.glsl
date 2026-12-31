@@ -27,9 +27,14 @@ vec2 picture() {
   if (kind == 1) return vec2(1.0 - smoothstep(1.0 - 2.0 * edge, 1.0, r), 1.0);
   if (kind == 2) { float d = full(1.0 - abs(r - 0.84) / 0.16); return vec2(d * d, 1.0); }
   if (kind == 3) {
-    float a = atan(uv.y, uv.x) * (3.0 + floor(id * 3.0));
-    float tip = mix(0.42, 1.0, pow(abs(cos(a)), 3.0));
-    return vec2(1.0 - smoothstep(tip - 0.12, tip, r), 1.0 + 2.0 * full(1.0 - r * 2.2));
+    float gap = 3.14159265 / (3.0 + floor(id * 3.0));
+    float turn = atan(uv.y, uv.x) / gap;
+    float ray = floor(turn + 0.5);
+    float off = (turn - ray) * gap;
+    float along = r * cos(off) / (fract(ray * 0.5) < 0.25 ? 1.0 : 0.62);
+    float thin = full(1.0 - abs(r * sin(off)) / max(0.12 * (1.0 - along), 1e-4));
+    float core = full(1.0 - r / 0.42);
+    return vec2(min(1.0, thin * 1.6 + core * core * 2.0), 1.0 + 2.0 * core);
   }
   if (kind == 4) {
     vec2 q = uv * 2.3 + id * 97.0;

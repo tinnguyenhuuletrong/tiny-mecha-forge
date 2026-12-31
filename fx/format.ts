@@ -11,7 +11,7 @@ export type Gradient = readonly (readonly [at: number, color: string])[];
 export const SHAPES = ["point", "sphere", "cone", "ring", "box"] as const;
 export const DRAWS = ["sprite", "mesh", "trail", "light"] as const;
 export const LOOKS = ["soft", "disc", "ring", "star", "smoke", "spark"] as const;
-export const MESHES = ["rock", "shard", "box"] as const;
+export const MESHES = ["rock", "shard", "box", "card"] as const;
 export const FACES = ["camera", "velocity", "axis"] as const;
 
 export interface Layer {

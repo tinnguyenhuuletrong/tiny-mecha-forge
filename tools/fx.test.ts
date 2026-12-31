@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import * as THREE from "three";
 import { INSTANCE, type Play, type Pose, Player, RECORD, TICKS, aimed } from "../fx/core.ts";
 import { toBin } from "../fx/bin.ts";
 import { type Bundle, type Effect, check } from "../fx/format.ts";
@@ -13,6 +14,7 @@ import { assemble } from "../src/build.ts";
 import { bundleOf, bundleOfModule, cueFaults, dress, silent, validateEffect } from "../src/effects.ts";
 import { clipsOf } from "../src/moves.ts";
 import type { Cue, Mech, Module, Recipe } from "../src/types.ts";
+import { poseOf } from "../viewer/particles.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 const lib = await library(),
@@ -290,8 +292,18 @@ test("a moment in a move is the second at which it happens", () => {
   ] as never); // prettier-ignore
   // A weapon that is also the gun of the ship swings only in the hand.
   const pestle = { ...lib.modules["moon-pestle"]!, effects: [{ play: "streak", on: ["slash@swing"], at: [0, 0, 9] as const }] },
-    swings = bundleOf(assemble(lib.mechs.perigee!, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }))!.cues.filter((c) => c.clip);
+    swings = bundleOf(
+      assemble({ ...lib.mechs.perigee!, effects: [] }, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }),
+    )!.cues.filter((c) => c.clip);
   expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", ...clipsOf(a).slash!.danger!]]);
+});
+test("a mirrored piece has a place, and a folded one has none", () => {
+  const at = (...size: [number, number, number]) => {
+    const o = new THREE.Object3D();
+    o.scale.set(...size);
+    return poseOf(o);
+  };
+  expect([at(-1, 1, 1)?.pos, at(0.001, 0.001, 0.001)]).toEqual([[0, 0, 0], undefined]);
 });
 test("a show plays a shot once in each round of the move, and stops what goes on", () => {
   const started: string[] = [],

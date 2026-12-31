@@ -437,7 +437,7 @@ Little endian. Everything is a word of 4 bytes, `f32` or `i32`. Names are UTF-8 
 | 3      | rock   | move   |
 | 4      | shard  | always |
 | 5      | box    | hit    |
-| 6      |        | break  |
+| 6      | card   | break  |
 
 `room` of a batch is "the most alive in one play" times how many plays you allow. `long` in the file is final already: a loop has a very large number there.
 

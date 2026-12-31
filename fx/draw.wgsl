@@ -65,10 +65,15 @@ fn picture(uv: vec2f, id: f32, k: f32) -> vec2f {
     case 0u: { let s = saturate(1.0 - r * r); return vec2f(s * s, 1.0); }
     case 1u: { return vec2f(1.0 - smoothstep(1.0 - 2.0 * edge, 1.0, r), 1.0); }
     case 2u: { let d = saturate(1.0 - abs(r - 0.84) / 0.16); return vec2f(d * d, 1.0); }
-    case 3u: { // points of light, their number from the lot
-      let a = atan2(uv.y, uv.x) * (3.0 + floor(id * 3.0));
-      let tip = mix(0.42, 1.0, pow(abs(cos(a / 1.0)), 3.0));
-      return vec2f(1.0 - smoothstep(tip - 0.12, tip, r), 1.0 + 2.0 * saturate(1.0 - r * 2.2));
+    case 3u: { // a hot core and 6, 8 or 10 thin rays: the lot says how many. Each second ray is short
+      let gap = 3.14159265 / (3.0 + floor(id * 3.0));
+      let turn = atan2(uv.y, uv.x) / gap;
+      let ray = floor(turn + 0.5);
+      let off = (turn - ray) * gap;
+      let along = r * cos(off) / select(0.62, 1.0, fract(ray * 0.5) < 0.25);
+      let thin = saturate(1.0 - abs(r * sin(off)) / max(0.12 * (1.0 - along), 1e-4));
+      let core = saturate(1.0 - r / 0.42);
+      return vec2f(min(1.0, thin * 1.6 + core * core * 2.0), 1.0 + 2.0 * core);
     }
     case 4u: { // a puff: round, with bumps, and holes that eat it at the end
       let q = uv * 2.3 + id * 97.0;

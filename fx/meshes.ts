@@ -9,7 +9,10 @@ export function solidMesh(name: (typeof MESHES)[number]): Float32Array {
         ? [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]].map((p) => p.map((v) => v / 1.9) as P) // prettier-ignore
         : name === "shard" // a long splinter, its tips on y
           ? [[0, 1, 0], [0, -1, 0], [0.16, 0, 0], [0, 0, 0.16], [-0.16, 0, 0], [0, 0, -0.16]] // prettier-ignore
-          : [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? 0.58 : -0.58, i & 2 ? 0.58 : -0.58, i & 4 ? 0.58 : -0.58] as P),
+          : [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+              const [x, y, z] = name === "card" ? [0.45, 0.8, 0.03] : [0.58, 0.58, 0.58]; // a card is flat: paper, a petal, a leaf
+              return [i & 1 ? x : -x, i & 2 ? y : -y, i & 4 ? z : -z] as P;
+            }),
     faces =
       name === "rock"
         ? [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1] // prettier-ignore
