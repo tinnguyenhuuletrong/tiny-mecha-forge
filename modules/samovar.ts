@@ -6,6 +6,7 @@ export default defineModule({
   concept: "A tea boiler that has been left on the fire for too long, laid on its side: all the steam goes out at the back.",
   fits: ["ship-engine"],
   size: "M",
+  effects: [{ play: "jet", on: "always", at: [0, 16, 0], toward: [0, 1, 0] }],
   palette: {
     pot: "@main",
     band: "@accent",

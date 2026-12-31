@@ -1,0 +1,151 @@
+// Reads an .fxb file, starts effects and writes down the births. The same as Batch and Player in core.ts.
+
+/// All particles of one layer: a ring of birth records. One batch is one draw call.
+struct Batch {
+    let effect: Int, kind: Int32
+    let packed: Numbers, records: Numbers
+    let room: Int
+    /// Births so far, and how many of those are gone for good. The live ones are between, modulo `room`.
+    var head = 0, tail = 0
+    let ends: UnsafeMutablePointer<Double>
+    let count: Int, rate: Double, at: Double, long: Double
+    /// It is born where a particle of this batch dies. -1: it is not.
+    let parent: Int
+
+    mutating func add(birth: Double, seed: UInt32, pose: Pose, carried: Vec, slot: Int) {
+        let i = head % room, r = records + i * recordCount
+        head += 1
+        for j in 0..<3 {
+            r[j] = pose.pos[j]
+            r[8 + j] = carried[j]
+        }
+        for j in 0..<4 { r[4 + j] = pose.rot[j] }
+        r[3] = Float(bitPattern: UInt32(bitPattern: whole(birth)))
+        r[11] = Float(bitPattern: seed)
+        r[12] = pose.scale
+        r[13] = Float(bitPattern: UInt32(slot))
+        ends[i] = birth + Double(lifeOf(packed, seed))
+        if head - tail > room { tail = head - room }  // full: the oldest goes
+    }
+    mutating func tidy(_ now: Double) {
+        while tail < head, ends[tail % room] <= now { tail += 1 }
+    }
+}
+struct Play {
+    let id: Int32, effect: Int
+    var pose: Pose, was: Pose, older: Vec
+    let seed: UInt32, start: Double, slot: Int
+    var end: Double
+    /// How many of each layer are born, from `born` on in Player.born.
+    let born: UnsafeMutablePointer<Int>
+}
+struct Effect {
+    let duration: Double, loop: Bool, first: Int, count: Int
+}
+/// Time as a whole number that may wrap.
+func whole(_ seconds: Double) -> Int32 { Int32(truncatingIfNeeded: Int64((seconds * ticks + 0.5).rounded(.down))) }
+
+struct Player {
+    var now = 0.0
+    var effects: [Effect] = [], batches: [Batch] = [], live: [Play] = []
+    let poses: UnsafeMutablePointer<Pose>, slots: Int
+    var count = 0
+
+    /// Nil: this is no .fxb file of version 1.
+    init?(file: UnsafeRawPointer, bytes: Int, plays: Int) {
+        let words = file.assumingMemoryBound(to: Int32.self)
+        guard bytes >= 32, words[0] == 0x3142_5846 else { return nil }  // "FXB1"
+        let floats = file.assumingMemoryBound(to: Float.self), size = 8 + packedCount
+        let (e, l) = (Int(words[4]), Int(words[5]))
+        guard bytes >= (Int(words[6]) + Int(words[3]) * 32) * 4 else { return nil }
+        slots = plays * 4
+        poses = .allocate(capacity: slots)
+        poses.initialize(repeating: Pose(), count: slots)
+        for i in 0..<Int(words[1]) {
+            let o = e + i * 12
+            effects.append(
+                Effect(duration: Double(floats[o + 8]), loop: words[o + 9] != 0, first: Int(words[o + 10]), count: Int(words[o + 11])))
+        }
+        for (i, effect) in effects.enumerated() {
+            for j in effect.first..<effect.first + effect.count {
+                let o = l + j * size, room = Int(words[o + 6]) * plays
+                let packed = Numbers.allocate(capacity: packedCount), records = Numbers.allocate(capacity: room * recordCount)
+                packed.initialize(from: floats + o + 8, count: packedCount)
+                records.initialize(repeating: 0, count: room * recordCount)
+                batches.append(
+                    Batch(
+                        effect: i, kind: words[o], packed: packed, records: records, room: room, ends: .allocate(capacity: room),
+                        count: Int(words[o + 1]), rate: Double(floats[o + 2]), at: Double(floats[o + 3]), long: Double(floats[o + 4]),
+                        parent: words[o + 5] < 0 ? -1 : effect.first + Int(words[o + 5])))
+            }
+        }
+    }
+    mutating func play(_ effect: Int, _ pose: Pose, seed: UInt32?) -> Int32 {
+        let e = effects[effect], born = UnsafeMutablePointer<Int>.allocate(capacity: e.count)
+        born.initialize(repeating: 0, count: e.count)
+        let id = Int32(truncatingIfNeeded: count)
+        live.append(
+            Play(
+                id: id, effect: effect, pose: pose, was: pose, older: pose.pos, seed: hash(seed ?? UInt32(truncatingIfNeeded: count)),
+                start: now, slot: count % slots, end: e.loop ? .infinity : now + e.duration, born: born))
+        count += 1
+        births(live.count - 1, from: now)  // what comes at 0 is there in the first picture
+        return id
+    }
+    mutating func step(_ dt: Double) {
+        let before = now
+        now += dt
+        for i in live.indices {
+            births(i, from: before)
+            live[i].older = live[i].was.pos
+            live[i].was = live[i].pose
+            if live[i].end < now { live[i].born.deallocate() }
+        }
+        live.removeAll { $0.end < now }
+        for i in batches.indices { batches[i].tidy(now) }
+    }
+    /// Each birth has its exact moment and place, also between two pictures.
+    private mutating func births(_ index: Int, from before: Double) {
+        let p = live[index], e = effects[p.effect], step = now - before
+        poses[p.slot] = p.pose
+        // A blade goes round, not straight on: a curve through its last three places.
+        let gone = p.pose.pos - p.was.pos, bend = gone - (p.was.pos - p.older)
+        for i in 0..<e.count {
+            let b = batches[e.first + i]
+            if b.parent >= 0 { continue }
+            let run = min(now, p.end) - p.start - b.at
+            if run < 0 { continue }
+            let all =
+                b.rate > 0
+                ? Int(min(run, b.long) * b.rate) + 1 : (e.loop ? Int(run / e.duration) + 1 : 1) * b.count
+            while p.born[i] < all {
+                let n = p.born[i], birth = p.start + b.at + (b.rate > 0 ? Double(n) / b.rate : Double(n / b.count) * e.duration)
+                let share = step > 0 ? Float(min(1, max(0, (birth - before) / step))) : 1
+                var pose = between(p.was, p.pose, share)
+                pose.pos += (share * share - share) / 2 * bend
+                let carried = step > 0 ? (gone + (share - 0.5) * bend) / Float(step) : Vec()
+                let seed = hash(p.seed &+ UInt32(truncatingIfNeeded: (i + 1) * 7919 + n))
+                bear(e.first + i, birth, seed, pose, carried, p.slot)
+                p.born[i] += 1
+            }
+        }
+    }
+    private mutating func bear(_ index: Int, _ birth: Double, _ seed: UInt32, _ pose: Pose, _ carried: Vec, _ slot: Int) {
+        batches[index].add(birth: birth, seed: seed, pose: pose, carried: carried, slot: slot)
+        // Where it dies is known today, so its children are written down today, for later.
+        let b = batches[index], e = effects[b.effect]
+        for j in e.first..<e.first + e.count where batches[j].parent == index {
+            let life = lifeOf(b.packed, seed), end = motion(b.packed, seed: seed, age: life, home: pose, carried: carried)
+            var there = pose
+            there.pos = end.pos
+            for n in 0..<batches[j].count {
+                bear(j, birth + Double(life), hash(seed &+ UInt32(truncatingIfNeeded: (n + 1) * 104_729)), there, end.vel, slot)
+            }
+        }
+    }
+}
+private func between(_ a: Pose, _ b: Pose, _ t: Float) -> Pose {
+    if t >= 1 { return b }
+    let near: Float = (a.rot * b.rot).sum() < 0 ? -1 : 1, rot = a.rot + (b.rot * near - a.rot) * t
+    return Pose(pos: a.pos + (b.pos - a.pos) * t, scale: b.scale, rot: rot / (rot * rot).sum().squareRoot())
+}

@@ -6,6 +6,7 @@ export default defineModule({
   concept: "Two round-bellied boilers that turn water into speed.",
   fits: ["back"],
   size: "M",
+  effects: [{ play: "jet", on: ["run", "boost", "jump"], at: [6.6, 6.6, -11.5], toward: [0, -0.5, -1], mirror: true, size: 0.7 }],
   hp: 45,
   palette: { body: "@main", trim: "@second", steel: { color: "#6a717c", finish: "metal" }, burn: { color: "#ffb64a", finish: "glow" } },
   parts: [

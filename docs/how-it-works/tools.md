@@ -39,6 +39,7 @@ A start file that is right already.
 | `bun run new mech <name>`                    | a plain block on every bone, ready to reshape                 |
 | `bun run new module <name> <slot> <S\|M\|L>` | gun, blade, arm (shield), shoulder, back... of the right size |
 | `bun run new loadout <name> <mech>`          | a refit of a mech                                             |
+| `bun run new effect <name>`                  | fire, smoke, sparks: a burst that works, ready to change      |
 
 ## Check
 
@@ -55,13 +56,14 @@ In this order.
 
 The files you take away.
 
-| Command                         | What you get                                      |
-| ------------------------------- | ------------------------------------------------- |
-| `bun run export <name> --one`   | game GLB: one mesh, low poly, 3 levels of detail  |
-| `bun run export <name> --parts` | game GLB: the same, but the parts still break off |
-| `bun run export <name>`         | the full model, for Blender                       |
-| `bun run export --clips`        | every shared move, without a robot                |
-| `bun run build`                 | the hangar as one file, dist/index.html           |
+| Command                         | What you get                                                          |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `bun run export <name> --one`   | game GLB: one mesh, low poly, 3 levels of detail                      |
+| `bun run export <name> --parts` | game GLB: the same, but the parts still break off                     |
+| `bun run export <name>`         | the full model, for Blender                                           |
+| `bun run export <effect>`       | one effect. A robot brings his own: .fx.json and .fxb next to the GLB |
+| `bun run export --clips`        | every shared move, without a robot                                    |
+| `bun run build`                 | the hangar as one file, dist/index.html                               |
 
 ## Docs
 
@@ -71,6 +73,7 @@ For people who change the forge.
 | --------------------------- | ------------------------------------------------------------- |
 | `bun run site`              | this project's website at http://localhost:3000               |
 | `bun run docs`              | the pages and pictures that come from the code                |
+| `bun run fx`                | fx/fx.wasm, the effect player for games (needs Swift)         |
 | `bun run film [name]`       | the short films (needs ffmpeg)                                |
 | `bun run log <agent.jsonl>` | what an agent did: time, tokens, and which messages came back |
 
@@ -100,20 +103,21 @@ bun run shot kestrel motion break
 
 <!-- sheets: written by `bun run docs` from tools/help.ts. Do not edit. -->
 
-| Sheet                  | What it shows                                                    |
-| ---------------------- | ---------------------------------------------------------------- |
-| `review`               | shape, face, back, and your round before. The default for a mech |
-| `turn`                 | all sides. The default for a module                              |
-| `clay`                 | all sides without paint: judge the shapes                        |
-| `silhouette`           | black on white: can you still tell what it is?                   |
-| `head`                 | the head from four sides                                         |
-| `motion`               | every move he has, at its key moment                             |
-| `strip:<move>`         | eight moments of one move, such as strip:thrust                  |
-| `mode`                 | robot, half-way, and the ship or tank from all sides             |
-| `break`                | the armour comes off, piece by piece                             |
-| `sockets`              | where add-ons plug in                                            |
-| `close:<bone or slot>` | one place from near. In a form: close:head@tank                  |
-| `game`                 | the game files, loaded back, at each level of detail             |
+| Sheet                  | What it shows                                                              |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `review`               | shape, face, back, and your round before. The default for a mech           |
+| `turn`                 | all sides. The default for a module                                        |
+| `clay`                 | all sides without paint: judge the shapes                                  |
+| `silhouette`           | black on white: can you still tell what it is?                             |
+| `head`                 | the head from four sides                                                   |
+| `motion`               | every move he has, at its key moment                                       |
+| `strip:<move>`         | eight moments of one move, such as strip:thrust                            |
+| `fx`                   | his effects, each on him, in a move that plays it. fx:shoot shows one move |
+| `mode`                 | robot, half-way, and the ship or tank from all sides                       |
+| `break`                | the armour comes off, piece by piece                                       |
+| `sockets`              | where add-ons plug in                                                      |
+| `close:<bone or slot>` | one place from near. In a form: close:head@tank                            |
+| `game`                 | the game files, loaded back, at each level of detail                       |
 
 <!-- /sheets -->
 

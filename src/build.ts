@@ -12,6 +12,7 @@ import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, region
 import { FRAME } from "./frame.ts";
 import type {
   Bone,
+  Cue,
   Finish,
   FormName,
   FramePart,
@@ -25,6 +26,7 @@ import type {
   Paint,
   Palette,
   Part,
+  Recipe,
   RegionName,
   SlotName,
   Solid,
@@ -62,6 +64,8 @@ export interface Assembly {
   modes?: Modes;
   /** What each bone carries, on the robot or in a form. Worked out once, when a move needs it. */
   body: (form?: FormName) => Lump[];
+  /** Every effect that a cue can name. */
+  effects: Record<string, Recipe>;
   /** How loose his plates hang, each as the design it comes from says. */
   loose: Looseness;
 }
@@ -170,6 +174,7 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     holds,
     guns,
     ...(able.length && { modes: Object.fromEntries(able) }),
+    effects: library.effects ?? {},
     body: perForm((form) => lumpsOf(expand(assembly), form)),
     loose: Object.fromEntries(
       BONES.flatMap(({ name }) => {
@@ -601,7 +606,26 @@ export function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) 
       o.position.set(...at).multiplyScalar(U);
       socket.add(o);
     });
+    placesOf(c?.module?.effects).forEach((p, i) => socket.add(point(effectName(slot, i), p)));
   }
+  placesOf(assembly.mech.effects).forEach((p, i) => bones[p.bone ?? "root"].add(point(effectName("body", i), p)));
+}
+/** The empty node of an effect: fx_back_0. */
+export const effectName = (slot: string, n: number) => `fx_${runtimeName(slot)}_${n}`;
+/** Where the effects of a list play: a cue for each place, two for a mirrored one. Those without a place are not in it. */
+export const placesOf = <C extends Cue>(cues: readonly C[] = []): (C & { at: Vec3; toward: Vec3 })[] =>
+  cues.flatMap((c) => {
+    if (c.on === "hit" || c.on === "break" || (c.on === "shot" && !c.at)) return [];
+    const { at = [0, 0, 0], toward = c.on === "land" ? ([0, 1, 0] as const) : ([0, 0, 1] as const) } = c,
+      one = { ...c, at, toward };
+    return c.mirror ? [one, { ...one, at: [-at[0], at[1], at[2]] as const, toward: [-toward[0], toward[1], toward[2]] as const }] : [one];
+  });
+function point(name: string, { at, toward }: { at: Vec3; toward: Vec3 }) {
+  const o = new THREE.Object3D();
+  o.name = name;
+  o.position.set(...at).multiplyScalar(U);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...toward).normalize());
+  return o;
 }
 
 /** The piece as loose rigid meshes, one per bone, where it is right now. Each turns about its own middle. */
@@ -684,6 +708,7 @@ export function tagModule(object: THREE.Group, module: Module) {
     o.position.set(...at).multiplyScalar(U);
     object.add(o);
   });
+  placesOf(module.effects).forEach((p, i) => object.add(point(`fx_${i}`, p)));
 }
 
 function material(name: string, { color, finish }: FullPaint) {

@@ -7,6 +7,10 @@ export default defineModule({
   fits: ["hand"],
   size: "L",
   hold: "blade",
+  effects: [
+    { play: "streak", on: "swing", at: [0, -10, 46], toward: [0, -1, 0], color: "foam" },
+    { play: "clang", on: "hit" },
+  ],
   second: { at: [0, 0, 16] },
   palette: { pole: "@second", wave: "@main", foam: "#eef3f2", steel: { color: "#5a616c", finish: "metal" } },
   parts: [

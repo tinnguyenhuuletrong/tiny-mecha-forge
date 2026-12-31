@@ -1,0 +1,147 @@
+// The core as WebAssembly, for a game that ships no recipes and no core.ts: it reads the .fxb file.
+// It is a Source for webgpu.ts, just as Player of core.ts is. Built from fx/swift by `bun run fx`.
+//
+//   tako.fxb --> fx.wasm --> records, poses, clock --> webgpu.ts, or your own renderer
+import { CUE, EFFECT, HEADER, KINDS, WHENS } from "./bin.ts";
+import { INSTANCE, LAYER, type Lamp, type Play, type Pose, RECORD, lampOf } from "./core.ts";
+import { type GameCue, type Layer, MESHES } from "./format.ts";
+import type { Births, Source } from "./webgpu.ts";
+
+type Numbers = (...a: number[]) => number;
+interface Core {
+  memory: WebAssembly.Memory;
+  _initialize(): void;
+  fx_room: Numbers;
+  fx_load: Numbers;
+  fx_play: Numbers;
+  fx_move: Numbers;
+  fx_stop: Numbers;
+  fx_step: Numbers;
+  fx_ticks: Numbers;
+  fx_batch: Numbers;
+  fx_poses: Numbers;
+  fx_poses_count: Numbers;
+  fx_instances: Numbers;
+  fx_out: Numbers;
+}
+/** The names in an .fxb file, and its cues: what Show needs. The rest of the file is for the core. */
+export function readNames(file: Uint8Array): { effects: { name: string }[]; cues: GameCue[] } {
+  const bytes = file.slice(),
+    ints = new Int32Array(bytes.buffer),
+    floats = new Float32Array(bytes.buffer),
+    text = (at: number) => new TextDecoder().decode(bytes.subarray(at * 4, bytes.indexOf(0, at * 4)));
+  if (text(0).slice(0, 4) !== "FXB1") throw new Error("This is no .fxb file of version 1.");
+  const effects = Array.from({ length: ints[1]! }, (_, i) => ({ name: text(HEADER + i * EFFECT) })),
+    cues = Array.from({ length: ints[3]! }, (_, i): GameCue => {
+      const o = ints[6]! + i * CUE,
+        [clip, from, slot] = [text(o + 8), text(o + 16), text(o + 24)];
+      return {
+        play: effects[ints[o]!]!.name,
+        on: WHENS[ints[o + 1]!]!,
+        ...(clip && { clip, at: floats[o + 2]! }),
+        ...(floats[o + 3]! >= 0 && { until: floats[o + 3]! }),
+        ...(from && { from }),
+        ...(slot && { slot }),
+        ...(floats[o + 4] !== 1 && { size: floats[o + 4]! }),
+      };
+    });
+  return { effects, cues };
+}
+const drawOf = (kind: number, packed: Float32Array): Layer["draw"] => {
+  const as = KINDS[kind]!;
+  if (as === "light") return { as };
+  if (as === "trail") return { as, long: packed[41]! };
+  if (as === "sprite") return { as, look: "soft", blend: packed[36] ? "add" : "alpha" }; // the shader reads which look from `packed`
+  return { as: "mesh", mesh: as as (typeof MESHES)[number] };
+};
+const flat = ({ pos, rot, scale = 1 }: Pose) => [...pos, ...rot, scale] as const;
+
+export class WasmPlayer implements Source {
+  readonly batches: (Births & { index: number })[];
+  private constructor(
+    private readonly core: Core,
+    private readonly names: string[],
+    count: number,
+  ) {
+    this.batches = Array.from({ length: count }, (_, index) => {
+      const facts = (i: number) => new Int32Array(core.memory.buffer, core.fx_batch(index), 7)[i]!,
+        packed = new Float32Array(core.memory.buffer, facts(5), LAYER).slice(),
+        layer = { draw: drawOf(facts(0), packed) },
+        room = facts(1);
+      return {
+        index,
+        layer,
+        packed,
+        room,
+        get head() {
+          return facts(2);
+        },
+        get tail() {
+          return facts(3);
+        },
+        get records() {
+          return new Float32Array(core.memory.buffer, facts(6), room * RECORD); // new each time: the memory moves when it grows
+        },
+      };
+    });
+  }
+  /** `plays`: how many of one effect can be on at once. */
+  static async create(wasm: BufferSource, file: Uint8Array, plays = 24): Promise<WasmPlayer> {
+    const nothing = () => 0, // it asks the system for nothing that matters here
+      module = await WebAssembly.compile(wasm),
+      imports: Record<string, Record<string, () => number>> = {};
+    for (const { module: from, name } of WebAssembly.Module.imports(module)) (imports[from] ??= {})[name] = nothing;
+    const core = (await WebAssembly.instantiate(module, imports)).exports as unknown as Core;
+    core._initialize();
+    const { effects } = readNames(file),
+      room = core.fx_room(file.length);
+    new Uint8Array(core.memory.buffer).set(file, room);
+    return new WasmPlayer(
+      core,
+      effects.map((e) => e.name),
+      core.fx_load(room, file.length, plays),
+    );
+  }
+  get ticks() {
+    return this.core.fx_ticks();
+  }
+  get poses(): Pose[] {
+    const { core } = this,
+      n = core.fx_poses_count(),
+      at = new Float32Array(core.memory.buffer, core.fx_poses(), n * 8);
+    return Array.from({ length: n }, (_, i) => {
+      const [x, y, z, scale, ...rot] = at.subarray(i * 8, i * 8 + 8) as unknown as number[];
+      return { pos: [x!, y!, z!], rot: rot as unknown as Pose["rot"], scale };
+    });
+  }
+  play({ name }: { name: string }, pose: Pose, seed = -1): Play {
+    const { core } = this,
+      id = core.fx_play(this.names.indexOf(name), seed, ...flat(pose));
+    let now = pose;
+    return {
+      get pose() {
+        return now;
+      },
+      set pose(p) {
+        now = p;
+        core.fx_move(id, ...flat(p));
+      },
+      stop: () => void core.fx_stop(id),
+    };
+  }
+  step(dt: number) {
+    this.core.fx_step(dt);
+  }
+  instances({ index }: { index: number }): { data: Float32Array; count: number } {
+    const count = this.core.fx_instances(index);
+    return { count, data: new Float32Array(this.core.memory.buffer, this.core.fx_out(), count * INSTANCE).slice() };
+  }
+  lamps(): Lamp[] {
+    return this.batches
+      .filter((b) => b.layer.draw.as === "light")
+      .flatMap((b) => {
+        const { data, count } = this.instances(b);
+        return Array.from({ length: count }, (_, i) => lampOf(data.subarray(i * INSTANCE)));
+      });
+  }
+}

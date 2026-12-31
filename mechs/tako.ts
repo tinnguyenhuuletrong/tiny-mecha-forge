@@ -66,6 +66,7 @@ export default defineMech({
     eye: { color: "#ffe27a", finish: "glow" },
   },
   omitFrame: ["neck"],
+  effects: [{ play: "dust", on: "land", size: 1.5 }],
   slots: {
     "hand.R": "ink-cannon",
     "ship-gun": "ink-cannon",

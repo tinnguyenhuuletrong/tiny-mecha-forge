@@ -3,7 +3,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
+import { Player } from "../fx/core.ts";
+import type { Effect } from "../fx/format.ts";
+import { Show } from "../fx/show.ts";
 import { CLIPS, GROUPS } from "../src/clips.ts";
+import { bundleOf } from "../src/effects.ts";
 import { strikeOf } from "../src/facts.ts";
 import { FORMS } from "../src/modes.ts";
 import { type Clip, clipsOf, makeClips } from "../src/moves.ts";
@@ -12,8 +16,10 @@ import { zip } from "../src/pack.ts";
 import { REGIONS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, spread } from "../src/slots.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
+import { runtimeName } from "../src/skeleton.ts";
 import { validate } from "../src/validate.ts";
 import { wallOf } from "./colors.ts";
+import { Particles, poseOf } from "./particles.ts";
 
 declare global {
   interface Window {
@@ -46,6 +52,9 @@ interface State {
   kits: Record<string, Kit>;
 }
 interface Shown {
+  /** What plays his effects, and what draws them. */
+  show: Show<Effect, Player>;
+  particles: Particles;
   mech: BuiltMech;
   assembly: Assembly;
   /** Which slots still have their part: a gun that was knocked off fires no more. */
@@ -126,6 +135,7 @@ function clear() {
   sweep();
   if (!shown) return;
   stage.scene.remove(shown.mech.object);
+  shown.particles.dispose();
   shown.mixer.stopAllAction();
   shown.mech.skeleton.dispose();
   for (const p of Object.values(shown.mech.pieces)) {
@@ -148,7 +158,15 @@ function show(aim = true) {
       );
   mech.object.rotation.y = 0.12;
   stage.scene.add(mech.object);
+  const particles = new Particles(),
+    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24), (n) => {
+      const slot = slotNames.find((s) => n.includes(`_${runtimeName(s)}_`)); // shot off: it does not play any more
+      return slot && !mech.pieces[slot]?.mesh.visible ? undefined : poseOf(mech.object.getObjectByName(n));
+    });
+  stage.scene.add(particles.group);
   shown = {
+    show,
+    particles,
     mech,
     armed: "",
     assembly: a,
@@ -225,7 +243,9 @@ function rearm(s: Shown) {
 }
 function knock(s: Shown, slot: string) {
   s.mech.object.updateMatrixWorld(true);
-  const from = s.mech.object.position;
+  const from = s.mech.object.position,
+    broke = poseOf(s.mech.object.getObjectByName(`socket_${runtimeName(slot)}`));
+  if (broke) s.show.tell("break", broke, slot);
   for (const mesh of s.mech.detach(slot as SlotName)) {
     if (calm) {
       mesh.geometry.dispose();
@@ -935,7 +955,7 @@ for (const style of ["one", "parts"] as Style[])
     try {
       const made = await gameFiles(assemble(definition(n), loadoutOf(n), LIB), style, `${n}-${style}`),
         lines = summary(made);
-      const saved = await save(`${n}-${style}.zip`, zip(made.files));
+      const saved = await save(`${n}-${style}.zip`, zip([...made.files, ...made.effects]));
       if (exported === n) list("exported", [["ok", saved], ...lines.map((l): [string, string] => ["", l])]);
     } catch (e) {
       if (exported === n) list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);
@@ -957,6 +977,8 @@ function tick() {
   const dt = Math.min(0.05, clock.getDelta()),
     s = s0();
   if (state.play) s.mixer.update(dt);
+  if (state.play && !calm && s.action) s.show.step(dt, state.clip, s.action.time);
+  s.particles.update(s.show.player, cam.position);
   fall(dt);
   if (state.play && s.action) $<HTMLInputElement>("scrub").value = `${s.action.time / s.action.getClip().duration}`;
   // A one-shot rests a moment and plays again so it can be studied; a transform carries on into what it leads to.

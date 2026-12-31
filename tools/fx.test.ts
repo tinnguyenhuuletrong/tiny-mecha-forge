@@ -1,0 +1,174 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { INSTANCE, type Pose, Player, RECORD, TICKS, aimed } from "../fx/core.ts";
+import { toBin } from "../fx/bin.ts";
+import { type Bundle, type Effect, check } from "../fx/format.ts";
+import { Show } from "../fx/show.ts";
+import { openPage } from "../fx/demo/page.ts";
+import { WasmPlayer, readNames } from "../fx/wasm.ts";
+import { assemble } from "../src/build.ts";
+import { bundleOf, bundleOfModule, cueFaults, dress, validateEffect } from "../src/effects.ts";
+import { clipsOf } from "../src/moves.ts";
+import type { Cue, Recipe } from "../src/types.ts";
+import { ROOT, library, load, names, values } from "./lib.ts";
+
+const lib = await library(),
+  effects = values(lib.effects!).map((e) => dress(e)),
+  wasm = readFileSync(`${ROOT}fx/fx.wasm`),
+  /** An emitter that flies, turns and is big: so births between two pictures are tested too. */
+  moving = (t: number): Pose => ({ ...aimed([Math.sin(t * 3) * 0.4, 1, t * 0.5], [Math.sin(t), 0.6, Math.cos(t)]), scale: 1.5 }),
+  bundle = (...cues: Bundle["cues"]): Bundle => ({ fx: 1, effects, cues });
+
+test("every effect is right, and no name is used twice", async () => {
+  for (const n of names("effects")) expect(validateEffect(await load<Recipe>("effects", n)).errors, n).toEqual([]);
+  const all = (["mechs", "modules", "loadouts", "effects"] as const).flatMap(names);
+  expect(all.filter((n, i) => all.indexOf(n) !== i)).toEqual([]);
+});
+test("a wrong recipe gets a line that says what to write", () => {
+  const ok = effects.find((e) => e.name === "clang")!,
+    bad = (change: object) => check({ ...ok, layers: [{ ...ok.layers[0], ...change }] }).join("\n");
+  expect(check(ok)).toEqual([]);
+  expect(bad({ size: [2, 1] })).toMatch(/smaller one first/);
+  expect(bad({ color: "red" })).toMatch(/write a colour like/);
+  expect(bad({ wobble: 1 })).toMatch(/no word "wobble"/);
+  expect(bad({ spawn: { count: 1, rate: 2 } })).toMatch(/make it two layers/);
+  expect(bad({ spawn: { count: 1, onDeathOf: "ghost" } })).toMatch(/no layer has that name/);
+  expect(bad({ spawn: { count: 2000 }, life: 1 })).toEqual("");
+  expect(bad({ spawn: { count: 3000 } })).not.toEqual("");
+});
+test("a wrong cue gets one too", () => {
+  const say = (c: object, owner: Parameters<typeof cueFaults>[1] = { muzzles: [[0, 0, 1]], palette: { edge: "#ffffff" } }) =>
+    cueFaults([c as Cue], owner, lib.effects).join("\n");
+  expect(say({ play: "muzzle", on: "shot" })).toEqual("");
+  expect(say({ play: "muzle", on: "shot" })).toMatch(/there is no effects\/muzle.ts/);
+  expect(say({ play: "muzzle", on: "shot" }, { palette: {} })).toMatch(/this module has none/);
+  expect(say({ play: "muzzle", on: "always", at: [0, 0, 0] })).toMatch(/needs loop: true/);
+  expect(say({ play: "jet", on: "shot" })).toMatch(/would never end/);
+  expect(say({ play: "jet", on: ["fly"], at: [0, 0, 0] })).toMatch(/no move "fly"/);
+  expect(say({ play: "streak", on: "swing", at: [0, 0, 9], color: "glow" })).toMatch(/own palette: edge/);
+  expect(say({ play: "streak", on: "swing" })).toMatch(/needs "at"/);
+  expect(say({ play: "dust", on: "swing" }, null)).toMatch(/for a weapon/);
+});
+
+/** Moment and seed of each birth that is still in the ring, by its number. */
+const births = (e: Effect, fps: number, seconds: number) => {
+  const p = new Player(1);
+  p.play(e, moving(0), 3);
+  for (let i = 0; i < Math.round(seconds * fps); i++) p.step(1 / fps);
+  return p.batches.map(({ records, room, head }) => {
+    const bits = new Int32Array(records.buffer);
+    return new Map(
+      Array.from({ length: Math.min(room, head) }, (_, i) => head - 1 - i).map((n) => [n, [3, 11].map((k) => bits[(n % room) * RECORD + k]!)]),
+    );
+  });
+};
+test("the same births at 30 and at 144 pictures a second", () => {
+  let compared = 0;
+  for (const e of effects) {
+    const fast = births(e, 144, 1);
+    births(e, 30, 1).forEach((slow, i) => {
+      for (const [n, [at, seed]] of slow) {
+        const twin = fast[i]!.get(n);
+        if (!twin) continue; // the very last ones: born a hair later, or gone from the ring
+        expect(Math.abs(at! - twin[0]!), `${e.name}, birth ${n}`).toBeLessThan(3);
+        expect(twin[1], `${e.name}, birth ${n}`).toBe(seed!);
+        compared++;
+      }
+    });
+  }
+  expect(compared).toBeGreaterThan(1000);
+});
+test("fx.wasm works out the same as core.ts, for every effect", async () => {
+  const chip = await WasmPlayer.create(wasm, toBin(bundle()), 4),
+    own = new Player(4);
+  let particles = 0;
+  for (const [i, e] of effects.entries()) {
+    const [a, b] = [own.play(e, moving(0), i), chip.play(e, moving(0), i)];
+    for (let t = 0; t < 40; t++) {
+      a.pose = b.pose = moving(t / 30);
+      own.step(1 / 30);
+      chip.step(1 / 30);
+      expect(chip.ticks).toBe(own.ticks);
+      if (t % 5) continue;
+      for (const [j, layer] of own.batches.filter((x) => x.effect === e).entries()) {
+        const want = own.instances(layer),
+          twin = chip.batches[effects.slice(0, i).reduce((n, x) => n + x.layers.length, 0) + j]!,
+          got = chip.instances(twin),
+          name = `${e.name}/${layer.layer.name} at ${t}`;
+        expect([twin.room, twin.head, twin.tail], name).toEqual([layer.room, layer.head, layer.tail]);
+        // One more or one less can live when a life ends in this very moment.
+        expect(got.count, name).toBe(want.count);
+        for (let k = 0; k < want.count * INSTANCE; k++)
+          if (k % INSTANCE !== 14 && Math.abs(got.data[k]! - want.data[k]!) > 0.002 * Math.max(1, Math.abs(want.data[k]!)))
+            expect(got.data[k], `${name}, particle ${Math.floor(k / INSTANCE)}, number ${k % INSTANCE}`).toBe(want.data[k]!);
+        particles += want.count;
+      }
+    }
+    a.stop();
+    b.stop();
+  }
+  expect(particles).toBeGreaterThan(4000);
+  expect(TICKS).toBe(65536);
+});
+test("the graphics chip works out the same as core.ts, and sorts from far to near", async () => {
+  const opened = await openPage(effects);
+  if (!opened) return console.warn("NOT TESTED: the graphics chip. This computer has no browser: bun run setup");
+  try {
+    type Row = { layer: string; particles: number; same: boolean; metres: number; gap: number; sorted: boolean };
+    // Once with the births of core.ts, and once the way of a finished game: .fxb file, fx.wasm, graphics chip.
+    const files = { wasm: wasm.toString("base64"), fxb: Buffer.from(toBin(bundle())).toString("base64") };
+    for (const ask of [{ moments: [0.02, 0.2, 0.7, 1.3] }, { moments: [0.2, 0.7], files }]) {
+      const rows = await opened.page.evaluate((a: typeof ask) => (window as unknown as { exam(a: object): Promise<Row[]> }).exam(a), ask);
+      expect(opened.errors).toEqual([]);
+      expect(rows.filter((r) => !r.same || !r.sorted || r.metres > 0.002 || r.gap > 0.002)).toEqual([]);
+      expect(rows.reduce((n, r) => n + r.particles, 0)).toBeGreaterThan(500);
+      if (process.env.SAY) console.log(rows.length, "rows,", rows.reduce((n, r) => n + r.particles, 0), "particles, worst", Math.max(...rows.map((r) => r.metres)), "m", Math.max(...rows.map((r) => r.gap))); // prettier-ignore
+    }
+  } finally {
+    await opened.close();
+  }
+}, 60_000);
+test("a robot's file says when and where, as text and packed", () => {
+  const { name: _, ...tako } = { name: "", ...bundleOf(assemble(lib.mechs.tako!, {}, lib))! },
+    shot = tako.cues.find((c) => c.clip === "shoot")!;
+  expect(shot).toMatchObject({
+    play: "ink",
+    on: "shot",
+    from: "muzzle_hand_R_0",
+    at: clipsOf(assemble(lib.mechs.tako!, {}, lib)).shoot!.shots![0]!.at,
+  });
+  expect(tako.cues.filter((c) => c.play === "ink-trail").every((c) => c.clip!.startsWith("ship"))).toBe(true); // the robot has no engine
+  const back = readNames(toBin(tako));
+  expect(back.effects.map((e) => e.name)).toEqual(tako.effects.map((e) => e.name));
+  expect(back.cues.map((c) => ({ ...c, at: c.at?.toFixed(4), until: c.until?.toFixed(4), size: c.size?.toFixed(4) }))).toEqual(
+    tako.cues.map((c) => ({ ...c, at: c.at?.toFixed(4), until: c.until?.toFixed(4), size: c.size?.toFixed(4) })) as never,
+  );
+  // A blade's streak has the colour of the blade, not of the robot.
+  const saber = bundleOfModule(lib.modules["ember-saber"]!, lib.effects!)!;
+  expect(saber.effects.map((e) => e.name)).toEqual(["clang", "streak-ff6a3c"]);
+  expect(JSON.stringify(saber.effects)).not.toMatch(/"@/);
+});
+test("a show plays a shot once in each round of the move, and stops what goes on", () => {
+  const started: string[] = [],
+    stopped: string[] = [],
+    show = new Show(
+      {
+        effects: [{ name: "flash" }, { name: "flame" }],
+        cues: [
+          { play: "flash", on: "shot", clip: "shoot", at: 0.2, from: "muzzle" },
+          { play: "flame", on: "move", clip: "run", at: 0, until: 9, from: "nozzle" },
+        ],
+      },
+      { play: (e: { name: string }, pose) => (started.push(e.name), { pose, stop: () => void stopped.push(e.name) }), step: () => {} },
+      () => aimed([0, 0, 0], [0, 0, 1]),
+    ),
+    run = (clip: string, seconds: number, long: number) => {
+      for (let i = 0; i < seconds * 60; i++) show.step(1 / 60, clip, (i / 60) % long);
+    };
+  run("shoot", 1.5, 0.5);
+  expect(started).toEqual(["flash", "flash", "flash"]);
+  run("run", 1, 0.4);
+  expect(started.slice(3)).toEqual(["flame"]);
+  run("idle", 0.1, 1);
+  expect(stopped).toEqual(["flame"]);
+});

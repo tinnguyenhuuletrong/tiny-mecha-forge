@@ -14,6 +14,7 @@
     "export": "bun tools/export.ts",
     "build": "bun tools/dev.ts --build",
     "docs": "bun tools/docs.ts",
+    "fx": "bun tools/fx.ts",
     "film": "bun tools/film.ts",
     "log": "bun tools/log.ts",
     "site": "cd website && bun install && bun run start",

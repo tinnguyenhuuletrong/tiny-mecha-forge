@@ -16,5 +16,5 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "mechs", "modules", "loadouts", "templates", "tools", "viewer"]
+  "include": ["src", "mechs", "modules", "loadouts", "templates", "tools", "viewer", "fx"]
 }

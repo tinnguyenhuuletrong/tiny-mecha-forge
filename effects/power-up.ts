@@ -1,0 +1,65 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "power-up",
+  title: "Power-up",
+  concept: "Rings and ribbons climb round the body: now he is stronger.",
+  duration: 1.2,
+  layers: [
+    {
+      name: "swirl",
+      spawn: { rate: 40 },
+      life: [0.7, 1.1],
+      from: { shape: "ring", radius: 0.75 },
+      speed: -0.35,
+      move: { orbit: 260, gravity: -3.2 },
+      size: [0.025, 0.04],
+      color: ["#7affc8", "#fff6a0"],
+      glow: 5,
+      alphaOverLife: [
+        [0, 0],
+        [0.15, 1],
+        [0.8, 1],
+        [1, 0],
+      ],
+      draw: { as: "trail", long: 0.22, blend: "add" },
+    },
+    {
+      name: "rings",
+      spawn: { rate: 3 },
+      life: 0.8,
+      size: 1,
+      sizeOverLife: [
+        [0, 1],
+        [1, 0.75],
+      ],
+      move: { gravity: -4 },
+      color: "#7affc8",
+      glow: 2,
+      alphaOverLife: [
+        [0, 0],
+        [0.2, 0.9],
+        [1, 0],
+      ],
+      draw: { as: "sprite", look: "ring", blend: "add", face: "axis" },
+    },
+    {
+      name: "stars",
+      spawn: { rate: 14 },
+      life: [0.4, 0.8],
+      from: { shape: "sphere", radius: 0.8 },
+      speed: 0.1,
+      move: { gravity: -1, floor: 0.05 },
+      size: [0.05, 0.12],
+      sizeOverLife: [
+        [0, 0],
+        [0.3, 1],
+        [1, 0],
+      ],
+      color: "#fff6c0",
+      glow: 4,
+      spin: [-120, 120],
+      draw: { as: "sprite", look: "star", blend: "add" },
+    },
+  ],
+});

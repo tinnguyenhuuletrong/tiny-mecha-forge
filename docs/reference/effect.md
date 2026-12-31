@@ -1,0 +1,124 @@
+---
+title: Every word of an effect
+description: The recipe format. Layers, births, moves, looks.
+---
+
+This is what `effects/<name>.ts` and an `.fx.json` file may say. How to use it: [Make an effect](../guides/make-an-effect.md). How to play it in your own engine: [Effects in your engine](effect-engine.md).
+
+It has no code and no formulas, only words and numbers. So any engine can read it, and a wrong word gets a clear message.
+
+```text
+   effect
+   |-- duration, loop
+   '-- layers, drawn in this order
+       |-- spawn   how many, when
+       |-- from    where they are born, which way they go
+       |-- move    what pulls and slows them
+       |-- size, colour, alpha, angle      ...and how each changes over life
+       '-- draw    a picture, a solid, a ribbon, or a lamp
+```
+
+Metres, seconds, degrees. `+z` of the emitter is where it points, `+y` of the world is up. Where it says **value**, write one number, or `[least, most]`: then each particle gets its own.
+
+## The effect
+
+| Word       | Meaning                                                                         |
+| ---------- | ------------------------------------------------------------------------------- |
+| `name`     | the name of the file                                                            |
+| `duration` | how long it gives birth. It is over when the last particle is gone              |
+| `loop`     | `true`: starts again and again until the game stops it                          |
+| `layers`   | the list below                                                                  |
+| `fx`       | `1`, the version. Only in the exported file; `title` and `concept` only in ours |
+
+## Birth
+
+| Word              | Meaning                                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `name`            | of the layer                                                                                        |
+| `spawn.count`     | so many at once                                                                                     |
+| `spawn.rate`      | or so many in a second, `long` seconds at most                                                      |
+| `spawn.at`        | seconds after the start of the effect                                                               |
+| `spawn.onDeathOf` | `count` of them where each particle of that earlier layer dies: a rocket becomes a flower of sparks |
+| `life`            | value, seconds                                                                                      |
+| `from.shape`      | `point`, `sphere`: all ways. `cone`: along `+z`. `ring`: outward, flat. `box`: along `+z`           |
+| `from.radius`     | of the sphere, the ring, the foot of the cone                                                       |
+| `from.angle`      | cone: degrees from the middle to the edge                                                           |
+| `from.size`       | box: `[x, y, z]`, whole length of the sides                                                         |
+| `from.fill`       | `volume` or `surface`                                                                               |
+| `speed`           | value, metres per second                                                                            |
+| `space`           | `world`: they stay behind when the emitter moves. `local`: they go with it, like the flame of a jet |
+
+## Movement
+
+| Word           | Meaning                                                      |
+| -------------- | ------------------------------------------------------------ |
+| `move.gravity` | 9.8 falls, -1 rises                                          |
+| `move.drag`    | 0 flies on, 5 stops soon                                     |
+| `move.wind`    | a steady push, in the world                                  |
+| `move.orbit`   | degrees per second round the `z` of the emitter              |
+| `move.wave`    | `{ size, speed }`: it sways that far, that often in a second |
+| `move.floor`   | the height in the world that nothing falls through           |
+| `move.inherit` | 0 to 1: how much of the speed of the emitter it takes along  |
+
+## Look over life
+
+A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 1 after 30% of its life, 0 at the end. Straight lines between.
+
+| Word            | Meaning                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------- |
+| `size`          | value, half the width                                                                                 |
+| `sizeOverLife`  | curve, times `size`                                                                                   |
+| `color`         | `"#ff9a2e"`, or two: each particle gets a mix. In `effects/` also `"@main"`, `"@second"`, `"@accent"` |
+| `colorOverLife` | the same kind of list with colours, times `color`                                                     |
+| `alpha`         | 0 to 1                                                                                                |
+| `alphaOverLife` | curve, times `alpha`                                                                                  |
+| `glow`          | times brighter than white paint. Above 1 it glows on a screen with bloom                              |
+| `angle`, `spin` | values: how it is turned at birth, and degrees per second                                             |
+
+## Draw
+
+| `draw`             | What you see                                                                                                                                                                                                                                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ as: "sprite" }` | A flat picture. `look`: `soft`, `disc`, `ring`, `star`, `smoke`, `spark`. `blend`: `alpha` covers, `add` only brings light. `face`: `camera`, `velocity` (along its way; `stretch`: longer when fast), `axis` (flat across the emitter). `soft`: metres over which it fades where it meets the ground |
+| `{ as: "mesh" }`   | A small solid: `rock`, `shard`, `box`. With `face: "velocity"` it flies point first                                                                                                                                                                                                                   |
+| `{ as: "trail" }`  | A ribbon behind each particle, `long` seconds of its way                                                                                                                                                                                                                                              |
+| `{ as: "light" }`  | A lamp. `size` is how far it shines                                                                                                                                                                                                                                                                   |
+
+The pictures are a few lines in the shader. So an effect needs no image file, and a whole robot's effects are 2 to 10 KB.
+
+## The file for a game
+
+`bun run export` writes one **bundle** for each robot:
+
+```json
+{
+  "fx": 1,
+  "effects": [{ "fx": 1, "name": "ink", "duration": 0.08, "layers": [] }],
+  "cues": [
+    { "play": "ink", "on": "shot", "clip": "shoot", "at": 0.267, "from": "muzzle_hand_R_0" },
+    { "play": "ink-trail", "on": "always", "clip": "ship", "at": 0, "until": 2.4, "from": "fx_ship-engine_0" },
+    { "play": "clang", "on": "hit", "slot": "hand.R" }
+  ]
+}
+```
+
+| Word    | Meaning                                                                            |
+| ------- | ---------------------------------------------------------------------------------- |
+| `play`  | the name of the effect                                                             |
+| `clip`  | the move, the same name as in the GLB                                              |
+| `at`    | seconds in that move. The effect starts here                                       |
+| `until` | and is stopped here, or when the move ends. Without it, it ends by itself          |
+| `from`  | the node of the model. Its `+z` is the way                                         |
+| `slot`  | `hit`, `break`: which weapon or piece it belongs to. The game knows when and where |
+| `size`  | times bigger                                                                       |
+
+`on: "always"` without a `clip` starts with the game and never stops.
+
+## Limits
+
+- **No collision** with walls or bodies. `floor` is one flat height.
+- **No picture files**, no film strips. Only the six looks.
+- Only one layer is sorted in itself, from far to near. Two layers lie on top of each other in the order of the list.
+- 2048 particles at most in one layer of one effect.
+- They do not push each other, and there is no turbulence, only `wave`.
+- A `local` ribbon does not bend when its emitter turns.

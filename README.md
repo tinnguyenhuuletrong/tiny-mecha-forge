@@ -147,6 +147,7 @@ The docs are a [website](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/
 - [The harness](docs/how-it-works/harness.md): why it is like this
 - [The tools](docs/how-it-works/tools.md): every command, and what it says
 - [The moves](docs/guides/moves.md): every animation, which robot gets which, and what a game AI is told
+- [Make an effect](docs/guides/make-an-effect.md): fire, smoke and streaks for a robot, and [how to play them in any engine](docs/reference/effect-engine.md)
 - [Use it in a game or a video](docs/guides/use-in-a-game.md): Unity, Godot, Unreal, three.js, Blender
 - [What comes next](docs/next.md): the roadmap. First: own moves for each robot
 - [CONTRIBUTING.md](CONTRIBUTING.md): help us, yourself or with your agent. Our principles, and a map of the code

@@ -8,6 +8,7 @@ export default defineModule({
   size: "M",
   hold: "gun",
   muzzles: [[0, 5.5, 38.2]],
+  effects: [{ play: "muzzle", on: "shot" }],
   palette: {
     teal: "#1c7c86",
     cream: "#f2ead6",
