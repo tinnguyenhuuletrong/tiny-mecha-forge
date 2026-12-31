@@ -5,7 +5,8 @@
 //   creatures/x.ts    body: BEAST, palette, parts                       (plain data, as a mech is)
 //   this file         build, moves, checks: the same for every body
 import { Box3, type Matrix4, Quaternion, Vector3 } from "three";
-import { type Assembly, type Chunk, expand, paletteOf } from "./build.ts";
+import { type Assembly, type Chunk, expand, paletteOf, placesOf } from "./build.ts";
+import { cueFaults } from "./effects.ts";
 import { LIMITS } from "./limits.ts";
 import { type Hinge, swinging } from "./loose.ts";
 import { type Lump, lumpsOf, massOf } from "./mass.ts";
@@ -18,7 +19,7 @@ import { EASE, type Ease, blend, change } from "./pose.ts";
 import { type Sample, worldMatrices } from "./modes.ts";
 import type { Joint, Rig, Turned } from "./rig.ts";
 import { U } from "./skeleton.ts";
-import type { Bone, Paint, Solid } from "./types.ts";
+import type { Bone, Cue, Library, Paint, Solid } from "./types.ts";
 import { LOOKS, type Result, eyesOn, flicker, floating, hanging, seams } from "./validate.ts";
 
 /** One move of a body, drawn in the body's own pose language. */
@@ -66,6 +67,8 @@ export interface Creature<C extends string = string, B extends string = string> 
   size?: number;
   palette: Readonly<Record<C, Paint>>;
   parts: readonly (Solid<NoInfer<C> | "frame"> & { bone: NoInfer<B> })[];
+  /** Fire, smoke and dust, and when: docs/guides/make-an-effect.md. `at` is in the space of `bone`. Without a bone: on the ground under it. */
+  effects?: readonly (Omit<Cue, "color"> & { bone?: NoInfer<B> })[];
   /** What else it can be, by name: free-form.ts. */
   forms?: FreeForms<NoInfer<B>>;
 }
@@ -101,7 +104,7 @@ export const regionsOf = (body: AnyBody): [string, Region<string>][] => {
   ); // prettier-ignore
 };
 /** A creature as the shared build wants it. It brings its joints and its moves, so all that works for a robot works for it. */
-export function assembleCreature(c: Creature, body: AnyBody): Assembly {
+export function assembleCreature(c: Creature, body: AnyBody, effects: Library["effects"] = {}): Assembly {
   const base = { from: c.name, palette: paletteOf(c) },
     rig: Rig = { joints: body.joints, u: U * (c.size ?? 1) };
   // A slot is a name that a robot has. A creature has its own names there, and nothing of it can be swapped.
@@ -124,7 +127,8 @@ export function assembleCreature(c: Creature, body: AnyBody): Assembly {
     concept: c.concept,
     mech: undefined as never, // only what a robot alone has asks for it: sockets, slots, forms
     chunks,
-    effects: {}, // no fire and smoke on a creature yet
+    creature: c,
+    effects,
     holds: {},
     guns: {},
     body: () => (mass ??= lumpsOf(expand(a))),
@@ -164,7 +168,11 @@ function movesOf(body: AnyBody, a: Assembly): Record<string, Clip> {
 export const worldOf = (body: AnyBody, t: Turned) =>
   worldMatrices(t as Turned & Sample, body.joints as unknown as Parameters<typeof worldMatrices>[1]) as Record<string, Matrix4>;
 /** The checks that are true of every body. What is true of bipeds only stays in validate.ts. */
-export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = {}): Result {
+export function inspectCreature(
+  c: Creature,
+  body: AnyBody,
+  { motion = true, effects }: { motion?: boolean; effects?: Library["effects"] } = {},
+): Result {
   const errors: string[] = [],
     warnings: string[] = [],
     hints: string[] = [],
@@ -203,7 +211,14 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
       errors.push(`"${s.id}": ${(e as Error).message}.`);
     }
   }
+  if (!errors.length) errors.push(...cueFaults(c.effects, null, effects, { moves: a.moves!(), bones: Object.keys(rest) }));
   if (errors.length) return { errors, warnings, report: null };
+  for (const { play, bone, at } of placesOf<Omit<Cue, "color"> & { bone?: string }>(c.effects)) {
+    const there = solids.filter((s) => s.bone === bone),
+      away = Math.min(...there.map((s) => s.rest.distanceToPoint(new Vector3(...at).add(rest[bone!]!))));
+    if (there.length && away > 6)
+      warn(`The effect "${play}" starts at [${at}] on ${bone}, ${away.toFixed(1)}u away from it. Bring "at" to where it comes out.`);
+  }
   const own = solids.filter((s) => !s.frame),
     all = own.reduce((b, s) => b.union(s.rest), new Box3());
 
@@ -337,7 +352,7 @@ export function inspectCreature(c: Creature, body: AnyBody, { motion = true } = 
       size: all.getSize(new Vector3()).toArray().map(Math.round), // in its own u, as every number here: a giant is drawn at size 1
       mass: +mass.toFixed(1),
       middle: middle.toArray().map(Math.round),
-      moves: Object.keys(moves),
+      moves: Object.keys(a.moves!()), // with those of its forms
       ...(c.forms && { forms }),
     },
   };

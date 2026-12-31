@@ -61,6 +61,8 @@ export interface Assembly {
   title: string;
   concept: string;
   mech: Mech;
+  /** Who plays the effects of the body, if it is no robot: its paint, and its cues. */
+  creature?: Pick<Mech, "palette" | "theme"> & { effects?: readonly (Cue & { bone?: string })[]; size?: number };
   chunks: Chunk[];
   holds: Holds;
   /** How many barrels the gun in each slot has. A gun that a ship uses and a hand holds as a sword is no gun in the hand. */
@@ -567,6 +569,7 @@ export function buildMech(assembly: Assembly, { onlyFrame = false } = {}) {
     addSockets(assembly, map);
     hideForms(map);
   }
+  addEffects(assembly, map);
 
   type Slot = Chunk["slot"];
   const show = (p: Piece, on: boolean) => {
@@ -631,7 +634,13 @@ export function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) 
     });
     placesOf(c?.module?.effects).forEach((p, i) => socket.add(point(effectName(slot, i), p)));
   }
-  placesOf(assembly.mech.effects).forEach((p, i) => bones[p.bone ?? "root"].add(point(effectName("body", i), p)));
+}
+/** The empty nodes where the effects of the body play. Without a bone: on the ground under him. */
+export function addEffects(assembly: Assembly, bones: Record<Bone, THREE.Bone>) {
+  const { u } = rigOf(assembly);
+  placesOf<Cue & { bone?: string }>((assembly.mech ?? assembly.creature)?.effects).forEach((p, i) =>
+    bones[(p.bone ?? "root") as Bone].add(point(effectName("body", i), p, u)),
+  );
 }
 /** The empty node of an effect: fx_back_0. */
 export const effectName = (slot: string, n: number) => `fx_${runtimeName(slot)}_${n}`;
@@ -642,13 +651,13 @@ export const placesOf = <C extends Cue>(cues: readonly C[] = []): (C & { at: Vec
     const { at = [0, 0, 0], toward = c.on === "land" ? ([0, 1, 0] as const) : ([0, 0, 1] as const) } = c,
       one = { ...c, at, toward };
     if (!c.mirror) return [one];
-    const bone = "bone" in c && { bone: String(c.bone).replace(/[LR]$/, (side) => (side === "L" ? "R" : "L")) }; // from foot to foot
+    const bone = "bone" in c && c.bone !== undefined && { bone: String(c.bone).replace(/[LR]$/, (side) => (side === "L" ? "R" : "L")) }; // from foot to foot
     return [one, { ...one, ...bone, at: [-at[0], at[1], at[2]] as const, toward: [-toward[0], toward[1], toward[2]] as const }];
   });
-function point(name: string, { at, toward }: { at: Vec3; toward: Vec3 }) {
+function point(name: string, { at, toward }: { at: Vec3; toward: Vec3 }, u = U) {
   const o = new THREE.Object3D();
   o.name = name;
-  o.position.set(...at).multiplyScalar(U);
+  o.position.set(...at).multiplyScalar(u);
   o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...toward).normalize());
   return o;
 }

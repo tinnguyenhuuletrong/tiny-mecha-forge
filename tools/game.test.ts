@@ -1,7 +1,10 @@
 // The files for a game engine. Slow, so they have a file of their own, like the folds. The files of each design: tools/designs-game.test.ts.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { Box3, BoxGeometry, CylinderGeometry, type Object3D } from "three";
+import { BODIES } from "../bodies/index.ts";
+import { type Creature, assembleCreature } from "../src/body.ts";
 import { assemble, buildMech } from "../src/build.ts";
+import { bundleOf } from "../src/effects.ts";
 import { cut, free, put } from "../src/forge.ts";
 import { gameFiles, gameModel } from "../src/game.ts";
 import { clipsOf } from "../src/moves.ts";
@@ -9,7 +12,7 @@ import { floats } from "../src/shapes.ts";
 import type { Mech, Module } from "../src/types.ts";
 import { union } from "../src/union.ts";
 import { openEdges } from "./edges.ts";
-import { library } from "./lib.ts";
+import { library, load } from "./lib.ts";
 
 setDefaultTimeout(60_000); // the checks build every design; slow machines need the time
 const lib = await library();
@@ -37,6 +40,16 @@ test("game files: fewer triangles at each level, one material, whole when loaded
     const [game, full] = [size(object.getObjectByName(`${n}_body`)!), size(whole)];
     expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
     expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
+  }
+});
+
+test("every level has the nodes where the effects of the body play, for a robot and a creature", async () => {
+  const c = await load<Creature>("creatures", "seamswift");
+  for (const design of [assemble(mech("perigee"), {}, lib), assembleCreature(c, BODIES[c.body]!, lib.effects)]) {
+    const from = [...new Set(bundleOf(design)!.cues.flatMap((q) => q.from?.match(/^fx_body_.*/)?.[0] ?? []))],
+      { levels } = await gameModel(design, "one");
+    expect(from.length).toBeGreaterThan(1);
+    for (const { object } of levels) expect(from.filter((n) => !object.getObjectByName(n))).toEqual([]);
   }
 });
 

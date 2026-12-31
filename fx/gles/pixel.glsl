@@ -56,7 +56,7 @@ void spritePixel() {
   blended(tint.rgb * p.y, tint.a * p.x);
 }
 void trailPixel() {
-  float across = 1.0 - uv.x * uv.x;
+  float across = max(0.0, 1.0 - uv.x * uv.x);
   blended(tint.rgb * (1.0 + across), tint.a * across * (1.0 - uv.y));
 }
 void ribbonPixel() {

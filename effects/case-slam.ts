@@ -1,0 +1,87 @@
+import { defineEffect } from "../src/forge.ts";
+
+// On the floor under the case, pointing up. The dust starts at its edges: the case is 1.4 m wide before its size.
+export default defineEffect({
+  name: "case-slam",
+  title: "Case slam",
+  concept: "A heavy case falls flat on the floor: the air under it blows years of dust out on all sides, with lumps of fluff and a few luggage tags.",
+  duration: 0.05,
+  layers: [
+    {
+      name: "gust",
+      spawn: { count: 1 },
+      life: 0.4,
+      size: 1.6,
+      sizeOverLife: [
+        [0, 0.45],
+        [0.4, 0.85],
+        [1, 1],
+      ],
+      color: "#e6d9bd",
+      alphaOverLife: [
+        [0, 0.65],
+        [1, 0],
+      ],
+      draw: { as: "sprite", look: "ring", face: "axis" },
+    },
+    {
+      name: "dust",
+      spawn: { count: 28 },
+      life: [0.45, 0.85],
+      from: { shape: "ring", radius: 0.62, even: true },
+      speed: [1.6, 3.4],
+      move: { drag: 4, gravity: -0.3, floor: 0.08 },
+      size: [0.1, 0.2],
+      sizeOverLife: [
+        [0, 0.4],
+        [0.3, 1],
+        [1, 1.3],
+      ],
+      color: ["#dccfb2", "#a8977a"],
+      alphaOverLife: [
+        [0, 0.85],
+        [0.5, 0.6],
+        [1, 0],
+      ],
+      angle: [0, 360],
+      spin: [-50, 50],
+      draw: { as: "sprite", look: "smoke", soft: 0.12 },
+    },
+    {
+      name: "fluff",
+      spawn: { count: 22 },
+      life: [0.6, 1],
+      from: { shape: "ring", radius: 0.66 },
+      speed: [1.2, 3.6],
+      move: { drag: 1.8, gravity: 3, floor: 0.04 },
+      size: [0.02, 0.05],
+      sizeOverLife: [
+        [0, 1],
+        [0.75, 1],
+        [1, 0],
+      ],
+      angle: [0, 360],
+      spin: [-300, 300],
+      color: ["#c9bb9d", "#80715a"],
+      draw: { as: "mesh", mesh: "rock" },
+    },
+    {
+      name: "tags",
+      spawn: { count: 7 },
+      life: [0.8, 1.2],
+      from: { shape: "cone", radius: 0.75, angle: 40, fill: "surface" },
+      speed: [2, 3.2],
+      move: { gravity: 5.5, drag: 0.8, floor: 0.03 },
+      size: [0.045, 0.06],
+      sizeOverLife: [
+        [0, 1],
+        [0.85, 1],
+        [1, 0],
+      ],
+      angle: [0, 360],
+      spin: [-400, 400],
+      color: ["#fff6df", "#e6d5ae"],
+      draw: { as: "mesh", mesh: "card" },
+    },
+  ],
+});

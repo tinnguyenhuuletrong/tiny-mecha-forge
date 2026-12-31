@@ -156,4 +156,14 @@ export default defineCreature(MONSTER, {
       peek: { head: [9, 0, 0] },
     },
   },
+  effects: [
+    { play: "zip-snap", on: ["bite@hit"], bone: "jaw", at: [0, 0, 21] },
+    { play: "case-slam", on: ["tail-sweep@hit"], at: [0, 1, 0], toward: [0, 1, 0], size: 1.5 },
+    { play: "lost-laundry", on: ["roar"], bone: "head", at: [0, -4, 20] },
+    { play: "case-slam", on: ["to-suitcase@land"], at: [0, 1, 0], toward: [0, 1, 0] },
+    { play: "case-slam", on: ["suitcase-hop@land"], at: [0, 1, 0], toward: [0, 1, 0], size: 0.85 },
+    { play: "case-moths", on: ["suitcase"], at: [0, 24, 17], toward: [0, 1, 0] },
+    { play: "case-spill", on: ["from-suitcase@leap"], at: [0, 22, 0], toward: [0, 1, 0], size: 1.35 },
+    { play: "case-spill", on: "break" },
+  ],
 });
