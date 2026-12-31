@@ -601,7 +601,7 @@ function ownSet(bp: Mech | null, s: Shown) {
           }),
         ]),
     ...forms.map((f) => {
-      const b = button(`Become a ${f}`, false, () =>
+      const b = button(`Become ${f.endsWith("s") ? "" : "a "}${f}`, false, () =>
         act(s.clips[state.clip]?.group === f && !state.clip.startsWith("from-") ? `from-${f}` : `to-${f}`),
       );
       b.dataset.f = f;
