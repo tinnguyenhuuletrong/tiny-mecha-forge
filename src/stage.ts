@@ -80,7 +80,10 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
       vec3 blurred(float level) {
         vec2 d = exp2(level) / vec2(textureSize(bright, 0)); vec2 from = floor(at / cell) * cell; vec3 sum = vec3(0.0);
         vec2 edge = 1.5 * exp2(ceil(level)) / vec2(textureSize(bright, 0)); // no light from the cell next to it, also not from the coarser picture
-        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += textureLod(bright, clamp(at + d * vec2(x, y), from + edge, from + cell - edge), level).rgb * float((2 - abs(x)) * (2 - abs(y)));
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 p = at + d * vec2(x, y), q = clamp(p, from + edge, from + cell - edge), past = abs(p - q) / edge;
+          sum += textureLod(bright, q, level).rgb * float((2 - abs(x)) * (2 - abs(y))) * max(0.0, 1.0 - max(past.x, past.y)); // it fades out at the border
+        }
         return sum / 16.0;
       }
       void main() {
