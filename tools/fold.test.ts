@@ -7,7 +7,7 @@ import { modeAt, posed } from "../src/modes.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { READY } from "../src/pose.ts";
 import { BONES, isFormBone } from "../src/skeleton.ts";
-import type { Bone, Loadout, Mech } from "../src/types.ts";
+import type { Bone, Loadout, Mech, Vec3 } from "../src/types.ts";
 import { validate, worldMatrices } from "../src/validate.ts";
 import { library } from "./lib.ts";
 
@@ -150,4 +150,25 @@ test("a turret must rest on its hull: without the neck there is air under it", (
     says = (m: Mech) => validate(m, { motion: false, library: lib }).hints!.filter((h) => h.includes("the turret floats"));
   expect(says(rookie)).toEqual([]);
   expect(says({ ...rookie, parts: rookie.parts.filter((p) => p.name !== "neck") })).toHaveLength(1);
+});
+test("two limbs that end inside each other are one fault, and the slide that is told clears it", () => {
+  const says = (n: string, bone: "foot.L" | "lowerLeg.L", pos: Vec3) => {
+    const m = mech(n),
+      ship = m.modes!.ship!;
+    return validate(
+      { ...m, modes: { ship: { ...ship, bones: { ...ship.bones, [bone]: { ...ship.bones?.[bone], pos } } } } },
+      { library: lib },
+    ).warnings.filter((w) => w.includes(" ends "));
+  };
+  for (const [n, bone, x] of [
+    ["perigee", "foot.L", -9],
+    ["perigee", "lowerLeg.L", -9],
+    ["lantern", "lowerLeg.L", -6],
+  ] as const) {
+    const lines = says(n, bone, [x, 0, 0]);
+    expect(lines).toHaveLength(1);
+    const [, told, to] = /Give ([\w.]+) pos: \[(.*?)\]: tried/.exec(lines[0]!)!;
+    expect(told).toBe(bone);
+    expect(says(n, bone, to!.split(",").map(Number) as unknown as Vec3)).toEqual([]);
+  }
 });
