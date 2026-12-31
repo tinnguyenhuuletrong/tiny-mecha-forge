@@ -3,6 +3,9 @@ import { INSTANCE, type Pose, Player, aimed } from "../core.ts";
 import type { Vec3 } from "../format.ts";
 import { Queue } from "../frame.ts";
 import { QUALITY, type Quality } from "../plan.ts";
+import { onProcessor } from "../processor.ts";
+import { GLSL, GlRenderer } from "../webgl.ts";
+import { FxRenderer } from "../webgpu.ts";
 import { WasmPlayer } from "../wasm.ts";
 import { EFFECTS, Host, PLACE, camera } from "./host.ts";
 
@@ -70,12 +73,92 @@ Object.assign(window, {
       }
     return out;
   },
+  /**
+   * The same light from both renderers? WebGPU with its compute shaders against WebGL2 with the processor, each effect at each moment, into a
+   * picture of floats. `off`: the share of pixels that differ by more than 0.02, and a tenth of their brightness.
+   */
+  async twins(moments: number[]) {
+    host ??= await Host.create(canvas);
+    const { device } = host,
+      N = 128,
+      cam = camera([2.2, 1.6, 3], [0, 0.7, 0], 1),
+      quality: Quality = { ...QUALITY.low, sort: true, share: 1 },
+      fx = new FxRenderer(device, "rgba16float", "depth32float"),
+      make = (format: GPUTextureFormat, usage: number) =>
+        device.createTexture({ size: [N, N], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | usage }),
+      [color, depth] = [make("rgba16float", GPUTextureUsage.COPY_SRC), make("depth32float", 0)],
+      gl = Object.assign(document.createElement("canvas"), { width: N, height: N }).getContext("webgl2")!,
+      old = new GlRenderer(gl, { code: { ...GLSL, finish: "vec3 finish(vec3 light) { return light; }\n" } });
+    if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("no float pictures in WebGL here");
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+    for (const [to, format] of [
+      [gl.COLOR_ATTACHMENT0, gl.RGBA16F],
+      [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT32F],
+    ] as const) {
+      // prettier-ignore
+      const b = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, b);
+      gl.renderbufferStorage(gl.RENDERBUFFER, format, N, N);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, to, gl.RENDERBUFFER, b);
+    }
+    gl.viewport(0, 0, N, N);
+    const half = (h: number) => {
+        const e = (h >> 10) & 31,
+          m = (h & 1023) / 1024;
+        return (h >> 15 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + m) : 2 ** -14 * m);
+      },
+      out: { name: string; lit: number; off: number; faults: number }[] = [];
+    for (const e of EFFECTS)
+      for (const moment of moments) {
+        const player = new Player(4),
+          play = player.play(e, PLACE[e.name]!, 3);
+        for (let t = 0; t < moment - 1e-9; t += 1 / 30) {
+          play.pose = moving(PLACE[e.name]!, t);
+          player.step(Math.min(1 / 30, moment - t));
+        }
+        const chip = new Queue(player),
+          here = onProcessor(player, new Queue(player)),
+          encoder = device.createCommandEncoder(),
+          to = device.createBuffer({ size: N * N * 8, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+        fx.prepare(encoder, chip, cam, quality);
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [{ view: color.createView(), loadOp: "clear", storeOp: "store", clearValue: [0.1, 0.1, 0.1, 1] }],
+          depthStencilAttachment: { view: depth.createView(), depthLoadOp: "clear", depthStoreOp: "discard", depthClearValue: 1 },
+        });
+        fx.draw(pass, chip, "opaque");
+        fx.draw(pass, chip, "transparent");
+        pass.end();
+        encoder.copyTextureToBuffer({ texture: color }, { buffer: to, bytesPerRow: N * 8 }, [N, N]);
+        device.queue.submit([encoder.finish()]);
+        await to.mapAsync(GPUMapMode.READ);
+        const a = new Uint16Array(to.getMappedRange());
+
+        gl.clearColor(0.1, 0.1, 0.1, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        old.prepare(here, cam, quality);
+        old.draw(here, "opaque");
+        old.draw(here, "transparent");
+        const b = new Float32Array(N * N * 4);
+        gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, b);
+        let [lit, off] = [0, 0];
+        for (let i = 0; i < N * N; i++) {
+          const flip = (N - 1 - Math.floor(i / N)) * N + (i % N), // WebGL counts from below
+            [x, y] = [0, 1, 2].map((c) => [half(a[i * 4 + c]!), b[flip * 4 + c]!]).reduce((p, q) => (Math.abs(q[0]! - q[1]!) > Math.abs(p[0]! - p[1]!) ? q : p)) as [number, number]; // prettier-ignore
+          if (Math.abs(half(a[i * 4]!) - 0.1) + Math.abs(half(a[i * 4 + 2]!) - 0.1) > 0.01) lit++;
+          if (Math.abs(x - y) > 0.02 + 0.1 * Math.max(x, y)) off++;
+        }
+        to.destroy();
+        out.push({ name: `${e.name} ${moment}`, lit, off, faults: gl.getError() });
+      }
+    return out;
+  },
   /** One moment of one effect. */
-  async show(name: string, moment: number, eye: Vec3, target: Vec3, follow = false, quality: keyof typeof QUALITY = "high") {
+  async show(name: string, moment: number, eye: Vec3, target: Vec3, follow = false, quality: keyof typeof QUALITY = "high", processor = false) {
     host ??= await Host.create(canvas);
     const e = EFFECTS.find((f) => f.name === name)!,
       player = new Player(4);
     player.share = QUALITY[quality].share;
+    host.processor = processor;
     host.use(player);
     const play = player.play(e, PLACE[name]!, 3);
     for (let t = 0; t < moment - 1e-9; t += 1 / 60) {

@@ -3,8 +3,8 @@
 //
 //   tako.fxpack --> fx.wasm --> records, poses, clock --> webgpu.ts, or your own renderer
 import { CUE, EFFECT, HEADER, KINDS, WHENS } from "./bin.ts";
-import { INSTANCE, LAYER, type Lamp, type Play, type Pose, RECORD, lampOf } from "./core.ts";
-import { type GameCue, type Layer, MESHES } from "./format.ts";
+import { INSTANCE, LAYER, type Lamp, type Play, type Pose, RECORD, lampOf, lookOf } from "./core.ts";
+import { type GameCue, LOOKS, type Layer, MESHES } from "./format.ts";
 import type { Births } from "./frame.ts";
 
 type Numbers = (...a: number[]) => number;
@@ -24,14 +24,14 @@ interface Core {
   fx_instances: Numbers;
   fx_out: Numbers;
 }
-/** The names in an .fxpack file, and its cues: what Show needs. The rest of the file is for the core. */
-export function readNames(file: Uint8Array): { effects: { name: string }[]; cues: GameCue[] } {
+/** The names in an .fxpack file with the number of their first layer, and its cues: what Show needs. The rest of the file is for the core. */
+export function readNames(file: Uint8Array): { effects: { name: string; first: number }[]; cues: GameCue[] } {
   const bytes = file.slice(),
     ints = new Int32Array(bytes.buffer),
     floats = new Float32Array(bytes.buffer),
     text = (at: number) => new TextDecoder().decode(bytes.subarray(at * 4, bytes.indexOf(0, at * 4)));
   if (text(0).slice(0, 4) !== "FXP1") throw new Error("This is no .fxpack file of version 1.");
-  const effects = Array.from({ length: ints[1]! }, (_, i) => ({ name: text(HEADER + i * EFFECT) })),
+  const effects = Array.from({ length: ints[1]! }, (_, i) => ({ name: text(HEADER + i * EFFECT), first: ints[HEADER + i * EFFECT + 10]! })),
     cues = Array.from({ length: ints[3]! }, (_, i): GameCue => {
       const o = ints[6]! + i * CUE,
         [clip, from, slot] = [text(o + 8), text(o + 16), text(o + 24)];
@@ -51,7 +51,7 @@ const drawOf = (kind: number, packed: Float32Array): Layer["draw"] => {
   const as = KINDS[kind]!;
   if (as === "light") return { as };
   if (as === "trail") return { as, long: packed[41]! };
-  if (as === "sprite") return { as, look: "soft", blend: packed[36] ? "add" : "alpha" }; // the shader reads which look from `packed`
+  if (as === "sprite") return { as, look: LOOKS[packed[40]!]!, blend: packed[36] ? "add" : "alpha" };
   return { as: "mesh", mesh: as as (typeof MESHES)[number] };
 };
 const flat = ({ pos, rot, scale = 1 }: Pose) => [...pos, ...rot, scale] as const;
@@ -60,16 +60,18 @@ export class WasmPlayer {
   readonly batches: (Births & { index: number })[];
   private constructor(
     private readonly core: Core,
-    private readonly names: string[],
+    private readonly effects: { name: string; first: number }[],
     count: number,
   ) {
     this.batches = Array.from({ length: count }, (_, index) => {
       const facts = (i: number) => new Int32Array(core.memory.buffer, core.fx_batch(index), 7)[i]!,
         packed = new Float32Array(core.memory.buffer, facts(5), LAYER).slice(),
         layer = { draw: drawOf(facts(0), packed) },
-        room = facts(1);
+        room = facts(1),
+        effect = effects.findLast((e) => e.first <= index)!;
       return {
         index,
+        of: { effect: effect.name, layer: index - effect.first, look: lookOf(layer.draw) },
         layer,
         packed,
         room,
@@ -96,11 +98,7 @@ export class WasmPlayer {
     const { effects } = readNames(file),
       room = core.fx_room(file.length);
     new Uint8Array(core.memory.buffer).set(file, room);
-    return new WasmPlayer(
-      core,
-      effects.map((e) => e.name),
-      core.fx_load(room, file.length, plays),
-    );
+    return new WasmPlayer(core, effects, core.fx_load(room, file.length, plays));
   }
   get ticks() {
     return this.core.fx_ticks();
@@ -116,7 +114,11 @@ export class WasmPlayer {
   }
   play({ name }: { name: string }, pose: Pose, seed = -1): Play {
     const { core } = this,
-      id = core.fx_play(this.names.indexOf(name), seed, ...flat(pose));
+      id = core.fx_play(
+        this.effects.findIndex((e) => e.name === name),
+        seed,
+        ...flat(pose),
+      );
     let now = pose;
     return {
       get pose() {

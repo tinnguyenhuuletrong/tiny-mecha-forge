@@ -1,10 +1,12 @@
 // The smallest game round the effects: a floor, a pillar, a sun, bloom. It goes through the passes of plan.ts, as a real game would.
 import { type Pose, Player, aimed } from "../core.ts";
 import { type Effect, check } from "../format.ts";
-import { type Camera, Queue } from "../frame.ts";
+import { type Camera, PIPELINES, Queue, type Source, cook } from "../frame.ts";
 import { type Pass, QUALITY, type Quality, type Step, type Target, plan } from "../plan.ts";
-import { FxRenderer } from "../webgpu.ts";
+import { onProcessor } from "../processor.ts";
+import { CODE, FxRenderer } from "../webgpu.ts";
 import type { Vec3 } from "../format.ts";
+import toonCode from "./toon.wgsl" with { type: "text" };
 import sceneCode from "./host.wgsl" with { type: "text" };
 
 declare global {
@@ -46,8 +48,29 @@ export function camera(eye: V, target: V, aspect: number, near = 0.1, far = 60):
   return { matrix: new Float32Array(16).map((_, i) => rows[i % 4]![i >> 2]!), eye, right, up, ahead, near, far, sun: unit([0.5, 0.8, 0.45]) };
 }
 
+/** This game draws smoke as a comic, and wants no rings. */
+export const comic = (source: Source, on: () => boolean): Source =>
+  cook(source, (c) => {
+    if (!on() || c.op !== "draw") return c;
+    if (c.of?.look === "ring") return null;
+    return c.of?.look === "smoke" ? { ...c, pipeline: c.stage === "half" ? "toonHalf" : "toon" } : c;
+  });
+/** Writes down how many milliseconds the processor works on a frame. */
+export const timed = (source: Source, busy: { work: number }): Source => ({
+  frame(...a) {
+    const from = performance.now(),
+      list = source.frame(...a);
+    busy.work = performance.now() - from;
+    return list;
+  },
+});
+
 export class Host {
-  private queue!: Queue;
+  private queue!: Source;
+  toon = false;
+  /** Find and sort the living on the processor, as on a computer without compute shaders. */
+  processor = false;
+  readonly busy = { work: 0 };
   private player!: Player;
   readonly fx: FxRenderer;
   private readonly floor: GPURenderPipeline;
@@ -75,7 +98,10 @@ export class Host {
           vertex: { module, entryPoint: "full" },
           fragment: { module, entryPoint, targets: [{ format: target }] },
         });
-    this.fx = new FxRenderer(device, "rgba16float", "depth32float");
+    this.fx = new FxRenderer(device, "rgba16float", "depth32float", {
+      code: { ...CODE, draw: CODE.draw + toonCode },
+      pipelines: { ...PIPELINES, toon: { ...PIPELINES.sprite, pixel: "toonPixel" }, toonHalf: { ...PIPELINES.half, pixel: "toonPixel" } },
+    });
     this.floor = device.createRenderPipeline({
       layout: "auto",
       vertex: { module, entryPoint: "ground" },
@@ -106,7 +132,9 @@ export class Host {
   }
   use(player: Player) {
     this.player = player;
-    this.queue = new Queue(player);
+    const chip = new Queue(player),
+      here = onProcessor(player, chip);
+    this.queue = comic(timed({ frame: (...a) => (this.processor ? here : chip).frame(...a) }, this.busy), () => this.toon);
   }
   draw(cam: Camera, quality: Quality = QUALITY.high) {
     const { device, queue, fx, clock } = this,

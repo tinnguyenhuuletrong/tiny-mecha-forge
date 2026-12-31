@@ -2,13 +2,21 @@
 //
 // prepare() before your passes, then draw() in each step that plan.ts names: "opaque", "half", "transparent".
 import { INSTANCE } from "./core.ts";
-import { BUFFERS, type Camera, type Command, PIPELINES, type Pipeline, type Source } from "./frame.ts";
+import { BUFFERS, type Camera, type Command, PIPELINES, type Shape, type Source } from "./frame.ts";
 import { QUALITY, type Quality } from "./plan.ts";
 import computeCode from "./compute.wgsl" with { type: "text" };
 import drawCode from "./draw.wgsl" with { type: "text" };
 import motionCode from "./motion.wgsl" with { type: "text" };
 
 type Name = (typeof BUFFERS)[number];
+/** The shader texts, by the name in `file` of a pipeline. Put your own functions behind one of them, or a text of your own beside them. */
+export const CODE: Record<string, string> = { compute: motionCode + computeCode, draw: motionCode + drawCode };
+export interface Parts {
+  /** For MSAA. The depth of the scene is then not there to read: take a quality without `soft` and `half`. */
+  samples?: number;
+  code?: Record<string, string>;
+  pipelines?: Record<string, Shape>;
+}
 /** What is on the graphics chip for one source. */
 interface Kit {
   frame: Command[];
@@ -24,15 +32,15 @@ const COMMON: Name[] = ["view", "layer", "records", "poses"],
 export class FxRenderer {
   private readonly kits = new WeakMap<Source, Kit>();
   private readonly layouts: Record<"common" | "write" | "read" | "scene" | "small", GPUBindGroupLayout>;
-  private readonly pipelines = {} as Record<Pipeline, GPUComputePipeline | GPURenderPipeline>;
+  private readonly pipelines: Record<string, GPUComputePipeline | GPURenderPipeline> = {};
   /** A scene that is far away everywhere. */
   private readonly nothing: GPUTextureView;
+  private readonly shapes: Record<string, Shape>;
   constructor(
     private readonly device: GPUDevice,
     color: GPUTextureFormat,
     depth: GPUTextureFormat,
-    /** For MSAA. The depth of the scene is then not there to read: take a quality without `soft` and `half`. */
-    samples = 1,
+    { samples = 1, code = CODE, pipelines = PIPELINES }: Parts = {},
   ) {
     const { VERTEX, COMPUTE, FRAGMENT } = GPUShaderStage,
       all = VERTEX | FRAGMENT | COMPUTE,
@@ -44,53 +52,49 @@ export class FxRenderer {
       scene = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: "depth" } }] }),
       small = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: "unfilterable-float" } }] }),
       layout = (...bindGroupLayouts: GPUBindGroupLayout[]) => device.createPipelineLayout({ bindGroupLayouts }),
-      files = {
-        compute: device.createShaderModule({ code: motionCode + computeCode }),
-        draw: device.createShaderModule({ code: motionCode + drawCode }),
-      },
+      files = Object.fromEntries(Object.entries(code).map(([name, text]) => [name, device.createShaderModule({ code: text })])),
       over: GPUBlendComponent = { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" };
+    this.shapes = pipelines;
     this.layouts = { common, write, read, scene, small };
     this.nothing = device
       .createTexture({ size: [1, 1], format: "depth32float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT })
       .createView();
-    for (const [name, p] of Object.entries(PIPELINES) as [Pipeline, (typeof PIPELINES)[Pipeline]][]) {
-      const module = files[p.file];
-      this.pipelines[name] =
-        p.file === "compute"
-          ? device.createComputePipeline({ layout: layout(common, write), compute: { module, entryPoint: p.entry } })
-          : device.createRenderPipeline({
-              layout: name === "combine" ? layout(common, read, scene, small) : name === "solid" ? layout(common, read) : layout(common, read, scene),
-              vertex: {
-                module,
-                entryPoint: p.entry,
-                buffers:
-                  name === "solid"
-                    ? [{ arrayStride: 24, attributes: [0, 1].map((n) => ({ shaderLocation: n, offset: n * 12, format: "float32x3" as const })) }]
-                    : [],
-              },
-              fragment: {
-                module,
-                entryPoint: `${p.entry}Pixel`,
-                targets: [{ format: color, ...(p.blend && { blend: { color: over, alpha: over } }) }],
-              },
-              primitive: { topology: p.topology, cullMode: p.cull },
-              ...(p.depth !== "none" && {
+    for (const [name, p] of Object.entries(pipelines)) {
+      const module = files[p.file]!;
+      this.pipelines[name] = !p.topology
+        ? device.createComputePipeline({ layout: layout(common, write), compute: { module, entryPoint: p.entry } })
+        : device.createRenderPipeline({
+            layout: layout(common, read, ...(p.reads ? [scene] : []), ...(p.reads === "small" ? [small] : [])),
+            vertex: {
+              module,
+              entryPoint: p.entry,
+              buffers: p.mesh
+                ? [{ arrayStride: 24, attributes: [0, 1].map((n) => ({ shaderLocation: n, offset: n * 12, format: "float32x3" as const })) }]
+                : [],
+            },
+            fragment: {
+              module,
+              entryPoint: p.pixel ?? `${p.entry}Pixel`,
+              targets: [{ format: color, ...(p.blend && { blend: { color: over, alpha: over } }) }],
+            },
+            primitive: { topology: p.topology, cullMode: p.cull },
+            ...(p.depth &&
+              p.depth !== "none" && {
                 depthStencil: { format: depth, depthWriteEnabled: p.depth === "write", depthCompare: p.depth === "off" ? "always" : "less" },
                 multisample: { count: samples },
               }),
-            });
+          });
     }
   }
   private group(kit: Kit, kind: "common" | "write" | "read", batch: number): GPUBindGroup {
     const key = kind + batch,
-      names = { common: COMMON, write: WRITE, read: READ }[kind],
-      buffer = (n: Name) => kit.buffers.get(n + (n === "poses" ? -1 : batch))!;
+      names = { common: COMMON, write: WRITE, read: READ }[kind];
     if (!kit.groups.has(key))
       kit.groups.set(
         key,
         this.device.createBindGroup({
           layout: this.layouts[kind],
-          entries: names.map((n, binding) => ({ binding, resource: { buffer: buffer(n) } })),
+          entries: names.map((n, binding) => ({ binding, resource: { buffer: kit.buffers.get(n + (n === "poses" ? -1 : batch))! } })),
         }),
       );
     return kit.groups.get(key)!;
@@ -153,12 +157,15 @@ export class FxRenderer {
       pass.setPipeline(this.pipelines[c.pipeline!] as GPURenderPipeline);
       pass.setBindGroup(0, this.group(kit!, "common", c.batch));
       pass.setBindGroup(1, this.group(kit!, "read", c.batch));
-      if (c.pipeline === "combine") pass.setBindGroup(3, picture(this.layouts.small, small!));
-      if (c.pipeline === "solid") pass.setVertexBuffer(0, kit!.buffers.get("mesh-1")!);
+      const { reads, mesh } = this.shapes[c.pipeline!]!;
+      if (reads === "small") pass.setBindGroup(3, picture(this.layouts.small, small!));
+      if (mesh) pass.setVertexBuffer(0, kit!.buffers.get("mesh-1")!);
       if (c.size) pass.draw(c.size);
       else pass.drawIndirect(kit!.buffers.get(`args${c.batch}`)!, 0);
     }
   }
+  /** A buffer on the graphics chip, for a pass that is all yours. `poses` and `mesh` have the batch -1. */
+  buffer = (source: Source, name: Name, batch: number) => this.kits.get(source)?.buffers.get(name + batch);
   /** The lamps of this frame, for the lights of your scene: place 3, how far it shines, colour 3, 0. */
   lights = (source: Source): Float32Array[] =>
     (this.kits.get(source)?.frame ?? []).filter((c) => c.op === "light").map((c) => c.data as Float32Array);
@@ -168,7 +175,7 @@ export class FxRenderer {
   private async copied(source: Source, batch: number, what: "living" | "order", each: number): Promise<ArrayBuffer> {
     const kit = this.kits.get(source);
     if (!kit?.frame.some((c) => c.op === "dispatch" && c.batch === batch)) return new ArrayBuffer(0);
-    const from = kit.buffers.get(what + batch)!,
+    const from = this.buffer(source, what, batch)!,
       copy = this.device.createBuffer({ size: from.size + 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
       encoder = this.device.createCommandEncoder();
     encoder.copyBufferToBuffer(kit.buffers.get(`args${batch}`)!, 0, copy, 0, 16);

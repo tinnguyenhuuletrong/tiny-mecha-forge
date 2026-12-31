@@ -93,8 +93,10 @@ A robot made [without our harness](how-it-works/journey.md#what-it-cost-and-what
 
 A robot has [fire, smoke and streaks](guides/make-an-effect.md) now, and they go into the export. The player is ready for the web. For the others there is a [spec with an exam](reference/effect-engine.md).
 
-- The [list of commands and the order of the passes](reference/effect-engine.md) work in JavaScript. When they are good, they go into the Swift core of our tank game, which runs on five platforms already.
+- **TypeScript here is the reference, WebAssembly in our tank game is the official one.** What is good here goes into the Swift core of the tank game, and is tested there on each platform. [How far each part is](reference/effect-engine.md#reference-and-official).
+- A test on a real old Android phone. The [way without compute shaders](reference/effect-engine.md#old-phones) works in a browser on a computer.
 - A measurement on a phone: is smoke that reads the depth worth one more pass there? By [arithmetic](reference/render-order.md) it costs 24 bytes for each pixel.
+- Steps of your own in `plan()`, so that a game can order the whole picture anew round the effects. When the tank game needs it.
 - A budget: when it is used up, effects that are far away do not start.
 - A player for Godot and Unity: the core is a C library already.
 - Effects for the weapons that have none yet. Most guns of the gallery still fire without a flash.

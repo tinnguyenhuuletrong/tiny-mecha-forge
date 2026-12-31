@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { INSTANCE, type Pose, Player, RECORD, TICKS, aimed } from "../fx/core.ts";
 import { toBin } from "../fx/bin.ts";
 import { type Bundle, type Effect, check } from "../fx/format.ts";
-import { type Camera, Queue, STAGES } from "../fx/frame.ts";
+import { type Camera, Queue, STAGES, cook } from "../fx/frame.ts";
 import { QUALITY, type Quality, STEPS, type Step, plan, traffic } from "../fx/plan.ts";
+import { onProcessor } from "../fx/processor.ts";
 import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
@@ -130,6 +131,53 @@ test("the graphics chip works out the same as core.ts, and sorts from far to nea
     await opened.close();
   }
 }, 60_000);
+test("without compute shaders the processor writes the living, from far to near", async () => {
+  const chip = await WasmPlayer.create(wasm, toBin(bundle())),
+    player = new Player();
+  for (const p of [player, chip]) {
+    for (const e of effects) p.play(e, moving(0), 1).pose = moving(0);
+    p.step(0.2);
+  }
+  // Both cores can do it.
+  const drawn = [new Queue(player), new Queue(chip)].map((queue, i) => {
+    const sorted = new Set(new Queue([player, chip][i]!).frame(lens).flatMap((c) => (c.stage === "sort" ? c.batch : []))),
+      list = onProcessor([player, chip][i] as Player, queue).frame(lens, QUALITY.high),
+      at = list.map((c) => STAGES.indexOf(c.stage));
+    expect(list.some((c) => c.op === "dispatch")).toBe(false);
+    expect(at).toEqual(at.toSorted((a, b) => a - b));
+    expect(sorted.size).toBeGreaterThan(3);
+    return list
+      .filter((c) => c.op === "draw" && c.of)
+      .map((c) => {
+        const of = (buffer: string) => list.find((w) => w.op === "write" && w.buffer === buffer && w.batch === c.batch)?.data,
+          living = (of("living") ?? []) as Float32Array,
+          count = living.length / INSTANCE,
+          near = Array.from({ length: count }, (_, k) => living[k * INSTANCE + 2]!); // the camera looks along -z
+        expect(of("args")![1]).toBe(count);
+        if (sorted.has(c.batch)) expect(near).toEqual(near.toSorted((a, b) => a - b));
+        return `${c.of!.effect} ${c.of!.layer} ${count}`;
+      })
+      .toSorted();
+  });
+  expect(drawn[0]!).toEqual(drawn[1]!);
+  expect(drawn[0]!.length).toBeGreaterThan(10);
+});
+test("an old phone draws the same: WebGL2 and the processor against WebGPU", async () => {
+  const opened = await openPage(effects);
+  if (!opened) return console.warn("NOT TESTED: the graphics chip. This computer has no browser: bun run setup");
+  try {
+    type Row = { name: string; lit: number; off: number; faults: number };
+    const rows = await opened.page.evaluate(
+      (m: number[]) => (window as unknown as { twins(m: number[]): Promise<Row[]> }).twins(m),
+      [0.05, 0.4, 0.9],
+    );
+    expect(opened.errors).toEqual([]);
+    expect(rows.filter((r) => r.faults || r.off > 40)).toEqual([]); // of 16384: a hard edge can fall on the next pixel
+    expect(effects.filter((e) => !rows.some((r) => r.name.startsWith(`${e.name} `) && r.lit > 50)).map((e) => e.name)).toEqual([]);
+  } finally {
+    await opened.close();
+  }
+}, 60_000);
 test("a robot's file says when and where, as text and packed", () => {
   const { name: _, ...tako } = { name: "", ...bundleOf(assemble(lib.mechs.tako!, {}, lib))! },
     shot = tako.cues.find((c) => c.clip === "shoot")!;
@@ -196,9 +244,28 @@ test("the plan: no step for nothing, one pass for neighbours, the depth only if 
     copied = (q: Partial<Quality>) => traffic(plan(used, { ...QUALITY.high, ...q }));
   expect([copied({ soft: false, bloom: false }), copied({ bloom: false }), copied({ bloom: false, half: true })]).toEqual([12, 36, 38]);
 });
+const lens: Camera = { matrix: new Float32Array(16), eye: [0, 1, 5], right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], near: 0.1, far: 50, sun: [0, 1, 0] }; // prettier-ignore
+test("a game can change what the frame suggests, and nothing else changes", async () => {
+  const chip = await WasmPlayer.create(wasm, toBin(bundle())),
+    player = new Player();
+  for (const e of effects) for (const p of [player, chip]) p.play(e, moving(0), 1).pose = moving(0);
+  for (const p of [player, chip]) p.step(0.05);
+  // Both cores say what each draw is: effect, layer, look.
+  const said = (p: Player | WasmPlayer) =>
+    new Queue(p).frame(lens).flatMap((c) => (c.op === "draw" ? `${c.of!.effect} ${c.of!.layer} ${c.of!.look}` : []));
+  expect(said(chip).toSorted()).toEqual(said(player).toSorted());
+  expect(said(player).some((s) => s.startsWith("ink ") && s.endsWith(" smoke"))).toBe(true);
+
+  const plain = new Queue(player).frame(lens, QUALITY.medium),
+    smoke = (c: { stage: string }) => c.stage === "half",
+    mine = cook(new Queue(player), (c) => (smoke(c) ? { ...c, pipeline: "mine" } : c)).frame(lens, QUALITY.medium),
+    none = cook(new Queue(player), (c) => (smoke(c) ? null : c)).frame(lens, QUALITY.medium);
+  expect(plain.filter(smoke).length).toBeGreaterThan(1);
+  expect(mine).toEqual(plain.map((c) => (smoke(c) ? { ...c, pipeline: "mine" } : c)));
+  expect(none).toEqual(plain.filter((c) => !smoke(c) && c.pipeline !== "combine")); // no smoke, so nothing to lay over
+});
 test("a lower quality leaves work out, and what stays is the same", () => {
-  const lens: Camera = { matrix: new Float32Array(16), eye: [0, 1, 5], right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], near: 0.1, far: 50, sun: [0, 1, 0] }, // prettier-ignore
-    frame = (q: Quality) => {
+  const frame = (q: Quality) => {
       const p = new Player(2),
         queue = new Queue(p);
       p.share = q.share;

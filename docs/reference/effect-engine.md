@@ -29,7 +29,28 @@ No. FBX is a format for models. There is no way to put a particle emitter in it 
 
 :::
 
-**What works today.** All of it in JavaScript. `fx.wasm` can be the core, and `frame.ts` makes the list from its births. The list itself is not in the WebAssembly yet: we want to change it easily until it is good. After that it goes into the Swift core of our tank game, and from there to every platform.
+## Reference and official
+
+There are two of everything, and each has one job:
+
+|            | Reference                                        | Official                                                                          |
+| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Where      | this repository, `fx/`                           | our tank game, [Treadline](https://github.com/tinnguyenhuuletrong/tiny-game-tank) |
+| Written in | TypeScript                                       | Swift: WebAssembly for the web, native for the rest                               |
+| For        | reading, trying, changing. It says what is right | playing, on every platform                                                        |
+| A new idea | starts here                                      | comes when the idea is good                                                       |
+| Tested by  | numbers and pixels, in a browser                 | the same exam, on each platform                                                   |
+
+How far each part is:
+
+| Part                             | Reference      | Official                                                |
+| -------------------------------- | -------------- | ------------------------------------------------------- |
+| Births, movement, look           | `core.ts`      | done: `fx.wasm` here, and a Swift file in the tank game |
+| Find the living on the processor | `processor.ts` | done in `fx.wasm`. The order from far to near: to do    |
+| The list of commands             | `frame.ts`     | to do                                                   |
+| The passes                       | `plan.ts`      | in the web version of the tank game. The others: to do  |
+| Renderers                        | WebGPU, WebGL2 | to do: Vulkan, D3D12, Metal                             |
+| Test on real devices             | not done       | to do, on each platform                                 |
 
 Everything is in the folder `fx/`. It does not need the rest of the forge: copy it.
 
@@ -42,6 +63,8 @@ Everything is in the folder `fx/`. It does not need the rest of the forge: copy 
 | `frame.ts`                                 | the list of commands for one picture. No graphics API                   |
 | `plan.ts`                                  | the order of the whole picture, and what a slow computer leaves out     |
 | `webgpu.ts`                                | the renderer for the web                                                |
+| `processor.ts`                             | in place of the compute shaders, where there are none                   |
+| `webgl.ts`, `gles/`                        | the renderer for old phones: WebGL2, OpenGL ES 3.0                      |
 | `show.ts`                                  | plays the cues beside an animation                                      |
 | `demo/`                                    | the smallest scene round it, and the exam                               |
 | `../viewer/particles.ts`                   | another way: no compute shaders, no list, in three.js with WebGL        |
@@ -105,6 +128,8 @@ for (const light of fx.lights(queue)) yourLights.add(light);
 | `dispatch` | bind the pipeline and the buffers of `batch`, run `size` groups                                              |
 | `draw`     | bind the pipeline and the buffers of `batch`, draw indirect from `args`. With a `size`: draw so many corners |
 
+A `dispatch` and a `draw` of a layer also say what they are, in `of`: the effect, the number of the layer, and its look. You need it only to [make it your own](#make-it-your-own).
+
 And this is a real one, 0.03 s into a shot of ink, in quality `medium`. Batch 0 is the drops, batch 1 the cloud. The buffers were made and the births written two pictures before:
 
 ```text
@@ -153,7 +178,7 @@ There are seven. Make them at the start. `PIPELINES` in `frame.ts` is this table
 | `combine` | `draw`, `combine` | 3, the whole picture | none           | yes   |
 | `trail`   | `draw`, `trail`   | strip of 24          | test           | yes   |
 
-The pixel shader has the same name with `Pixel` behind it. Test is `less`.
+The pixel shader has the same name with `Pixel` behind it, or the name in `pixel`. Test is `less`. `sprite`, `half` and `trail` read the depth of the scene, `combine` also the half-size picture.
 
 Blend is **one** state for all: `one, one-minus-src-alpha`, for colour and for alpha. The colours are multiplied by alpha already. A layer that only brings light writes alpha 0. So `alpha` and `add` layers need no change of state. Draw into a target with floats if you have one, bloom after it.
 
@@ -176,6 +201,100 @@ Group 2, 0 is the depth of the scene, group 3, 0 the half-size picture.
 
 `sort` puts 2048 pairs in order inside one group, with 16 KB of group memory. That is what every WebGPU device has, and D3D12, Vulkan and Metal chips have more.
 
+## Make it your own
+
+The engine is not a base class that you extend. It is parts that you put together, and your game is the one who does it. **What comes out of the particles is a suggestion**: "smoke, here, so large, this colour, about now". Your game says how that looks, or if it wants it at all.
+
+![The same moment twice. Left: as suggested. Right: a game with a comic shader for smoke, and without rings.](../assets/cooked.jpg)
+
+| You want                        | Do this                                                               |
+| ------------------------------- | --------------------------------------------------------------------- |
+| another colour, size or number  | change the recipe. It is data: `{ ...ink, layers: [...] }`            |
+| another shader for some layers  | give the renderer a pipeline, and `cook()` the frame                  |
+| no rings, no smoke              | `cook()`, and give back `null`                                        |
+| a pass that is all yours        | take the buffers: `fx.buffer(queue, "living", batch)`                 |
+| another order of the picture    | leave `plan()` out. Call `fx.draw()` in your own passes               |
+| another renderer                | write the loop with five cases                                        |
+| your own way to draw everything | take only the core: `player.instances(batch)` has place, size, colour |
+
+This is the picture on the right. Nothing in the engine was changed for it:
+
+```ts
+const fx = new FxRenderer(device, "rgba16float", "depth32float", {
+    code: { ...CODE, draw: CODE.draw + myToonShader }, // it may use all that is in draw.wgsl
+    pipelines: { ...PIPELINES, toon: { ...PIPELINES.sprite, pixel: "toonPixel" } },
+  }),
+  mine = cook(new Queue(player), (c) => {
+    if (c.op !== "draw") return c;
+    if (c.of?.look === "ring") return null; // not in this game
+    return c.of?.look === "smoke" ? { ...c, pipeline: "toon" } : c;
+  });
+
+fx.prepare(encoder, mine, camera); // `mine` goes everywhere where `queue` went
+```
+
+- `look` is `soft`, `disc`, `ring`, `star`, `smoke`, `spark`, `trail`, or the name of a mesh. For one layer of one effect ask for `c.of.effect` and `c.of.layer`.
+- With `half` on, the smoke comes with the stage `half` and wants a pipeline made from `PIPELINES.half`. [`fx/demo/host.ts`](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/blob/main/fx/demo/host.ts) has both.
+- In your pixel shader `seen(i.at)` does the soft edge and the half size for you.
+- Make `mine` once and keep it. The renderer remembers its buffers by it.
+
+Our tank game is the other end of the table. It takes only the logic: the recipe says "smoke, here", and the function that draws the tanks draws the smoke too, with the materials of that game. No shader was changed for it.
+
+:::note[Not yet]
+
+A pipeline of yours gets our buffers and no more: for textures or constants of your own, make your own pass. And `plan()` knows only its own eleven steps. When a game needs more, the steps become a part that you put in, too.
+
+:::
+
+## Old phones
+
+An old Android phone has no WebGPU, no compute shaders, and its vertex step cannot read a storage buffer. It should still show the fight, only less fancy. Two parts change, the rest stays:
+
+```ts
+// if (!(await navigator.gpu?.requestAdapter()))
+const queue = new Queue(player),
+  old = new GlRenderer(canvas.getContext("webgl2")),
+  source = onProcessor(player, queue); // no `dispatch` in the list any more
+
+old.prepare(source, camera, { ...QUALITY.low, sort: true });
+// in one pass: your solid things, then
+old.draw(source, "opaque");
+// your sky, then
+old.draw(source, "transparent");
+```
+
+**`onProcessor(player, queue)`** goes round a frame like `cook()` does. It takes each `dispatch` out, does the work on the processor, and puts plain `write` commands in: `living`, `order`, and the count in `args`. So every renderer can draw it, also the WebGPU one. It works with `Player` and with `WasmPlayer`. On our computer, for a whole picture:
+
+| Living particles | `core.ts` | `fx.wasm` |
+| ---------------: | --------: | --------: |
+|              500 |    0.5 ms |    0.1 ms |
+|             2500 |    2.1 ms |    0.5 ms |
+
+An old phone is slower than that, and we do not know yet how much. `share: 0.5` halves it.
+
+**`webgl.ts`** draws the same shapes and the same smoke in **one pass, straight to the screen**. That is the cheapest there is: 4 bytes for each pixel, against 12 for `low` in WebGPU.
+
+| What               | On an old phone                                                          |
+| ------------------ | ------------------------------------------------------------------------ |
+| `living`           | numbers of each instance, 4 rows of 4. It is in order already            |
+| `records`, `poses` | pictures of whole numbers, `RGBA32UI`, 128 wide                          |
+| `view`, `layer`    | uniform blocks, the same bytes                                           |
+| `order`            | not needed                                                               |
+| soft edges, `half` | no: they read the depth, so they need a second pass                      |
+| bloom              | no: it needs a picture with floats, and not every old phone can draw one |
+| tone               | in each pixel shader, `gles/finish.glsl`. Give it the one of your game   |
+| your own shader    | yes, the same way: `code` and `pipelines`                                |
+
+Without the pictures with floats, light is added after the tone and not before. So fire is a little more yellow and white than it is with WebGPU.
+
+The test draws every effect at three moments with both renderers, into pictures with floats: at most 10 of 16384 pixels differ.
+
+:::caution[Not known yet]
+
+We ran this in WebGL2 in a browser on a computer. It uses nothing beyond OpenGL ES 3.0, but no old phone has shown it yet.
+
+:::
+
 ## The core without the web
 
 ```bash
@@ -184,7 +303,7 @@ swift build -c release --package-path fx/swift --product Fx
 
 This gives `libFx.a` (on Linux also link `-lm`) with [`fx.h`](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/blob/main/fx/swift/fx.h). Or run `fx.wasm` in any WebAssembly runtime: it is the same code, and it asks the system for nothing but `random_get`, where 0 is a fine answer.
 
-It gives the births, `fx_batch`, and the poses, `fx_poses`. `frame.ts` is what you port on top: 170 lines.
+It gives the births, `fx_batch`, and the poses, `fx_poses`. `frame.ts` is what you port on top: 200 lines.
 
 ### Which part of each API
 

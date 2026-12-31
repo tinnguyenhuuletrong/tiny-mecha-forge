@@ -6,7 +6,7 @@
 //
 // A particle has no memory. Where it is follows from its birth record and its age, so nothing is stored or stepped:
 // it is the same at 30 and at 144 pictures a second, and any moment can be asked for.
-import { type Curve, type Effect, FACES, LOOKS, type Layer, SHAPES, type Value, type Vec3, mostAlive } from "./format.ts";
+import { type Curve, type Effect, FACES, LOOKS, type Layer, MESHES, SHAPES, type Value, type Vec3, mostAlive } from "./format.ts";
 
 /** Time is a whole number of these in a second, and may wrap: a clock in floats gets coarse after an hour. */
 export const TICKS = 65536;
@@ -193,8 +193,17 @@ export function motion(L: Float32Array, seed: number, t: number, home: Pose, car
 }
 
 // ---- Play ----
+/** What a batch is, so that a game knows what it may draw in another way. `layer`: its place in the effect. */
+export interface Of {
+  effect: string;
+  layer: number;
+  look: (typeof LOOKS)[number] | (typeof MESHES)[number] | "trail" | "light";
+}
+export const lookOf = (d: Layer["draw"]): Of["look"] => (d.as === "sprite" ? d.look : d.as === "mesh" ? d.mesh : d.as);
+
 /** All particles of one layer, of every play of its effect: a ring of birth records. One batch is one draw call. */
 export class Batch {
+  readonly of: Of;
   readonly packed: Float32Array;
   readonly records: Float32Array;
   readonly room: number;
@@ -208,6 +217,7 @@ export class Batch {
     readonly index: number,
     plays: number,
   ) {
+    this.of = { effect: effect.name, layer: index, look: lookOf(layer.draw) };
     this.packed = pack(layer);
     this.room = Math.max(1, mostAlive(effect, layer) * plays);
     this.records = new Float32Array(this.room * RECORD);

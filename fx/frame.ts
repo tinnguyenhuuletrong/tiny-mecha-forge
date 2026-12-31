@@ -2,8 +2,8 @@
 //
 //   Player (births) --> Queue.frame(camera) --> [buffer, write, light, dispatch, draw ...] --> webgpu.ts, or your renderer
 //
-// The renderer goes through the list and decides nothing. Where each stage goes in the whole picture: plan.ts.
-import { INSTANCE, LAYER, type Lamp, type Pose, RECORD } from "./core.ts";
+// The list is a suggestion: cook() lets a game change it. The renderer goes through it and decides nothing. Where each stage goes in the whole picture: plan.ts.
+import { INSTANCE, LAYER, type Lamp, type Of, type Pose, RECORD } from "./core.ts";
 import { type Layer, MESHES, type Vec3 } from "./format.ts";
 import { solidMesh } from "./meshes.ts";
 import { QUALITY, type Quality } from "./plan.ts";
@@ -14,25 +14,60 @@ export const OPS = ["buffer", "write", "light", "dispatch", "draw"] as const;
 export const STAGES = ["upload", "light", "simulate", "sort", "opaque", "half", "transparent"] as const;
 /** Every buffer there is. `poses` and `mesh` are there once, each other one once for each batch. */
 export const BUFFERS = ["view", "layer", "records", "poses", "living", "order", "args", "mesh"] as const;
-/** Every pipeline there is, and all its state. Make them once at the start. */
+/** All the state of a pipeline. Without a topology it is a compute shader. */
+export interface Shape {
+  stage: (typeof STAGES)[number];
+  /** Which shader text, and where in it. `pixel`: entry + "Pixel" if you say nothing. */
+  file: string;
+  entry: string;
+  pixel?: string;
+  topology?: "triangle-list" | "triangle-strip";
+  cull?: "back" | "none";
+  depth?: "write" | "test" | "off" | "none";
+  blend?: boolean;
+  /** The pictures it looks into: the depth of the scene, and for "small" also what "half" has drawn. */
+  reads?: "scene" | "small";
+  /** Its corners come from the buffer "mesh". */
+  mesh?: boolean;
+}
+/** The pipelines that a Queue asks for. Make them once at the start. A game can put its own beside them. */
 export const PIPELINES = {
   live: { stage: "simulate", file: "compute", entry: "live" },
   sort: { stage: "sort", file: "compute", entry: "sort" },
-  solid: { stage: "opaque", file: "draw", entry: "solid", topology: "triangle-list", cull: "back", depth: "write", blend: false },
-  sprite: { stage: "transparent", file: "draw", entry: "sprite", topology: "triangle-strip", cull: "none", depth: "test", blend: true },
+  solid: { stage: "opaque", file: "draw", entry: "solid", topology: "triangle-list", cull: "back", depth: "write", blend: false, mesh: true },
+  sprite: {
+    stage: "transparent",
+    file: "draw",
+    entry: "sprite",
+    topology: "triangle-strip",
+    cull: "none",
+    depth: "test",
+    blend: true,
+    reads: "scene",
+  },
   /** The same into the half-size picture. That has no depth, so the shader looks into the depth of the scene. */
-  half: { stage: "half", file: "draw", entry: "sprite", topology: "triangle-strip", cull: "none", depth: "none", blend: true },
+  half: { stage: "half", file: "draw", entry: "sprite", topology: "triangle-strip", cull: "none", depth: "none", blend: true, reads: "scene" },
   /** Lays the half-size picture over the scene. */
-  combine: { stage: "transparent", file: "draw", entry: "combine", topology: "triangle-list", cull: "none", depth: "off", blend: true },
-  trail: { stage: "transparent", file: "draw", entry: "trail", topology: "triangle-strip", cull: "none", depth: "test", blend: true },
-} as const;
-export type Pipeline = keyof typeof PIPELINES;
+  combine: {
+    stage: "transparent",
+    file: "draw",
+    entry: "combine",
+    topology: "triangle-list",
+    cull: "none",
+    depth: "off",
+    blend: true,
+    reads: "small",
+  },
+  trail: { stage: "transparent", file: "draw", entry: "trail", topology: "triangle-strip", cull: "none", depth: "test", blend: true, reads: "scene" },
+} as const satisfies Record<string, Shape>;
 
 export interface Command {
   op: (typeof OPS)[number];
   stage: (typeof STAGES)[number];
   /** dispatch, draw. */
-  pipeline?: Pipeline;
+  pipeline?: string;
+  /** dispatch, draw: what it is. To draw it in your own way, ask here. */
+  of?: Of;
   /** buffer, write. */
   buffer?: (typeof BUFFERS)[number];
   /** Which layer of which effect. -1: a buffer that all share. */
@@ -62,6 +97,7 @@ export interface Source {
 }
 /** The birth records of one layer. A Batch of core.ts is one. */
 export interface Births {
+  readonly of: Of;
   readonly layer: Pick<Layer, "draw">;
   readonly packed: Float32Array;
   readonly records: Float32Array;
@@ -70,6 +106,15 @@ export interface Births {
   readonly head: number;
   readonly tail: number;
 }
+/** The frame is a suggestion, and here the game has its say: `change` gives back each dispatch and draw as it is, changed, or null to
+ * leave it out. Keep what you get: a renderer remembers its buffers by the source. */
+export const cook = (source: Source, change: (c: Command) => Command | null): Source => ({
+  frame(camera, quality) {
+    const list = source.frame(camera, quality).flatMap((c) => (c.op === "dispatch" || c.op === "draw" ? (change(c) ?? []) : c));
+    // Nothing is left in the half-size picture? Then it is not laid over the scene.
+    return list.some((c) => c.stage === "half") ? list : list.filter((c) => c.pipeline !== "combine");
+  },
+});
 const VIEW = 40,
   /** Where `add` is in a packed layer. */
   ADD = 36,
@@ -151,16 +196,25 @@ export class Queue implements Source {
     for (const l of lamps.length > quality.lights ? lamps.sort((a, b) => power(b) - power(a)).slice(0, quality.lights) : lamps)
       out.push({ op: "light", stage: "light", batch: -1, at: 0, size: 32, data: new Float32Array([...l.pos, l.reach, ...l.color, 0]) });
     for (const i of alive)
-      out.push({ op: "dispatch", stage: "simulate", pipeline: "live", batch: i, at: 0, size: Math.ceil((batches[i]!.head - batches[i]!.tail) / 64) });
+      out.push({
+        op: "dispatch",
+        stage: "simulate",
+        pipeline: "live",
+        batch: i,
+        of: batches[i]!.of,
+        at: 0,
+        size: Math.ceil((batches[i]!.head - batches[i]!.tail) / 64),
+      });
     for (const i of quality.sort ? alive : [])
-      if (as(i).as === "sprite" && !batches[i]!.packed[ADD]) out.push({ op: "dispatch", stage: "sort", pipeline: "sort", batch: i, at: 0, size: 1 });
-    for (const i of solid) out.push({ op: "draw", stage: "opaque", pipeline: "solid", batch: i, at: 0, size: 0 });
-    for (const i of half) out.push({ op: "draw", stage: "half", pipeline: "half", batch: i, at: 0, size: 0 });
+      if (as(i).as === "sprite" && !batches[i]!.packed[ADD])
+        out.push({ op: "dispatch", stage: "sort", pipeline: "sort", batch: i, of: batches[i]!.of, at: 0, size: 1 });
+    for (const i of solid) out.push({ op: "draw", stage: "opaque", pipeline: "solid", batch: i, of: batches[i]!.of, at: 0, size: 0 });
+    for (const i of half) out.push({ op: "draw", stage: "half", pipeline: "half", batch: i, of: batches[i]!.of, at: 0, size: 0 });
     // Under the sparks, not over them.
     if (half.length) out.push({ op: "draw", stage: "transparent", pipeline: "combine", batch: half[0]!, at: 0, size: 3 });
     for (const i of alive)
       if (as(i).as !== "mesh" && !half.includes(i))
-        out.push({ op: "draw", stage: "transparent", pipeline: as(i).as as "sprite" | "trail", batch: i, at: 0, size: 0 });
+        out.push({ op: "draw", stage: "transparent", pipeline: as(i).as, batch: i, of: batches[i]!.of, at: 0, size: 0 });
     return out;
   }
 }

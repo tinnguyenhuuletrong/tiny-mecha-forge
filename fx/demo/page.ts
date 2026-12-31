@@ -26,7 +26,12 @@ export async function openPage(
   width = 256,
   height = 256,
 ): Promise<{ page: Page; errors: string[]; close: () => Promise<void> } | null> {
-  const built = await Bun.build({ entrypoints: [`${import.meta.dir}/exam.ts`], format: "iife", target: "browser", loader: { ".wgsl": "text" } }),
+  const built = await Bun.build({
+      entrypoints: [`${import.meta.dir}/exam.ts`],
+      format: "iife",
+      target: "browser",
+      loader: { ".wgsl": "text", ".glsl": "text" },
+    }),
     browser = await launch().catch(() => null);
   if (!browser) return null;
   const page = await browser.newPage({ viewport: { width, height } }),

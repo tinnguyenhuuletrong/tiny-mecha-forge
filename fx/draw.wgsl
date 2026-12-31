@@ -85,16 +85,17 @@ fn picture(uv: vec2f, id: f32, k: f32) -> vec2f {
 }
 /** One blend state for both ways: with add = 1 it covers nothing, it only brings light. */
 fn blended(color: vec4f) -> vec4f { return vec4f(color.rgb * color.a, color.a * (1.0 - layer.add)); }
+/** How much of a sprite the scene lets through here: 0 behind a wall, less than 1 close in front of one. */
+fn seen(at: vec4f) -> f32 {
+  let soft = layer.soft * view.soft;
+  if (soft <= 0.0 && view.pixel <= 1.0) { return 1.0; }
+  let behind = metres(textureLoad(scene, vec2i(at.xy * view.pixel), 0)) - metres(at.z);
+  return select(step(0.0, behind), saturate(behind / soft), soft > 0.0); // no hard line where it cuts the ground
+}
 @fragment
 fn spritePixel(i: Out) -> @location(0) vec4f {
   let p = picture(i.uv, i.lot, i.k);
-  var a = i.color.a * p.x;
-  let soft = layer.soft * view.soft;
-  if (soft > 0.0 || view.pixel > 1.0) {
-    let behind = metres(textureLoad(scene, vec2i(i.at.xy * view.pixel), 0)) - metres(i.at.z);
-    a *= select(step(0.0, behind), saturate(behind / soft), soft > 0.0); // no hard line where it cuts the ground
-  }
-  return blended(vec4f(i.color.rgb * p.y, a));
+  return blended(vec4f(i.color.rgb * p.y, i.color.a * p.x * seen(i.at)));
 }
 
 @vertex

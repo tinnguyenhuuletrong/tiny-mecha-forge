@@ -2,12 +2,15 @@
 import { Player } from "../core.ts";
 import type { Vec3 } from "../format.ts";
 import { type Pass, QUALITY, type Quality, traffic } from "../plan.ts";
+import { OldHost } from "./old.ts";
 import { EFFECTS, Host, PLACE, camera } from "./host.ts";
 
 /** What is told twice a second. `ms` is null where the browser has no clock for the graphics chip. */
 export interface Told {
   passes: Pass[];
   ms: Record<string, number> | null;
+  /** Milliseconds on the processor for the list of commands, and in it all particles if `processor` is on. */
+  work: number;
   particles: number;
   /** Pictures a second. */
   fps: number;
@@ -17,10 +20,19 @@ export interface Told {
 const FIGHT = ["explosion", "ink", "muzzle", "clang"],
   MANY = 12;
 
-/** Fails if this browser has no WebGPU. */
-async function live(canvas: HTMLCanvasElement, say: (t: Told) => void) {
-  const host = await Host.create(canvas),
-    state = { effect: "fight", quality: { ...QUALITY.high } as Quality, playing: true, orbit: true },
+/** `old`: as on a phone without WebGPU. If this is one, it goes that way by itself. Fails if there is no WebGL2 either. */
+async function live(canvas: HTMLCanvasElement, say: (t: Told) => void, old = false) {
+  const host = old ? OldHost.create(canvas) : await Host.create(canvas).catch(() => OldHost.create(canvas)),
+    state = {
+      effect: "fight",
+      quality: { ...QUALITY.high } as Quality,
+      playing: true,
+      orbit: true,
+      toon: false,
+      processor: false,
+      old: host instanceof OldHost,
+      stop: () => void (gone = true),
+    },
     mean: Record<string, number> = {};
   let player = new Player(MANY),
     wait = 0,
@@ -28,8 +40,10 @@ async function live(canvas: HTMLCanvasElement, say: (t: Told) => void) {
     turn = 0,
     last = 0,
     frames = 0,
+    work = 0,
     since = 0,
     seen = true,
+    gone = false,
     looped: { stop(): void } | undefined;
   const start = () => {
     player = new Player(MANY);
@@ -59,6 +73,7 @@ async function live(canvas: HTMLCanvasElement, say: (t: Told) => void) {
     wait = e.loop ? 1e9 : 1.6;
   };
   const draw = (now: number) => {
+    if (gone) return;
     requestAnimationFrame(draw);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -74,13 +89,16 @@ async function live(canvas: HTMLCanvasElement, say: (t: Told) => void) {
     const fight = state.effect === "fight",
       far = (fight ? 4.8 : 3.4) * Math.max(1, (1.3 * h) / w),
       a = Math.sin(turn) * 0.6;
+    host.toon = state.toon;
+    if (host instanceof Host) host.processor = state.processor;
     host.draw(
       camera([Math.sin(a) * far, fight ? 1.7 : 1.4, Math.cos(a) * far - (fight ? 0.4 : 0)], [0, 0.8, fight ? -0.4 : 0], w / h),
       state.quality,
     );
     frames++;
+    work = work * 0.9 + host.busy.work * 0.1;
     if (now - since < 500) return;
-    const told = { passes: host.passes, particles: player.batches.reduce((n, b) => n + player.instances(b).count, 0), fps: (frames * 1000) / (now - since), traffic: traffic(host.passes) }; // prettier-ignore
+    const told = { passes: host.passes, particles: player.batches.reduce((n, b) => n + player.instances(b).count, 0), fps: (frames * 1000) / (now - since), work, traffic: traffic(host.passes) }; // prettier-ignore
     [frames, since] = [0, now];
     void host.times().then((ms) => {
       if (ms) {
