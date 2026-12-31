@@ -10,7 +10,7 @@ export default defineMech({
   palette: {
     paint: "#0f74e6",
     white: { color: "#efeade", finish: "matte" },
-    deep: "#143a86",
+    deep: "#0f2f70",
     dark: { color: "#20242e", finish: "matte" },
     lamp: { color: "#ffe9a8", finish: "glow" },
     frame: { color: "#2c313c", finish: "frame" },
@@ -25,7 +25,13 @@ export default defineMech({
     "ship-wing": "star-wing",
     "ship-engine": "twin-tail",
   },
-  mounts: { crest: false, "ship-wing": { pos: [0, 0, 11] }, "ship-engine": { pos: [0, 16, -9] }, "tank-gun": { pos: [0, 0, 26] } },
+  mounts: {
+    crest: false,
+    "ship-wing": { pos: [0, 0, 11] },
+    "ship-engine": { pos: [0, 16, -9] },
+    "tank-gun": { pos: [0, 0, 22] },
+    "tank-wheel": { pos: [0, 0, -14] },
+  },
   modes: {
     // The starfighter of the game: the head sinks into the hull as its cockpit, the boots lie between the engines.
     ship: {
@@ -42,11 +48,11 @@ export default defineMech({
     tank: {
       bones: {
         hips: { pos: [0, -20, 8] },
-        head: { pos: [0, -12, 12] },
-        back: { pos: [0, 12, 28], via: { pos: [0, 18, 0] } },
-        "shoulder.L": { pos: [0, -8, -1], rot: [90, 0, 0] },
+        head: { pos: [0, -12, 15] },
+        back: { pos: [0, 12, 31], via: { pos: [0, 18, 0] } },
+        "shoulder.L": { pos: [-5, -8, 2], rot: [90, 0, 0] },
         "upperArm.L": { pos: [3, 0, 0] },
-        "upperLeg.L": { pos: [1, 14, 0] },
+        "upperLeg.L": { pos: [-1, 14, 0] },
       },
     },
   },
@@ -70,6 +76,8 @@ export default defineMech({
         { y: 28, w: 26, d: 26, z: -1 },
       ],
     },
+    // As a tank he carries the gun on his chin, clear of the hull.
+    { name: "chin", bone: "head", shape: "box", color: "dark", size: [10, 3, 9], chamfer: 0.8, pos: [0, 1.6, 20] },
     { name: "eyeslot", bone: "head", shape: "box", color: "dark", size: [25, 8, 4], chamfer: 1.4, pos: [0, 14, 17.4] },
     { name: "eye", bone: "head", shape: "box", color: "lamp", size: [6, 4.4, 2], chamfer: 1, pos: [6.4, 14, 19.4], mirror: true },
     { name: "lid", bone: "head", shape: "cyl", color: "dark", r: 11, h: 2, sides: 16, pos: [0, 28.4, -1] },

@@ -3,7 +3,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { Box3, BoxGeometry, CylinderGeometry, type Object3D } from "three";
 import { assemble, buildMech } from "../src/build.ts";
 import { cut, free, put } from "../src/forge.ts";
-import { gameFiles, gameModel } from "../src/game.ts";
+import { formModel, gameFiles, gameModel } from "../src/game.ts";
 import { clipsOf } from "../src/moves.ts";
 import { floats } from "../src/shapes.ts";
 import type { Mech, Module } from "../src/types.ts";
@@ -38,6 +38,23 @@ test("game files: fewer triangles at each level, one material, whole when loaded
     expect(game.min.distanceTo(full.min)).toBeLessThan(0.02);
     expect(game.max.distanceTo(full.max)).toBeLessThan(0.02);
   }
+});
+
+test("one form for a game without robots: few triangles, and the turret turns about zero", async () => {
+  const rookie = assemble(mech("rookie"), {}, lib),
+    sum = (t: Record<string, number>) => Object.values(t).reduce((a, b) => a + b, 0),
+    tank = await formModel(rookie, "tank", 1500),
+    ship = await formModel(rookie, "ship", 1500),
+    box = (o: Object3D) => new Box3().setFromObject(o);
+  expect(Object.keys(tank.triangles).sort()).toEqual(["gun", "hull", "turret"]);
+  expect(Object.keys(ship.triangles)).toEqual(["body"]);
+  for (const t of [tank.triangles, ship.triangles]) expect(sum(t)).toBeLessThanOrEqual(1500);
+  const [hull, turret, gun] = ["hull", "turret", "gun"].map((n) => box(tank.object.getObjectByName(n)!)) as [Box3, Box3, Box3];
+  expect(hull.min.y).toBeCloseTo(0, 1);
+  expect(hull.max.y).toBeLessThan(turret.min.y + 0.03); // it turns freely
+  expect(Math.abs(turret.max.x + turret.min.x)).toBeLessThan(0.02);
+  expect(gun.max.z).toBeGreaterThan(turret.max.z + 0.3);
+  await expect(formModel(assemble(mech("kestrel"), {}, lib), "tank", 1500)).rejects.toThrow("no form");
 });
 
 test("two solids in one shape that share an end face are one skin in the game file", async () => {

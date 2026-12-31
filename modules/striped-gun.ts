@@ -11,7 +11,7 @@ export default defineModule({
   effects: [{ play: "muzzle", on: "shot" }],
   palette: { body: "@main", stripe: "@accent", dark: { color: "#20242e", finish: "matte" }, steel: { color: "#77808c", finish: "metal" } },
   parts: [
-    { name: "grip", shape: "box", color: "dark", size: [3, 6, 4], chamfer: 0.6, pos: [0, 1.6, 0] },
+    { name: "grip", shape: "box", color: "dark", size: [3, 5, 4], chamfer: 0.6, pos: [0, 2.1, 0] },
     { name: "breech", shape: "box", color: "body", size: [11, 9.6, 16], chamfer: 1.8, pos: [0, 7, -2] },
     { name: "tube", shape: "cyl", color: "steel", axis: "z", r: 3.6, h: 22, sides: 8, pos: [0, 7, 16] },
     { name: "stripe", shape: "cyl", color: "stripe", axis: "z", r: 4.2, h: 4, sides: 8, pos: [0, 7, 10] },

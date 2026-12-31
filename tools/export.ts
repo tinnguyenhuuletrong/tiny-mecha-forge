@@ -2,6 +2,7 @@
 //                             Modules: out/modules/<name>.glb, plug at the origin.
 // bun run export <name> --one     for a game: one mesh, one material, low poly. It cannot break. Three files, near to far.
 // bun run export <name> --parts   for a game: the same, but one mesh for each piece, so armour still falls off.
+// bun run export <name> --form tank   for a game without the robot: one form, no bones, at most 1800 triangles (--most 1200: fewer).
 //                             Effects: <name>.fx.json and <name>.fxpack next to it, if he has any. See docs/reference/effect.md
 // bun run export <effect>         out/effects/<effect>.fx.json and .fxpack, in plain colours.
 // bun run export --clips      out/clips.glb: only the skeleton and the shared clips.
@@ -12,8 +13,8 @@ import { type Assembly, buildMech, buildModule } from "../src/build.ts";
 import { gameClips } from "../src/facts.ts";
 import { type Mover, makeClips } from "../src/moves.ts";
 import { bundleOf, bundleOfModule, dress, validateEffect } from "../src/effects.ts";
-import type { Recipe } from "../src/types.ts";
-import { type Style, effectFiles, gameFiles, summary } from "../src/game.ts";
+import type { FormName, Recipe } from "../src/types.ts";
+import { type Style, effectFiles, formModel, gameFiles, summary } from "../src/game.ts";
 import { writeGlb } from "../src/pack.ts";
 import { bonesOf, rigOf } from "../src/rig.ts";
 import { hideForms } from "../src/skeleton.ts";
@@ -46,6 +47,9 @@ if (import.meta.main) {
   } else {
     const lib = await library(),
       styles = (["one", "parts"] as Style[]).filter((s) => args.includes(`--${s}`)),
+      after = (flag: string) => (args.includes(flag) ? args.splice(args.indexOf(flag), 2)[1] : undefined),
+      form = after("--form") as FormName | undefined,
+      most = Number(after("--most") ?? 1800),
       wanted = args.filter((a) => !a.startsWith("--"));
     for (const n of wanted.length ? wanted : KINDS.flatMap((k) => names(k))) {
       if (isEffect(n)) {
@@ -62,6 +66,17 @@ if (import.meta.main) {
       if (errors.length) {
         console.error(`${n}:\n  ${errors.join("\n  ")}`);
         process.exitCode = 1;
+        continue;
+      }
+      if (form && f.kind !== "module") {
+        const { object, triangles } = await formModel(assembled(f, lib), form, most);
+        await write(`out/${n}/${n}-${form}.glb`, await writeGlb(object, []));
+        console.log(
+          Object.entries(triangles)
+            .map(([piece, t]) => `${piece} ${t}`)
+            .join(", "),
+          "triangles",
+        );
         continue;
       }
       for (const style of f.kind === "module" ? styles.slice(0, 1) : styles) {
