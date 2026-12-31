@@ -31,20 +31,22 @@ interface Skin {
   /** Triangles in the world, nine numbers each. */
   xyz: number[];
 }
-/** What the eye meets at each point of one side: how far out it is, and which skin. One point is one u. */
-function look(skins: readonly Skin[], room: Box3, { u, v, w, from }: (typeof SIDES)[string]) {
+/** What the eye meets at each point of one side: how far out it is, and which skin. One point is one u. With a bone: only its skins. */
+function look(skins: readonly Skin[], room: Box3, { u, v, w, from }: (typeof SIDES)[string], bone?: string) {
   const I = { x: 0, y: 1, z: 2 },
     wide = Math.ceil(room.max[u] - room.min[u]),
     high = Math.ceil(room.max[v] - room.min[v]),
     out = new Float32Array(wide * high).fill(-Infinity),
     who = new Int32Array(wide * high).fill(-1);
-  skins.forEach(({ xyz }, n) => {
+  skins.forEach(({ xyz, bone: b }, n) => {
+    if (bone !== undefined && b !== bone) return;
+    const U = (k: number) => xyz[k + I[u]]! - room.min[u],
+      V = (k: number) => xyz[k + I[v]]! - room.min[v],
+      W = (k: number) => xyz[k + I[w]]! * from;
     for (let i = 0; i < xyz.length; i += 9) {
-      const [au, av, aw, bu, bv, bw, cu, cv, cw] = [0, 3, 6].flatMap((k) => [
-          xyz[i + k + I[u]]! - room.min[u],
-          xyz[i + k + I[v]]! - room.min[v],
-          xyz[i + k + I[w]]! * from,
-        ]) as [number, number, number, number, number, number, number, number, number],
+      const [au, av, aw] = [U(i), V(i), W(i)],
+        [bu, bv, bw] = [U(i + 3), V(i + 3), W(i + 3)],
+        [cu, cv, cw] = [U(i + 6), V(i + 6), W(i + 6)],
         area = (bu - au) * (cv - av) - (cu - au) * (bv - av);
       if (Math.abs(area) < 1e-6) continue;
       for (let y = Math.max(0, Math.ceil(Math.min(av, bv, cv) - 0.5)); y < high && y + 0.5 <= Math.max(av, bv, cv); y++)
@@ -152,9 +154,12 @@ export function checkForm(
     fit: Record<string, number> = {},
     faults: { size: number; text: string }[] = [];
   for (const [side, way] of Object.entries(SIDES)) {
-    const a = look(skins, room, way),
+    const alone = new Map([...new Set(skins.map((s) => s.bone))].map((bone) => [bone, look(skins, room, way, bone)])),
       b = look(mould, room, way),
-      spotOf = (group: number[]) => {
+      a = { wide: b.wide, out: b.out.slice().fill(-Infinity), who: b.who.slice().fill(-1) }; // all bones together
+    for (const { out, who } of alone.values())
+      for (let p = 0; p < out.length; p++) if (out[p]! > a.out[p]!) [a.out[p], a.who[p]] = [out[p]!, who[p]!];
+    const spotOf = (group: number[]) => {
         const spot = new Box3();
         for (const p of group) {
           const point = new Vector3();
@@ -174,31 +179,21 @@ export function checkForm(
       [pit, over] = [where((far) => far < -LIMITS.flat), where((far) => far > LIMITS.flat)],
       all = points.length,
       good = points.filter((i) => !pit[i] && !over[i]).length;
-    for (const [bone, list] of Map.groupBy(skins.keys(), (n) => skins[n]!.bone)) {
-      const alone = look(
-          list.map((n) => skins[n]!),
-          room,
-          way,
-        ).who.filter((n) => n >= 0).length,
-        seen = a.who.filter((n) => n >= 0 && skins[n]!.bone === bone).length;
-      could.set(bone, (could.get(bone) ?? 0) + alone);
-      does.set(bone, (does.get(bone) ?? 0) + seen);
+    for (const [bone, { who }] of alone) {
+      could.set(bone, (could.get(bone) ?? 0) + who.filter((n) => n >= 0).length);
+      does.set(bone, (does.get(bone) ?? 0) + a.who.filter((n) => skins[n]?.bone === bone).length);
     }
     // Of each solid: the biggest place where it shows. A bone that is nearly all inside, or the bare frame, should not show at all.
     for (const [n, skin] of skins.entries()) {
       const group = groupsOf(broad(new Uint8Array(a.who.map((w) => (w === n ? 1 : 0))), a.wide), a.wide)[0];
       if (!group || group.length <= (peeks.get(`${skin.bone} ${skin.id}`)?.seen ?? 0)) continue;
-      const rest = look(
-        skins.filter((s) => s.bone !== skin.bone),
-        room,
-        way,
-      ).out;
+      const behind = (p: number) => Math.max(...[...alone].map(([bone, { out }]) => (bone === skin.bone ? -Infinity : out[p]!)));
       peeks.set(`${skin.bone} ${skin.id}`, {
         side,
         id: skin.id,
         spot: spotOf(group),
         seen: group.length,
-        out: Math.max(...group.map((p) => a.out[p]! - rest[p]!).filter(Number.isFinite), 0),
+        out: Math.max(...group.map((p) => a.out[p]! - behind(p)).filter(Number.isFinite), 0),
       });
     }
     fit[side] = Math.round((good / all) * 100);

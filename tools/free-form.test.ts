@@ -73,7 +73,8 @@ test("the eye sees what is wrong, and says where and how far", () => {
   expect(said(moved("tail1", { at: [0, 14, -12] }))).toMatch(/tail1 is packed inside, but .* shows through\. .* at the back.*Move tail1 \d+u ahead/);
   const high = as({ joints: Object.fromEntries(Object.entries(suitcase.joints as Record<string, Place>).map(([j, p]) => [j, { ...p, at: [p.at[0], p.at[1] + 9, p.at[2]] as const }])) }); // prettier-ignore
   expect(said(high)).toMatch(/its lowest part.*Move it \d+\.\du down/);
-  // Another mould over the same parts is not this thing.
+}, 20_000); // five whole checks
+test("another mould over the same parts is not this thing", () => {
   expect(said(as({ mould: [{ shape: "cyl", r: 20, h: 90, pos: [0, 45, 0] }] }))).toMatch(/does not look like its mould yet: front \d+%/);
 });
 test("a wrong word is told before anything is drawn", () => {
