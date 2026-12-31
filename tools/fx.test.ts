@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { INSTANCE, type Pose, Player, RECORD, TICKS, aimed } from "../fx/core.ts";
+import { INSTANCE, type Play, type Pose, Player, RECORD, TICKS, aimed } from "../fx/core.ts";
 import { toBin } from "../fx/bin.ts";
 import { type Bundle, type Effect, check } from "../fx/format.ts";
 import { type Camera, Queue, STAGES, cook } from "../fx/frame.ts";
@@ -279,6 +279,21 @@ test("a show plays a shot once in each round of the move, and stops what goes on
   expect(started.slice(3)).toEqual(["flame"]);
   run("idle", 0.1, 1);
   expect(stopped).toEqual(["flame"]);
+});
+test("what plays once goes with its node, but a shot stays where it was fired", () => {
+  let now = aimed([0, 0, 0], [0, 0, 1]);
+  const first = now,
+    plays: Play[] = [],
+    cue = { play: "water", clip: "shoot", at: 0, from: "nozzle" },
+    show = new Show(
+      { effects: [{ name: "water" }], cues: [{ ...cue, on: "shot" }, { ...cue, on: "move" }] }, // prettier-ignore
+      { play: (_, pose) => (plays.push({ pose, stop: () => {} }), plays.at(-1)!), step: () => {} },
+      () => now,
+    );
+  show.step(0.1, "shoot", 0);
+  now = aimed([0, 1, 0], [0, 1, 0]);
+  show.step(0.1, "shoot", 0.1);
+  expect(plays.map((p) => p.pose.pos)).toEqual([first.pos, now.pos]);
 });
 test("the plan: no step for nothing, one pass for neighbours, the depth only if somebody reads it", () => {
   const all = Object.keys(STEPS) as Step[],

@@ -449,12 +449,14 @@ Each picture, after the animation, with the clip that plays and its clock:
    cue has until?   start it when at <= time < until, move it with its node,
                     stop it when that ends, or the clip, or the node is gone
    cue has none?    start it when the clock passes `at`,
-                    also when the clip starts again in between
+                    also when the clip starts again in between.
+                    Move it with its node while the clip plays.
+                    Not a shot: the barrel kicks up, the shot does not
    clock went back? the clip began again: count from its start
    on hit, break?   the game starts it, where the blow lands
 ```
 
-`show.ts` has these 40 lines. A node that was shot off does not play.
+`show.ts` does this in one page. A node that was shot off does not play.
 
 ## The exam
 
