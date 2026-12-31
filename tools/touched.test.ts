@@ -27,6 +27,10 @@ test("a changed part is followed up: to its module, the mech that wears it, and 
 test("a change of the forge asks for the core robots and what they wear, not for the rest", () => {
   expect(touch("src/build.ts")).toMatchObject({ mechs: ["kestrel"], modules: ["great-axe"], loadouts: [], forge: true });
 });
+test("a change of the checks themselves is tried on the core robots", () => {
+  for (const file of ["tools/designs.test.ts", "tools/designs-game.test.ts", "tools/edges.ts", "tools/touched.ts", "templates/mech.ts"])
+    expect(touch(file).mechs, file).toEqual(["kestrel"]);
+});
 test("a page touches nothing, a tool only the tests, a deleted part what still names it", () => {
   expect(touch("docs/next.md", "README.md")).toMatchObject({ mechs: [], modules: [], loadouts: [], forge: false });
   expect(touch("tools/shot.ts")).toMatchObject({ mechs: [], modules: [], loadouts: [], forge: true });

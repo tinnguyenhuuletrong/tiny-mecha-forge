@@ -11,12 +11,18 @@ import { floats } from "../src/shapes.ts";
 import type { Bone, Loadout } from "../src/types.ts";
 import { worldMatrices } from "../src/validate.ts";
 import { glb } from "./export.ts";
-import { library, load, names } from "./lib.ts";
+import { find, library } from "./lib.ts";
 
 setDefaultTimeout(60_000);
 const lib = await library(),
-  refits = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n))),
-  robots = [...Object.values(lib.mechs).map((m) => assemble(m, {}, lib)), ...refits.map((l) => assemble(lib.mechs[l.base]!, l, lib))],
+  // Good examples of each kind. Every robot by itself is tested in tools/designs.test.ts.
+  robots = await Promise.all(
+    ["kestrel", "testudo", "tako", "caboose", "lantern", "sastruga", "pepper-stoker", "regatta-lantern"].map(async (n) => {
+      const f = await find(n);
+      if (f.kind === "module") throw new Error(`${n} is no robot`);
+      return assemble(f.mech, f.loadout, lib);
+    }),
+  ),
   kestrel = (slots: Loadout["slots"]) => assemble(lib.mechs.kestrel!, { slots: { arm: "none", hand: "none", ...slots } }, lib),
   attacks = (a: Assembly) => Object.entries(clipsOf(a)).filter(([, c]) => c.group === "Attack").map(([n]) => n); // prettier-ignore
 const triples = (n: ArrayLike<number>) => Array.from({ length: n.length / 3 }, (_, i) => new Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]));

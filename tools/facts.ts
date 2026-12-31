@@ -96,7 +96,7 @@ const read = (file: string) => readFileSync(ROOT + file, "utf8"),
     readdirSync(ROOT + dir, { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? (e.name === "node_modules" ? [] : under(`${dir}/${e.name}`, end)) : end.test(e.name) ? [`${dir}/${e.name}`] : [],
     );
-export const PAGES = ["README.md", "CONTRIBUTING.md", "skills/chibi-mecha/SKILL.md", "website/README.md", ...under("docs", /\.md$/)];
+const PAGES = ["README.md", "CONTRIBUTING.md", "skills/chibi-mecha/SKILL.md", "website/README.md", ...under("docs", /\.md$/)];
 /** Names that the pages make up for an example. */
 const EXAMPLES = [
   "teapot",

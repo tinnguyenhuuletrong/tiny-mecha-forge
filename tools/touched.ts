@@ -5,7 +5,8 @@
 import { readFileSync } from "node:fs";
 import { ROOT, names } from "./lib.ts";
 
-/** The robots we promise stay good: no change of the forge gets in before they are checked. A new robot is not in here by itself. */
+/** The robots we promise stay good: no change of the forge gets in before they are checked. A new robot is not in here by
+ * itself: the owner of the project adds one that everybody should wait for. */
 export const CORE = [
   "aerogram", "barcarole", "caboose", "cadenza", "carillon", "colophon", "dynast", "fathom", "fenwarden", "giao-thua", "kestrel", "lantern",
   "mantle", "perigee", "rampart", "riposte", "rubric", "sastruga", "sekhem", "tako", "tamamushi", "testudo", "tocsin",
@@ -14,13 +15,13 @@ export const CORE = [
 const FOLDERS = ["mechs", "modules", "loadouts", "parts"] as const;
 type Folder = (typeof FOLDERS)[number];
 export type Changed = { file: string; added: boolean };
-export type Touched = Record<Exclude<Folder, "parts">, string[]> & {
+type Touched = Record<Exclude<Folder, "parts">, string[]> & {
   /** Must the tests of the forge run too? Not when somebody only adds designs or writes docs: neither can break them. */
   forge: boolean;
   why: string;
 };
-/** What a built robot depends on, besides its own files. */
-const FORGE = /^(src\/|package\.json$|bun\.lock$|tools\/(lib|inspect)\.ts$)/,
+/** What a built robot depends on besides its own files, and the checks that judge it. */
+const FORGE = /^(src\/|package\.json$|bun\.lock$|templates\/|tools\/(lib|inspect|edges|touched|designs[\w.-]*)\.ts$)/,
   DOCS = /^(docs|website|skills)\/|\.md$/,
   folderOf = (file: string) => FOLDERS.find((f) => file.startsWith(`${f}/`)),
   stem = (file: string) => file.replace(/^.*\//, "").replace(/\.ts$/, "");

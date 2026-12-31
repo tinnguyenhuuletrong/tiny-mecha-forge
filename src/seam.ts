@@ -26,7 +26,7 @@ const SLACK = 1e-6;
 const U = new THREE.Vector3(1, 0, 0).cross(way).normalize(),
   W = way.clone().cross(U);
 const shadows = new WeakMap<Skin, Float64Array>(),
-  rooms = new WeakMap<Skin, Float64Array>();
+  boxes = new WeakMap<Skin, Float64Array>();
 /** Each triangle seen along `way`: the box of its shadow. A ray along `way` that starts outside the shadow misses it. */
 function shadowOf(s: Skin): Float64Array {
   let out = shadows.get(s);
@@ -56,8 +56,8 @@ function shadowOf(s: Skin): Float64Array {
   return out;
 }
 /** The box of each triangle: least x, y, z, then most. */
-function roomOf(s: Skin): Float64Array {
-  let out = rooms.get(s);
+function boxesOf(s: Skin): Float64Array {
+  let out = boxes.get(s);
   if (!out) {
     const t = s.tris;
     out = new Float64Array((t.length / 9) * 6);
@@ -66,7 +66,7 @@ function roomOf(s: Skin): Float64Array {
         out[k + x] = Math.min(t[i + x]!, t[i + 3 + x]!, t[i + 6 + x]!) - SLACK;
         out[k + 3 + x] = Math.max(t[i + x]!, t[i + 3 + x]!, t[i + 6 + x]!) + SLACK;
       }
-    rooms.set(s, out);
+    boxes.set(s, out);
   }
   return out;
 }
@@ -179,15 +179,15 @@ export function seat(tris: number[], others: Skin[]): { held: number; air: numbe
           };
         reach();
         for (const o of close) {
-          const room = roomOf(o);
+          const box = boxesOf(o);
           for (let j = 0, k = 0; j < o.tris.length; j += 9, k += 6) {
             if (
-              hi[0]! < room[k]! ||
-              lo[0]! > room[k + 3]! ||
-              hi[1]! < room[k + 1]! ||
-              lo[1]! > room[k + 4]! ||
-              hi[2]! < room[k + 2]! ||
-              lo[2]! > room[k + 5]!
+              hi[0]! < box[k]! ||
+              lo[0]! > box[k + 3]! ||
+              hi[1]! < box[k + 1]! ||
+              lo[1]! > box[k + 4]! ||
+              hi[2]! < box[k + 2]! ||
+              lo[2]! > box[k + 5]!
             )
               continue;
             corners(o.tris, j, a, b, c);

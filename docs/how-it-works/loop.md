@@ -154,7 +154,7 @@ Each line has a kind, so the agent knows how serious it is:
 ```text
    error   it cannot work          fix it, there is no way around
    warn    a measured fault        fix it. A few can be meant: then say why in "note"
-   look    it may look plain       open the picture and decide
+   look    it may be a slip        open the picture and decide
    next    the next command        so nobody has to guess
 ```
 
@@ -173,7 +173,7 @@ And each line says **what to do**:
 | something is broken       | makes the picture anyway, so the agent is not blind          |
 | ten lines have one reason | prints one line: move the whole thing                        |
 | it is not sure            | says nothing. A false alarm costs more than a missed fault   |
-| the shapes are plain      | asks "what is missing?", and gives no number to chase        |
+| the shapes are plain      | says nothing: that is for the eyes, on the picture           |
 | all is clean              | says which picture to look at next. Clean does not mean good |
 
 Why it is like this: [the six rules we learned](harness.md#six-rules-we-learned).

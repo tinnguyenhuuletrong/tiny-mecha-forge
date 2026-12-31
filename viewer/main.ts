@@ -503,6 +503,7 @@ function unmix() {
 /** The mark near his name: he is not the original. We do not test a mix, so the page never judges one. */
 const mark = () => {
   $("mixed").hidden = !mixed();
+  $("concept").hidden = mixed(); // it tells of the original
 };
 /** Puts a mix on the stage. One that cannot be built must not stop the page: he goes back to his own set. */
 function tryMix(said: string) {
@@ -512,6 +513,7 @@ function tryMix(said: string) {
   } catch {
     delete state.kits[state.pick];
     show(false);
+    $("mixsay").hidden = false;
     $("mixsay").textContent = $("news").textContent = "That mix cannot be built, so he is back to the original.";
   }
 }

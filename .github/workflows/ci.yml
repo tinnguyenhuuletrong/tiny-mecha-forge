@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && 'verify:all' || 'verify' }}
         env:
-          BASE: ${{ github.event.before }} # on main: what was there before the push. Empty in a pull request: origin/main
+          BASE: ${{ github.event_name == 'push' && github.event.before || '' }} # on main: what was there before the push. A pull request is compared with main, all its commits
       - run: bun run build
   site:
     runs-on: ubuntu-latest

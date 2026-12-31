@@ -23,7 +23,7 @@ const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const add = (p: Vec3 | undefined, v: number[]) => [0, 1, 2].map((i) => +((p?.[i] ?? 0) + v[i]!).toFixed(2));
 
 /** One fault, made by a seed: a part of a mech moved 3 to 8u, or made 1.3 to 1.6 times as big. */
-export function spoil(mechs: Record<string, Mech>, seed: number, n: number): { mech: Mech; what: string } {
+function spoil(mechs: Record<string, Mech>, seed: number, n: number): { mech: Mech; what: string } {
   const r = random(seed * 1000 + n),
     mech = copy(mechs[MECHS[Math.floor(r() * MECHS.length)]!]!) as Any,
     part = mech.parts[Math.floor(r() * mech.parts.length)],
@@ -42,7 +42,7 @@ export function spoil(mechs: Record<string, Mech>, seed: number, n: number): { m
 /** Does what a line says, on a copy. Null: the line asks for nothing this script can do. */
 export function follow(mech: Mech, modules: Record<string, Module>, line: string): { mech: Mech; modules: Record<string, Module> } | null {
   const m = copy(mech) as Any,
-    mods = Object.create(modules) as Record<string, Any>,
+    mods = { ...modules } as Record<string, Any>,
     list = (s: string) => s.split(",").map(Number);
   let did = false;
   const move = /Add \[([^\]]+)\] to the "pos" of ((?:"[^"]+"(?: and )?)+)(?: in modules\/([\w-]+)\.ts)?/.exec(line);

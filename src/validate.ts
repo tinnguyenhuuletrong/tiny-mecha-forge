@@ -457,7 +457,7 @@ const moments = (mover: Mover, n = 5) =>
  * so the clash test lets them overlap. Asked with what he carries: two hands on a weapon pull the arms in. The dark joint
  * of the frame may show: it looks like a joint.
  */
-function throughShoulder(solids: Measured[], robot: Assembly, warn: Say) {
+function throughShoulder(solids: Measured[], robot: Assembly, refit: boolean, warn: Say) {
   const clips = clipsOf(robot),
     poses = ["idle", "guard"].map((name) => worldMatrices(sample(clips[name]!, 0))),
     armour = solids.filter((s) => !s.gear && !s.frame);
@@ -500,13 +500,15 @@ function throughShoulder(solids: Measured[], robot: Assembly, warn: Say) {
       if (size < 10 || told.has(key)) continue;
       told.add(key);
       const at = out.reduce((sum, d) => sum.addScaledVector(d.at, d.size / size), new THREE.Vector3()),
-        down = [1, 2, 3, 4].find((d) => showing(new THREE.Vector3(0, -d, 0)).size < 2);
+        down = refit ? undefined : [1, 2, 3, 4].find((d) => showing(new THREE.Vector3(0, -d, 0)).size < 2);
       if (arm.mirrored) at.x *= -1;
       warn(
         `"${plainId(arm)}" comes out through "${plainId(plate)}" near [${at.toArray().map(Math.round).join(", ")}] in some moves, and shows there as a stray corner. ${
-          down
-            ? `Add [0, -${down}, 0] to the "pos" of "${plainId(arm)}": tried, and it stays under the plate.`
-            : `Make "${plainId(arm)}" smaller there, or move "${plainId(plate)}" out.`
+          refit
+            ? "A refit cannot move armour: give it a weapon for one hand, or the shoulders of another mech."
+            : down
+              ? `Add [0, -${down}, 0] to the "pos" of "${plainId(arm)}": tried, and it stays under the plate.`
+              : `Make "${plainId(arm)}" smaller there, or move "${plainId(plate)}" out.`
         }`,
       );
     }
@@ -1011,7 +1013,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       );
     }
 
-  if (motion && !loadout.base) throughShoulder(solids, assembly, warn);
+  if (motion) throughShoulder(solids, assembly, !!loadout.base, warn);
   const clashes = motion ? clashIn(solids, assembly, !!loadout.base) : [];
   const owner = (s: Measured) => assembly.chunks.find((k) => k.slot === s.slot)!.from;
   for (const c of clashes.slice(0, 8)) {

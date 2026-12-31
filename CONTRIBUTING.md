@@ -29,7 +29,7 @@ You want to **make a robot**, not change the code? Go to [Make it with an AI](do
 A robot with the gear his author gave him must be **super good**. That is what the harness is for. A mix of parts from different robots is fun, and nobody tests it: the hangar says so.
 
 ```text
-   the set   mechs/, loadouts/          checked: every move, every file
+   the set   mechs/, loadouts/          checked: every move, every clash
    a mix     the "Crazy mix" tab        not checked: you are the tester
 ```
 
@@ -125,10 +125,10 @@ It checks what your change can break, and says what that is. So a new robot take
    you add a design         -->  only that design
    you change a design      -->  that one, all that wear it, and the tests
    you change src/          -->  the 23 core robots, and the tests
-   every night, on GitHub   -->  all of them
+   every night, on GitHub   -->  all of them, the refits too
 ```
 
-The core robots are the list `CORE` in `tools/touched.ts`. A new robot is not in it by itself. All of them, now: `bun run verify:all`.
+The core robots are the list `CORE` in `tools/touched.ts`. A new robot is not in it by itself: the owner adds one that every change of the code should wait for. All of them, now: `bun run verify:all`.
 
 **The tests cannot see.** After a change in `src/clips.ts`, `src/build.ts` or `src/stage.ts`, look at the picture too:
 

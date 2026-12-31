@@ -510,19 +510,22 @@ test("two colours in one plane are named wherever a camera can see them, and now
 });
 
 test("a corner of the arm that comes out through a thin shoulder plate is named, an arm that leaves a solid pad is not", () => {
-  const said = (pad: Vec3, z: number, weapon?: string) => {
+  const said = (pad: Vec3, z: number, weapon?: string, refit = false) => {
     const m = starter();
     Object.assign(
       m.parts.find((p: any) => p.name === "pauldron"),
       { size: pad, pos: [6, -2, z] },
     );
     m.parts.push({ name: "bicep", bone: "upperArm.L", shape: "box", size: [6, 8, 11], pos: [1, -4, 0], color: "accent" });
-    if (weapon) m.slots = { "hand.R": weapon };
-    return validate(m, { library: lib }).warnings.filter((w) => /comes out through/.test(w));
+    const slots = { "hand.R": weapon ?? "none" };
+    if (!refit) m.slots = slots;
+    return validate(m, { library: lib, loadout: refit ? { base: m.name, slots } : {} }).warnings.filter((w) => /comes out through/.test(w));
   };
   expect(said([18, 18, 9], 0)).toEqual([]);
   expect(said([18, 18, 2], 5)).toEqual([]); // only two hands on a weapon pull the arm in so far, and he has none
   expect(said([18, 18, 2], 5, "keystone").join()).toMatch(/"bicep" comes out through "pauldron" near \[/);
+  // The refit gives him the weapon, and cannot move his armour.
+  expect(said([18, 18, 2], 5, "keystone", true).join()).toMatch(/"bicep" comes out through "pauldron".*A refit cannot move armour/);
 });
 
 test("there is a head under a helmet, and none of it shows", () => {
