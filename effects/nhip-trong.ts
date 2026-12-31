@@ -26,7 +26,7 @@ export default defineEffect({
       ],
       speed: 0.8,
       from: { shape: "cone", angle: 0 },
-      draw: { as: "sprite", look: "ring", face: "axis" },
+      draw: { as: "sprite", look: "ring", face: "axis", soft: 0.2 },
     },
     {
       name: "cac",
@@ -46,7 +46,7 @@ export default defineEffect({
       ],
       speed: 0.8,
       from: { shape: "cone", angle: 0 },
-      draw: { as: "sprite", look: "ring", face: "axis" },
+      draw: { as: "sprite", look: "ring", face: "axis", soft: 0.2 },
     },
   ],
 });

@@ -24,7 +24,7 @@ export default defineEffect({
         [1, 0],
       ],
       glow: 1.8,
-      draw: { as: "sprite", look: "ring", blend: "add", face: "axis" },
+      draw: { as: "sprite", look: "ring", blend: "add", face: "axis", soft: 0.2 },
     },
     {
       name: "spray",
