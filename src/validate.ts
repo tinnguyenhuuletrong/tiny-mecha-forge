@@ -1387,7 +1387,8 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
       if (left.some(cutsArm) || left.length >= found.length) continue;
       const mine = found.filter(cutsArm);
       Object.assign(mine[0]!, { fix: `Set second: { at: [${at.join(", ")}] } in modules/${strap(slot)!.from}.ts`, more: mine.length - 1 });
-      return found.filter((c) => !cutsArm(c) || c === mine[0]); // the arms move, so the other lines wait for the next look
+      // The arms move, so the other lines wait for the next look.
+      return [mine[0]!, ...found.filter((c) => !cutsArm(c)).map((c) => (c.b ? { ...c, after: "the second fist" } : c))];
     }
   }
   // A module that meets things is in the wrong place, so first try to move all of it: the smallest move that ends most.

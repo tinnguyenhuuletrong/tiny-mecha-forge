@@ -69,8 +69,8 @@ export interface Scene {
   blow?: { at: number; slot: string };
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
-  /** Seen from behind, as in a game. */
-  side?: "back" | "front";
+  /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
+  side?: "back" | "front" | "rts";
   /** Nobody is there, only the effect. `half` is how much to show, in metres. */
   alone?: { recipe: Recipe; half: number };
   label: string;
@@ -96,6 +96,8 @@ declare global {
 const stage = makeStage(document.querySelector("canvas")!, { ground: "#7d8b99", preserve: true }),
   cam = new THREE.PerspectiveCamera(12, 1, 0.5, 200),
   NARROW = Math.tan((6 * Math.PI) / 180);
+/** Smoke and mist look good on dark blue and vanish on this. */
+const GRASS = "#86b03c";
 const VIEWS = {
   front: [0, 6],
   left: [90, 4],
@@ -185,7 +187,7 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
       flat = as === "clay" ? clay : as === "silhouette" ? black : null;
     for (const [o, own] of paint) o.material = flat ? (Array.isArray(own) ? own.map(() => flat) : flat) : own;
     for (const l of lines) if (as === "silhouette") l.visible = false;
-    stage.setGround(as === "silhouette" ? "#f2f2ee" : (s.ground ?? "#7d8b99"));
+    stage.setGround(as === "silhouette" ? "#f2f2ee" : (s.ground ?? (s.view === "rts" ? GRASS : "#7d8b99")));
     stage.floor.visible = !module && as !== "silhouette";
     r.toneMapping = as === "silhouette" ? THREE.NoToneMapping : THREE.NeutralToneMapping;
     const box = new THREE.Box3(),
@@ -311,9 +313,9 @@ window.scenes = (subject, rows, cell) => {
   if (mech) inkLines(mech);
   r.setPixelRatio(1);
   r.setSize(W, H, true);
-  stage.setGround("#3a4552");
   stage.shade(4);
   rows.forEach((row, j) => {
+    stage.setGround(row.side === "rts" ? GRASS : "#3a4552");
     const alone = row.alone && dress(row.alone.recipe, bp),
       clip = row.clip && clips[row.clip];
     if (mech && !alone) stage.scene.add(mech.object);
@@ -366,7 +368,15 @@ window.scenes = (subject, rows, cell) => {
     };
     const node = row.from && mech?.object.getObjectByName(row.from),
       behind = row.side ? row.side === "back" : !!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2,
-      [yaw, up] = alone ? [-0.5, 0.2] : row.side === "front" ? [-0.12, 0.12] : behind ? [-2.3, 0.22] : [-1.02, 0.17],
+      [yaw, up] = alone
+        ? [-0.5, 0.2]
+        : row.side === "front"
+          ? [-0.12, 0.12]
+          : row.side === "rts"
+            ? [-0.56, (VIEWS.rts[1] * Math.PI) / 180]
+            : behind
+              ? [-2.3, 0.22]
+              : [-1.02, 0.17],
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
       at = new THREE.Vector3(0, (row.alone?.half ?? 0) * 0.8, 0);
     let half = row.alone?.half ?? 0;

@@ -83,5 +83,6 @@ Lines that start with `look` are not errors. They name a place that may be a sli
 ## Done?
 
 - `bun run inspect teapot` is clean.
+- For a game with the camera high above: `bun run shot teapot rts` shows it small, on grass, turned eight ways. Each form needs its own outline there.
 - You looked at `turn`, `head` and `motion`.
 - `bun run docs` added it to the [gallery](../reference/gallery.md).

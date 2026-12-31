@@ -359,6 +359,20 @@ test("a first draft with many clashes gets a list, not a crash", () => {
   for (const culprit of ['the whole "tailwind"', 'the "pos" of "lump-foreArm.L"', 'the "pos" of "lump-upperLeg.L"'])
     expect(tried.filter((w) => w.includes(culprit)).length).toBe(1);
 });
+test("when the second fist has to move, the other clashes wait for it", () => {
+  const m = starter(),
+    pole = block({ name: "pole", fits: ["hand"], size: "L", hold: "blade", second: { at: [0, 0, 12] } });
+  pole.parts = [
+    { name: "bar", shape: "cyl", color: "main", r: 1.5, h: 60, axis: "z", pos: [0, 0, 8] },
+    { name: "disc", shape: "cyl", color: "main", r: 6, h: 3, axis: "z", pos: [0, 0, 17] },
+  ];
+  m.slots = { "hand.R": "pole" };
+  m.parts.push({ name: "lamp", bone: "chest", shape: "box", color: Object.keys(m.palette)[0], size: [6, 6, 12], pos: [10, 10, 14], mirror: true });
+  const lines = validate(m, { library: { ...lib, modules: { ...lib.modules, pole } } }).warnings.filter((w) => w.includes(" cuts "));
+  expect(lines[0]).toMatch(/Set second: \{ at:/);
+  expect(lines.filter((w) => w.includes("The second fist moves already, for a line above")).length).toBe(lines.length - 1);
+  expect(lines.length).toBeGreaterThan(1);
+});
 test("skin() closes the end of a bent plate along its outline", () => {
   const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),
     [m] = free(skin([0, 10].map((y) => [...row(20, y), ...row(18, y).reverse()])));
