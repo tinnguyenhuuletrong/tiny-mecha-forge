@@ -17,7 +17,8 @@ cd website && BASE_URL=/ bun run build && BASE_URL=/ bun run serve
 ```text
    docs/*.md ----------+
    docs/assets --------+--> docusaurus build --> website/build --> GitHub Pages
-   the hangar (dev.ts)-+                                           on every push to main
+   the hangar and -----+                                           on every push to main
+   the arena (dev.ts)
 ```
 
 - A new page must be added to [`sidebars.ts`](sidebars.ts).

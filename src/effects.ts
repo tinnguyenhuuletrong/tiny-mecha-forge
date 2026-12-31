@@ -159,7 +159,7 @@ export function toShow(bundle: Bundle): { cue: GameCue; in: string[]; from: stri
   for (const c of bundle.cues) {
     // Each cue of a body is one: a fall and a hop may play the same, at two places. But not the two nozzles of a pair.
     const pair = (o: GameCue) => c.on === "move" && o.play === c.play && o.clip === c.clip && o.at === c.at && o.size === c.size,
-      from = c.on === "move" ? bundle.cues.find(pair)!.from : c.from?.replace(/_\d+$/, ""),
+      from = c.on === "move" ? bundle.cues.find(pair)!.from : c.from?.replace(/_\d+$/, "").replace(/_[LR]$/, ""), // and not the two sides
       key = [c.play, c.on, from].join();
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }

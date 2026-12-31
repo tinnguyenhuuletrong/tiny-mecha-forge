@@ -9,7 +9,7 @@
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
-//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass). fx:break  a piece comes off
+//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass), @wide (from far: a big one fits). fx:break  a piece comes off
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
 // An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>. wall  a wall stands beside it: does it bounce? A beam ends there, a burn lies on it
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
@@ -328,10 +328,18 @@ try {
 type Page = Awaited<ReturnType<typeof openPage>>["page"];
 async function photograph(page: Page, subject: object, rows: Scene[], cell: number, file: string) {
   rmSync(file, { force: true });
-  const { W, H } = await page.evaluate(([b, r, c]) => window.scenes(b, r, c), [subject, rows, cell] as Parameters<typeof window.scenes>);
+  const { W, H, white } = await page.evaluate(([b, r, c]) => window.scenes(b, r, c), [subject, rows, cell] as Parameters<typeof window.scenes>);
   await page.setViewportSize({ width: W, height: H });
   await Bun.write(file, await page.screenshot());
   console.log(file);
+  // Not more than one line for each row: its worst moment.
+  for (const [j, row] of white.entries()) {
+    const most = Math.max(...row);
+    if (most > 0.15)
+      console.log(
+        `look  ${rows[j]!.label || rows[j - 1]?.label}, ${rows[j]!.times[row.indexOf(most)]!.toFixed(2)}s: ${Math.round(most * 100)}% of the picture is nearly white, so nobody sees the robot, or what is in the effect. Fewer or smaller puffs, less alpha or glow, or a darker colour at the edge.`,
+      );
+  }
 }
 /** Each effect of a robot where it plays. A weapon is put on somebody first. */
 async function scenes(page: Page, w: string) {
@@ -353,7 +361,8 @@ async function scenes(page: Page, w: string) {
     list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
   if (asked && asked !== "break" && !moves[asked])
     return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}. Or fx:break: a piece comes off.`);
-  if (side && !["back", "front", "rts"].includes(side)) return fail(`"@${side}": the sides are @front, @back and @rts (from above, on grass).`);
+  if (side && !["back", "front", "rts", "wide"].includes(side))
+    return fail(`"@${side}": the sides are @front, @back, @rts (from above, on grass) and @wide (from far).`);
   for (const n of new Set(all?.cues.map((c) => recipeOf(lib.effects!, c.play)[0]?.name ?? c.play))) {
     const { errors } = lib.effects![n] ? validateEffect(lib.effects![n]) : { errors: [] };
     if (errors.length) console.error(`effects/${n}.ts is not right yet, so the picture may lie:\n  ${errors.join("\n  ")}`);

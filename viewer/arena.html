@@ -177,21 +177,43 @@
         outline: 3px solid #6fd3ff;
         outline-offset: 2px;
       }
+      #more {
+        display: none;
+      }
       kbd {
         font: inherit;
         opacity: 0.6;
         margin-right: 5px;
       }
+      /* For the film of it: only the picture. */
+      .film > :not(#stage),
+      .film #tip {
+        display: none;
+      }
+      .film {
+        grid-template-rows: 100%;
+      }
       @media (max-width: 720px) {
+        header {
+          flex-wrap: nowrap;
+          justify-content: space-between;
+          padding-block: 4px;
+        }
+        h1 {
+          font-size: 19px;
+        }
         header p,
-        kbd {
+        kbd,
+        body:not(.more) #more ~ fieldset {
           display: none;
+        }
+        #more {
+          display: block;
+          align-self: end;
         }
         footer {
           gap: 8px 16px;
           padding-block: 8px;
-          max-height: 42dvh;
-          overflow-y: auto;
         }
         button {
           padding: 0 11px;
@@ -229,7 +251,7 @@
       <div id="says">
         <p data-says="laser"><code>draw: { as: "beam" }</code> The ray ends at the first thing on its way, and leaves a burn there.</p>
         <p data-says="blast" hidden><code>sim: { many: 30, bounce: 0.35 }</code> Shoot beside a wall: fire rolls along it, and sparks come back.</p>
-        <p data-says="own" hidden>His own move. Try Lantern and Sekhem: AI agents made their rays from one request.</p>
+        <p data-says="own" hidden>His own move. For all but Rookie, an AI agent made the effects, from a few words of a wish.</p>
         <p data-says="hole" hidden><code>sim: { pull }</code> It pulls sparks and robots, and bends the picture.</p>
       </div>
       <p id="meter">
@@ -248,10 +270,11 @@
       <fieldset>
         <legend>You are</legend>
         <div class="row">
-          <button data-who="rookie">Rookie</button><button data-who="lantern">Lantern</button><button data-who="sekhem">Sekhem</button
-          ><button data-who="testudo">Testudo</button>
+          <button data-who="rookie">Rookie</button><button data-who="caboose">Caboose</button><button data-who="fenwarden">Fenwarden</button
+          ><button data-who="lantern">Lantern</button><button data-who="sekhem">Sekhem</button><button data-who="cadenza">Cadenza</button>
         </div>
       </fieldset>
+      <button id="more" aria-expanded="false">More</button>
       <fieldset>
         <legend>Particles</legend>
         <div class="row">

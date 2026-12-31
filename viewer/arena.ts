@@ -40,7 +40,9 @@ const lib = window.ARENA,
     rookie: { own: "tank-fire", says: "His gun" },
     lantern: { own: "chop", says: "Lamp ray" },
     sekhem: { own: "chop", says: "Sun ray" },
-    testudo: { own: "tank-fire", says: "Kettle gun" },
+    caboose: { own: "tank-fire", says: "Steam gun" },
+    fenwarden: { own: "launch", says: "Swamp maw" },
+    cadenza: { own: "chop", says: "His sound" },
   },
   ALONG = { half: [5.75, 0.4, 0.25] as Vec3 },
   WALLS: Solid[] = [
@@ -58,6 +60,8 @@ const lib = window.ARENA,
   BOXES = nearest(WALLS, [0, 0, 0]),
   SPOTS = [[-4.5, -2.6], [-1.3, -2.7], [2, -2.7], [4.5, -2.8], [4.6, 0.3], [4.4, 2.6], [1.4, 2.6], [-2.6, 2.7], [-4.6, 2.8], [-4.5, -0.3], [-1.3, 0.1], [1.2, 0.1]].map(([x, z]) => new THREE.Vector3(x, 0, z)), // prettier-ignore
   THICK = 0.5,
+  /** The film of the website: from farther away, and nobody waits long. */
+  film = location.hash === "#film",
   calm = matchMedia("(prefers-reduced-motion: reduce)").matches,
   state = { who: "rookie", weapon: "laser", told: true, extras: true, slow: false, paused: calm, touched: -1e9 };
 
@@ -85,6 +89,7 @@ interface Robot extends Actor {
   bits: Bit[];
   /** Where his own ray ends now. */
   ray?: ReturnType<typeof hits>;
+  rays: [Play, Effect][];
   /** What broke off: where it flies, and where the bones were then. */
   off: Map<string, { mesh: THREE.Mesh; back: THREE.Matrix4; bones: THREE.Matrix4[] }>;
 }
@@ -133,6 +138,7 @@ function make(name: string): Robot {
     stuck: 0,
     wait: any(2, 5),
     bits: [],
+    rays: [],
     off: new Map(),
     skin: {
       get spots() {
@@ -146,7 +152,7 @@ function make(name: string): Robot {
     },
     // Whatever starts at him knows how far it can go: a ray ends at the first thing on its way.
     // And his ray goes where he shoots, with its burn at the end, whatever place its author had in mind.
-    show: new Show(bundle, { play: (e, pose) => player.play(e, led(r, e, pose)), step() {} }, (node) => {
+    show: new Show(bundle, { play: (e, pose) => begin(r, e, pose), step() {} }, (node) => {
       const pose = r.end?.step === "gone" ? undefined : place(node);
       if (!pose) return undefined;
       const first = hits(r, pose.pos, new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...pose.rot)).toArray());
@@ -155,13 +161,19 @@ function make(name: string): Robot {
   };
   return r;
 }
-/** An effect of his own great moment, led to where he shoots. */
+/** An effect of his own great moment goes where he shoots: his ray, and the burn at its end. */
 function led(r: Robot, e: Effect, pose: Pose): Pose {
-  if (!r.ray || !r.act) return pose;
-  if (draws(e, "mark")) return aimed(r.ray.pos, r.ray.out);
+  if (draws(e, "mark")) return { ...pose, ...aimed(r.ray!.pos, r.ray!.out) };
   if (!draws(e, "beam")) return pose;
-  const to = r.ray.pos.map((v, i) => v - pose.pos[i]!) as unknown as Vec3;
+  const to = r.ray!.pos.map((v, i) => v - pose.pos[i]!) as unknown as Vec3;
   return { ...pose, ...aimed(pose.pos as Vec3, to), reach: Math.hypot(...to) } as Skinned;
+}
+/** The Show gives what he plays a new pose in each picture. So it is led when it starts, and each time. */
+function begin(r: Robot, e: Effect, pose: Pose): Play {
+  if (!r.ray || !r.act) return player.play(e, pose);
+  const play = player.play(e, led(r, e, pose));
+  r.rays.push([play, e]);
+  return play;
 }
 /** The first thing on a straight way: a wall, the floor or a robot. */
 function hits(from: Robot, pos: Vec3 | readonly number[], to: Vec3): { reach: number; pos: Vec3; out: Vec3; who?: Robot } {
@@ -222,6 +234,7 @@ function shoot(r: Robot, weapon: string, to: THREE.Vector3) {
       beam = cue && r.effects.get(cue.play)!.layers.find((l) => l.extra?.draw?.as === "beam"),
       waits = cue && (cue.at ?? 0) + (beam?.spawn.at ?? 0),
       aim = way(r.aim, -0.06);
+    r.rays = [];
     r.ray = waits === undefined ? undefined : hits(r, barrel(r).pos, aim);
     r.act = {
       clip,
@@ -366,7 +379,7 @@ function think(r: Robot, foes: readonly Robot[], dt: number, weapon: string): TH
   else if (r.tank && !r.act) r.aim += round(r.aim, r.yaw) * Math.min(1, dt * 2);
   if (seen && r.wait < 0) {
     shoot(r, weapon, seen.pos);
-    r.wait = r === robots[0] ? 1.9 : any(4, 7);
+    r.wait = (r === robots[0] ? 1.9 : any(4, 7)) * (film ? 0.6 : 1);
   }
   return r.goal.clone().sub(r.pos);
 }
@@ -445,7 +458,7 @@ function step(dt: number) {
   const [me, ...others] = robots as [Robot, ...Robot[]],
     idle = clock - state.touched > 15;
   if (idle && (auto -= dt) < 0) {
-    auto = 6; // nobody plays: he shows one weapon after the other
+    auto = film ? 2.8 : 6; // nobody plays: he shows one weapon after the other
     arm(WEAPONS[(WEAPONS.indexOf(state.weapon) + 1) % WEAPONS.length]!);
   }
   for (const r of robots) {
@@ -453,6 +466,8 @@ function step(dt: number) {
     drive(r, want, dt);
     const { clip, t } = pose(r, dt);
     r.show.step(dt, clip, t);
+    r.rays = r.rays.filter(([play]) => (player.playing as readonly Play[]).includes(play));
+    for (const [play, e] of r.rays) play.pose = led(r, e, play.pose);
     if (r.act && r.act.time >= r.act.at && r.act.then) {
       const { then } = r.act;
       r.act.then = undefined;
@@ -500,8 +515,9 @@ const middle = new THREE.Vector3();
 function look(dt: number) {
   const me = robots[0]!,
     tall = Math.max(1, 1.25 / cam.aspect),
-    d = (3.3 / Math.tan((cam.fov * Math.PI) / 360)) * tall,
-    room = Math.max(0, 5.9 - 3.3 * tall * cam.aspect);
+    high = film ? 3.8 : 3.3,
+    d = (high / Math.tan((cam.fov * Math.PI) / 360)) * tall,
+    room = Math.max(0, 5.9 - high * tall * cam.aspect);
   middle.lerp(
     new THREE.Vector3(THREE.MathUtils.clamp(me.pos.x, -room, room), 0, THREE.MathUtils.clamp(me.pos.z * 0.6 + 0.1, -0.7, 1.3)),
     Math.min(1, dt * 3),
@@ -603,7 +619,8 @@ document.addEventListener("click", (e) => {
   else if (extras) {
     press("extras", String((state.extras = extras === "true")));
     start();
-  } else if (b.id === "slow") b.setAttribute("aria-pressed", String((state.slow = !state.slow)));
+  } else if (b.id === "more") b.setAttribute("aria-expanded", String(document.body.classList.toggle("more")));
+  else if (b.id === "slow") b.setAttribute("aria-pressed", String((state.slow = !state.slow)));
   else if (b.id === "pause") pause(!state.paused);
 });
 
@@ -627,6 +644,7 @@ new ResizeObserver(() => {
 }).observe(canvas);
 new IntersectionObserver(([e]) => (seen = e!.isIntersecting)).observe(canvas);
 $("wait").remove();
-if (location.hash === "#film") Object.assign(window, { film: (dt: number) => (step(dt), picture()), count: alive });
+document.body.classList.toggle("film", film); // only the picture
+if (film) Object.assign(window, { film: (dt: number) => (step(dt), picture()), count: alive });
 else requestAnimationFrame(tick);
 void mists;

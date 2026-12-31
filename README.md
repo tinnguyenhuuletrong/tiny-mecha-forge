@@ -45,7 +45,7 @@ Then ask for more. In a new chat, start with "Read README.md":
 
 More, and what to say when it goes wrong: [Make it with an AI](docs/guides/make-with-ai.md). We tested with Claude models only. If another one has a problem, [tell us](https://github.com/tinnguyenhuuletrong/tiny-mecha-forge/issues).
 
-No agent yet? Play in the [live hangar](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html), nothing to install.
+No agent yet? Play in the [live hangar](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html), nothing to install. Or drive one through the [effects arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html): lasers, explosions and smoke that know the walls.
 
 ## For AI agents
 

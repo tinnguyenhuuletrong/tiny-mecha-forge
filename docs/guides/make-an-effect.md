@@ -29,7 +29,7 @@ export default defineEffect({
   name: "frost",
   title: "Frost",
   concept: "A breath of ice: a white puff, and splinters that fly out and fall.",
-  duration: 0.05, // how long it gives birth, not how long you see it
+  duration: 0.05, // how long it gives birth, not how long you see it. A layer that waits, `at: 0.3`, needs more than 0.3
   layers: [
     {
       name: "splinters",
@@ -128,15 +128,15 @@ effects: [
 ],
 ```
 
-| `on`               | It plays                                                                          | Needs                    |
-| ------------------ | --------------------------------------------------------------------------------- | ------------------------ |
-| `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it               | `muzzles`                |
-| `"swing"`          | while the weapon falls and hurts. Only in a weapon                                | `at`                     |
-| `["run", "boost"]` | as long as one of [these moves](moves.md) plays                                   | `at` in a weapon         |
-| `"always"`         | all the time. On an engine of a ship: as long as he is a ship                     | `at`, and `loop: true`   |
-| `"land"`           | when he comes down: from a jump, as a tank, as a robot again. Only in a mech      |                          |
-| `"hit"`            | when the game says so: **his** blow or shot lands. `+z` comes out of what he hits | the game knows the place |
-| `"break"`          | a piece of armour or a weapon breaks off                                          | the game knows the place |
+| `on`               | It plays                                                                                                                                             | Needs                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it                                                                                  | `muzzles`                |
+| `"swing"`          | while the weapon falls and hurts. Only in a weapon                                                                                                   | `at`                     |
+| `["run", "boost"]` | as long as one of [these moves](moves.md) plays                                                                                                      | `at` in a weapon         |
+| `"always"`         | all the time. On an engine of a ship: as long as he is a ship                                                                                        | `at`, and `loop: true`   |
+| `"land"`           | when he comes down: from a jump, as a tank, as a robot again. Only in a mech                                                                         |                          |
+| `"hit"`            | when the game says so: **his** blow or shot lands. `+z` comes out of what he hits. In a list, `["hit"]`, it is the move in which **he** takes a blow | the game knows the place |
+| `"break"`          | a piece of armour or a weapon breaks off                                                                                                             | the game knows the place |
 
 You never write a time. The harness knows when each move fires, when it hurts and when he lands, and if a move changes, the effect moves with it.
 
@@ -185,7 +185,7 @@ bun run shot tako fx
 `fx:shoot` shows one move from start to end, in twelve moments, with everything that plays in it. Look at `fx:to-ship` like that. `fx:break` shows two pieces that fly off. A weapon works too: `bun run shot ink-cannon fx` puts it on a robot first. Ask yourself:
 
 - Does it start **at** the barrel, and does it point the right way?
-- Can you still see the robot and his weapon? Look from behind too, with `fx:shoot@back`: there is the camera of the game. And `fx:shoot@front`: is the face free? For a strategy game, `fx@rts` looks from above, on grass: thin smoke and pale green vanish there.
+- Can you still see the robot and his weapon? Look from behind too, with `fx:shoot@back`: there is the camera of the game. And `fx:shoot@front`: is the face free? A big one fits into `fx:launch@wide`. `shot` tells you if it is so white that nobody sees anything. For a strategy game, `fx@rts` looks from above, on grass: thin smoke and pale green vanish there.
 - Is it his colour, or the colour of the weapon?
 - Is it gone before the next blow?
 

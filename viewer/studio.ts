@@ -75,7 +75,8 @@ export interface Scene {
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
   /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
-  side?: "back" | "front" | "rts";
+  /** From where. `wide`: from the usual side, twice as far away. */
+  side?: "back" | "front" | "rts" | "wide";
   /** Only the effect. `half` is how much to show, in metres. `body`: he stands there too, and it plays at `at`, for him at 0 0 0 if you say nothing. `wall`: one stands beside it. */
   alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[]; wall?: boolean };
   label: string;
@@ -90,7 +91,8 @@ export interface Subject {
 declare global {
   interface Window {
     sheet: (subject: Subject, shots: Shot[], how: Sheet) => { W: number; H: number };
-    scenes: (subject: Subject, rows: Scene[], cell: number) => { W: number; H: number };
+    /** `white`: how much of each picture is burnt out, row by row. */
+    scenes: (subject: Subject, rows: Scene[], cell: number) => { W: number; H: number; white: number[][] };
     levels: (files: GameShot[], cell: number) => Promise<{ W: number; H: number }>;
     /** What is on the canvas now, as a small JPEG (a data URL). */
     small: (size: number) => string;
@@ -413,7 +415,7 @@ window.scenes = (subject, rows, cell) => {
     const [x, y, z] = burns && row.blow ? tip(row.blow.slot) : HIT,
       wall: Solid | undefined = row.alone?.wall ? WALL : burns ? { pos: [x, Math.max(0.7, y), z + 0.1], half: [0.6, 0.7, 0.1] } : undefined;
     const node = row.from && mech?.object.getObjectByName(row.from),
-      behind = row.side ? row.side === "back" : burns || (!!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2),
+      behind = row.side && row.side !== "wide" ? row.side === "back" : burns || (!!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2),
       [yaw, up] = alone
         ? [-0.5, 0.2]
         : row.side === "front"
@@ -450,7 +452,7 @@ window.scenes = (subject, rows, cell) => {
       const most = him.clone().expandByScalar(1.4);
       all.intersect(most).union(him);
       const size = all.getSize(new THREE.Vector2());
-      half = Math.min(2.4 * (creature?.size ?? 1), Math.max(1.5, Math.max(size.x, size.y) * 0.52));
+      half = Math.min(2.4 * (creature?.size ?? 1), Math.max(1.5, Math.max(size.x, size.y) * 0.52)) * (row.side === "wide" ? 2 : 1);
       const mid = all.getCenter(new THREE.Vector2()).clamp(him.max.clone().subScalar(half), him.min.clone().addScalar(half));
       at.copy(right).multiplyScalar(mid.x).addScaledVector(above, mid.y);
     }
@@ -493,7 +495,19 @@ window.scenes = (subject, rows, cell) => {
       Array.from({ length: cols }, (_, i) => tag(row.times[i] === undefined ? "" : `${i ? "" : `${row.label}  `}${row.times[i]!.toFixed(2)}s`)),
     ),
   );
-  return { W, H };
+  // Steam or fire that is white to the last pixel hides the robot, and nobody sees what is in it. So count.
+  const small = 84,
+    pen = Object.assign(document.createElement("canvas"), { width: cols * small, height: rows.length * small }).getContext("2d")!;
+  pen.drawImage(r.domElement, 0, 0, cols * small, rows.length * small);
+  const white = rows.map((row, j) =>
+    row.times.map((_, i) => {
+      const { data } = pen.getImageData(i * small, j * small, small, small);
+      let n = 0;
+      for (let k = 0; k < data.length; k += 4) if (Math.min(data[k]!, data[k + 1]!, data[k + 2]!) > 180) n++;
+      return n / small ** 2;
+    }),
+  );
+  return { W, H, white };
 };
 /** Photographs finished game files: loaded back from the bytes, one level at a time, in the middle of a move. */
 window.levels = async (files, cell) => {
