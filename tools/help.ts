@@ -78,7 +78,7 @@ if (import.meta.main) {
   SHEETS  (bun run shot <name> <sheet> [<sheet> ...])
 ${SHEETS.map(([s, what]) => `    ${s.padEnd(wide)}${what}`).join("\n")}
     on:<mech> paints a module in a mech's colours; without:<slot> leaves a slot empty
-    an effect: on:<mech> beside him, at:<x>,<y>,<z> there, wall beside a wall: does it bounce?
+    an effect: on:<mech> beside him, at:<x>,<y>,<z> there, wall beside a wall: does it bounce? to:1,0,0 shoots it at the wall
 
   slots:  gun blade staff (all three go in the hand) ${robot.join(" ")}
           ${["ship", "tank"].map((f) => `for a ${f}: ${slots.filter((t) => SLOT_TYPES[t].form === f).join(" ")}`).join("   ")}

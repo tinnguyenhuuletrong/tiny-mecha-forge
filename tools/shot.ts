@@ -31,17 +31,17 @@ import { ROOT, assembled, fail, find, isEffect, judge, library, load, names, val
 
 const [name, ...rest] = process.argv.slice(2),
   on = rest.find((w) => w.startsWith("on:"))?.slice(3),
-  place = rest
-    .find((w) => w.startsWith("at:"))
-    ?.slice(3)
-    .split(",")
-    .map(Number),
+  /** at:0.5,1,0 or to:1,0,0 */
+  three = (word: string) => {
+    const said = rest.find((w) => w.startsWith(word)),
+      v = said?.slice(word.length).split(",").map(Number);
+    if (v && (v.length !== 3 || !v.every(Number.isFinite) || (word === "to:" && !v.some(Boolean))))
+      fail(`"${said}": write three numbers, such as ${word}1,0,0.`);
+    return v;
+  },
+  place = three("at:"),
   without = rest.filter((w) => w.startsWith("without:")).map((w) => w.slice(8)),
-  to = rest
-    .find((w) => w.startsWith("to:"))
-    ?.slice(3)
-    .split(",")
-    .map(Number),
+  to = three("to:"),
   want = rest.filter((w) => !/^(on|at|to|without):/.test(w));
 if (!name) {
   console.error(
