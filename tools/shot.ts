@@ -9,13 +9,14 @@
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
 //   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back. fx:break  a piece comes off
-//   mode            a transforming mech: robot, half-way, and the other form from all sides
+//   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
 // An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx.
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
 import { assemble } from "../src/build.ts";
 import { BONE } from "../src/skeleton.ts";
 import { SLOTS } from "../src/slots.ts";
 import type { Bone, Loadout, Recipe, SlotName } from "../src/types.ts";
+import { PEEK } from "../src/free-form.ts";
 import { FPS } from "../src/pose.ts";
 import { clipsOf } from "../src/moves.ts";
 import { bundleOf, toShow, validateEffect } from "../src/effects.ts";
@@ -32,7 +33,7 @@ const [name, ...rest] = process.argv.slice(2),
   want = rest.filter((w) => !/^(on|without):/.test(w));
 if (!name) {
   console.error(
-    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|fx|game|close:<bone>[@ship|@tank]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
+    "Usage: bun run shot <name> [review|turn|clay|silhouette|head|motion|sockets|break|mode|fx|game|close:<bone>[@<form>]|strip:<clip> ...] [on:<mech>] [without:<slot>]",
   );
   process.exit(1);
 }
@@ -75,7 +76,7 @@ try {
           ? { creature: f.creature, library: lib }
           : { mech: f.mech, loadout: f.loadout, library: lib },
     clips = f.kind === "module" ? {} : await page.evaluate((s) => window.clipsFor(s), subject as Subject & object),
-    modes = Object.keys(robot?.mech.modes ?? {}).filter((m) => m in clips), // a form with an empty slot is off
+    modes = Object.keys((f.kind === "creature" ? f.creature.forms : robot?.mech.modes) ?? {}).filter((m) => m in clips), // a form with an empty slot is off
     /** Its pieces of armour, by name, and where each joint is. */
     regions =
       f.kind === "creature"
@@ -175,23 +176,48 @@ try {
           ],
           ...(modes.length && {
             mode: [
-              modes.flatMap((m) =>
-                (
-                  [
-                    ["hero", "ready", "robot"],
-                    ...changeSteps(clips[`to-${m}`]!).map(([time, label]) => ["hero", { clip: `to-${m}`, time }, label]),
-                    ...changeSteps(clips[`to-${m}`]!)
-                      .slice(-6)
-                      .map(([time, label]) => ["rear", { clip: `to-${m}`, time }, `${label}, from behind`]),
-                    ["low", { clip: m, time: 0 }, `${m} from below`],
-                    ["hero", { clip: m, time: 0 }, m],
-                    ["front", { clip: m, time: 0 }, `${m} from ahead`],
-                    ["left", { clip: m, time: 0 }, `${m} from its left`],
-                    ["top", { clip: m, time: 0 }, `${m} from above`],
-                    ["back", { clip: m, time: 0 }, `${m} from behind`],
-                  ] as [Shot["view"], Shot["pose"], string][]
-                ).map(([view, pose, label]) => ({ view, pose, label })),
-              ),
+              modes
+                .flatMap((m) =>
+                  (
+                    [
+                      ["hero", "ready", robot ? "robot" : id],
+                      ...changeSteps(clips[`to-${m}`]!).map(([time, label]) => ["hero", { clip: `to-${m}`, time }, label]),
+                      ...changeSteps(clips[`to-${m}`]!)
+                        .slice(-6)
+                        .map(([time, label]) => ["rear", { clip: `to-${m}`, time }, `${label}, from behind`]),
+                      ["low", { clip: m, time: 0 }, `${m} from below`],
+                      ["hero", { clip: m, time: 0 }, m],
+                      ["front", { clip: m, time: 0 }, `${m} from ahead`],
+                      ["left", { clip: m, time: 0 }, `${m} from its left`],
+                      ["top", { clip: m, time: 0 }, `${m} from above`],
+                      ["back", { clip: m, time: 0 }, `${m} from behind`],
+                    ] as [Shot["view"], Shot["pose"], string][]
+                  ).map(([view, pose, label]) => ({ view, pose, label })),
+                )
+                .concat(
+                  robot
+                    ? []
+                    : modes.flatMap((m) =>
+                        (["front", "left", "back", "top"] as const)
+                          .map((view): Shot => ({
+                            view,
+                            pose: { clip: m, time: 0 },
+                            label: `${m} and its mould, ${view}`,
+                            mould: m,
+                          }))
+                          .concat(
+                            { view: "hero", pose: { clip: m, time: PEEK }, label: `${m}, it peeks` },
+                            {
+                              view: "hero",
+                              pose: { clip: m, time: 0 },
+                              label: `the mould alone: would a stranger say "${m}"?`,
+                              mould: m,
+                              alone: true,
+                            },
+                            { view: "top", pose: { clip: m, time: 0 }, label: "the mould alone, from above", mould: m, alone: true },
+                          ),
+                      ),
+                ),
               { cols: 4, cell: 460 },
             ],
           }),
@@ -241,7 +267,7 @@ try {
         : sheets[w === "card" ? "hero" : w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}. One name at a time; then a sheet: ${[...Object.keys(sheets), "fx", "game"].join(", ")}${f.kind !== "module" ? `, close:<bone${robot ? " or slot" : ""}>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}.${w === "mode" ? ` It turns into nothing yet: write ${f.kind === "creature" ? "forms" : "modes"} first.` : ""} One name at a time; then a sheet: ${[...Object.keys(sheets), "fx", "game"].join(", ")}${f.kind !== "module" ? `, close:<bone${robot ? " or slot" : ""}>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;

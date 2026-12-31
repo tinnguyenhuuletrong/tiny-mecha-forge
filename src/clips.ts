@@ -5,6 +5,8 @@ import type { Hold } from "./types.ts";
 /** What a move needs him to carry: something of this kind in a hand, or a launcher, which is any gun that is not in a hand. */
 export type Need = Hold | "launcher";
 export const GROUPS = ["Move", "Attack", "React"] as const;
+/** The form that a move belongs to: "ship", "suitcase". Nothing, if it is a move of the robot or the creature itself. */
+export const formOf = ({ group }: { group: string }) => ((GROUPS as readonly string[]).includes(group) ? undefined : group);
 /** What a move does, and when. */
 interface Beat {
   time: number;

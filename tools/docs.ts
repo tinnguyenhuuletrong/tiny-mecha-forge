@@ -66,8 +66,14 @@ ${table(
 Not a robot on two legs: each has [another body](../guides/make-a-creature.md), with its own bones and moves.
 
 ${table(
-  ["", "Name", "Idea", "Body"],
-  creatures.map((c) => [picture(c.name, c.title), `**${c.title}**<br/>\`creatures/${c.name}.ts\``, c.concept, c.body]),
+  ["", "Name", "Idea", "Body", "Turns into"],
+  creatures.map((c) => [
+    picture(c.name, c.title),
+    `**${c.title}**<br/>\`creatures/${c.name}.ts\``,
+    c.concept,
+    c.body,
+    Object.keys(c.forms ?? {}).join(", ") || "-",
+  ]),
 )}
 
 ## Modules

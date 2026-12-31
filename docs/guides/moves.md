@@ -170,17 +170,17 @@ One letter is one frame, 1/30 of a second:
    #  danger: the weapon hurts      >  free: the next move may start
 ```
 
-| Fact     | Meaning                                                                                                                        | Who has it                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| `hit`    | the best single moment: the blow lands, or the first shot leaves                                                               | every attack                               |
-| `danger` | from when to when the weapon hurts                                                                                             | blows                                      |
-| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front                                      | blows                                      |
-| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                                                   | blows                                      |
-| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z`                                            | moves that fire                            |
-| `free`   | from here on the next move may start. Before it only a hit should stop him                                                     | attacks, dodges, `ship-boost`, `ship-roll` |
-| `form`   | `ship` or `tank`: only while he is one, or on the way. The robot's own moves have no `form`                                    | moves of a ship or a tank                  |
-| `fold`   | `[leap, land]`: when he leaves the ground, and when all parts are home. A tank or a robot lands then: time for dust and a thud | `to-` and `from-` moves                    |
-| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough                                               | attacks of the robot                       |
+| Fact     | Meaning                                                                                                                                      | Who has it                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `hit`    | the best single moment: the blow lands, or the first shot leaves                                                                             | every attack                               |
+| `danger` | from when to when the weapon hurts                                                                                                           | blows                                      |
+| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front                                                    | blows                                      |
+| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                                                                 | blows                                      |
+| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z`                                                          | moves that fire                            |
+| `free`   | from here on the next move may start. Before it only a hit should stop him                                                                   | attacks, dodges, `ship-boost`, `ship-roll` |
+| `form`   | `ship`, `tank`, or what a creature turns into, such as `suitcase`: only while he is one, or on the way. The robot's own moves have no `form` | moves of a ship or a tank                  |
+| `fold`   | `[leap, land]`: when he leaves the ground, and when all parts are home. A tank or a robot lands then: time for dust and a thud               | `to-` and `from-` moves                    |
+| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough                                                             | attacks of the robot                       |
 
 `reach` and `arc` are **measured** on this robot with this weapon. The same move reaches farther with a longer sword:
 

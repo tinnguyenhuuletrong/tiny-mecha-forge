@@ -38,6 +38,7 @@ The folder `src/`, file by file:
 | `src/forge.ts`       | The authoring API                                                                                                      |
 | `src/form-checks.ts` | The checks of a form: does the folded robot read as a ship or a tank, and does every part get there without harm?      |
 | `src/frame.ts`       | The inner frame under every mech: joints, core, skull and fists                                                        |
+| `src/free-form.ts`   | The other thing a creature can be: a suitcase, a mailbox, a stove                                                      |
 | `src/free.ts`        | Free shapes: any mesh an author can make, in code or in a modelling program, baked into plain numbers                  |
 | `src/game.ts`        | The model as a game wants it: few triangles, one material, three levels of detail                                      |
 | `src/glb.ts`         | Reads a .glb for a "free" part                                                                                         |
@@ -48,6 +49,7 @@ The folder `src/`, file by file:
 | `src/mass.ts`        | What a robot weighs                                                                                                    |
 | `src/measure.ts`     | What the checks measure with: the points of a solid, where it is in a pose, and how deep two of them are in each other |
 | `src/modes.ts`       | Transforming mechs                                                                                                     |
+| `src/mould.ts`       | Does the folded creature look like the thing it says it is?                                                            |
 | `src/moves.ts`       | The moves: every clip a robot can play, from what he carries, what he can become, and what he weighs                   |
 | `src/pack.ts`        | Finishes a game model as one .glb: three small pictures hold every colour, and nothing is stored twice                 |
 | `src/pose.ts`        | The pose language: how a move is written down, and how a pose becomes angles of bones                                  |

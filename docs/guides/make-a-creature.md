@@ -16,16 +16,16 @@ A robot stands on two legs. A creature does not have to:
 
 Each of these is a **body**: joints, moves, and what may break off. Somebody made it once. You choose one and dress it, as you dress a mech.
 
-|            | A mech                                     | A creature                                 |
-| ---------- | ------------------------------------------ | ------------------------------------------ |
-| Written in | `mechs/`                                   | `creatures/`                               |
-| Shapes     | [the blueprint](../reference/blueprint.md) | the same                                   |
-| Moves      | the shared ones, by what he carries        | those of its body                          |
-| Breaks off | yes                                        | yes                                        |
-| Game files | yes                                        | yes                                        |
-| Weapons    | modules in slots                           | none: it bites, rams, sweeps with its tail |
-| Refits     | yes                                        | no. It is one whole design                 |
-| Ship, tank | yes                                        | no                                         |
+|            | A mech                                     | A creature                                   |
+| ---------- | ------------------------------------------ | -------------------------------------------- |
+| Written in | `mechs/`                                   | `creatures/`                                 |
+| Shapes     | [the blueprint](../reference/blueprint.md) | the same                                     |
+| Moves      | the shared ones, by what he carries        | those of its body                            |
+| Breaks off | yes                                        | yes                                          |
+| Game files | yes                                        | yes                                          |
+| Weapons    | modules in slots                           | none: it bites, rams, sweeps with its tail   |
+| Refits     | yes                                        | no. It is one whole design                   |
+| Transforms | into a ship or a tank                      | [into any thing](#make-it-turn-into-a-thing) |
 
 ## Start
 
@@ -155,6 +155,83 @@ The sole is 6u under the joint of each foot. Start: `bun run new creature <name>
 | `tail-sweep` | Turns once round on its feet, and the tail comes after it, low and wide.                      | 1.6                  |
 
 <!-- /bodies -->
+
+## Make it turn into a thing
+
+A creature can fold up into anything: a suitcase, a mailbox, a stove. The best thing is what it was before it woke up. You say what the thing looks like and where each joint goes. The forge makes the moves, and tells you what is wrong.
+
+```text
+    MONSTER                 you say                        SUITCASE
+
+     [head]        1. the mould: the thing in plain
+    /[chest]\         blocks                               ____________
+     [belly]==~    2. where each joint is in it           /___o__o____/|
+      L   L        3. in which order they go              |####|_n_|###|/
+```
+
+```ts
+forms: {
+  suitcase: {
+    what: "One big old suitcase that lies on the floor.",
+    mould: [
+      { shape: "box", size: [69, 26.6, 54], pos: [0, 13.3, 0] }, // the case, on its big side
+      { shape: "box", size: [17, 5, 7], pos: [0, 13.9, 30] },    // its handle
+    ],
+    joints: {
+      hips: { at: [0, 12.6, -18], turn: [-90, 0, 180], when: 0.1 }, // on his back, his head ahead
+      "thigh.L": { at: [-22, 13.3, 3.6], turn: [-90, 0, 180], when: 0.16 }, // the right one follows by itself
+      head: { at: [0, 4.9, 13.9], turn: [-90, 0, 180], when: 0.16, via: [0, 7, 0] },
+    },
+    peek: { head: [9, 0, 0] },
+  },
+},
+```
+
+| Key      | Meaning                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mould`  | the plain drawing of the finished thing: 1 to 5 solids, as you write a part, without a name and a colour. `mirror: true` and `shape: "free"` work too: a round hood needs a free shape. Draw the thing as a stranger knows it, before you look at your creature. Do not draw it round the creature: then all numbers are good, and it is no thing. It is never drawn in the game |
+| `joints` | `at`: where the joint is in the finished thing, **counted from the floor**, not from its parent. A joint you leave out stays put on its parent. The right side follows the left one by itself. To make them different, write the right one too, such as `"wingA.R"`: one blade of a pair of shears lies on the other. A joint of the middle, such as a tail, may go to one side  |
+| `turn`   | how the bone is turned there, in degrees, in the order of the `rot` of a part. It counts from the world, not from the parent. `[0, 0, 0]` is how you wrote its parts, so a part with `pos: [0, -6, 0]` hangs 6u under `at`. Common ones are below                                                                                                                                |
+| `when`   | 0 to 0.6: when it starts. Each joint takes 0.4 of the fold. Left out: together with its parent                                                                                                                                                                                                                                                                                   |
+| `via`    | a way round, if the straight way goes through something: `[x, y, z]`, how far off it is at half way, in the directions of its parent, as the parent is turned then. `[0, 8, 0]` is 8u higher if the parent stands. Do not search for it: `inspect` tries a few, and names one that helps                                                                                         |
+| `peek`   | what opens a little while the thing waits, in degrees, on the axes of the bone. The right side follows                                                                                                                                                                                                                                                                           |
+
+| `turn`          | What it does                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `[-90, 0, 0]`   | the nose goes up, and the belly looks ahead: he sits up                                                                            |
+| `[90, 0, 0]`    | the nose goes down                                                                                                                 |
+| `[0, 180, 0]`   | it looks back                                                                                                                      |
+| `[0, 0, 180]`   | upside down                                                                                                                        |
+| `[180, 90, 0]`  | a left wing lies ahead, with its underside up                                                                                      |
+| `[-90, 0, 180]` | who walks on two legs lies on his back, with his head ahead. His left side is then at minus x, so `thigh.L` needs `at: [-22, ...]` |
+
+You get four moves for each form: `to-suitcase`, `suitcase` (it waits, and something moves), `suitcase-hop` and `from-suitcase`. They are in the game files too.
+
+### What the forge asks
+
+| It asks                                 | How it knows                                                                                                                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does it look like the thing?            | It holds the folded creature against the mould from the front, the back, both sides and the top, and tells the biggest holes, pits and lumps. Each side must be 80% right                                 |
+| Does what is packed inside stay inside? | The bare frame may not show. And a bone that shows less than 12% of itself looks like a mistake: hide it all, or show more of it                                                                          |
+| Does it stand?                          | Its lowest part is where the mould begins, and the middle of its mass is over what it stands on                                                                                                           |
+| Is there an ear left?                   | A thin thing that stands more than 8u out of the outline is a fault. A smaller one gets a `look` line: it may be right                                                                                    |
+| Can you follow the parts on their way?  | Nothing goes deep through another part, unless they share a joint, or one of them ends hidden inside. Nothing flies away from the rest. It tries a few `when` and `via` for you, and names one that helps |
+
+`bun run inspect` says it with numbers: `seen from the back, "satchel" on hips stands 6u out of the mould at x -9..9, y 15..24. Bring it 6u ahead`. Mend each `warn`. A `look` line is a question: if the picture is right, you are done. `bun run shot <name> mode` shows the fold, and the thing with its mould drawn over it in yellow lines. Bits that poke through, slots between two blocks and what the opening lid shows are for your eyes only. `strip:suitcase` and `strip:suitcase-hop` show how it waits and hops, and `close:head@suitcase` goes near. The sheet ends with the mould alone: if a stranger would not know the thing in it, mend the mould first. The numbers know the outline only. Whether a stranger says "a suitcase!" is for your eyes: a handle, a lock, a letter plate do more than two more percent.
+
+Each bone also has a bare frame, which you never wrote: the spine of a beast reaches 22u ahead of its hips, the first tail bone of a monster is 25u long. When a bone turns, its frame turns with it. The sizes are at the end of `bodies/<body>.ts`, under `frame`.
+
+### How to begin
+
+1. **Choose the thing by its size.** All the parts must find room. For a box, their boxes together are about as big as the thing. For a flat thing, such as shears, the question is where the head goes: the body must be big enough to hold it.
+2. **Give each big part a job in the thing.** The two eyes of Portmanteau are the locks of the case, its handle is the handle, its legs are the sides.
+3. **Let it sit up, or lie down.** `turn: [-90, 0, 0]` on the hips and the chest makes a tower of a long animal. Then its belly is the front of the thing: give it a door or a plate.
+4. **Legs first.** They are often already as tall as the thing. Slide them out, and let the body come down between them.
+5. **What has no job goes inside.** A long tail goes into itself, the thinnest link first.
+6. **Now change the parts.** A round leg leaves holes in a flat side. Make it a block, and look that the creature still walks well: the checks of its moves go on.
+7. Give both sides of the seams the same colour, and let the bands and straps meet.
+
+`creatures/portmanteau.ts` is the one to learn from.
 
 ## A new body
 

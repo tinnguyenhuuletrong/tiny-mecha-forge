@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { CLIPS } from "../src/clips.ts";
+import { LONG } from "../src/free-form.ts";
 import { STAFF_LEAN } from "../src/modes.ts";
 import { FORM_CLIPS } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
@@ -53,6 +54,11 @@ export const PINS: [file: string, text: string, ...values: (string | number)[]][
   ["docs/guides/make-a-weapon.md", "A **gun** goes up to z = {}.", gun],
   ["docs/guides/make-a-weapon.md", "A **blade** goes up to z = {}.", blade],
   ["docs/guides/make-a-weapon.md", "A **staff** goes up to z = {} (size L)", staff],
+  ["docs/guides/make-a-creature.md", "1 to {} solids", LIMITS.mould],
+  ["docs/guides/make-a-creature.md", "Each side must be {}% right", LIMITS.fit],
+  ["docs/guides/make-a-creature.md", "shows less than {}% of itself", Math.round(LIMITS.packed * 100)],
+  ["docs/guides/make-a-creature.md", "stands more than {}u out of the outline", LIMITS.tip],
+  ["docs/guides/make-a-creature.md", "0 to {}: when it starts. Each joint takes {} of the fold", 1 - LONG, LONG],
   ["docs/guides/moves.md", "One letter is one frame, 1/{} of a second", FPS],
   ["docs/guides/use-in-a-game.md", "|-- {} bones ", BONES.length],
   ["docs/reference/genre.md", "The checker's {}-{}% head share", lo, hi],
@@ -225,7 +231,7 @@ export function lint(text: (file: string) => string = read): string[] {
   return faults;
 }
 
-const HEAD = `import { defineCreature } from "../../src/body.ts";
+const HEAD = `import { type Creature, defineCreature } from "../../src/body.ts";
 import { BEAST } from "../../bodies/beast.ts";
 import { BoxGeometry, SphereGeometry } from "three";
 import { aim, cut, defineEffect, defineLoadout, defineMech, defineModule, each, free, glb, inlay, put, range, skin, symmetric } from "../../src/forge.ts";
@@ -259,6 +265,6 @@ function example(at: string, text: string): string {
       ? `${first}\nexport const example = ${/bone:/.test(rest) ? "defineMech({" : 'defineModule({ fits: ["hand"], size: "M",'} name: "x", title: "x", concept: "x", palette, parts: [\n${rest}\n] });`
       : /^\s*\{/.test(rest)
         ? `export const example = (${rest.trim().replace(/[,;]$/, "")});`
-        : `export const example: Partial<Mech${/bone:/.test(rest) ? "" : " & Module"}> = {\n${rest}\n};`;
+        : `export const example: Partial<${/^\s*forms:/.test(rest) ? "Creature" : /bone:/.test(rest) ? "Mech" : "Mech & Module"}> = {\n${rest}\n};`;
   return `// ${at}\n${HEAD}\n${whole}\n`;
 }
