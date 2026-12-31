@@ -21,21 +21,22 @@ export default defineMech({
     "hand.R": "striped-gun",
     "tank-gun": "striped-gun",
     "tank-wheel": "plain-track",
-    "ship-gun": "striped-gun",
-    "ship-wing": "plain-wing",
-    "ship-engine": "tail-fin",
+    "ship-gun": "nose-gun",
+    "ship-wing": "star-wing",
+    "ship-engine": "twin-tail",
   },
-  mounts: { crest: false, "ship-wing": { pos: [0, 2, 2] }, "tank-gun": { pos: [0, 0, 26] } },
+  mounts: { crest: false, "ship-wing": { pos: [0, 0, 11] }, "ship-engine": { pos: [0, 16, -9] }, "tank-gun": { pos: [0, 0, 26] } },
   modes: {
-    // An airplane: the turret is the cockpit, the boots are the jets.
+    // The starfighter of the game: the head sinks into the hull as its cockpit, the boots lie between the engines.
     ship: {
       nose: "head",
       bones: {
-        head: { pos: [0, 0, 2] },
-        back: { via: { pos: [0, 0, -8] } },
-        "shoulder.L": { pos: [-3, -8, 3], rot: [0, 0, -90] },
-        "upperArm.L": { pos: [-4, 0, 0] },
-        "foot.L": { rot: [80, 0, 0] },
+        head: { pos: [0, -4, 11] },
+        back: { pos: [0, -6, 4], via: { pos: [0, 0, -8] } },
+        "shoulder.L": { pos: [-8, -14, -4], rot: [0, 0, -90] },
+        "upperArm.L": { pos: [-4, 2, 0] },
+        "upperLeg.L": { pos: [-1, 10, 0] },
+        "foot.L": { pos: [0, 6, 0], rot: [84, 0, 0] },
       },
     },
     tank: {
@@ -52,7 +53,6 @@ export default defineMech({
   effects: [
     { play: "dust", on: "land" },
     { play: "jet", on: ["boost"], bone: "lowerLeg.L", at: [0.5, -11, -9], toward: [0, -1, -0.5], mirror: true },
-    { play: "jet", on: ["ship", "ship-boost"], bone: "foot.L", at: [0.5, -4, 14], toward: [0, 0, 1], mirror: true },
     { play: "tank-exhaust", on: ["tank-drive"], bone: "back", at: [0, 0, -12], toward: [0, 0.6, -1], size: 0.6 },
   ],
   parts: [

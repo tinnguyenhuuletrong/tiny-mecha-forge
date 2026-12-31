@@ -4,7 +4,7 @@ export default defineModule({
   name: "striped-gun",
   title: "Striped gun",
   concept: "The gun of the little tank: a thick tube with stripes like a barrier pole, and a square mouth.",
-  fits: ["hand", "tank-gun", "ship-gun"],
+  fits: ["hand", "tank-gun"],
   size: "M",
   hold: "gun",
   muzzles: [[0, 7, 34]],
