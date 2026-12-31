@@ -5,7 +5,7 @@ description: Every mech, module and refit in this repository, with its idea and 
 
 <!-- Written by `bun run docs`. Do not edit: change the design instead. -->
 
-24 mechs, 5 creatures, 88 modules, 11 refits. All of them are original designs. All mechs share one skeleton.
+25 mechs, 5 creatures, 94 modules, 11 refits. All of them are original designs. All mechs share one skeleton.
 
 ## Mechs
 
@@ -102,6 +102,7 @@ A module plugs into any mech that has the slot free. It is tested on the ones th
 | ![Moon pestle](../assets/gallery/moon-pestle.jpg)         | **Moon pestle**<br/>`modules/moon-pestle.ts`         | The pestle with which the hare in the moon pounds the medicine of long life: a pole for two hands, a club like a closed bud, and a jet in the butt that drives the blow. Under the ship it is the bulb of the bow.       | hand, ship-gun<br/>(two hands)           | L    |
 | ![Mooring gun](../assets/gallery/mooring-gun.jpg)         | **Mooring gun**<br/>`modules/mooring-gun.ts`         | A striped mooring pole resting in a carved oar crutch, with a harbour lamp for a sight. It tells you where to stop.                                                                                                      | hand, ship-gun, tank-gun<br/>(two hands) | L    |
 | ![Nestling claw](../assets/gallery/nestling-claw.jpg)     | **Nestling claw**<br/>`modules/nestling-claw.ts`     | The smallest claw of the giant eagle, strapped to the shin: it kicks, and it holds the ground while the great claw swings.                                                                                               | shin                                     | L    |
+| ![Night share](../assets/gallery/night-share.jpg)         | **Night share**<br/>`modules/night-share.ts`         | The curved board of a plough, pulled off its frame: it rolls the enemy over like earth, and its edge still glows from the last furrow.                                                                                   | hand                                     | L    |
 | ![Nose gun](../assets/gallery/nose-gun.jpg)               | **Nose gun**<br/>`modules/nose-gun.ts`               | The pointed chin of a starfighter, with a small gun in its tip.                                                                                                                                                          | ship-gun                                 | S    |
 | ![Ống lói](../assets/gallery/ong-loi.jpg)                 | **Ống lói**<br/>`modules/ong-loi.ts`                 | The bamboo cannon of the countryside: one fat stalk, a little fire at the back, and a BOOM that sends the old year away. A string of firecrackers hangs along each side.                                                 | tank-gun                                 | L    |
 | ![Organ rifle](../assets/gallery/organ-pipe.jpg)          | **Organ rifle**<br/>`modules/organ-pipe.ts`          | A church organ's pipes, bundled into a rifle: five bronze tubes, the tallest in the middle, standing on one windchest. The centre pipe fires; the others make it look like an instrument.                                | hand, ship-gun, tank-gun<br/>(two hands) | M    |

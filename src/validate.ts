@@ -1102,8 +1102,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   if (open.length > 8) warn(`...and ${open.length - 8} more pairs clash in motion.`);
   if (behind.length > 3) hints.push(`...and ${behind.length - 3} more pairs of a weapon and the shoulder that carries it.`);
 
-  const hints: string[] = [],
-    modes: Record<string, unknown> = {};
+  const modes: Record<string, unknown> = {};
   for (const [form, mode] of Object.entries(bp.modes ?? {}) as [FormName, Mode][]) {
     const off = slotsOf(form, true).filter((slot) => !assembly.chunks.some((c) => c.slot === slot)),
       types = [...new Set(off.map((slot) => SLOTS[slot].type))];
