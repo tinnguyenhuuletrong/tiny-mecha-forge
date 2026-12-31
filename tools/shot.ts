@@ -243,7 +243,7 @@ try {
         : sheets[w === "card" ? "hero" : w];
     if (!c && !sheet) {
       console.error(
-        `No sheet "${w}" for ${name}. One name at a time; then a sheet: ${[...Object.keys(sheets), "game"].join(", ")}${f.kind !== "module" ? `, close:<bone${robot ? " or slot" : ""}>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
+        `No sheet "${w}" for ${name}.${w === "mode" ? ` It turns into nothing yet: write ${f.kind === "creature" ? "forms" : "modes"} first.` : ""} One name at a time; then a sheet: ${[...Object.keys(sheets), "game"].join(", ")}${f.kind !== "module" ? `, close:<bone${robot ? " or slot" : ""}>${modes.map((m) => ` (or close:<bone>@${m})`).join("")}, or strip:<${Object.keys(clips).join("|")}>` : ""}.`,
       );
       process.exitCode = 1;
       continue;

@@ -187,14 +187,22 @@ forms: {
 },
 ```
 
-| Key      | Meaning                                                                                                                                                                                                                                                                                         |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mould`  | the finished thing in 1 to 5 plain solids, as you write a part, without a name and a colour. `mirror: true` and `shape: "free"` work too: a round hood needs a free shape. It is never drawn in the game                                                                                        |
-| `joints` | `at`: where the joint is in the finished thing, **counted from the floor**, not from its parent. A joint you leave out stays put on its parent. The right side follows the left one by itself, unless you give it a place of its own. A joint of the middle, such as a tail, may go to one side |
-| `turn`   | how the bone is turned there, in degrees round x, y, z. `[0, 0, 0]` is how you wrote its parts, so a part with `pos: [0, -6, 0]` hangs 6u under `at`. `[-90, 0, 0]` turns the nose up, so that the belly looks ahead                                                                            |
-| `when`   | 0 to 0.6: when it starts. Each joint takes 0.4 of the fold. Left out: together with its parent                                                                                                                                                                                                  |
-| `via`    | a way round, if the straight way goes through something: `[x, y, z]`, how far off it is at half way, in the directions of its parent. `[0, 8, 0]` is 8u higher                                                                                                                                  |
-| `peek`   | what opens a little while the thing waits, in degrees                                                                                                                                                                                                                                           |
+| Key      | Meaning                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mould`  | the finished thing in 1 to 5 plain solids, as you write a part, without a name and a colour. `mirror: true` and `shape: "free"` work too: a round hood needs a free shape. It is never drawn in the game                                                                                                                                                                        |
+| `joints` | `at`: where the joint is in the finished thing, **counted from the floor**, not from its parent. A joint you leave out stays put on its parent. The right side follows the left one by itself. To make them different, write the right one too, such as `"wingA.R"`: one blade of a pair of shears lies on the other. A joint of the middle, such as a tail, may go to one side |
+| `turn`   | how the bone is turned there, in degrees, in the order of the `rot` of a part. It counts from the world, not from the parent. `[0, 0, 0]` is how you wrote its parts, so a part with `pos: [0, -6, 0]` hangs 6u under `at`. Common ones are below                                                                                                                               |
+| `when`   | 0 to 0.6: when it starts. Each joint takes 0.4 of the fold. Left out: together with its parent                                                                                                                                                                                                                                                                                  |
+| `via`    | a way round, if the straight way goes through something: `[x, y, z]`, how far off it is at half way, in the directions of its parent. `[0, 8, 0]` is 8u higher                                                                                                                                                                                                                  |
+| `peek`   | what opens a little while the thing waits, in degrees, on the axes of the bone. The right side follows                                                                                                                                                                                                                                                                          |
+
+| `turn`         | What it does                                            |
+| -------------- | ------------------------------------------------------- |
+| `[-90, 0, 0]`  | the nose goes up, and the belly looks ahead: he sits up |
+| `[90, 0, 0]`   | the nose goes down                                      |
+| `[0, 180, 0]`  | it looks back                                           |
+| `[0, 0, 180]`  | upside down                                             |
+| `[180, 90, 0]` | a left wing lies ahead, with its underside up           |
 
 You get four moves for each form: `to-suitcase`, `suitcase` (it waits, and something moves), `suitcase-hop` and `from-suitcase`. They are in the game files too.
 
@@ -208,13 +216,13 @@ You get four moves for each form: `to-suitcase`, `suitcase` (it waits, and somet
 | Is there an ear left?                   | A `look` line names each small tip that stands out of the outline. It may be right: then draw it into the mould                                                 |
 | Can you follow the parts on their way?  | Nothing goes deep through another part, unless it ends hidden inside. Nothing flies away from the rest                                                          |
 
-`bun run inspect` says it with numbers: `seen from the back, "satchel" on hips stands 6u out of the mould at x -9..9, y 15..24. Bring it 6u ahead`. `bun run shot <name> mode` shows the fold, and the thing with its mould drawn over it in yellow lines. `strip:suitcase` and `strip:suitcase-hop` show how it waits and hops. The numbers know the outline only. Whether a stranger says "a suitcase!" is for your eyes: a handle, a lock, a letter plate do more than two more percent.
+`bun run inspect` says it with numbers: `seen from the back, "satchel" on hips stands 6u out of the mould at x -9..9, y 15..24. Bring it 6u ahead`. `bun run shot <name> mode` shows the fold, and the thing with its mould drawn over it in yellow lines. `strip:suitcase` and `strip:suitcase-hop` show how it waits and hops, and `close:head@suitcase` goes near. The numbers know the outline only. Whether a stranger says "a suitcase!" is for your eyes: a handle, a lock, a letter plate do more than two more percent.
 
 Each bone also has a bare frame, which you never wrote: the spine of a beast reaches 22u ahead of its hips, the first tail bone of a monster is 25u long. When a bone turns, its frame turns with it. The sizes are at the end of `bodies/<body>.ts`, under `frame`.
 
 ### How to begin
 
-1. **Choose the thing by its size.** All the parts must find room. Their boxes together are about as big as the thing.
+1. **Choose the thing by its size.** All the parts must find room. For a box, their boxes together are about as big as the thing. For a flat thing, such as shears, the question is where the head goes: the body must be big enough to hold it.
 2. **Give each big part a job in the thing.** The two eyes of Portmanteau are the locks of the case, its handle is the handle, its legs are the sides.
 3. **Let it sit up, or lie down.** `turn: [-90, 0, 0]` on the hips and the chest makes a tower of a long animal. Then its belly is the front of the thing: give it a door or a plate.
 4. **Legs first.** They are often already as tall as the thing. Slide them out, and let the body come down between them.

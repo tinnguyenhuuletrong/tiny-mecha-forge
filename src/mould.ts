@@ -65,10 +65,12 @@ function look(skins: readonly Skin[], room: Box3, { u, v, w, from }: (typeof SID
   return { wide, high, out, who };
 }
 /** Leaves out what is thinner than 4 u: a seam between two parts is no hole, and a rivet is no lump. */
-function broad(bad: Uint8Array, wide: number): Uint8Array {
+function broad(bad: Uint8Array, wide: number, size = 4): Uint8Array {
   const out = new Uint8Array(bad.length),
-    n = [...Array(16).keys()].map((k) => (k % 4) + Math.floor(k / 4) * wide);
-  for (let p = 0; p + 3 * wide + 3 < bad.length; p++) if (p % wide <= wide - 4 && n.every((d) => bad[p + d])) for (const d of n) out[p + d] = 1;
+    n = [...Array(size * size).keys()].map((k) => (k % size) + Math.floor(k / size) * wide),
+    last = size - 1;
+  for (let p = 0; p + last * wide + last < bad.length; p++)
+    if (p % wide < wide - last && n.every((d) => bad[p + d])) for (const d of n) out[p + d] = 1;
   return out;
 }
 /** Points that lie side by side, the biggest group first. */
@@ -147,6 +149,8 @@ export function checkForm(
   room.min.floor();
   room.max.ceil();
 
+  const bare = new Set(solids.keys().filter((n) => solids[n]!.frame)); // a rod of the frame is thin, and still ugly
+
   // 1. From every side: is it as far out as the mould is?
   const peeks = new Map<string, { side: string; id: string; spot: Box3; seen: number; out: number }>(),
     could = new Map<string, number>(), // how much of each bone would show if nothing were in front of it, and how much does
@@ -186,7 +190,7 @@ export function checkForm(
     }
     // Of each solid: the biggest place where it shows. A bone that is nearly all inside, or the bare frame, should not show at all.
     for (const [n, skin] of skins.entries()) {
-      const group = groupsOf(broad(new Uint8Array(a.who.map((w) => (w === n ? 1 : 0))), a.wide), a.wide)[0];
+      const group = groupsOf(broad(new Uint8Array(a.who.map((w) => (w === n ? 1 : 0))), a.wide, bare.has(n) ? 3 : 4), a.wide)[0];
       if (!group || group.length <= (peeks.get(`${skin.bone} ${skin.id}`)?.seen ?? 0)) continue;
       const behind = (p: number) => Math.max(...[...alone].map(([bone, { out }]) => (bone === skin.bone ? -Infinity : out[p]!)));
       peeks.set(`${skin.bone} ${skin.id}`, {
@@ -254,12 +258,13 @@ export function checkForm(
       }
   }
   const worst = Object.entries(fit).filter(([, n]) => n < LIMITS.fit);
+  faults.sort((p, q) => q.size - p.size);
   if (worst.length) {
     say(
       `it does not look like its mould yet: ${worst.map(([s, n]) => `${s} ${n}%`).join(", ")}. Each side needs ${LIMITS.fit}%. The biggest faults first:`,
     );
-    for (const f of faults.sort((p, q) => q.size - p.size).slice(0, 6)) say(f.text);
-  }
+    for (const f of faults.slice(0, 6)) say(f.text);
+  } else for (const f of faults.filter((f) => f.size > 0.05).slice(0, 2)) hint(`Form "${name}": ${f.text} That may be right: look at the picture.`);
 
   for (const [what, { side, far, spot }] of worst.length ? [] : [...tips].sort((p, q) => q[1].far - p[1].far).slice(0, 4))
     hint(
