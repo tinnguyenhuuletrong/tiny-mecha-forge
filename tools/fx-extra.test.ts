@@ -111,6 +111,12 @@ test("whom he means: it is born at them, runs over the floor to them, or bends i
   expect(far(at3(row, 0.5))).toBeCloseTo(2, 1);
   expect(far(at3(row, 1))).toBeCloseTo(4, 1);
   expect(far(at3(row, 1, { reach: 2.5 }))).toBeCloseTo(2.5, 1);
+  const beside = (turn: number) =>
+    Math.max(
+      ...at3({ ...row, extra: { run: { long: 4, turn } } }, 1, { reach: (way: number) => (way === 90 ? 1 : 3) }).map((p) => Math.hypot(p[0]!, p[2]!)),
+    );
+  expect(beside(90)).toBeCloseTo(1, 1); // each way has a wall of its own
+  expect(beside(0)).toBeCloseTo(3, 1);
   expect(at3(row, 1).every((p) => p[1] === 0.5 && Math.abs(p[0]!) <= 0.5)).toBe(true);
   expect(at3({ ...row, extra: { run: { long: 4, turn: 90 } } }, 1).every((p) => Math.abs(p[2]!) < 1e-6 && p[0]! >= 0)).toBe(true);
 });

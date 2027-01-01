@@ -41,7 +41,8 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
   const solid = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ colorWrite: false }));
   solid.position.y = -0.004;
   solid.renderOrder = -1;
-  scene.add(key, rim, fill, floor, solid);
+  floor.add(solid); // no floor, no ground to hide behind
+  scene.add(key, rim, fill, floor);
   const setGround = (c: string) => {
     scene.background = new THREE.Color(c);
   };

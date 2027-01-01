@@ -92,6 +92,7 @@ export const lineAt = ({ extra, duration, loop }: Effect, since: number) => {
   const k = since / (duration || 1);
   return along(extra!.sweep!.path, loop ? k % 1 : Math.min(1, k));
 };
+const reachOf = ({ reach = Infinity }: Skinned, turn = 0) => (typeof reach === "number" ? reach : reach(turn));
 /** Give it to a Player. */
 export const extra: Parts = (layer, effect) => {
   const x = layer.extra;
@@ -104,7 +105,7 @@ export const extra: Parts = (layer, effect) => {
     wave = [...new Set(effect.layers.map((l) => l.spawn.at ?? 0))].sort((a, b) => a - b).indexOf(first),
     /** What the game says beside the emitter: who is meant, and how high it starts. */
     placed = (at: Skinned, seed: number, since: number, n: number): { at: Skinned; carried?: Vec3 } | null => {
-      const { targets = [], scale = 1, reach = Infinity } = at,
+      const { targets = [], scale = 1 } = at,
         ahead = (far: number) => turn(at.rot, [0, 0, far * scale]),
         one = targets[(n + wave) % targets.length];
       let { pos } = at,
@@ -120,7 +121,7 @@ export const extra: Parts = (layer, effect) => {
           way = Math.atan2(a, c) + ((x.run.turn ?? 0) * Math.PI) / 180,
           far = share(since, seed) * x.run.long * scale,
           side = (lot(seed, 18) - 0.5) * (x.run.wide ?? 0) * scale;
-        if (far > reach) return null; // a wall stands there
+        if (far > reachOf(at, x.run.turn)) return null; // a wall stands there
         const [s, k] = [Math.sin(way), Math.cos(way)];
         pos = [pos[0] + s * far + k * side, pos[1], pos[2] + k * far - s * side];
       }
@@ -143,9 +144,10 @@ export const extra: Parts = (layer, effect) => {
       const there = placed(from, seed, since, n);
       if (!there) return null;
       const { at, carried } = there,
-        { skin, scale = 1, reach = Infinity } = at;
+        { skin, scale = 1 } = at;
       if (x.draw?.as === "beam") {
-        const most = x.draw.long * scale;
+        const most = x.draw.long * scale,
+          reach = reachOf(at);
         return { pose: at, carried: [Math.min(reach, most), reach < most ? 1 : 0, 0], stamp: WHITE };
       }
       if (!skin || !x.from || x.from === "target") return { pose: at, carried, stamp: WHITE };

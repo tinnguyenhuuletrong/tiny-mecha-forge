@@ -26,6 +26,14 @@ test("each spot is free, and from each one he finds a way to all others", () => 
     }
   }
 });
+test("wherever you click, he can get there and stop: also on a wall, and behind the edge", () => {
+  const y = yard();
+  for (let x = -7; x <= 7; x += 0.5)
+    for (let z = -6; z <= 6; z += 0.5) {
+      const end = y.path(SPOTS[0]!, new Vector3(x, 0, z)).at(-1)!;
+      expect(y.free(end, end), `${x}, ${z} ends at ${end.x}, ${end.z}`).toBe(true);
+    }
+});
 test("a wall is one box. What breaks opens it, lies there, and stands again later", () => {
   const y = yard(),
     was = JSON.stringify(y.solids),

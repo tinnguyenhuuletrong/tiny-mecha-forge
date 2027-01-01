@@ -269,19 +269,26 @@ export class Yard {
         c.v[k] *= -0.4;
       } // prettier-ignore
   }
+  /** The nearest place where a robot can stand, if only the edge is there. */
+  within = (p: THREE.Vector3) => {
+    const [x, z] = [SIZE.x - THICK - 0.02, SIZE.z - THICK - 0.02];
+    return new THREE.Vector3(THREE.MathUtils.clamp(p.x, -x, x), 0, THREE.MathUtils.clamp(p.z, -z, z));
+  };
   /** A way round all that stands: the corners he walks to, the last one is the goal. A goal inside a wall is moved out of it. */
   path(from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] {
-    const goal = to.clone().setY(0),
-      inside = this.hit([goal.x, 0.3, goal.z], [goal.x, 0.3, goal.z], THICK + 0.02);
-    if (inside) goal.set(inside.pos[0], 0, inside.pos[2]);
-    if (this.free(from, goal)) return [goal];
+    let goal = this.within(to);
+    const stands = this.free(goal, goal);
+    if (stands && this.free(from, goal)) return [goal];
     const [nx, nz] = [Math.floor((2 * SIZE.x) / CELL), Math.floor((2 * SIZE.z) / CELL)],
       at = (i: number) => new THREE.Vector3(-SIZE.x + ((i % nx) + 0.5) * CELL, 0, -SIZE.z + (Math.floor(i / nx) + 0.5) * CELL),
       cell = (p: THREE.Vector3) =>
         THREE.MathUtils.clamp(Math.floor((p.z + SIZE.z) / CELL), 0, nz - 1) * nx +
         THREE.MathUtils.clamp(Math.floor((p.x + SIZE.x) / CELL), 0, nx - 1),
-      shut = Array.from({ length: nx * nz }, (_, i) => !this.free(at(i), at(i))),
-      [a, b] = [cell(from), cell(goal)],
+      shut = Array.from({ length: nx * nz }, (_, i) => !this.free(at(i), at(i)));
+    // On a wall: the nearest place beside it where he can stand.
+    if (!stands) goal = shut.flatMap((no, i) => (no ? [] : [at(i)])).reduce((a, b) => (b.distanceTo(goal) < a.distanceTo(goal) ? b : a), from);
+    if (!stands && this.free(from, goal)) return [goal];
+    const [a, b] = [cell(from), cell(goal)],
       came = new Map([[b, b]]),
       cost = new Map([[b, 0]]);
     // From the goal back to him. The yard is small: the next cell is found by looking at all that are open.
@@ -300,7 +307,7 @@ export class Yard {
         open.add(j);
       } // prettier-ignore
     }
-    if (!came.has(a)) return [goal];
+    if (!came.has(a)) return [from.clone()]; // walled in
     const cells = [from];
     for (let i = a; i !== b; i = came.get(i)!) cells.push(at(came.get(i)!));
     cells[cells.length - 1] = goal;

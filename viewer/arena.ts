@@ -225,7 +225,12 @@ function boxOf(mech: Robot["mech"]) {
 /** An effect of his own great moment goes where he shoots: his ray, and the burn at its end. */
 function led(r: Robot, e: Effect, pose: Pose): Pose {
   // What runs over the floor goes through robots, and breaks what stands there. Only the edge stops it.
-  if (runs(e)) return { ...pose, reach: ray(yard.edge, [pose.pos[0], 0.3, pose.pos[2]], along(pose), 30)?.reach } as Skinned;
+  if (runs(e)) {
+    const [a, , c] = along(pose),
+      far = new Map<number, number>(),
+      to = (turn: number) => ray(yard.edge, [pose.pos[0], 0.3, pose.pos[2]], way(Math.atan2(a, c) + THREE.MathUtils.degToRad(turn)), 30)?.reach ?? 30;
+    return { ...pose, reach: (turn: number) => far.get(turn) ?? (far.set(turn, to(turn)), far.get(turn)!) } as Skinned;
+  }
   if (draws(e, "mark")) return { ...pose, ...aimed(r.ray!.pos, r.ray!.out) };
   if (!draws(e, "beam")) return pose;
   if (!r.ray) return { ...pose, reach: hits(r, pose.pos, along(pose)).reach } as Skinned; // it turns with him: no aim, only an end
@@ -342,7 +347,7 @@ function act(r: Robot, clip: string, to?: THREE.Vector3) {
     c = f.clips[clip]!,
     todo: Act["todo"] = [];
   r.act = { clip, time: 0, until: c.loop ? Math.max(1.8, c.time) : c.time, todo };
-  [r.rays, r.ray, r.aims, r.spot, r.push] = [[], undefined, [], undefined, undefined];
+  [r.rays, r.ray, r.push] = [[], undefined, undefined]; // whom he meant stays: what is on its way still comes down
   if (!to) return;
   const kind = f.way(clip),
     lands = (hit: ReturnType<typeof hits>, much: number) => {
@@ -418,15 +423,15 @@ function great(r: Robot, clip: string, to: THREE.Vector3, todo: Act["todo"]) {
       hurt(who, much, pos);
     };
   // Whom he means: who stands where the hand points, and from him on to the others. Nobody there? Then the place.
-  r.aims = foes[0] && far(foes[0]) < 1.3 ? foes.slice(0, 3) : [];
-  r.spot = r.aims.length ? undefined : [place.x, 0.6, place.z];
+  const aims = foes[0] && far(foes[0]) < 1.3 ? foes.slice(0, 3) : [];
+  [r.aims, r.spot] = [aims, aims.length ? undefined : [place.x, 0.6, place.z]];
   /** Lines and rays hurt each one once, also where two of them cross. */
   const met = new Set<Robot>();
   for (const b of all) {
     if (b.how === "target")
       when(b.at, () => {
         // Who ran into it is hit too.
-        const places = r.spot ? [place] : r.aims.map((o) => o.pos.clone());
+        const places = aims.length ? aims.map((o) => o.pos.clone()) : [place];
         for (const p of places) crash(p, 0.8, 2);
         for (const o of robots) if (o !== r && !o.end && places.some((p) => p.distanceTo(o.pos) < 0.9)) strikes(o);
       });
@@ -679,6 +684,8 @@ let stick: { id: number; x: number; y: number; dx: number; dy: number; moved: bo
   ready: { clip: string; key?: string } | undefined,
   slots = new Map<string, string>(),
   clock = 0,
+  /** From then on he can use the laser of the yard again. */
+  cool = 0,
   auto = 0,
   demo = 0;
 const taps = new Set<number>();
@@ -742,6 +749,11 @@ function cast(me: Robot, clip: string, to = there(me)) {
 /** His quick shot or blow. It is not cut off by the next click. */
 function attack(me: Robot, to: THREE.Vector3) {
   const clip = me.f.basic(me.form);
+  // Without a shot or a blow of his own he has the laser of the yard. It is no move, so `act` does not hold him back.
+  if (!clip) {
+    if (clock < cool) return;
+    cool = clock + 0.8;
+  }
   if (me.act && me.act.time < (me.f.clips[me.act.clip]!.free ?? 0.5)) return;
   shoot(me, clip ? "" : "laser", to, clip);
 }
@@ -766,8 +778,7 @@ function command(e: PointerEvent, first: boolean) {
   else if (to) order = { way: route(me, to), fresh: 0.4 };
   if (first && (foe || to)) hud.ping((foe?.pos ?? to!).clone().setY(0.02), !!foe);
 }
-const route = (r: Robot, to: THREE.Vector3) =>
-  r.form === "ship" ? [to.clone().clamp(new THREE.Vector3(-5, 0, -3.1), new THREE.Vector3(5, 0, 3.1))] : yard.path(r.pos, to);
+const route = (r: Robot, to: THREE.Vector3) => (r.form === "ship" ? [yard.within(to)] : yard.path(r.pos, to));
 /** The way that was told him. */
 function follow(r: Robot, dt: number): THREE.Vector3 | undefined {
   if (!order || r.end) return void (order = undefined);
@@ -805,20 +816,24 @@ function click(e: PointerEvent) {
   else command(e, true);
 }
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-canvas.addEventListener("pointerdown", (e) => {
+/** A button of the mouse goes down. While another one is down already, the browser says so with a `pointermove`. */
+function pushed(e: PointerEvent) {
   if (state.paused) return pause(false);
+  if (e.button === 0) click(e);
+  else if (e.button === 2) {
+    touched();
+    if (ready) return void (ready = undefined);
+    leads = true;
+    canvas.setPointerCapture(e.pointerId);
+    command(e, true);
+  }
+}
+canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse") {
     mouse = e;
-    if (e.button === 0) click(e);
-    else if (e.button === 2) {
-      touched();
-      if (ready) return void (ready = undefined);
-      leads = true;
-      canvas.setPointerCapture(e.pointerId);
-      command(e, true);
-    }
-    return;
+    return pushed(e);
   }
+  if (state.paused) return pause(false);
   mouse = undefined;
   if (stick) return void taps.add(e.pointerId); // one finger drives, another one shoots
   stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
@@ -827,7 +842,9 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (e.pointerType === "mouse") {
     mouse = e;
-    if (leads && !order?.foe) command(e, false);
+    leads &&= !!(e.buttons & 2);
+    if (e.button >= 0 && e.buttons & (e.button === 2 ? 2 : e.button ? 0 : 1)) pushed(e);
+    else if (leads && !order?.foe) command(e, false);
   } else if (stick?.id === e.pointerId) {
     [stick.dx, stick.dy] = [e.clientX - stick.x, e.clientY - stick.y];
     if (Math.hypot(stick.dx, stick.dy) > 14) {
@@ -837,7 +854,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
 });
 canvas.addEventListener("pointerup", (e) => {
-  if (e.pointerType === "mouse") return void (e.button === 2 && (leads = false));
+  if (e.pointerType === "mouse") return void (leads = false); // the last button is up
   const drives = stick?.id === e.pointerId;
   if (taps.delete(e.pointerId) || (drives && !stick!.moved)) click(e);
   if (drives) stick = undefined;
@@ -1224,7 +1241,12 @@ document.addEventListener("click", (e) => {
     pause(false); // nothing of that is seen while time stands still
   else still();
 });
-for (const id of ["who", "foe"] as const) $(id).addEventListener("change", (e) => anew({ [id]: (e.target as HTMLSelectElement).value }));
+for (const id of ["who", "foe"] as const)
+  $(id).addEventListener("change", (e) => {
+    const list = e.target as HTMLSelectElement;
+    list.blur(); // or the keys would go on choosing in the list
+    anew({ [id]: list.value });
+  });
 const say = (text: string) => {
   $("wait").textContent = text;
   $("wait").hidden = false;
