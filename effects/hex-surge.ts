@@ -1,0 +1,60 @@
+import { defineEffect } from "../src/forge.ts";
+
+// Eldritch emerald lightning crackling across Ironhex's iron armor during transformations, guards, and surges.
+export default defineEffect({
+  name: "hex-surge",
+  title: "Hex surge",
+  concept: "Too much sorcery for iron alone: emerald lightning snaps from plate to plate and sparks drift off the cloak.",
+  duration: 0.9,
+  loop: true,
+  layers: [
+    {
+      name: "bolts",
+      spawn: { rate: 28 },
+      life: [0.08, 0.18],
+      size: [0.01, 0.018],
+      color: ["#2eff7e", "#c9ffdc"],
+      glow: 4.5,
+      alphaOverLife: [
+        [0, 1],
+        [0.7, 1],
+        [1, 0],
+      ],
+      draw: { as: "trail", long: 0.08, blend: "add" },
+      extra: { from: "skin", draw: { as: "bolt", long: 0.55 } },
+    },
+    {
+      name: "arcs",
+      spawn: { rate: 7 },
+      life: [0.1, 0.16],
+      size: 0.02,
+      color: "#7affac",
+      glow: 5.5,
+      draw: { as: "trail", long: 0.08, blend: "add" },
+      extra: { from: "skin", draw: { as: "bolt", long: 1.05 } },
+    },
+    {
+      name: "sparks",
+      spawn: { rate: 30 },
+      life: [0.22, 0.48],
+      from: { shape: "cone", angle: 45 },
+      speed: [0.5, 1.8],
+      move: { gravity: -0.8, drag: 1.2 },
+      size: [0.008, 0.016],
+      color: ["#5aff98", "#e6c35c"],
+      glow: 3.5,
+      draw: { as: "trail", long: 0.04, blend: "add" },
+      extra: { from: "skin" },
+    },
+    {
+      name: "light",
+      spawn: { rate: 8 },
+      life: [0.06, 0.12],
+      size: 1.8,
+      color: "#3cff88",
+      glow: 2.2,
+      draw: { as: "light" },
+      extra: { from: "skin" },
+    },
+  ],
+});

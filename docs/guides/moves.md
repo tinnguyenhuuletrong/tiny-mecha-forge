@@ -77,15 +77,15 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 
 **Ship**
 
-| Move             | What he does                                                       | Seconds      | He needs                 |
-| ---------------- | ------------------------------------------------------------------ | ------------ | ------------------------ |
-| `to-ship`        | The robot becomes a ship.                                          | 1.93 to 2.37 |                          |
-| `ship`           | It hovers.                                                         | 2.4, loop    |                          |
-| `ship-roll`      | One full roll.                                                     | 1.1          |                          |
-| `ship-boost`     | It gathers, then leaps ahead.                                      | 1.2          |                          |
-| `ship-fire`      | The bow gun, once. Nothing holds a ship, so it is pushed far back. | 1.5          | a gun in `ship-gun`      |
-| `ship-fire-side` | The side guns, left and right in turn.                             | 1.6          | a gun in `ship-side-gun` |
-| `from-ship`      | And back to the robot.                                             | 1.67 to 2.1  |                          |
+| Move             | What he does                                                       | Seconds     | He needs                 |
+| ---------------- | ------------------------------------------------------------------ | ----------- | ------------------------ |
+| `to-ship`        | The robot becomes a ship.                                          | 1.93 to 2.5 |                          |
+| `ship`           | It hovers.                                                         | 2.4, loop   |                          |
+| `ship-roll`      | One full roll.                                                     | 1.1         |                          |
+| `ship-boost`     | It gathers, then leaps ahead.                                      | 1.2         |                          |
+| `ship-fire`      | The bow gun, once. Nothing holds a ship, so it is pushed far back. | 1.5         | a gun in `ship-gun`      |
+| `ship-fire-side` | The side guns, left and right in turn.                             | 1.6         | a gun in `ship-side-gun` |
+| `from-ship`      | And back to the robot.                                             | 1.67 to 2.2 |                          |
 
 **Tank**
 
