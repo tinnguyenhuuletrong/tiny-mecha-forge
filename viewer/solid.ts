@@ -118,7 +118,7 @@ export class Solids implements World {
         });
     this.pipes = {
       ground: pipe("ground", []),
-      figure: pipe("figure", [corner, finish], {}, { depthBias: 1, depthBiasSlopeScale: 0.5 }), // as in inkLines
+      figure: pipe("figure", [corner, finish], { primitive: { cullMode: "back" } }, { depthBias: 1, depthBiasSlopeScale: 0.5 }), // as in inkLines
       ink: pipe("ink", [line], { primitive: { topology: "line-list" } }),
       dark: pipe("dark", [corner], {}, { depthBias: 1, depthBiasSlopeScale: 1.5 }),
     };
@@ -207,7 +207,10 @@ export class Solids implements World {
         ],
         depthStencilAttachment: { view: this.many?.depth.createView() ?? depth, depthLoadOp: "clear", depthStoreOp: "store", depthClearValue: 1 },
       });
-    pass.setBindGroup(0, bind(pipes.figure, [...few, this.dark.createView(), this.samplers[0], this.room.createView(), this.samplers[1]]));
+    pass.setBindGroup(
+      0,
+      bind(pipes.figure, [...few, this.dark.createView(), this.samplers[0], this.room.createView({ dimension: "2d-array" }), this.samplers[1]]),
+    );
     pass.setPipeline(pipes.ground);
     pass.draw(6);
     pass.setPipeline(pipes.figure);

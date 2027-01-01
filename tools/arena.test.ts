@@ -4,6 +4,7 @@ import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, assemble, buildMech } from "../src/build.ts";
 import { fighterOf } from "../viewer/fighter.ts";
+import { bakeRoom } from "../viewer/room.ts";
 import { cornersOf, finishOf, inkOf } from "../viewer/skin.ts";
 import { FINISH } from "../viewer/solid.ts";
 import { library, load, names } from "./lib.ts";
@@ -77,4 +78,9 @@ test("the painter of WebGPU has a finish for each corner, and ink for each robot
   expect(new Set(finish.filter((_, i) => i % FINISH === 2)).size).toBeGreaterThan(1); // some of him has clear coat, some has not
   expect(ink.length % 8).toBe(0); // two ends for each line
   for (let i = 3; i < ink.length; i += 4) expect(ink[i]! < groups).toBe(true);
+});
+test("without WebGL the paint mirrors a grey room, and the arena still opens", () => {
+  const { width, height, layers, texels } = bakeRoom(); // there is no WebGL here
+  expect(texels.length).toBe(width * height * layers * 4);
+  expect(texels.every(Boolean)).toBe(true);
 });

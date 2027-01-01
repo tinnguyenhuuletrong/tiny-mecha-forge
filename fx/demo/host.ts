@@ -241,6 +241,7 @@ export class Host {
           format,
           usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
         });
+      for (const old of [this.hdr, this.depth, this.small, this.half, this.bent]) old?.destroy();
       this.hdr = make("rgba16float");
       this.depth = make("depth32float");
       this.small = make("rgba16float", 4);

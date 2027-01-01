@@ -29,7 +29,7 @@ fn burn(p: vec3f, group: f32) -> vec3f {
 fn sunny(p: vec3f, n: vec3f) -> f32 {
   let at = s.shadow * vec4f(p + n * 0.014, 1.0);
   let uv = at.xy * vec2f(0.5, -0.5) + 0.5;
-  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return 1.0; } // behind the yard nobody looked
+  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || at.z > 1.0) { return 1.0; } // the sun sees only the yard
   let dot_ = 1.1 / vec2f(textureDimensions(shadow));
   var sum = 0.0;
   for (var y = -1.5; y < 2.0; y += 1.0) { for (var x = -1.5; x < 2.0; x += 1.0) {
