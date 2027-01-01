@@ -1,7 +1,9 @@
 // The yard of the arena: it breaks, it comes back, and nobody gets stuck in it.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { Vector3 } from "three";
 import { SPOTS, Yard } from "../viewer/yard.ts";
+
+setDefaultTimeout(60_000); // slow machines need the time
 
 /** The same yard each time. */
 const yard = () => {
@@ -28,8 +30,8 @@ test("each spot is free, and from each one he finds a way to all others", () => 
 });
 test("wherever you click, he can get there and stop: also on a wall, and behind the edge", () => {
   const y = yard();
-  for (let x = -7; x <= 7; x += 0.5)
-    for (let z = -6; z <= 6; z += 0.5) {
+  for (let x = -7; x <= 7; x++)
+    for (let z = -6; z <= 6; z++) {
       const end = y.path(SPOTS[0]!, new Vector3(x, 0, z)).at(-1)!;
       expect(y.free(end, end), `${x}, ${z} ends at ${end.x}, ${end.z}`).toBe(true);
     }

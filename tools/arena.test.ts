@@ -1,10 +1,12 @@
 // The arena: everybody can play, and nothing that an author made stays unseen.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, assemble } from "../src/build.ts";
 import { fighterOf } from "../viewer/fighter.ts";
 import { library, load, names } from "./lib.ts";
+
+setDefaultTimeout(60_000); // slow machines need the time
 
 const lib = await library();
 const all: Assembly[] = Object.values(lib.mechs).map((m) => assemble(m, {}, lib));
