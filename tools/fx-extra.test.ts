@@ -30,11 +30,11 @@ const lib = await library(),
   at: Pose = { pos: [0, 0, 0], rot: [0, 0, 0, 1] },
   eye = { matrix: new Float32Array(16), eye: [0, 1, 4], right: [1, 0, 0], up: [0, 1, 0], ahead: [0, 0, -1], near: 0.1, far: 60, sun: [0, 1, 0] } as const, // prettier-ignore
   /** One layer, played for a while: the numbers of each that lives, and of its birth. */
-  play = (layer: object, seconds: number, skin: Skin | undefined, e: object = {}) => {
+  play = (layer: object, seconds: number, skin: Skin | undefined, e: object = {}, more: Partial<Skinned> = {}) => {
     const effect = { fx: 1, name: "t", duration: 1, layers: [{ name: "a", spawn: { count: 60 }, life: 1, size: 0.1, draw: { as: "sprite", look: "disc" }, ...layer }], ...e } as Effect; // prettier-ignore
     expect(check(effect)).toEqual([]);
     const p = new Player(2, extra),
-      pose: Skinned = { ...at, skin };
+      pose: Skinned = { ...at, skin, ...more };
     p.play(effect, pose, 1);
     for (let t = 0; t < seconds - 1e-9; t += 1 / 60) p.step(1 / 60);
     const [b] = p.batches,
@@ -72,6 +72,53 @@ test("born on the skin: on it, in its paint, out along it, and not where a piece
   expect(play({ extra: { from: "skin" } }, 0, wall(1)).every((p) => p[1]! <= 1)).toBe(true);
   expect(tall(wall(1))[1]).toBeLessThan(1);
   expect(play({ extra: { from: "skin" } }, 0, undefined).length).toBe(60); // nobody is there: as without the word
+});
+test("whom he means: it is born at them, runs over the floor to them, or bends its way until it lands on them", () => {
+  const put = { spawn: { count: 300 }, size: 0.1 },
+    near = (p: number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!),
+    foes = [[2, 1, 3], [-1, 1, 4]] as const, // prettier-ignore
+    at3 = (layer: object, seconds: number, pose: Partial<Skinned> = {}, skin?: Skin) =>
+      play({ ...put, ...layer }, seconds, skin, {}, { targets: foes, ...pose }),
+    each = (rows: number[][], far = 0.02) => foes.map((f) => rows.filter((p) => near(p, f) < far).length);
+  // from: "target", and how high
+  expect(each(at3({ extra: { from: "target" } }, 0)).every((n) => n > 100)).toBe(true);
+  expect(at3({ extra: { from: "target", over: 5 } }, 0).every((p) => p[1] === 5 && foes.some((f) => f[0] === p[0] && f[2] === p[2]))).toBe(true);
+  expect(at3({ extra: { from: "target" } }, 0, { targets: [] }).every((p) => near(p, [0, 0, 0]) < 1e-6)).toBe(true); // nobody said
+  // seek: its own way first, and then it is there
+  const way = { from: { shape: "sphere" }, speed: 3, extra: { seek: { long: 4 } } };
+  expect(Math.min(...at3(way, 0.3).map((p) => p[1]!))).toBeLessThan(-0.3);
+  expect(each(at3(way, 0.98), 0.25).reduce((a, b) => a + b)).toBe(300);
+  expect(at3(way, 0.98, { targets: undefined }).every((p) => near(p, [0, 0, 4]) < 0.25)).toBe(true);
+  expect(at3({ ...way, extra: { seek: { long: 4 }, back: true } }, 0, {}).every((p) => foes.some((f) => near(p, f) < 1e-3))).toBe(true); // out of them
+  // whole: what stands at z = 3, 1 x 2 m large, is as large when it lands, and all of it goes to one of them
+  const body = at3({ extra: { from: "skin", seek: { long: 4, whole: true } } }, 0.98, {}, wall()),
+    wide = (k: number) => Math.max(...body.map((p) => p[k]!)) - Math.min(...body.map((p) => p[k]!));
+  expect(wide(0)).toBeCloseTo(1, 1);
+  expect(wide(1)).toBeCloseTo(2, 1);
+  expect(wide(2)).toBeLessThan(0.01);
+  // run: as far as the time that is over, within its width, and not through the wall at `reach`
+  const row = { spawn: { rate: 300 }, life: 3, size: 0.1, extra: { run: { long: 4, wide: 1 }, over: 0.5 } },
+    far = (rows: number[][]) => Math.max(...rows.map((p) => p[2]!));
+  expect(far(at3(row, 0.5))).toBeCloseTo(2, 1);
+  expect(far(at3(row, 1))).toBeCloseTo(4, 1);
+  expect(far(at3(row, 1, { reach: 2.5 }))).toBeCloseTo(2.5, 1);
+  expect(at3(row, 1).every((p) => p[1] === 0.5 && Math.abs(p[0]!) <= 0.5)).toBe(true);
+  expect(at3({ ...row, extra: { run: { long: 4, turn: 90 } } }, 1).every((p) => Math.abs(p[2]!) < 1e-6 && p[0]! >= 0)).toBe(true);
+});
+test("a bolt jumps from him to the first, and then from one to the next", () => {
+  const foes = [[2, 1, 3], [-1, 1, 4], [5, 1, 5]] as const, // prettier-ignore
+    wire = { fx: 1, name: "t", duration: 1, layers: [{ name: "a", spawn: { rate: 200 }, life: 2, size: 0.1, draw: { as: "trail", long: 0.1 }, extra: { from: "target", draw: { as: "bolt", long: 3 } } }] } as Effect, // prettier-ignore
+    links = (seconds: number, targets?: readonly (readonly [number, number, number])[]) => {
+      const p = new Player(2, extra);
+      p.play(wire, { ...at, targets } as Skinned, 1);
+      for (let t = 0; t < seconds; t += 1 / 60) p.step(1 / 60);
+      const { records: r, head } = p.batches[0]!;
+      return new Set(Array.from({ length: head }, (_, i) => r.subarray(i * RECORD, (i + 1) * RECORD)).map((o) => [0, 1, 2].map((k) => Math.round(o[k]!)).join() + ">" + [0, 1, 2].map((k) => Math.round(o[k]! + o[8 + k]!)).join())); // prettier-ignore
+    };
+  expect(check(wire)).toEqual([]);
+  expect([...links(0.03, foes)]).toEqual(["0,0,0>2,1,3"]);
+  expect(links(0.5, foes)).toEqual(new Set(["0,0,0>2,1,3", "2,1,3>-1,1,4", "-1,1,4>5,1,5"]));
+  expect([...links(0.5)]).toEqual(["0,0,0>0,0,3"]);
 });
 test("backwards: it starts where it would have ended, and ends where it would be born, also in a swirl", () => {
   const way = { from: { shape: "cone", angle: 0 }, speed: 2, move: { gravity: 3 } },
@@ -155,6 +202,10 @@ test("a wrong recipe gets a line that says what to write", () => {
   expect(say({ extra: { draw: { as: "beam", long: 9 } } })).toMatch(/a beam is a line of light/);
   expect(say({ draw: light, extra: { draw: { as: "mark" } } })).toMatch(/covers what is behind it/);
   expect(say({ color: "#ffffff", extra: { draw: { as: "mark", heat: 1 } } })).toMatch(/\[soot, glow\]/);
+  expect(say({ draw: light, extra: { sim: { many: 9 }, seek: { long: 2 } } })).toMatch(/seek is for those without/);
+  expect(say({ extra: { run: { long: 2 }, from: "target" } })).toMatch(/both say where it is born/);
+  expect(say({ space: "local", extra: { over: 2 } })).toMatch(/"local" goes with the emitter/);
+  expect(say({ extra: { draw: { as: "gate" } } })).toMatch(/two colours/);
   expect(say({ draw: light, extra: { sim: { many: 9 }, swirl: { size: 1, wide: 1 } } })).toMatch(/swirl is for those without/);
   expect(say({ draw: light, spawn: { count: 100 }, extra: { sim: { many: 4000 } } })).toMatch(/400000 particles at once/);
   expect(say({ draw: light, extra: { draw: { as: "cloud" } } })).toMatch(/covers what is behind/);

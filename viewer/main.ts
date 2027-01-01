@@ -707,7 +707,7 @@ function armourOf(m: string, region: RegionName): THREE.Object3D {
 function moves(s: Shown) {
   const all = Object.entries(s.clips),
     has = new Set<string>(all.map(([, c]) => c.group)),
-    kinds = creature() ? [...has] : [...GROUPS, ...[...has].filter((g) => formOf({ group: g }))];
+    kinds = creature() ? [...has] : [...GROUPS.filter((g) => g !== "Skill" || has.has(g)), ...[...has].filter((g) => formOf({ group: g }))];
   if (!kinds.includes(state.group)) state.group = kinds[0]!;
   $("movekinds").replaceChildren(
     ...kinds.map((g) =>
@@ -722,15 +722,16 @@ function moves(s: Shown) {
   const row: HTMLElement[] = all
     .filter(([, c]) => c.group === state.group)
     .map(([name]) => {
-      const b = button(nice(name.replace(`${state.group}-`, "")), null, () => {
-        state.play = true;
-        act(name);
-      });
+      const own = s.assembly.mech?.skill,
+        b = button(own?.move === name ? own.title : nice(name.replace(`${state.group}-`, "")), null, () => {
+          state.play = true;
+          act(name);
+        });
       b.dataset.c = name;
       return b;
     });
   // What he would need for the others.
-  const missing = Object.entries(creature() ? {} : CLIPS).filter(([name, c]) => c.group === state.group && !s.clips[name]);
+  const missing = Object.entries(creature() ? {} : CLIPS).filter(([name, c]) => c.group === state.group && c.needs && !s.clips[name]);
   for (const need of new Set(missing.map(([, c]) => c.needs![0]!)))
     row.push(el("span", { className: "needs", textContent: `With a ${need}: ${missing.filter(([, c]) => c.needs![0] === need).map(([name]) => nice(name).toLowerCase()).join(", ")}` })); // prettier-ignore
   $("clips").replaceChildren(...row);

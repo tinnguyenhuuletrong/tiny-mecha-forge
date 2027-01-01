@@ -45,6 +45,7 @@ import {
   type V,
 } from "./measure.ts";
 import { checkMode } from "./form-checks.ts";
+import { CLIPS } from "./clips.ts";
 import { LIMITS } from "./limits.ts";
 import { FORMS, type Holds, type Sample, bothOf, posed, worldMatrices } from "./modes.ts";
 import { LOOSE, plateOf } from "./loose.ts";
@@ -72,7 +73,22 @@ import {
 } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "weld"]);
-const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "loose", "hp", "effects", "parts"]);
+const TOP = new Set([
+  "name",
+  "title",
+  "concept",
+  "palette",
+  "omitFrame",
+  "theme",
+  "slots",
+  "mounts",
+  "modes",
+  "loose",
+  "hp",
+  "skill",
+  "effects",
+  "parts",
+]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "effects", "palette", "parts"]);
 
 export interface Result {
@@ -217,6 +233,14 @@ function mechSchema(bp: Mech, err: Say) {
   for (const [k, v] of Object.entries(bp.loose ?? {}))
     if (!(k in LOOSE)) err(`loose: there is no plate "${k}".${near(k, new Set(Object.keys(LOOSE)))}`);
     else if (!isNum(v) || v < 0 || v > 1.5) err(`loose.${k} must be a number from 0 (bolted on) to 1.5; 1 is normal.`);
+  if (bp.skill) {
+    const { move, title } = bp.skill,
+      able = Object.keys(CLIPS).filter((n) => CLIPS[n]!.group === "Skill");
+    if (!able.includes(move)) err(`skill.move: there is no great move "${move}". Use ${able.join(", ")}.`);
+    else if (!bp.effects?.some((c) => Array.isArray(c.on) && c.on.some((n: string) => n.split("@")[0] === move)))
+      err(`skill: nothing is seen in "${move}". Give him an effect there: effects: [{ play: "...", on: ["${move}@hit"] }].`);
+    if (!title) err(`skill.title: write what people call it, such as "White-out".`);
+  }
   const bones: string[] = BONES.map((b) => b.name).filter((b) => !b.startsWith("grip") && !isFormBone(b)); // these hide and come out by themselves
   for (const [name, m] of Object.entries(bp.modes ?? {})) {
     if (!(name in FORMS)) {

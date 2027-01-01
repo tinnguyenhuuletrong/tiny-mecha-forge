@@ -157,3 +157,32 @@ fn markPixel(i: Ball) -> @location(0) vec4f {
   let a = soot * i.color.a;
   return vec4f(layer.colorA * 0.5 * a + fire * i.color.a, a);
 }
+
+/** A hole in the air. What is behind it lies in four depths, so it moves against the rim when the camera goes past. */
+@fragment
+fn gatePixel(i: Ball) -> @location(0) vec4f {
+  let back = vec4f(-i.rot.xyz, i.rot.w);
+  let eye = turn(back, (view.eye - i.middle.xyz) / i.middle.w);
+  let way = turn(back, normalize(i.world - view.eye));
+  let t = -eye.z / way.z;
+  let p = eye.xy + way.xy * t;
+  let r = length(p);
+  if (t < 0.0 || r > 1.0 || t > lineOf(i).stop + 0.02 / i.middle.w) { discard; }
+  let time = f32(view.now & 0xffffff) / TICKS;
+  let id = i.lot * 71.0;
+  let a = atan2(p.y, p.x) + r * 2.5 - time * 3.0;
+  let flame = noise(vec2f(cos(a), sin(a)) * 3.0 + id) * 0.65 + noise(vec2f(cos(a * 2.0), sin(a * 2.0)) * 4.0 + id) * 0.35;
+  let edge = 0.74 + (flame - 0.5) * 0.3;
+  let inside = 1.0 - smoothstep(edge - 0.05, edge, r);
+  let rim = exp(-abs(r - edge) * 24.0) + 0.35 * exp(-abs(r - edge) * 7.0) * flame;
+  var deep = vec3f(0.0);
+  for (var n = 1.0; n < 5.0; n += 1.0) {
+    let q = p + way.xy / max(abs(way.z), 0.2) * n * 0.3;
+    let b = atan2(q.y, q.x) + length(q) * 4.0 - time * (2.4 - n * 0.4);
+    let arms = noise(vec2f(cos(b), sin(b)) * (1.5 + n * 0.5) + id + n * 9.0);
+    deep += layer.colorB * (arms * arms * arms * 1.5 + 0.5 * exp(-dot(q, q) * (9.0 - n))) / n;
+  }
+  let cover = max(inside, saturate(rim)) * i.color.a;
+  let open = 1.0 - smoothstep(0.75, 0.98, r); // no corner of the flat piece
+  return vec4f((layer.colorA * layer.glow * rim + deep * inside) * i.color.a * open, cover * open);
+}

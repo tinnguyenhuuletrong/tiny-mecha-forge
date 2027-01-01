@@ -18,6 +18,7 @@ It does not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tin
    + a sword and a shield   -->   + slash, sweep, thrust, chop
    + a gun                  -->   + shoot, burst
    + rockets on his body    -->   + launch
+   + a skill of his own     -->   + stomp, call, whirl or open: his great move
    + the parts of a ship    -->   + to-ship, ship, ship-fire ...
    + the parts of a tank    -->   + to-tank, tank, tank-fire ...
 ```
@@ -57,15 +58,26 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 
 **Attack**
 
-| Move     | What he does                                                        | Seconds                 | He needs       |
-| -------- | ------------------------------------------------------------------- | ----------------------- | -------------- |
-| `slash`  | A cut from above, from his right to his left.                       | 1.03, in two hands 1.53 | blade or staff |
-| `sweep`  | A flat cut back, from his left to his right. Goes well after slash. | 1.03, in two hands 1.53 | blade          |
-| `thrust` | A stab straight ahead with a long step. It reaches farthest.        | 0.87, in two hands 1.4  | blade          |
-| `chop`   | Slow and heavy, from high above. For big enemies.                   | 1.3, in two hands 2     | blade or staff |
-| `shoot`  | Takes aim, fires once, rides the kick.                              | 0.87, in two hands 1.33 | gun            |
-| `burst`  | Three quick shots from a low stance.                                | 1.07, in two hands 1.23 | gun            |
-| `launch` | Braces, and all that he carries on his body fires twice.            | 1.3                     | launcher       |
+| Move        | What he does                                                        | Seconds                 | He needs       |
+| ----------- | ------------------------------------------------------------------- | ----------------------- | -------------- |
+| `slash`     | A cut from above, from his right to his left.                       | 1.03, in two hands 1.53 | blade or staff |
+| `sweep`     | A flat cut back, from his left to his right. Goes well after slash. | 1.03, in two hands 1.53 | blade          |
+| `thrust`    | A stab straight ahead with a long step. It reaches farthest.        | 0.87, in two hands 1.4  | blade          |
+| `chop`      | Slow and heavy, from high above. For big enemies.                   | 1.3, in two hands 2     | blade or staff |
+| `shoot`     | Takes aim, fires once, rides the kick.                              | 0.87, in two hands 1.33 | gun            |
+| `palm`      | One open hand goes up, and the palm shoots a ray.                   | 1.13                    | palm           |
+| `palm-both` | Both palms at once. He gathers it at his hips first.                | 1.8                     | palm           |
+| `burst`     | Three quick shots from a low stance.                                | 1.07, in two hands 1.23 | gun            |
+| `launch`    | Braces, and all that he carries on his body fires twice.            | 1.3                     | launcher       |
+
+**Skill**
+
+| Move    | What he does                                                       | Seconds |
+| ------- | ------------------------------------------------------------------ | ------- |
+| `stomp` | His great move: he leaps, and comes down with all his weight.      | 1.67    |
+| `call`  | His great move: one arm goes up and calls, and comes down on them. | 1.87    |
+| `whirl` | His great move: he turns twice on the spot, like a top.            | 1.73    |
+| `open`  | His great move: he curls up, then his chest opens and lets it out. | 1.87    |
 
 **React**
 
@@ -215,9 +227,15 @@ These are the seconds:
 | `chop`, two hands   | 0.967 to 1.067 | 1     |                      | 1.567  |
 | `shoot`             |                | 0.267 | 0.267                | 0.567  |
 | `shoot`, two hands  |                | 0.533 | 0.533                | 0.967  |
+| `palm`              |                | 0.367 | 0.367                | 0.867  |
+| `palm-both`         |                | 0.7   | 0.7                  | 1.4    |
 | `burst`             |                | 0.267 | 0.267, 0.4, 0.533    | 0.767  |
 | `burst`, two hands  |                | 0.433 | 0.433, 0.567, 0.7    | 0.933  |
 | `launch`            |                | 0.4   | 0.4, 0.6             | 0.95   |
+| `stomp`             |                | 0.8   |                      | 1.333  |
+| `call`              |                | 1     |                      | 1.533  |
+| `whirl`             |                | 0.467 |                      | 1.4    |
+| `open`              |                | 0.667 |                      | 1.533  |
 | `ship-roll`         |                |       |                      | 0.85   |
 | `ship-boost`        |                |       |                      | 0.7    |
 | `ship-fire`         |                | 0.1   | 0.1                  | 0.5    |

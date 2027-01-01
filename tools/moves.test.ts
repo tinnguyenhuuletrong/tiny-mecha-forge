@@ -9,7 +9,7 @@ import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import { floats } from "../src/shapes.ts";
 import type { Bone, Loadout } from "../src/types.ts";
-import { worldMatrices } from "../src/validate.ts";
+import { validate, worldMatrices } from "../src/validate.ts";
 import { glb } from "./export.ts";
 import { assembled, find, library } from "./lib.ts";
 
@@ -48,6 +48,16 @@ test("a robot has the moves that fit what he carries, and no others", () => {
   expect(attacks(kestrel({ "hand.R": "papercut" }))).not.toContain("shoot"); // its muzzle is for the ship
   expect(attacks(kestrel({}))).toEqual([]);
   expect(Object.keys(clipsOf()).sort()).toEqual(Object.keys(CLIPS).sort()); // any robot: the shared file has them all
+});
+test("a great move belongs to one", () => {
+  const great = (n: string) => Object.entries(clipsOf(robots.find((r) => r.name === n)!)).flatMap(([c, { group }]) => (group === "Skill" ? [c] : [])); // prettier-ignore
+  expect(great("sastruga")).toEqual(["stomp"]);
+  expect(great("kestrel")).toEqual(["open"]);
+  const plain = { ...lib.mechs.sastruga!, name: "x", effects: [] };
+  expect(validate(plain, { library: lib }).errors.join()).toContain('nothing is seen in "stomp"');
+  expect(validate({ ...plain, skill: { move: "dance" as "stomp", title: "" } }, { library: lib }).errors.join()).toMatch(
+    /Use stomp, call, whirl, open/,
+  );
 });
 test("an open hand shoots: the palm looks straight ahead as long as the ray burns, and two palms shoot together", () => {
   const one = kestrel({ "hand.L": "hex-palm" }),

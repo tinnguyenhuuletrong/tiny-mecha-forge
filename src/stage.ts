@@ -37,7 +37,11 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
   const fill = new THREE.HemisphereLight("#dfeaff", "#54463c", 0.55);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(80, 48).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.38 }));
   floor.receiveShadow = true;
-  scene.add(key, rim, fill, floor);
+  // The shadow is glass. This one lets nobody see what is under the floor: half of a spike of ice is down there.
+  const solid = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ colorWrite: false }));
+  solid.position.y = -0.004;
+  solid.renderOrder = -1;
+  scene.add(key, rim, fill, floor, solid);
   const setGround = (c: string) => {
     scene.background = new THREE.Color(c);
   };

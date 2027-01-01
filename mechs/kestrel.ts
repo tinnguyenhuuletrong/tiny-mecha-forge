@@ -15,6 +15,8 @@ export default defineMech({
   omitFrame: ["neck"],
   slots: { "hand.R": "thermal" },
   loose: { wing: 0.6 },
+  skill: { move: "open", title: "Seven shadows" },
+  effects: [{ play: "seven-shadows", on: ["open@hit"], bone: "root", at: [0, 45, 0] }],
   parts: [
     {
       name: "cap",

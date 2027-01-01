@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { type Play, Player, type Pose, aimed } from "../fx/core.ts";
 import { MANY, extra } from "../fx/extra/core.ts";
 import type { Skinned } from "../fx/extra/skin.ts";
-import { type Solid, nearest, ray, strike } from "../fx/extra/solids.ts";
+import { type Solid, nearest as boxes, ray, strike } from "../fx/extra/solids.ts";
 import type { Effect, Vec3 } from "../fx/format.ts";
 import { Show } from "../fx/show.ts";
 import { BODIES } from "../bodies/index.ts";
@@ -53,9 +53,9 @@ const lib = window.ARENA,
     { pos: [4, 0.35, -1.6], half: [0.35, 0.35, 0.35], turn: 0.5 },
     { pos: [-4.1, 0.35, 1.4], half: [0.35, 0.35, 0.35], turn: -0.3 },
   ],
-  BOXES = nearest(WALLS, [0, 0, 0]),
+  BOXES = boxes(WALLS, [0, 0, 0]),
   /** A ship flies over what stands inside. */
-  EDGE = nearest(WALLS.slice(0, 4), [0, 0, 0]),
+  EDGE = boxes(WALLS.slice(0, 4), [0, 0, 0]),
   SPOTS = [[-4.5, -2.6], [-1.3, -2.7], [2, -2.7], [4.5, -2.8], [4.6, 0.3], [4.4, 2.6], [1.4, 2.6], [-2.6, 2.7], [-4.6, 2.8], [-4.5, -0.3], [-1.3, 0.1], [1.2, 0.1]].map(([x, z]) => new THREE.Vector3(x, 0, z)), // prettier-ignore
   THICK = 0.5,
   /** The film of the website: from farther away, and nobody waits long. */
@@ -122,13 +122,16 @@ interface Robot extends Actor {
   stuck: number;
   wait: number;
   bits: Bit[];
+  /** Those he means with his great move, the nearest first. */
+  aims: Robot[];
   /** Where his own ray ends now. */
   ray?: ReturnType<typeof hits>;
   rays: [Play, Effect][];
   /** What broke off: where it flies, and where the bones were then. */
   off: Map<string, { mesh: THREE.Mesh; back: THREE.Matrix4; bones: THREE.Matrix4[] }>;
 }
-const draws = (e: Effect, as: string) => e.layers.some((l) => l.extra?.draw?.as === as),
+const runs = (e: Effect) => e.layers.some((l) => l.extra?.run),
+  draws = (e: Effect, as: string) => e.layers.some((l) => l.extra?.draw?.as === as),
   isTank = (r: Robot) => r.form === "tank",
   mid = (r: Robot): Vec3 => [r.pos.x, r.boxes[r.form]!.mid[1], r.pos.z],
   titleOf = (name: string) => (lib.mechs[name] ?? lib.creatures[name]!).title,
@@ -182,6 +185,7 @@ function make(name: string): Robot {
       stuck: 0,
       wait: any(2, 5),
       bits: [],
+      aims: [],
       rays: [],
       off: new Map(),
       skin: {
@@ -198,7 +202,7 @@ function make(name: string): Robot {
         const pose = r.end?.step === "gone" ? undefined : place(name);
         if (!pose) return undefined;
         const first = hits(r, pose.pos, new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...pose.rot)).toArray());
-        return { ...pose, skin: r.skin, reach: first.reach };
+        return { ...pose, skin: r.skin, reach: first.reach, ...(r.aims.length && { targets: r.aims.map(mid) }) };
       },
       show: show(),
       again: () => (r.show = show()),
@@ -222,14 +226,17 @@ function boxOf(mech: Robot["mech"]) {
 }
 /** An effect of his own great moment goes where he shoots: his ray, and the burn at its end. */
 function led(r: Robot, e: Effect, pose: Pose): Pose {
+  // What runs over the floor goes through robots, and a wall stops it.
+  if (runs(e)) return { ...pose, reach: ray(WALLS, [pose.pos[0], 0.3, pose.pos[2]], along(pose), 30)?.reach } as Skinned;
   if (draws(e, "mark")) return { ...pose, ...aimed(r.ray!.pos, r.ray!.out) };
   if (!draws(e, "beam")) return pose;
+  if (!r.ray) return { ...pose, reach: hits(r, pose.pos, along(pose)).reach } as Skinned; // it turns with him: no aim, only an end
   const to = r.ray!.pos.map((v, i) => v - pose.pos[i]!) as unknown as Vec3;
   return { ...pose, ...aimed(pose.pos as Vec3, to), reach: Math.hypot(...to) } as Skinned;
 }
 /** The Show gives what he plays a new pose in each picture. So it is led when it starts, and each time. */
 function begin(r: Robot, e: Effect, pose: Pose): Play {
-  if (!r.ray || !r.act) return player.play(e, pose);
+  if (!r.act || (!r.ray && !runs(e) && !draws(e, "beam"))) return player.play(e, pose);
   const play = player.play(e, led(r, e, pose));
   r.rays.push([play, e]);
   return play;
@@ -256,6 +263,9 @@ function line(r: Robot, from: Vec3, to: THREE.Vector3): Vec3 {
   if (!to.y && r.form !== "ship") return way(r.aim, -0.06);
   return to.clone().sub(new THREE.Vector3(...from)).normalize().toArray(); // prettier-ignore
 }
+/** The one who stands nearest to him. */
+const nearest = (r: Robot): Robot | undefined =>
+  robots.filter((o) => o !== r && !o.end).sort((x, y) => x.pos.distanceTo(r.pos) - y.pos.distanceTo(r.pos))[0];
 /** Where a shot of his starts: the mouth of his gun, or before his chest. */
 function barrel(r: Robot, to: THREE.Vector3): Pose {
   const tip = isTank(r) ? poseOf(r.mech.object.getObjectByName("muzzle_tank-gun_0")) : undefined,
@@ -309,7 +319,7 @@ function act(r: Robot, clip: string, to?: THREE.Vector3) {
     c = f.clips[clip]!,
     todo: Act["todo"] = [],
     move: Act = (r.act = { clip, time: 0, until: c.loop ? Math.max(1.8, c.time) : c.time, todo });
-  [r.rays, r.ray] = [[], undefined];
+  [r.rays, r.ray, r.aims] = [[], undefined, []];
   if (!to) return;
   const kind = f.way(clip),
     lands = (hit: ReturnType<typeof hits>, much: number) => {
@@ -318,6 +328,7 @@ function act(r: Robot, clip: string, to?: THREE.Vector3) {
     };
   if (kind) face(r, to);
   if (kind === "blow") r.yaw = r.aim; // a tank rams with his hull
+  if (kind === "skill") return great(r, clip, to, todo);
   pose(r, 0);
   if (kind === "beam") {
     const go = () => {
@@ -364,6 +375,51 @@ function act(r: Robot, clip: string, to?: THREE.Vector3) {
       },
     });
   }
+}
+/** His great move. His effects say what it does, and when: see blows() in fighter.ts. */
+function great(r: Robot, clip: string, to: THREE.Vector3, todo: Act["todo"]) {
+  const c = r.f.clips[clip]!,
+    /** What is on its way already comes down, even if he does something else by then. */
+    when = (at: number, run: () => void) => (at < (c.free ?? c.time) ? void todo.push({ at, run }) : after(at, run));
+  const far = (o: Robot) => o.pos.distanceTo(to.clone().setY(0)),
+    foes = robots.filter((o) => o !== r && !o.end && (r === robots[0] || o === robots[0])).sort((x, y) => far(x) - far(y)),
+    strikes = (who: Robot, much: number) => {
+      const pos = from(who),
+        out = r.pos.clone().sub(who.pos).setY(0).normalize();
+      r.show.tell("hit", aimed(pos.clone().addScaledVector(out, 0.35).toArray(), out.toArray()));
+      hurt(who, much, pos);
+    };
+  r.aims = foes.slice(0, 3);
+  for (const b of r.f.blows(clip)) {
+    if (b.how === "target") when(b.at, () => r.aims.filter((o) => !o.end).forEach((o) => strikes(o, 1)));
+    else if (b.how === "round")
+      when(b.at, () => robots.filter((o) => o !== r && !o.end && o.pos.distanceTo(r.pos) < 2.2).forEach((o) => strikes(o, 2))); // prettier-ignore
+    else {
+      // It looks at many moments who stands there now. Each one is hit once.
+      const met = new Set<Robot>(),
+        N = Math.max(1, Math.round(b.takes / 0.05));
+      for (let n = 1; n <= N; n++)
+        when(b.at + (b.takes * n) / N, () => {
+          const here: Robot[] = [];
+          if (b.how === "ray") {
+            const pose = r.node(b.from),
+              who = pose && hits(r, pose.pos, along(pose)).who;
+            if (who) here.push(who);
+          } else {
+            const [x, , z] = way(r.yaw + THREE.MathUtils.degToRad(b.turn)),
+              wall = ray(WALLS, [r.pos.x, 0.3, r.pos.z], [x, 0, z], 30)?.reach ?? 30,
+              end = Math.min(wall, (b.long * n) / N);
+            for (const o of robots) {
+              const d = o.pos.clone().sub(r.pos),
+                ahead = d.x * x + d.z * z;
+              if (o !== r && !o.end && ahead > 0 && ahead < end + 0.5 && Math.abs(d.x * z - d.z * x) < b.wide / 2 + 0.45) here.push(o);
+            }
+          }
+          for (const o of here) if (!met.has(o)) strikes(met.add(o) && o, 2);
+        });
+    }
+  }
+  todo.sort((x, y) => x.at - y.at);
 }
 /** He changes his form, if he has it. From tank to ship he stands up in between. */
 function become(r: Robot, to: Form) {
@@ -524,6 +580,7 @@ function drive(r: Robot, want: THREE.Vector3 | undefined, dt: number) {
 function choose(r: Robot, far: number): string | undefined {
   const can = r.f.moves(r.form).filter((n) => {
     const how = r.f.way(n);
+    if (how === "skill" && r.f.blows(n).every((b) => b.how === "round")) return far < 2.2;
     return how === "blow" ? far < r.f.strike(n)!.reach + 1.5 : how;
   });
   return can.length ? one(can) : undefined;
@@ -646,7 +703,10 @@ window.addEventListener("keydown", (e) => {
   const n = Number(e.key) - 1;
   if ((e.target as HTMLElement).tagName === "SELECT") return;
   if (WEAPONS[n]) arm(WEAPONS[n]);
-  else if (e.code === "KeyF" && robots[0]) {
+  else if (e.code === "KeyQ" && robots[0]) {
+    cast(robots[0]);
+    touched();
+  } else if (e.code === "KeyF" && robots[0]) {
     const { forms } = robots[0].f;
     become(robots[0], forms[(forms.indexOf(robots[0].form) + 1) % forms.length]!);
     touched();
@@ -809,6 +869,20 @@ const button = (text: string, data: Record<string, string>, pressed?: boolean) =
     return s[0]!.toUpperCase() + s.slice(1);
   };
 /** What you can do as the one you are now. */
+const named = (r: Robot, clip: string) => (clip === r.f.skill?.move ? r.f.skill.title : nice(clip, r.form));
+/** From any form: he stands up first. */
+function cast(r: Robot) {
+  const { skill } = r.f;
+  if (!skill || r.end || r.act?.done) return;
+  const go = () => {
+    const foe = nearest(r);
+    shoot(r, "own", foe ? from(foe) : r.pos.clone().add(new THREE.Vector3(...way(r.yaw, 0))), skill.move);
+  };
+  if (!r.form) return go();
+  become(r, "");
+  const done = r.act!.done!;
+  r.act!.done = () => (done(), go());
+}
 function panel() {
   const { f, form, name } = robots[0]!,
     moves = f.moves(form),
@@ -816,14 +890,16 @@ function panel() {
   if (!moves.includes(state.move)) state.move = f.best(form) ?? moves[0] ?? "";
   $("forms").replaceChildren(...f.forms.map((to) => button(to ? nice(to) : nice(lib.creatures[name]?.body ?? "robot"), { form: to }, to === form)));
   $("form").hidden = f.forms.length < 2;
+  $("skills").hidden = !f.skill;
+  $("skill").textContent = f.skill?.title ?? "";
   $("moves").replaceChildren(
     ...moves.map((n) => {
-      const b = button(nice(n, form), { move: n }, n === state.move);
+      const b = button(named(robots[0]!, n), { move: n }, n === state.move);
       b.classList.toggle("shows", f.shows(n));
       return b;
     }),
   );
-  $("own").textContent = state.move ? nice(state.move, form) : "His move";
+  $("own").textContent = state.move ? named(robots[0]!, state.move) : "His move";
   $("brings").textContent =
     many > 1
       ? `${titleOf(name)} brings ${many} effects. A dot marks a move that shows one.`
@@ -907,16 +983,17 @@ document.addEventListener("click", (e) => {
     if (me.f.way(move)) {
       state.move = move;
       press("move", move);
-      $("own").textContent = nice(move, me.form);
+      $("own").textContent = named(me, move);
       arm("own");
-      const foe = robots.filter((o) => o !== me && !o.end).sort((x, y) => x.pos.distanceTo(me.pos) - y.pos.distanceTo(me.pos))[0];
+      const foe = nearest(me);
       shoot(me, "own", foe ? from(foe) : me.pos.clone().add(new THREE.Vector3(...way(me.yaw, 0))));
     } else if (!me.end && !me.act?.done) act(me, move);
   } else if (walls) press("told", String((state.told = walls === "true")));
   else if (extras) {
     press("extras", String((state.extras = extras === "true")));
     start();
-  } else if (b.id === "wreck") for (const o of robots.slice(1)) wreck(o);
+  } else if (b.id === "skill") cast(me);
+  else if (b.id === "wreck") for (const o of robots.slice(1)) wreck(o);
   else if (b.id === "wreck-me") wreck(me);
   else if (b.id === "mend") for (const o of robots.filter((o) => !o.end)) mend(o);
   else if (b.id === "still") b.setAttribute("aria-pressed", String((state.still = !state.still)));
@@ -924,7 +1001,7 @@ document.addEventListener("click", (e) => {
   else if (b.id === "slow") b.setAttribute("aria-pressed", String((state.slow = !state.slow)));
   else if (b.id === "pause") pause(!state.paused);
   if (!state.paused || b.id === "pause") return;
-  if (form !== undefined || move || ["wreck", "wreck-me", "mend"].includes(b.id))
+  if (form !== undefined || move || ["skill", "wreck", "wreck-me", "mend"].includes(b.id))
     pause(false); // nothing of that is seen while time stands still
   else still();
 });

@@ -194,6 +194,19 @@ Armour is cut into regions by bone. Each comes off in one piece, takes its hardp
 
 `loose: { shoulder: 0, wing: 0.5 }` says how far his plates swing when he moves: 0 is bolted on, 1 is normal. Leave it out until `inspect` or your eyes ask for it. [Which plates swing](../guides/moves.md#loose-armour).
 
+## His great move
+
+`skill: { move: "stomp", title: "White-out" }` gives him one move that nobody else has. `move` is how his body does it, and there are four. `title` is what people call it. All the rest comes from his [effects](../guides/make-an-effect.md#a-great-move) on that move: what you see, who is hurt, and when.
+
+| `move`  | His body                                           | Good for                                                 |
+| ------- | -------------------------------------------------- | -------------------------------------------------------- |
+| `stomp` | leaps, and comes down with all his weight          | what breaks out of the floor, a wave, a ring             |
+| `call`  | one arm goes up and calls, then comes down on them | what falls from the sky, what flies at them, gates       |
+| `whirl` | turns twice on the spot, arms out                  | a ray that goes all round, a storm, a ring of blades     |
+| `open`  | curls up, then his chest opens                     | a ray out of him, a roar, his own shape that flies ahead |
+
+Each has one moment, `@hit`, when it breaks loose. Examples: `sastruga`, `mantle`, `aerogram`, `kestrel`.
+
 ## Slots: where modules plug in
 
 A module is drawn once in its own space with its plug at the origin. The mount turns it, the right side is mirrored, and on armour it feels for the surface and settles on it, so one module fits every mech.

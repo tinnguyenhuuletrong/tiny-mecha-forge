@@ -67,6 +67,8 @@ export interface Assembly {
   holds: Holds;
   /** How many barrels the gun in each slot has. A gun that a ship uses and a hand holds as a sword is no gun in the hand. */
   guns: Guns;
+  /** His great move. */
+  skill?: string;
   /** The forms it can take: those its design has, if every slot that such a form needs is filled. */
   modes?: Modes;
   /** What each bone carries, on the robot or in a form. Worked out once, when a move needs it. */
@@ -192,6 +194,7 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     chunks,
     holds,
     guns,
+    skill: mech.skill?.move,
     ...(able.length && {
       modes: Object.fromEntries(able.map(([form, mode]) => [form, mode.turret === "gun" ? { ...mode, pivot: footOf(chunks) } : mode])),
     }),

@@ -67,6 +67,8 @@ export default defineMech({
     },
   },
   loose: { wing: 0.3, skirtF: 0.6 },
+  skill: { move: "call", title: "Return to sender" },
+  effects: [{ play: "return-to-sender", on: ["call"], bone: "root", at: [0, 78, -16] }],
   parts: [
     // ---- head
     { name: "hat", bone: "head", shape: "free", color: "rose", mesh: free(hat) },

@@ -1,10 +1,10 @@
 // The moves every mech shares. Written once for the shared skeleton: a mech plays each one that fits what it carries (`needs`).
 import { type Carry, EASE, FPS, type Foot, type Key, type Kind, type Pose, type PoseChange, READY, change, keyed, mirrored } from "./pose.ts";
-import type { Hold } from "./types.ts";
+import type { Hold, Skill } from "./types.ts";
 
 /** What a move needs him to carry: something of this kind in a hand, or a launcher, which is any gun that is not in a hand. */
 export type Need = Hold | "launcher";
-export const GROUPS = ["Move", "Attack", "React"] as const;
+export const GROUPS = ["Move", "Attack", "Skill", "React"] as const;
 /** The form that a move belongs to: "ship", "suitcase". Nothing, if it is a move of the robot or the creature itself. */
 export const formOf = ({ group }: { group: string }) => ((GROUPS as readonly string[]).includes(group) ? undefined : group);
 /** What a move does, and when. */
@@ -329,6 +329,163 @@ function step(p: number, { stride, down, lift, x = 11, yaw = 8 }: { stride: numb
 }
 
 const pose = (d: PoseChange) => change(READY, d);
+/** The great moves: only who has one as his `skill` can do it. Each one has one moment, `hit`, and holds its pose a little after it: then his effects are seen, not his arms. */
+const SKILLS: Record<Skill, SharedClip> = {
+  stomp: {
+    group: "Skill",
+    what: "His great move: he leaps, and comes down with all his weight.",
+    time: frame(50),
+    leap: frame(11),
+    hit: frame(24),
+    land: frame(24),
+    free: frame(40),
+    pose: (() => {
+      const down: PoseChange = {
+        hips: { y: -14, lean: 22 },
+        chest: { lean: 12 },
+        head: { lean: -12 },
+        armL: { fwd: 16, out: 52, bend: 14 },
+        armR: { fwd: 14, out: 56, bend: 46 },
+        footL: { x: 16, z: 9 },
+        footR: { x: 16, z: -8 },
+        carry: { free: 1 },
+        wings: 0.7,
+      };
+      return keyed([
+        [0, {}],
+        [frame(8), { hips: { y: -12, lean: 18 }, chest: { lean: 10 }, head: { lean: -10 }, armL: { fwd: -46, out: 30, bend: 16 }, armR: { fwd: 36, out: 66, bend: 52 }, carry: { free: 1 } }, "lift"], // prettier-ignore
+        [
+          frame(17),
+          {
+            hips: { y: 24, lean: -8 },
+            chest: { lean: -12 },
+            head: { lean: 8 },
+            armL: { fwd: 104, out: 66, bend: 24 },
+            armR: { fwd: 62, out: 66, bend: 40 },
+            footL: { y: 32, z: 8, pitch: 14 },
+            footR: { y: 25, z: -8, pitch: 40 },
+            carry: { free: 1 },
+            wings: 1,
+          },
+          "out",
+        ],
+        [frame(24), down, "in"],
+        [frame(27), { ...down, hips: { y: -11, lean: 19 } }, "out"],
+        [frame(38), down],
+        [frame(44), { hips: { y: -7, lean: 10 }, chest: { lean: 7 }, head: { lean: -8 }, armR: { fwd: 16, out: 48, bend: 62 }, carry: { free: 1 } }],
+        [frame(50), {}],
+      ]);
+    })(),
+  },
+  call: {
+    group: "Skill",
+    what: "His great move: one arm goes up and calls, and comes down on them.",
+    time: frame(56),
+    hit: frame(30),
+    free: frame(46),
+    pose: (() => {
+      const up: PoseChange = {
+          hips: { y: -2, lean: -6, turn: -12 },
+          chest: { lean: -8, turn: -12 },
+          head: { lean: -6, turn: 14 },
+          armL: { fwd: 126, out: 56, bend: 8 },
+          armR: { fwd: 8, out: 50, bend: 62 },
+          footL: { x: 15, z: 7 },
+          footR: { x: 15, z: -7 },
+          carry: { free: 1 },
+          wings: 0.9,
+        },
+        down: PoseChange = {
+          ...up,
+          hips: { y: -9, lean: 14, turn: -16 },
+          chest: { lean: 8, turn: -16 },
+          head: { lean: -8, turn: 20 },
+          armL: { fwd: 82, out: 16, bend: 6 },
+          footL: { x: 14, z: 12 },
+          footR: { x: 14, z: -11 },
+          wings: 0.5,
+        };
+      return keyed([
+        [0, {}],
+        [frame(8), { hips: { y: -8, lean: 10 }, chest: { lean: 7 }, head: { lean: -9 }, armL: { fwd: -18, out: 36, bend: 60 }, armR: { fwd: 16, out: 46, bend: 66 }, carry: { free: 1 } }, "lift"], // prettier-ignore
+        [frame(15), up, "back"],
+        [frame(25), { ...up, hips: { ...up.hips, y: 0 } }],
+        [frame(30), down, "in"],
+        [frame(42), { ...down, hips: { ...down.hips, y: -8 } }],
+        [frame(56), {}],
+      ]);
+    })(),
+  },
+  whirl: {
+    group: "Skill",
+    what: "His great move: he turns twice on the spot, like a top.",
+    time: frame(52),
+    hit: frame(14),
+    free: frame(42),
+    pose: (() => {
+      const wide: PoseChange = {
+          hips: { y: -3, lean: 2 },
+          chest: { lean: 0 },
+          head: { lean: -2 },
+          armL: { fwd: 4, out: 84, bend: 8 },
+          armR: { fwd: 4, out: 84, bend: 8 },
+          carry: { free: 1 },
+          wings: 1,
+        },
+        arms = keyed([
+          [0, {}],
+          [frame(9), { ...wide, hips: { y: -10, lean: 8 }, armL: { fwd: 40, out: 30, bend: 70 }, armR: { fwd: 12, out: 54, bend: 48 } }, "lift"],
+          [frame(14), wide, "out"],
+          [frame(40), wide],
+          [frame(52), {}],
+        ]);
+      return (t) => {
+        const p = arms(t),
+          k = EASE.smooth(Math.min(1, Math.max(0, (t - frame(9)) / frame(33)))),
+          turn = (720 * k * Math.PI) / 180,
+          [s, c] = [Math.sin(turn), Math.cos(turn)],
+          hop = 4 * Math.sin(Math.PI * k),
+          // His feet go round with him: they would be left behind on the floor.
+          foot = (side: 1 | -1, f: Foot): Foot => ({
+            ...f,
+            x: side * (side * f.x * c + f.z * s),
+            z: f.z * c - side * f.x * s,
+            y: f.y + hop,
+            yaw: f.yaw + side * 720 * k,
+          });
+        return { ...p, hips: { ...p.hips, y: p.hips.y + hop, turn: p.hips.turn + 720 * k }, footL: foot(1, p.footL), footR: foot(-1, p.footR) };
+      };
+    })(),
+  },
+  open: {
+    group: "Skill",
+    what: "His great move: he curls up, then his chest opens and lets it out.",
+    time: frame(56),
+    hit: frame(20),
+    free: frame(46),
+    pose: (() => {
+      const wide: PoseChange = {
+        hips: { y: -6, z: 2, lean: -8 },
+        chest: { lean: -14 },
+        head: { lean: 8 },
+        armL: { fwd: -28, out: 62, bend: 18 },
+        armR: { fwd: -28, out: 62, bend: 18 },
+        footL: { x: 16, z: 8 },
+        footR: { x: 16, z: -9 },
+        carry: { free: 1 },
+        wings: 1,
+      };
+      return keyed([
+        [0, {}],
+        [frame(12), { hips: { y: -12, lean: 20 }, chest: { lean: 14 }, head: { lean: -6 }, armL: { fwd: 34, out: 30, bend: 74 }, armR: { fwd: 12, out: 50, bend: 56 }, carry: { free: 1 }, wings: 0 }, "lift"], // prettier-ignore
+        [frame(16), { hips: { y: -13, lean: 21 }, chest: { lean: 15 }, head: { lean: -6 }, armL: { fwd: 34, out: 30, bend: 74 }, armR: { fwd: 12, out: 50, bend: 56 }, carry: { free: 1 }, wings: 0 }], // prettier-ignore
+        [frame(20), wide, "out"],
+        [frame(42), { ...wide, hips: { ...wide.hips, y: -7, z: -1 } }],
+        [frame(56), {}],
+      ]);
+    })(),
+  },
+};
 export const CLIPS: Record<string, SharedClip> = {
   idle: {
     group: "Move",
@@ -790,6 +947,8 @@ export const CLIPS: Record<string, SharedClip> = {
       ]);
     })(),
   },
+
+  ...SKILLS,
 
   guard: {
     group: "React",

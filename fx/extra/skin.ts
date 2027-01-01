@@ -22,6 +22,8 @@ export interface Skinned extends Pose {
   skin?: Skin;
   /** For a beam: metres to what it hits, as your ray says when it starts. Without it the line is as long as it can be. */
   reach?: number;
+  /** Those he means, the nearest first: the middle of each. Your game knows; nobody else does. */
+  targets?: readonly Vec3[];
 }
 /** Three corners after another, each with SPOT numbers. A corner takes its group from the first of its triangle: our bodies do not bend. */
 export function scatter(corners: Float32Array, many = 2048, seed = 7): Float32Array {

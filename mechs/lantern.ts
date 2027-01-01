@@ -41,7 +41,9 @@ export default defineMech({
     },
   },
   loose: { wing: 0.3 },
+  skill: { move: "whirl", title: "All ships home" },
   effects: [
+    { play: "all-ships-home", on: ["whirl@hit"], bone: "head", at: [0, 15, 0], toward: [0, -0.1, 1] },
     // The finishing blow: the keeper turns the lamp down the blade. The burn stays where it lands.
     { play: "lamp-ray", on: ["chop@hit"], bone: "head", at: [0, 15, 14], toward: [0, 0, 1] },
     { play: "lamp-burn", on: "hit" },
