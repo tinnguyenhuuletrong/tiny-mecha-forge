@@ -6,7 +6,7 @@ import { availableParallelism } from "node:os";
 import { basename } from "node:path";
 import type { Creature } from "../src/body.ts";
 import type { Loadout } from "../src/types.ts";
-import { openPage } from "./browser.ts";
+import { launch, openPage } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
 const ALL = [
@@ -25,6 +25,7 @@ const ALL = [
     "dinh-mui",
     "suitcase",
     "iron-plow",
+    "arena",
   ],
   FPS = 30,
   BROWSERS = Math.max(1, Math.min(4, availableParallelism() - 1)),
@@ -66,6 +67,11 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
   await rm(frames, { recursive: true, force: true });
   await mkdir(frames, { recursive: true });
   if (WORDS.includes(name)) await words(name);
+  if (name === "arena") {
+    await arena(frames);
+    finish(name, frames, to);
+    continue;
+  }
   const sharp = name === "tet" ? 1.5 : 1; // a chat is all small words
   // A browser draws on one core, so a few of them each draw a part. What came before its part, each only plays: the smoke must be the same.
   const pages = await Promise.all(Array.from({ length: BROWSERS }, () => openPage("viewer/film.ts"))),
@@ -88,10 +94,41 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ALL) {
       await close();
     }),
   );
+  finish(name, frames, to);
+}
+function finish(name: string, frames: string, to: string) {
   const from = ["-framerate", String(FPS), "-i", `${frames}/%04d.jpg`];
   run(...from, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart", `${to}.mp4`);
   if (GIFS.includes(name))
     run(...from, "-vf", "fps=15,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none", `${to}.gif`);
   run("-i", `${frames}/0000.jpg`, "-q:v", "4", `${to}.jpg`);
-  console.log(`docs/assets/${name}.mp4  ${n} frames`);
+  console.log(`docs/assets/${name}.mp4  ${readdirSync(frames).length} frames`);
+}
+/** The arena of the website, with nobody at the wheel: he drives and shoots by himself, and always the same. */
+async function arena(frames: string) {
+  const file = `${ROOT}out/film/arena.html`,
+    [from, long] = [1.4, 14]; // seconds
+  Bun.spawnSync(["bun", `${ROOT}tools/dev.ts`, "--build", file, "--arena"]);
+  const browser = await launch(true),
+    page = await browser.newPage();
+  await page.setViewportSize({ width: W, height: H });
+  await page.addInitScript(() => {
+    let n = 31; // everybody shoots, and three of them break
+    Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  });
+  await page.goto(`file://${file}#film`);
+  await page.waitForFunction(() => "film" in window);
+  const play = (n: number) =>
+    page.evaluate(async (n) => {
+      for (let i = 0; i < n; i++) {
+        (window as unknown as { film: (dt: number) => void }).film(1 / 60);
+        if (i % 6 === 5) await new Promise((next) => requestAnimationFrame(next));
+      }
+    }, n);
+  await play(from * 60);
+  for (let i = 0; i < long * FPS; i++) {
+    await play(60 / FPS);
+    await Bun.write(`${frames}/${String(i).padStart(4, "0")}.jpg`, await page.screenshot({ type: "jpeg" }));
+  }
+  await browser.close();
 }

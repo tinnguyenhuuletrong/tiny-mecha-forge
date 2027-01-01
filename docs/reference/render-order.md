@@ -13,6 +13,7 @@ A frame is a list of steps. This page says which ones, in which order, and why. 
                              sky                        ui
                              [half]  smoke, 1/4 pixels
                              transparent
+                             [bend]  an experiment: hot air, shocks
 ```
 
 `plan(used, quality)` gives the passes for this picture. It has three rules:
@@ -72,6 +73,7 @@ Godot and Unity are read from their source code. Unreal is read from Epic's docu
 | `half`   | sharp edges of smoke. It is a gain, not a loss: turn it **on** | three of four pixels of all smoke                             |
 | `share`  | particles, in layers with more than 8. The rest are the same   | about as much as you take away                                |
 | `bloom`  | the shine round bright things                                  | a pass                                                        |
+| `bend`   | hot air and shocks, an [experiment](effect-experiments.md)     | a pass at half the size, and on a phone a copy of the depth   |
 | `sort`   | smoke lies in the wrong order now and then                     | a compute step                                                |
 | `soft`   | a hard line where smoke cuts the ground                        | nothing on a computer. On a phone a lot, if `half` is off too |
 | `lights` | the light of an explosion on the armour                        | work in the shader of your scene                              |

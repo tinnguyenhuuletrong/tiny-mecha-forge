@@ -1,11 +1,13 @@
 // Pieces that broke off: they fly, spin and roll, and the effect of the break rides on them.
 import * as THREE from "three";
 import { type Play, type Pose, aimed } from "../fx/core.ts";
+import type { Skin, Skinned } from "../fx/extra/skin.ts";
 import type { Assembly, BuiltMech } from "../src/build.ts";
 import { runtimeName } from "../src/skeleton.ts";
 import { slotNames } from "../src/slots.ts";
 import type { SlotName } from "../src/types.ts";
 import { poseOf } from "./particles.ts";
+import { skinOf } from "./skin.ts";
 
 export interface Bit {
   mesh: THREE.Mesh;
@@ -14,16 +16,19 @@ export interface Bit {
   half: number;
   plays: Play[];
 }
-/** Where a node of the model is now. Undefined: what it sits on was shot off, so nothing plays there any more. */
+const dressed = (pose: Pose | undefined, skin?: Skin): Skinned | undefined => pose && { ...pose, skin };
+/** Where a node of the model is now, and the skin of what it sits on: a weapon has its own, a body all of it. Undefined: what it sits on was shot off, so nothing plays there any more. */
 export const placeIn =
-  (mech: BuiltMech, { chunks }: Assembly) =>
-  (n: string): Pose | undefined => {
+  (mech: BuiltMech, { chunks }: Assembly, skins: Record<string, Skin | undefined> = {}) =>
+  (n: string): Skinned | undefined => {
     const node = mech.object.getObjectByName(n),
       slot = slotNames.find((s) => n.includes(`_${runtimeName(s)}_`)),
       under = slot
         ? [slot]
         : chunks.filter((c) => c.kind !== "frame" && c.bones?.some((b) => runtimeName(b) === node?.parent?.name)).map((c) => c.slot);
-    return under.length && !under.some((s) => mech.pieces[s]?.mesh.visible) ? undefined : poseOf(node);
+    return under.length && !under.some((s) => mech.pieces[s]?.mesh.visible)
+      ? undefined
+      : dressed(poseOf(node), (skins[slot ?? ""] ??= skinOf(mech, slot && [slot])));
   };
 /** Breaks a piece off, with all that it carries. `lot` gives numbers from 0 to 1. */
 export function knock(mech: BuiltMech, slot: string, show: { tell(on: "break", pose: Pose, slot: string): Play[] }, lot = Math.random): Bit[] {

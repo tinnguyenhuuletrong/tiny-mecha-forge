@@ -62,7 +62,7 @@ for (const n of want) {
     things = f.kind === "creature" ? Object.keys(f.creature.forms ?? {}).flatMap(movesFor) : null,
     played = new Set(fx?.cues.map((c) => c.clip)),
     changes = a && fx ? (things?.filter((c) => played.has(c)) ?? Object.keys(clipsOf(a)).filter((c) => /^(to|from)-/.test(c))) : [];
-  if (quiet.length) console.log(`  look   It fires, and nothing is to be seen: ${quiet.join(", ")}. A cue in that module: on: "shot".`);
+  if (quiet.length) console.log(`  look   A gun without a muzzle flash: ${quiet.join(", ")}. Its module has no effect with on: "shot".`);
   for (const { cue, in: moves, from } of fx ? toShow(fx) : [])
     console.log(`  plays  ${cue.play} on ${cue.on}${from.length ? ` at ${from.join(", ")}` : ""}${moves.length ? `: ${moves.join(", ")}` : ""}`);
   if (!errors.length)

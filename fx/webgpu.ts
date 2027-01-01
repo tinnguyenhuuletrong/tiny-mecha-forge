@@ -1,6 +1,6 @@
 // The renderer for WebGPU. It goes through the commands of a frame (frame.ts) and decides nothing by itself.
 //
-// prepare() before your passes, then draw() in each step that plan.ts names: "opaque", "half", "transparent".
+// prepare() before your passes, then draw() in each step that plan.ts names: "opaque", "half", "transparent", "bend".
 import { INSTANCE } from "./core.ts";
 import { BUFFERS, type Camera, type Command, PIPELINES, type Shape, type Source } from "./frame.ts";
 import { QUALITY, type Quality } from "./plan.ts";
@@ -27,11 +27,12 @@ interface Kit {
 /** The bind groups: which buffers, in the order of their binding. Group 2 is the depth of the scene. */
 const COMMON: Name[] = ["view", "layer", "records", "poses"],
   WRITE: Name[] = ["living", "order", "args"],
+  MEMORY: Name[] = [...WRITE, "states"],
   READ: Name[] = ["living", "order"];
 
 export class FxRenderer {
   private readonly kits = new WeakMap<Source, Kit>();
-  private readonly layouts: Record<"common" | "write" | "read" | "scene" | "small", GPUBindGroupLayout>;
+  private readonly layouts: Record<"common" | "write" | "memory" | "read" | "scene" | "small", GPUBindGroupLayout>;
   private readonly pipelines: Record<string, GPUComputePipeline | GPURenderPipeline> = {};
   /** A scene that is far away everywhere. */
   private readonly nothing: GPUTextureView;
@@ -48,21 +49,25 @@ export class FxRenderer {
         device.createBindGroupLayout({ entries: types.map(([visibility, type], binding) => ({ binding, visibility, buffer: { type } })) }),
       common = group([all, "uniform"], [all, "uniform"], [VERTEX | COMPUTE, "read-only-storage"], [VERTEX | COMPUTE, "read-only-storage"]),
       write = group([COMPUTE, "storage"], [COMPUTE, "storage"], [COMPUTE, "storage"]),
+      memory = group([COMPUTE, "storage"], [COMPUTE, "storage"], [COMPUTE, "storage"], [COMPUTE, "storage"]),
       read = group([VERTEX, "read-only-storage"], [VERTEX, "read-only-storage"]),
-      scene = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: "depth" } }] }),
+      scene = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT | COMPUTE, texture: { sampleType: "depth" } }] }),
       small = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: "unfilterable-float" } }] }),
       layout = (...bindGroupLayouts: GPUBindGroupLayout[]) => device.createPipelineLayout({ bindGroupLayouts }),
       files = Object.fromEntries(Object.entries(code).map(([name, text]) => [name, device.createShaderModule({ code: text })])),
       over: GPUBlendComponent = { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" };
     this.shapes = pipelines;
-    this.layouts = { common, write, read, scene, small };
+    this.layouts = { common, write, memory, read, scene, small };
     this.nothing = device
       .createTexture({ size: [1, 1], format: "depth32float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT })
       .createView();
     for (const [name, p] of Object.entries(pipelines)) {
       const module = files[p.file]!;
       this.pipelines[name] = !p.topology
-        ? device.createComputePipeline({ layout: layout(common, write), compute: { module, entryPoint: p.entry } })
+        ? device.createComputePipeline({
+            layout: layout(common, p.memory ? memory : write, ...(p.reads ? [scene] : [])),
+            compute: { module, entryPoint: p.entry },
+          })
         : device.createRenderPipeline({
             layout: layout(common, read, ...(p.reads ? [scene] : []), ...(p.reads === "small" ? [small] : [])),
             vertex: {
@@ -86,9 +91,9 @@ export class FxRenderer {
           });
     }
   }
-  private group(kit: Kit, kind: "common" | "write" | "read", batch: number): GPUBindGroup {
+  private group(kit: Kit, kind: "common" | "write" | "memory" | "read", batch: number): GPUBindGroup {
     const key = kind + batch,
-      names = { common: COMMON, write: WRITE, read: READ }[kind];
+      names = { common: COMMON, write: WRITE, memory: MEMORY, read: READ }[kind];
     if (!kit.groups.has(key))
       kit.groups.set(
         key,
@@ -99,14 +104,18 @@ export class FxRenderer {
       );
     return kit.groups.get(key)!;
   }
+  private readonly picture = (kind: "scene" | "small", resource: GPUTextureView) =>
+    this.device.createBindGroup({ layout: this.layouts[kind], entries: [{ binding: 0, resource }] });
   /** Before any render pass: asks for the frame, sends what is new, and lets the graphics chip find and sort the living.
-   * Once for each submit: a second camera (split screen) needs a Queue of its own. */
+   * Once for each submit: a second camera (split screen) needs a Queue of its own.
+   * `depth`: of the last picture, if you kept it. Only fx/extra asks: what has a memory bounces off that. */
   prepare(
     encoder: GPUCommandEncoder,
     source: Source,
     camera: Camera,
     quality: Quality = QUALITY.high,
     timestampWrites?: GPUComputePassTimestampWrites,
+    depth: GPUTextureView = this.nothing,
   ) {
     const kit = this.kits.get(source) ?? { frame: [], buffers: new Map(), groups: new Map() },
       { STORAGE, UNIFORM, INDIRECT, COPY_SRC, COPY_DST, VERTEX } = GPUBufferUsage,
@@ -119,6 +128,7 @@ export class FxRenderer {
         order: STORAGE,
         args: STORAGE | INDIRECT,
         mesh: VERTEX,
+        states: STORAGE,
       };
     this.kits.set(source, kit);
     kit.frame = source.frame(camera, quality);
@@ -133,33 +143,39 @@ export class FxRenderer {
       if (c.op !== "dispatch") continue;
       pass.setPipeline(this.pipelines[c.pipeline!] as GPUComputePipeline);
       pass.setBindGroup(0, this.group(kit, "common", c.batch));
-      pass.setBindGroup(1, this.group(kit, "write", c.batch));
+      const { memory, reads } = this.shapes[c.pipeline!]!;
+      pass.setBindGroup(1, this.group(kit, memory ? "memory" : "write", c.batch));
+      if (reads) pass.setBindGroup(2, this.picture("scene", depth));
       pass.dispatchWorkgroups(c.size);
     }
     pass.end();
   }
+  /** Nobody asks this one again: its buffers go. */
+  forget(source: Source) {
+    for (const b of this.kits.get(source)?.buffers.values() ?? []) b.destroy();
+    this.kits.delete(source);
+  }
   /** Is there something to draw in this step? */
   has = (source: Source, stage: Command["stage"]) => !!this.kits.get(source)?.frame.some((c) => c.stage === stage);
   /** "opaque" in the pass of everything solid, "half" into a half-size picture that starts empty, "transparent" after that.
+   * "bend" (only with fx/extra) goes into another half-size picture that starts empty: how far your last step looks beside each pixel.
    * `depth`: the scene, if this pass does not write it. `small`: what "half" has drawn. */
   draw(
     pass: GPURenderPassEncoder,
     source: Source,
-    stage: "opaque" | "half" | "transparent",
+    stage: "opaque" | "half" | "transparent" | "bend",
     depth: GPUTextureView = this.nothing,
     small?: GPUTextureView,
   ) {
-    const kit = this.kits.get(source),
-      picture = (layout: GPUBindGroupLayout, resource: GPUTextureView) =>
-        this.device.createBindGroup({ layout, entries: [{ binding: 0, resource }] });
-    if (stage !== "opaque") pass.setBindGroup(2, picture(this.layouts.scene, depth));
+    const kit = this.kits.get(source);
+    if (stage !== "opaque") pass.setBindGroup(2, this.picture("scene", depth));
     for (const c of kit?.frame ?? []) {
       if (c.op !== "draw" || c.stage !== stage) continue;
       pass.setPipeline(this.pipelines[c.pipeline!] as GPURenderPipeline);
       pass.setBindGroup(0, this.group(kit!, "common", c.batch));
       pass.setBindGroup(1, this.group(kit!, "read", c.batch));
       const { reads, mesh } = this.shapes[c.pipeline!]!;
-      if (reads === "small") pass.setBindGroup(3, picture(this.layouts.small, small!));
+      if (reads === "small") pass.setBindGroup(3, this.picture("small", small!));
       if (mesh) pass.setVertexBuffer(0, kit!.buffers.get("mesh-1")!);
       if (c.size) pass.draw(c.size);
       else pass.drawIndirect(kit!.buffers.get(`args${c.batch}`)!, 0);

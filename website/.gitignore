@@ -4,3 +4,4 @@ build
 .cache-loader
 # written by `bun run hangar`
 static/play
+static/arena

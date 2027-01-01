@@ -7,7 +7,7 @@
 //
 // f32 or i32 as the word needs. "What it is" is the place in KINDS, `on` the place in WHENS.
 import { LAYER, pack } from "./core.ts";
-import { type Bundle, type GameCue, type Layer, mostAlive } from "./format.ts";
+import { type Bundle, type GameCue, type Layer, mostAlive, plain } from "./format.ts";
 
 export const HEADER = 8,
   EFFECT = 12,
@@ -17,8 +17,9 @@ export const KINDS = ["sprite", "trail", "light", "rock", "shard", "box", "card"
 export const WHENS: readonly GameCue["on"][] = ["shot", "swing", "land", "move", "always", "hit", "break"];
 export const kindOf = ({ draw }: Layer) => KINDS.indexOf(draw.as === "mesh" ? draw.mesh : draw.as);
 
-export function toBin({ effects, cues }: Bundle): Uint8Array<ArrayBuffer> {
-  const layers = effects.flatMap((e) => e.layers.map((l) => ({ e, l }))),
+export function toBin({ effects: all, cues }: Bundle): Uint8Array<ArrayBuffer> {
+  const effects = all.map(plain),
+    layers = effects.flatMap((e) => e.layers.map((l) => ({ e, l }))),
     starts = [HEADER, HEADER + effects.length * EFFECT, HEADER + effects.length * EFFECT + layers.length * (PACKED + LAYER)] as const,
     bytes = new Uint8Array((starts[2] + cues.length * CUE) * 4),
     ints = new Int32Array(bytes.buffer),

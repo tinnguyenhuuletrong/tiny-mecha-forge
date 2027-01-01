@@ -7,6 +7,9 @@ const require = createRequire(import.meta.url),
 export interface Page {
   on(e: "pageerror", fn: (e: Error) => void): void;
   setContent(h: string): Promise<void>;
+  goto(url: string): Promise<unknown>;
+  addInitScript(fn: () => void): Promise<unknown>;
+  waitForFunction(fn: () => unknown): Promise<unknown>;
   addScriptTag(o: { content: string }): Promise<unknown>;
   evaluate<A, R>(fn: (a: A) => R, a: A): Promise<Awaited<R>>;
   setViewportSize(s: { width: number; height: number }): Promise<void>;
@@ -16,16 +19,17 @@ interface Browser {
   newPage(): Promise<Page>;
   close(): Promise<void>;
 }
-const launch = async (): Promise<Browser> => {
+const SOFT = ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  /** With WebGPU, on any machine. */
+  CHIP = ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--use-angle=swiftshader"]; // prettier-ignore
+export const launch = async (chip = false): Promise<Browser> => {
   let playwright: { chromium: { launch(o: { args: string[] }): Promise<Browser> } };
   try {
     playwright = require("playwright");
   } catch {
     playwright = require(`${globalRoot()}/playwright`);
   }
-  return playwright.chromium.launch({
-    args: ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-  });
+  return playwright.chromium.launch({ args: chip ? CHIP : SOFT });
 };
 /** For a test: without a browser it says so and goes on. */
 export const hasBrowser = () =>

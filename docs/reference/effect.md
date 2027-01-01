@@ -32,38 +32,38 @@ Metres, seconds, degrees. `+z` of the emitter is where it points, `+y` of the wo
 
 ## Birth
 
-| Word              | Meaning                                                                                                                                                                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`            | of the layer                                                                                                                                                                                                                                                       |
-| `spawn.count`     | so many at once                                                                                                                                                                                                                                                    |
-| `spawn.rate`      | or so many in a second, `long` seconds at most (not in a loop)                                                                                                                                                                                                     |
-| `spawn.at`        | seconds after the start of the effect                                                                                                                                                                                                                              |
-| `spawn.onDeathOf` | `count` of them where each particle of that earlier layer dies: a rocket becomes a flower of sparks. They can wait in a row: rocket, seeds, petals                                                                                                                 |
-| `life`            | value, seconds                                                                                                                                                                                                                                                     |
-| `from.shape`      | `point`, `sphere`: all ways, `toward` changes nothing. `cone`: along `+z`. `ring`: outward, flat across `+z`: a ring on the ground needs a cue with `toward: [0, 1, 0]`. `box`: along `+z`                                                                         |
-| `from.radius`     | of the sphere, the ring, the foot of the cone                                                                                                                                                                                                                      |
-| `from.angle`      | cone: degrees from the middle to the edge                                                                                                                                                                                                                          |
-| `from.size`       | box: `[x, y, z]`, whole length of the sides                                                                                                                                                                                                                        |
-| `from.fill`       | `volume` or `surface`                                                                                                                                                                                                                                              |
-| `from.even`       | `true`: the `count` shares the circle evenly, not by chance: the five petals of a flower, the rays of a sun. For `ring`, `cone` and `sphere`. With `onDeathOf` each one that dies gives a whole flower. It stays whole if life, speed and size are one number each |
-| `speed`           | value, metres per second                                                                                                                                                                                                                                           |
-| `space`           | `world`: they stay behind when the emitter moves. `local`: they go with it, like the flame of a jet                                                                                                                                                                |
+| Word              | Meaning                                                                                                                                                                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | of the layer                                                                                                                                                                                                                                                                                            |
+| `spawn.count`     | so many at once                                                                                                                                                                                                                                                                                         |
+| `spawn.rate`      | or so many in a second, `long` seconds at most (not in a loop)                                                                                                                                                                                                                                          |
+| `spawn.at`        | seconds after the start of the effect                                                                                                                                                                                                                                                                   |
+| `spawn.onDeathOf` | `count` of them where each particle of that earlier layer dies: a rocket becomes a flower of sparks. They can wait in a row: rocket, seeds, petals. To draw an exact line or a loop: a first layer that you hardly see (`alpha: 0.03`) flies to the places, and where it dies the visible ones are born |
+| `life`            | value, seconds                                                                                                                                                                                                                                                                                          |
+| `from.shape`      | `point`, `sphere`: all ways, `toward` changes nothing. `cone`: along `+z`. `ring`: outward, flat across `+z`: a ring on the ground needs a cue with `toward: [0, 1, 0]`. `box`: along `+z`                                                                                                              |
+| `from.radius`     | of the sphere, the ring, the foot of the cone                                                                                                                                                                                                                                                           |
+| `from.angle`      | cone: degrees from the middle to the edge                                                                                                                                                                                                                                                               |
+| `from.size`       | box: `[x, y, z]`, whole length of the sides                                                                                                                                                                                                                                                             |
+| `from.fill`       | `volume` or `surface`                                                                                                                                                                                                                                                                                   |
+| `from.even`       | `true`: the `count` shares the circle evenly, not by chance: the five petals of a flower, the rays of a sun. For `ring`, `cone` and `sphere`. With `onDeathOf` each one that dies gives a whole flower. It stays whole if life, speed and size are one number each                                      |
+| `speed`           | value, metres per second                                                                                                                                                                                                                                                                                |
+| `space`           | `world`: they stay behind when the emitter moves. `local`: they go with it, like the flame of a jet                                                                                                                                                                                                     |
 
 ## Movement
 
-| Word           | Meaning                                                                                |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `move.gravity` | 9.8 falls, -1 rises                                                                    |
-| `move.drag`    | 0 flies on, 5 stops soon                                                               |
-| `move.wind`    | a steady push, in the world                                                            |
-| `move.orbit`   | degrees per second round the `z` of the emitter                                        |
-| `move.wave`    | `{ size, speed }`: it sways that far, that often in a second, each in its own time     |
-| `move.floor`   | the height in the world that nothing falls through. `size` of a cue does not change it |
-| `move.inherit` | 0 to 1: how much of the speed of the emitter it takes along                            |
+| Word           | Meaning                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `move.gravity` | 9.8 falls, -1 rises                                                                                                                                    |
+| `move.drag`    | 0 flies on, 5 stops soon                                                                                                                               |
+| `move.wind`    | a steady push, in the world                                                                                                                            |
+| `move.orbit`   | degrees per second round the `z` of the emitter                                                                                                        |
+| `move.wave`    | `{ size, speed }`: it sways that far, that often in a second, each in its own time. A `trail` gets corners if it sways more than once along its length |
+| `move.floor`   | the height in the world that nothing falls through. `size` of a cue does not change it                                                                 |
+| `move.inherit` | 0 to 1: how much of the speed of the emitter it takes along                                                                                            |
 
 ## Look over life
 
-A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 1 after 30% of its life, 0 at the end. Straight lines between.
+A curve is a list of points: `[[0, 0.4], [0.3, 1], [1, 0]]` means 0.4 at birth, 1 after 30% of its life, 0 at the end. Straight lines between. It is kept as 32 steps, so in a life of 30 seconds nothing can change faster than in one second: give a quick change a layer of its own.
 
 | Word            | Meaning                                                                                                                                                                                                  |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -142,9 +142,9 @@ The pictures are a few lines in the shader. So an effect needs no image file, an
 
 ## Limits
 
-- **No collision** with walls or bodies. `floor` is one flat height.
+- A plain layer hits **no walls and no bodies**. `floor` is one flat height. [With `extra: { sim }`](effect-experiments.md#what-a-spark-bounces-off) it hits both.
 - **No picture files**, no film strips. Only the six looks.
 - Only one layer is sorted in itself, from far to near. Two layers lie on top of each other in the order of the list.
 - 2048 particles at most in one layer of one effect.
-- They do not push each other, and there is no turbulence, only `wave`.
+- They do not push each other, and there is no turbulence, only `wave`. [The experiments](effect-experiments.md) have `swirl`, births on the skin of a robot, and more: the word `extra`.
 - A `local` trail does not bend when its emitter turns.

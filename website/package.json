@@ -4,7 +4,7 @@
   "private": true,
   "description": "Documentation site for tiny-mecha-forge (Docusaurus; content lives in ../docs)",
   "scripts": {
-    "hangar": "bun ../tools/dev.ts --build website/static/play/index.html",
+    "hangar": "bun ../tools/dev.ts --build website/static/play/index.html && bun ../tools/dev.ts --build website/static/arena/index.html --arena",
     "start": "bun run hangar && BASE_URL=/ docusaurus start",
     "build": "bun run hangar && docusaurus build",
     "serve": "docusaurus serve",

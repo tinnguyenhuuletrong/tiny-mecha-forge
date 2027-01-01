@@ -60,6 +60,7 @@ const config: Config = {
       logo: { alt: "", src: "img/logo.svg" },
       items: [
         ...groups.map((g) => ({ ...g, position: "left" as const })),
+        { href: `pathname://${baseUrl}arena/index.html`, label: "Arena", position: "right", target: "_self" },
         { href: `pathname://${baseUrl}play/index.html`, label: "Play", position: "right", target: "_self" },
         { href: repoUrl, position: "right", className: "navbar-github", "aria-label": "GitHub repository" },
       ],

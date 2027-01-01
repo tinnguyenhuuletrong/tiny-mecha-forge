@@ -1,11 +1,13 @@
 // bun run dev     Viewer at http://localhost:5173, rebuilt and reloaded when any source file changes.
 // bun run build   The same page as one file, dist/index.html, or the path given after it.
+//                 With --arena: the arena of the effects (viewer/arena.ts). While you work on it: http://localhost:5173/arena
 import type { BunPlugin } from "bun";
 import { watch } from "node:fs";
 import { resolve } from "node:path";
 import { KINDS, ROOT, library, load, names } from "./lib.ts";
 import type { Creature } from "../src/body.ts";
 import type { Loadout } from "../src/types.ts";
+import { CAST } from "../viewer/cast.ts";
 
 /** The welding engine as text inside the page, so the page stays one file. */
 const inside: BunPlugin = {
@@ -27,9 +29,22 @@ async function page(extra = ""): Promise<string> {
     const file = Bun.file(`${ROOT}docs/assets/gallery/${n}.jpg`);
     if (await file.exists()) pictures[n] = `data:image/jpeg;base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
   }
+  return whole("viewer/index.html", "viewer/main.ts", "FORGE", { ...lib, loadouts, creatures, pictures }, extra);
+}
+/** The arena has four robots, their gear and all effects. */
+async function arena(extra = ""): Promise<string> {
+  const { mechs, modules, effects } = await library(),
+    cast = Object.fromEntries(CAST.map((n) => [n, mechs[n]!])),
+    named = <T>(list: Record<string, T>, text: string) => Object.fromEntries(Object.entries(list).filter(([n]) => text.includes(`"${n}"`))),
+    gear = named(modules, JSON.stringify(cast)),
+    code = await Bun.file(`${ROOT}viewer/arena.ts`).text();
+  return whole("viewer/arena.html", "viewer/arena.ts", "ARENA", { mechs: cast, modules: gear, effects: named(effects!, JSON.stringify([cast, gear, "scrap"]) + code) }, extra); // prettier-ignore
+}
+/** One page as one file: its script, and what it shows as data. */
+async function whole(html: string, script: string, name: string, what: object, extra: string): Promise<string> {
   // The welding engine (manifold-3d) needs a module script, and asks for "module" only when it runs in Node.
   const out = await Bun.build({
-    entrypoints: [`${ROOT}viewer/main.ts`],
+    entrypoints: [ROOT + script],
     minify: true,
     format: "esm",
     target: "browser",
@@ -38,19 +53,21 @@ async function page(extra = ""): Promise<string> {
     plugins: [inside],
   });
   const js = (await out.outputs[0]!.text()).replace(/<\/(script)/gi, "<\\/$1"),
-    data = JSON.stringify({ ...lib, loadouts, creatures, pictures }).replace(/</g, "\\u003c");
-  return (await Bun.file(`${ROOT}viewer/index.html`).text()).replace(
+    data = JSON.stringify(what).replace(/</g, "\\u003c");
+  return (await Bun.file(ROOT + html).text()).replace(
     "<!--SCRIPT-->",
-    () => `<script>window.FORGE=${data}</script>\n<script type="module">${js}</script>${extra}`,
+    () => `<script>window.${name}=${data}</script>\n<script type="module">${js}</script>${extra}`,
   );
 }
 
 if (process.argv.includes("--build")) {
-  const to = process.argv[process.argv.indexOf("--build") + 1] ?? "dist/index.html";
-  await Bun.write(resolve(ROOT, to), await page()); // an absolute path is kept as it is
+  const to = process.argv.slice(process.argv.indexOf("--build") + 1).find((w) => w !== "--arena") ?? "dist/index.html";
+  await Bun.write(resolve(ROOT, to), await (process.argv.includes("--arena") ? arena() : page())); // an absolute path is kept as it is
   console.log(to);
 } else if (process.argv.includes("--page")) {
-  process.stdout.write(await page('<script>new EventSource("/live").onmessage=()=>location.reload()</script>'));
+  process.stdout.write(
+    await (process.argv.includes("--arena") ? arena : page)('<script>new EventSource("/live").onmessage=()=>location.reload()</script>'),
+  );
 } else {
   const open = new Set<ReadableStreamDefaultController>(),
     port = Number(process.env.PORT ?? 5173);
@@ -88,9 +105,9 @@ if (process.argv.includes("--build")) {
           { headers: { "content-type": "text/event-stream" } },
         );
       }
-      if (pathname !== "/") return new Response(null, { status: 404 });
+      if (pathname !== "/" && pathname !== "/arena") return new Response(null, { status: 404 });
       // A fresh process per build, so edited files are read again.
-      const p = Bun.spawn(["bun", import.meta.path, "--page"], { stdout: "pipe", stderr: "pipe" }),
+      const p = Bun.spawn(["bun", import.meta.path, "--page", ...(pathname === "/arena" ? ["--arena"] : [])], { stdout: "pipe", stderr: "pipe" }),
         [html, bad] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
       return new Response(
         html || `<pre>${bad.replace(/</g, "&lt;")}</pre><script>new EventSource("/live").onmessage=()=>location.reload()</script>`,

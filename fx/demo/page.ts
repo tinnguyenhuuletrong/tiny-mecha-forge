@@ -11,13 +11,13 @@ const require = createRequire(import.meta.url),
     }
   };
 /** The last three: without them a canvas takes the whole graphics process down on a computer with no graphics chip. */
-const FLAGS =
+export const FLAGS =
   "--enable-unsafe-webgpu --enable-unsafe-swiftshader --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader".split(
     " ",
   );
 export interface Page {
   evaluate<A, R>(fn: (a: A) => R, a?: A): Promise<Awaited<R>>;
-  screenshot(o: { path: string }): Promise<unknown>;
+  screenshot(o?: { path: string }): Promise<Uint8Array>;
 }
 const launch = async () => await playwright().chromium.launch({ args: FLAGS });
 /** Null: there is no browser on this computer. Anything else that goes wrong is an error. */

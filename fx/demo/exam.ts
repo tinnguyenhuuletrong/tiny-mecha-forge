@@ -1,7 +1,13 @@
 // Runs in the page of the test and of the pictures.
-import { INSTANCE, type Pose, Player, aimed } from "../core.ts";
+import { type Batch, INSTANCE, type Pose, Player, aimed } from "../core.ts";
 import type { Vec3 } from "../format.ts";
-import { Queue } from "../frame.ts";
+import { Air } from "../extra/air.ts";
+import { extra } from "../extra/core.ts";
+import { withExtra } from "../extra/gpu.ts";
+import { Sim } from "../extra/sim.ts";
+import { SPOT, type Skin, type Skinned } from "../extra/skin.ts";
+import { type Solid, nearest } from "../extra/solids.ts";
+import { Queue, type Source } from "../frame.ts";
 import { QUALITY, type Quality } from "../plan.ts";
 import { onProcessor } from "../processor.ts";
 import { GLSL, GlRenderer } from "../webgl.ts";
@@ -13,11 +19,14 @@ let host: Host;
 const canvas = document.querySelector("canvas")!;
 /** A pose that moves, so births between two pictures are tested too. */
 const moving = (p: Pose, t: number): Pose => ({
+  ...p,
   ...aimed([p.pos[0] + Math.sin(t * 3) * 0.4, p.pos[1], p.pos[2] + t * 0.5], [Math.sin(t), 0.6, Math.cos(t)]),
   scale: 1.5,
 });
 
 Object.assign(window, {
+  /** Where each effect plays: a test can put its own beside them. */
+  PLACES: PLACE,
   /**
    * The graphics chip against core.ts: the widest gap in place, and in any number (as a share of it when it is over 1).
    * With `files` the births come from fx.wasm and an .fxpack file: the whole way that a finished game goes.
@@ -30,7 +39,7 @@ Object.assign(window, {
     const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
     for (const [n, e] of EFFECTS.entries())
       for (const moment of moments) {
-        const player = new Player();
+        const player = new Player(16, extra);
         const play = player.play(e, PLACE[e.name]!),
           chip = files && (await WasmPlayer.create(bytes(files.wasm), bytes(files.pack), 16)),
           twin = chip?.play(e, PLACE[e.name]!, 0);
@@ -41,12 +50,12 @@ Object.assign(window, {
           chip?.step(Math.min(1 / 30, moment - t));
         }
         const encoder = host.device.createCommandEncoder();
-        const queue = new Queue(chip ?? player);
+        const queue = chip ? new Queue(chip) : withExtra(player, new Queue(player));
         host.fx.prepare(encoder, queue, cam);
         host.device.queue.submit([encoder.finish()]);
         const first = EFFECTS.slice(0, n).reduce((s, x) => s + x.layers.length, 0);
         for (const b of player.batches) {
-          if (b.layer.draw.as === "light") continue;
+          if (b.layer.draw.as === "light" || b.layer.extra?.sim) continue; // those with a memory: sims()
           const at = chip ? first + b.index : b.index,
             got = await host.fx.read(queue, at),
             { data, count } = player.instances(b),
@@ -71,6 +80,80 @@ Object.assign(window, {
           out.push({ layer: `${e.name}/${b.layer.name}`, particles: count, same, metres, gap, sorted: !alpha || (new Set(order).size === count && far.every((d, i) => !i || d <= far[i - 1]! + 1e-4)) }); // prettier-ignore
         }
       }
+    return out;
+  },
+  /**
+   * What has a memory: the graphics chip against sim.ts, step by step, where there is only the floor. `off`: how far apart, for 95 of 100.
+   * Then with walls that the game tells, the same way. How many are in the pillar: `inside` when they look at the depth, `told` when the game
+   * told them, `through` when neither.
+   */
+  async sims(seconds: number) {
+    host ??= await Host.create(canvas);
+    const cam = camera([-0.75, 0.7, 2.4], [-0.75, 0.5, -1], 1),
+      out: { layer: string; particles: number; same: boolean; off: number; inside: number; told: number; through: number }[] = [],
+      walls: Solid[] = [
+        { pos: [-0.75, 0.45, -1], half: [0.25, 0.45, 0.25] },
+        { pos: [0.5, 0.3, 0.3], half: [0.4, 0.3, 0.1], turn: 0.6 },
+      ];
+    for (const e of EFFECTS) {
+      const player = new Player(1, extra),
+        chips = [[], [], walls].map((w) => withExtra(player, new Queue(player), () => w)),
+        [chip, walled, told] = chips as [Source, Source, Source],
+        sims = new Map<Batch, [Sim, Sim]>(),
+        rows = new Map<Sim, { data: Float32Array; count: number }>();
+      if (!e.layers.some((l) => l.extra?.sim)) continue;
+      // Somebody runs through it: a ball of 0.6 m.
+      const skin: Skin = {
+        spots: new Float32Array(
+          [...Array(64).keys()].flatMap((i) => [
+            Math.cos(i * 2.4) * Math.sqrt(1 - ((i - 31.5) / 32) ** 2) * 0.3,
+            ((i - 31.5) / 32) * 0.3,
+            Math.sin(i * 2.4) * Math.sqrt(1 - ((i - 31.5) / 32) ** 2) * 0.3,
+            ...Array(SPOT - 3).fill(0),
+          ]),
+        ),
+        group: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.75 - 1 + player.now * 3, 0.3, 0, 1],
+      };
+      player.play(e, { ...PLACE[e.name]!, skin } as Skinned);
+      const air = new Air();
+      for (const b of player.batches) if (b.layer.extra?.sim) sims.set(b, [new Sim(b), new Sim(b)]);
+      player.step(0);
+      host.use(player);
+      host.draw(cam); // the depth of the pillar
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        player.step(1 / 60);
+        const balls = air.step(player);
+        for (const [b, [bare, held]] of sims) {
+          rows.set(bare, bare.step(player, { balls }));
+          rows.set(held, held.step(player, { balls, boxes: nearest(walls, b.records.subarray(0, 3) as unknown as Vec3) }));
+        }
+        const encoder = host.device.createCommandEncoder();
+        host.fx.prepare(encoder, chip, cam);
+        host.fx.prepare(encoder, told, cam);
+        host.fx.prepare(encoder, walled, cam, QUALITY.high, undefined, host.depth.createView());
+        host.device.queue.submit([encoder.finish()]);
+      }
+      for (const [b, pair] of sims) {
+        const [got, held, kept] = [await host.fx.read(chip, b.index), await host.fx.read(walled, b.index), await host.fx.read(told, b.index)],
+          name = (d: Float32Array, i: number) => `${new Uint32Array(d.buffer, d.byteOffset)[i * INSTANCE + 14]} ${d[i * INSTANCE + 13]!.toFixed(6)}`,
+          gaps = pair.map((s, n) => {
+            const { data, count } = rows.get(s)!,
+              chip = n ? kept : got,
+              where = new Map(Array.from({ length: chip.length / INSTANCE }, (_, i) => [name(chip, i), i]));
+            if (chip.length / INSTANCE !== count) return [Infinity];
+            return Array.from({ length: count }, (_, i) => {
+              const j = where.get(name(data, i));
+              return j === undefined ? Infinity : Math.hypot(...[0, 1, 2].map((k) => data[i * INSTANCE + k]! - chip[j * INSTANCE + k]!));
+            }).sort((x, y) => x - y);
+          }),
+          { count } = rows.get(pair[0])!,
+          inside = (d: Float32Array, back = -1) =>
+            Array.from({ length: d.length / INSTANCE }, (_, i) => d.subarray(i * INSTANCE, i * INSTANCE + 3)).filter(
+              ([x, y, z]) => Math.abs(x! + 0.75) < 0.24 && y! < 0.89 && z! < -0.76 && z! > back, // -1: only the half that the camera sees
+            ).length;
+        out.push({ layer: `${e.name}/${b.layer.name}`, particles: count, same: gaps.every((g) => g.every((far) => far < Infinity)), off: Math.max(...gaps.map((g) => g[Math.floor(g.length * 0.95)] ?? 0)), inside: inside(held), told: inside(kept, -1.24), through: inside(got, -1.24) }); // prettier-ignore
+      }
+    }
     return out;
   },
   /**
@@ -153,11 +236,21 @@ Object.assign(window, {
     return out;
   },
   /** One moment of one effect. */
-  async show(name: string, moment: number, eye: Vec3, target: Vec3, follow = false, quality: keyof typeof QUALITY = "high", processor = false) {
+  async show(
+    name: string,
+    moment: number,
+    eye: Vec3,
+    target: Vec3,
+    follow = false,
+    level: keyof typeof QUALITY = "high",
+    processor = false,
+    change: Partial<Quality> = {},
+  ) {
     host ??= await Host.create(canvas);
     const e = EFFECTS.find((f) => f.name === name)!,
-      player = new Player(4);
-    player.share = QUALITY[quality].share;
+      player = new Player(4, extra);
+    const quality = { ...QUALITY[level], ...change };
+    player.share = quality.share;
     host.processor = processor;
     host.use(player);
     const play = player.play(e, PLACE[name]!, 3);
@@ -165,7 +258,7 @@ Object.assign(window, {
       if (follow) play.pose = { ...PLACE[name]!, pos: [PLACE[name]!.pos[0] - 1.4 + t * 1.4, PLACE[name]!.pos[1], 0] };
       player.step(Math.min(1 / 60, moment - t));
     }
-    host.draw(camera(eye, target, canvas.width / canvas.height), QUALITY[quality]);
+    host.draw(camera(eye, target, canvas.width / canvas.height), quality);
     await host.device.queue.onSubmittedWorkDone();
     return player.batches.reduce((n, b) => n + player.instances(b).count, 0);
   },

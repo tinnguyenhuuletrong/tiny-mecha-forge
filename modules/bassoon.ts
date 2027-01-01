@@ -10,6 +10,7 @@ export default defineModule({
   hold: "gun",
   second: { at: [0, -2.5, 16], along: "y" },
   muzzles: [[0, 7, 37.6]],
+  effects: [{ play: "sforzando", on: "shot", size: 0.7, color: "lens" }],
   palette: {
     body: "@main",
     dark: "@second",

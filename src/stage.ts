@@ -3,6 +3,8 @@ import * as THREE from "three";
 import type { BuiltMech } from "./build.ts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+/** The camera sees what bends only when it is asked for that alone. */
+export const BENDS = 1;
 // The sun's own highlight on gloss paint is so strong that a flat plate turns pure white when it faces the right way, and
 // then nobody can judge its colour. So it gets a ceiling. The soft reflections of the room stay as they are.
 const LIGHTS = "lights_physical_pars_fragment",
@@ -48,7 +50,8 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
   // What is see-through mixes right only in linear light: mixed as screen colours, a soft gold glow turns lemon yellow. So the
   // picture is made as light first, over nothing, and `show` puts it on the ground colour and on the screen.
   // In between, what is brighter than white goes into a picture of half the size, and smaller and smaller copies of that are its glow.
-  let light: THREE.WebGLRenderTarget | undefined, bright: THREE.WebGLRenderTarget | undefined;
+  // What bends the picture (fx/extra) goes into one more, as shares of the picture, and `show` looks that much beside.
+  let light: THREE.WebGLRenderTarget | undefined, bright: THREE.WebGLRenderTarget | undefined, bent: THREE.WebGLRenderTarget | undefined;
   const size = new THREE.Vector2(),
     whole = (uniforms: THREE.ShaderMaterialParameters["uniforms"], fragment: string) =>
       new THREE.Mesh(
@@ -75,8 +78,10 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
         ground: { value: new THREE.Color() },
         wide: { value: 0 },
         cell: { value: new THREE.Vector2(1, 1) },
+        bent: { value: null as THREE.Texture | null },
+        bends: { value: false },
       },
-      `uniform sampler2D bright; uniform vec3 ground; uniform float wide; uniform vec2 cell;
+      `uniform sampler2D bright, bent; uniform bool bends; uniform vec3 ground; uniform float wide; uniform vec2 cell;
       vec3 blurred(float level) {
         vec2 d = exp2(level) / vec2(textureSize(bright, 0)); vec2 from = floor(at / cell) * cell; vec3 sum = vec3(0.0);
         vec2 edge = 1.5 * exp2(ceil(level)) / vec2(textureSize(bright, 0)); // no light from the cell next to it, also not from the coarser picture
@@ -87,7 +92,10 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
         return sum / 16.0;
       }
       void main() {
-        vec4 c = texture2D(light, at);
+        vec2 way = bends ? texture2D(bent, at).xy * cell : vec2(0.0), from = floor(at / cell) * cell;
+        vec4 c = texture2D(light, bends ? clamp(at + way, from + 0.001, from + cell - 0.001) : at);
+        // Thick air is a prism too: red goes a little less far than blue.
+        if (bends) { c.r = texture2D(light, clamp(at + way * 0.86, from + 0.001, from + cell - 0.001)).r; c.b = texture2D(light, clamp(at + way * 1.14, from + 0.001, from + cell - 0.001)).b; }
         vec3 glow = vec3(0.0);
         for (float i = 0.0; i < 4.0; i++) glow += blurred(max(0.0, wide - i));
         gl_FragColor = vec4(c.rgb + glow * 0.1, 1.0);
@@ -98,12 +106,14 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
     ),
     flat = new THREE.Camera(),
     /** Draws the scene as light, all of it or one cell: x and y from the bottom left, width, height. */
-    draw = (cam: THREE.Camera, cell?: readonly [number, number, number, number]) => {
+    draw = (cam: THREE.Camera, cell?: readonly [number, number, number, number], bends = false) => {
       const { x, y } = renderer.getDrawingBufferSize(size),
         ground = scene.background;
       if (light?.width !== x || light.height !== y) {
         light?.dispose();
         bright?.dispose();
+        bent?.dispose();
+        bent = undefined;
         light = new THREE.WebGLRenderTarget(x, y, { type: THREE.HalfFloatType, samples: 4 });
         bright = new THREE.WebGLRenderTarget(x >> 1, y >> 1, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false }); // prettier-ignore
       }
@@ -114,6 +124,20 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
       renderer.setClearColor(0, 0);
       renderer.setRenderTarget(light);
       renderer.render(scene, cam);
+      if (bends || bent) {
+        const first = !bent;
+        bent ??= new THREE.WebGLRenderTarget(x, y, { type: THREE.HalfFloatType, depthBuffer: false });
+        bent.viewport.copy(light.viewport);
+        bent.scissor.copy(light.scissor);
+        bent.scissorTest = light.scissorTest && !first;
+        const seen = cam.layers.mask;
+        cam.layers.set(BENDS);
+        renderer.setRenderTarget(bent);
+        if (bends) renderer.render(scene, cam);
+        else renderer.clear(); // the last bend is over
+        cam.layers.mask = seen;
+      }
+      screen.material.uniforms.bends!.value = !!bent;
       renderer.setRenderTarget(null);
       scene.background = ground;
     },
@@ -126,6 +150,7 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
       renderer.setRenderTarget(null);
       uniforms.light!.value = light!.texture;
       uniforms.bright!.value = bright!.texture;
+      uniforms.bent!.value = bent?.texture ?? null;
       uniforms.wide!.value = Math.log2((tall ?? light!.height) / 40);
       uniforms.cell!.value.set(tall ? tall / light!.width : 1, tall ? tall / light!.height : 1);
       uniforms.ground!.value.copy(scene.background);

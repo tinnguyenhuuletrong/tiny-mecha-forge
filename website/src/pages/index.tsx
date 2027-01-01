@@ -90,6 +90,7 @@ const TRIALS = [
 export default function Home(): ReactNode {
   const { organizationName, projectName, tagline } = useDocusaurusContext().siteConfig,
     play = useBaseUrl("/play/index.html"),
+    arena = useBaseUrl("/arena/index.html"),
     prompt = `Clone https://github.com/${organizationName}/${projectName} and go into the folder. Read README.md and follow the part for AI agents. Install what it needs. Then make me a new robot: a lighthouse that turns into a boat.`;
   return (
     <Layout description={tagline}>
@@ -125,6 +126,31 @@ export default function Home(): ReactNode {
             <Link to="/docs/how-it-works/harness">The six rules we learned</Link>
           </div>
           <pre aria-label="The loop: the model writes TypeScript, three tools answer, it fixes, until the robot is good">{LOOP}</pre>
+        </section>
+
+        <section className={styles.arena}>
+          <a href={arena} aria-label="Play in the arena">
+            <Film
+              name="arena"
+              label="Robots fight between walls: a laser ends at a wall, an explosion rolls along it, a black hole pulls, armour breaks off"
+            />
+          </a>
+          <div>
+            <h2>Effects that know where they are</h2>
+            <p>
+              Sparks bounce off walls. Smoke goes round a robot. A laser stops at what it hits, and burns it. Your agent writes such an effect in one
+              file, and the export takes it along with the robot. On WebGPU a hundred thousand sparks fly, and an older phone plays a simpler version
+              of the same file.
+            </p>
+            <div className={styles.buttons}>
+              <a className="button button--primary button--lg" href={arena}>
+                Play in the arena
+              </a>
+              <Link className="button button--outline button--secondary button--lg" to="/docs/reference/effect-experiments">
+                How it works
+              </Link>
+            </div>
+          </div>
         </section>
 
         <Feature

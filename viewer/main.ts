@@ -7,6 +7,7 @@ import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { Player } from "../fx/core.ts";
 import type { Effect } from "../fx/format.ts";
+import { extra } from "../fx/extra/core.ts";
 import { Show } from "../fx/show.ts";
 import { CLIPS, GROUPS, formOf } from "../src/clips.ts";
 import { bundleOf } from "../src/effects.ts";
@@ -21,6 +22,7 @@ import { validate } from "../src/validate.ts";
 import { type Bit, fall, knock, placeIn } from "./bits.ts";
 import { wallOf } from "./colors.ts";
 import { Particles } from "./particles.ts";
+import { type Burn, burnOf } from "./skin.ts";
 
 declare global {
   interface Window {
@@ -56,6 +58,7 @@ interface Shown {
   /** What plays his effects, and what draws them. */
   show: Show<Effect, Player>;
   particles: Particles;
+  burn?: Burn;
   mech: BuiltMech;
   assembly: Assembly;
   /** Which slots still have their part: a gun that was knocked off fires no more. */
@@ -174,11 +177,12 @@ function show(aim = true) {
   mech.object.rotation.y = 0.12;
   stage.scene.add(mech.object);
   const particles = new Particles(),
-    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24), placeIn(mech, a));
+    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24, extra), placeIn(mech, a));
   stage.scene.add(particles.group);
   shown = {
     show,
     particles,
+    burn: burnOf(mech, show.bundle.effects),
     mech,
     armed: "",
     assembly: a,
@@ -1054,6 +1058,7 @@ function tick() {
   if (state.play) s.mixer.update(dt);
   if ((state.play || bits.length) && !calm && s.action) s.show.step(dt, state.clip, s.action.time);
   s.particles.update(s.show.player, cam.position);
+  s.burn?.(s.show.player);
   fall(bits, dt);
   if (state.play && s.action) $<HTMLInputElement>("scrub").value = `${s.action.time / s.action.getClip().duration}`;
   // A one-shot rests a moment and plays again so it can be studied; a transform carries on into what it leads to.
@@ -1065,7 +1070,7 @@ function tick() {
     else if (restAt > 0.7) act(state.clip);
   }
   orbit.update();
-  stage.draw(cam);
+  stage.draw(cam, undefined, s.particles.bends);
   stage.show();
 }
 const start = (old: Partial<State> = {}) => {

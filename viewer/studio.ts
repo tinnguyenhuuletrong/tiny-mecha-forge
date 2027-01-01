@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BODIES } from "../bodies/index.ts";
-import { INSTANCE, Player } from "../fx/core.ts";
+import { INSTANCE, Player, aimed } from "../fx/core.ts";
+import { extra } from "../fx/extra/core.ts";
 import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule, solidGeometry } from "../src/build.ts";
@@ -15,12 +16,15 @@ import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { type Bit, fall, knock, placeIn } from "./bits.ts";
 import { GRASS } from "./colors.ts";
-import { stand } from "./stand.ts";
+import { burnOf, skinOf } from "./skin.ts";
+import { rounds, stand } from "./stand.ts";
 import { rigOf } from "../src/rig.ts";
 import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Library, Loadout, Mech, Module, Recipe, SlotName } from "../src/types.ts";
 import { Particles } from "./particles.ts";
+import type { Vec3 } from "../fx/format.ts";
+import { type Solid, ray as shot } from "../fx/extra/solids.ts";
 
 export interface Shot {
   view: keyof typeof VIEWS;
@@ -71,9 +75,10 @@ export interface Scene {
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
   /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
-  side?: "back" | "front" | "rts";
-  /** Nobody is there, only the effect. `half` is how much to show, in metres. */
-  alone?: { recipe: Recipe; half: number };
+  /** From where. `wide`: from the usual side, twice as far away. */
+  side?: "back" | "front" | "rts" | "wide";
+  /** Only the effect. `half` is how much to show, in metres. `body`: he stands there too, and it plays at `at`, for him at 0 0 0 if you say nothing. `wall`: one stands beside it. */
+  alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[]; to?: readonly number[]; wall?: boolean };
   label: string;
 }
 export interface Subject {
@@ -86,7 +91,8 @@ export interface Subject {
 declare global {
   interface Window {
     sheet: (subject: Subject, shots: Shot[], how: Sheet) => { W: number; H: number };
-    scenes: (subject: Subject, rows: Scene[], cell: number) => { W: number; H: number };
+    /** `white`: how much of each picture is burnt out, row by row. */
+    scenes: (subject: Subject, rows: Scene[], cell: number) => { W: number; H: number; white: number[][] };
     levels: (files: GameShot[], cell: number) => Promise<{ W: number; H: number }>;
     /** What is on the canvas now, as a small JPEG (a data URL). */
     small: (size: number) => string;
@@ -299,6 +305,10 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
   return { W, H };
 };
 /** Effects at exact moments: each row is played from its start, 60 steps a second. */
+/** Where a hit lands that no weapon of his makes: in front of him. */
+const HIT = [0, 1.1, 1.5] as const;
+/** Stands beside what plays by itself, if you ask for it. */
+const WALL: Solid = { pos: [1.35, 0.6, 0.3], half: [0.12, 0.6, 1.1] };
 window.scenes = (subject, rows, cell) => {
   const cols = Math.max(...rows.map((r) => r.times.length)),
     W = cols * cell,
@@ -310,6 +320,7 @@ window.scenes = (subject, rows, cell) => {
     clips = a ? clipsOf(a) : {},
     bundle = (a && bundleOf(a)) ?? { fx: 1 as const, effects: [], cues: [] };
   if (mech) inkLines(mech);
+  const burn = mech && burnOf(mech, [...bundle.effects, ...rows.flatMap((r) => r.alone?.recipe ?? [])]);
   r.setPixelRatio(1);
   r.setSize(W, H, true);
   stage.shade(4);
@@ -317,10 +328,37 @@ window.scenes = (subject, rows, cell) => {
     stage.setGround(row.side === "rts" ? GRASS : "#3a4552");
     const alone = row.alone && dress(row.alone.recipe, bp),
       clip = row.clip && clips[row.clip];
-    if (mech && !alone) stage.scene.add(mech.object);
-    const pose = (t: number) => mech && stand(mech, clip ? sample(clip, clip.loop ? t % clip.time : Math.min(t, clip.time)) : standing(a, clips), a);
+    const body = mech && (!alone || row.alone!.body) ? mech : null; // some effects are nothing without a body
+    if (body) stage.scene.add(body.object);
+    const runs = !!body && !!alone?.loop && alone.layers.some((l) => l.extra?.sim?.air) && clips.run; // else nothing moves the air
+    const pose = (t: number) => {
+      if (!mech) return;
+      if (runs) rounds(mech, t * runs.speed! * rigOf(a!).u);
+      else (mech.object.position.set(0, 0, 0), mech.object.rotation.set(0, 0, 0));
+      const now = runs || clip;
+      stand(mech, now ? sample(now, now.loop ? t % now.time : Math.min(t, now.time)) : standing(a, clips), a);
+    };
+    const as = (what: string) => alone!.layers.some((l) => l.extra?.draw?.as === what),
+      ray: Vec3 = row.alone?.to ? (row.alone.to as unknown as Vec3) : row.alone?.wall ? [1, -0.25, 0.05] : [0.75, -0.6, 0.3];
     const from = alone
-      ? { pos: [0, alone.loop || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0] as const, rot: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const }
+      ? {
+          pos: (row.alone!.at ?? [0, alone.loop || body || !row.alone!.half ? 0 : row.alone!.half * 0.8, 0]) as unknown as readonly [
+            number,
+            number,
+            number,
+          ],
+          rot: row.alone!.to
+            ? aimed([0, 0, 0], row.alone!.to as unknown as Vec3).rot
+            : as("shield")
+              ? aimed([0, 0, 0], [-0.3, 0.3, 1]).rot
+              : as("beam")
+                ? aimed([0, 0, 0], ray).rot // down to the floor beside him, or into the wall
+                : as("mark") && row.alone!.wall
+                  ? aimed([0, 0, 0], [-1, 0, 0]).rot
+                  : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
+          skin: body && skinOf(body),
+          ...(row.alone!.wall && as("beam") && { reach: shot([WALL], row.alone!.at as unknown as Vec3, ray)?.reach }),
+        }
       : null;
     /** The far end of the weapon. */
     const tip = (slot: string) => {
@@ -336,13 +374,13 @@ window.scenes = (subject, rows, cell) => {
       for (const [slot, p] of Object.entries(mech?.pieces ?? {})) if (p.kind !== "frame" && !p.mesh.visible) mech!.attach(slot as SlotName);
     };
     /** Plays the row from its start, and stops at each of its times. */
-    const run = (visit: (player: Player, i: number) => void) => {
+    const run = (visit: (player: Player, i: number) => void, between?: (player: Player) => void) => {
       sweep();
       pose(0);
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
-        show = new Show({ ...bundle, cues }, new Player(24), mech ? placeIn(mech, a) : () => undefined);
+        show = new Show({ ...bundle, cues }, new Player(24, extra), mech ? placeIn(mech, a) : () => undefined);
       if (alone) show.player.play(alone, from!, 1);
-      if (row.hit && !row.blow) show.tell(row.hit, { pos: [0, 1.1, 1.5], rot: [0, 1, 0, 0] });
+      if (row.hit && !row.blow) show.tell(row.hit, { pos: HIT, rot: [0, 1, 0, 0] });
       let now = 0,
         struck = !row.blow;
       show.step(0, row.clip ?? "", 0);
@@ -361,12 +399,25 @@ window.scenes = (subject, rows, cell) => {
           }
           fall(bits, dt);
           show.step(dt, row.clip ?? "", clip && clip.loop ? now % clip.time : now);
+          between?.(show.player);
         }
         visit(show.player, i);
       });
     };
+    // A burn needs something to lie on: a wall, right behind the place of the hit. Then we look from his back.
+    const burns =
+      row.hit === "hit" &&
+      bundle.cues.some(
+        (c) =>
+          c.on === "hit" &&
+          bundle.effects.some((e) => e.name === c.play && e.layers.some((l) => l.extra?.draw?.as === "mark")) &&
+          (!row.blow || !c.slot || c.slot === row.blow.slot),
+      );
+    if (burns && row.blow) pose(row.blow.at);
+    const [x, y, z] = burns && row.blow ? tip(row.blow.slot) : HIT,
+      wall: Solid | undefined = row.alone?.wall ? WALL : burns ? { pos: [x, Math.max(0.7, y), z + 0.1], half: [0.6, 0.7, 0.1] } : undefined;
     const node = row.from && mech?.object.getObjectByName(row.from),
-      behind = row.side ? row.side === "back" : !!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2,
+      behind = row.side && row.side !== "wide" ? row.side === "back" : burns || (!!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2),
       [yaw, up] = alone
         ? [-0.5, 0.2]
         : row.side === "front"
@@ -374,10 +425,10 @@ window.scenes = (subject, rows, cell) => {
           : row.side === "rts"
             ? [-0.56, (VIEWS.rts[1] * Math.PI) / 180]
             : behind
-              ? [-2.3, 0.22]
+              ? [burns ? -1.95 : -2.3, 0.22]
               : [-1.02, 0.17],
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
-      at = new THREE.Vector3(0, (row.alone?.half ?? 0) * 0.8, 0);
+      at = new THREE.Vector3(row.alone?.wall ? 0.6 : 0, (row.alone?.half ?? 0) * 0.8, 0);
     let half = row.alone?.half ?? 0;
     if (mech && !alone) {
       // He is in the picture, and so is what plays: up to 2.4 m on each side of the middle. A shot may fly out of it.
@@ -403,12 +454,19 @@ window.scenes = (subject, rows, cell) => {
       const most = him.clone().expandByScalar(1.4);
       all.intersect(most).union(him);
       const size = all.getSize(new THREE.Vector2());
-      half = Math.min(2.4 * (creature?.size ?? 1), Math.max(1.5, Math.max(size.x, size.y) * 0.52));
+      half = Math.min(2.4 * (creature?.size ?? 1), Math.max(1.5, Math.max(size.x, size.y) * 0.52)) * (row.side === "wide" ? 2 : 1);
       const mid = all.getCenter(new THREE.Vector2()).clamp(him.max.clone().subScalar(half), him.min.clone().addScalar(half));
       at.copy(right).multiplyScalar(mid.x).addScaledVector(above, mid.y);
     }
     const particles = new Particles();
     stage.scene.add(particles.group);
+    if (wall) {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(...wall.half.map((h) => h * 2)), new THREE.MeshStandardMaterial({ color: "#8b95a3" }));
+      particles.around = [wall];
+      block.position.set(...wall.pos);
+      block.castShadow = block.receiveShadow = true;
+      particles.group.add(block);
+    }
     cam.position
       .copy(eye)
       .multiplyScalar(half / NARROW)
@@ -418,11 +476,15 @@ window.scenes = (subject, rows, cell) => {
     cam.updateProjectionMatrix();
     cam.lookAt(at);
     cam.updateMatrixWorld();
-    run((player, i) => {
-      particles.update(player, cam.position);
-      stage.floor.visible = true;
-      stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell]);
-    });
+    run(
+      (player, i) => {
+        particles.update(player, cam.position);
+        burn?.(player, !!alone); // by itself, the last picture holds: who is ash stays ash
+        stage.floor.visible = true;
+        stage.draw(cam, [i * cell, H - cell * (j + 1), cell, cell], particles.bends);
+      },
+      (player) => particles.step(player),
+    );
     particles.dispose();
     sweep();
     if (mech) stage.scene.remove(mech.object);
@@ -435,7 +497,19 @@ window.scenes = (subject, rows, cell) => {
       Array.from({ length: cols }, (_, i) => tag(row.times[i] === undefined ? "" : `${i ? "" : `${row.label}  `}${row.times[i]!.toFixed(2)}s`)),
     ),
   );
-  return { W, H };
+  // Steam or fire that is white to the last pixel hides the robot, and nobody sees what is in it. So count.
+  const small = 84,
+    pen = Object.assign(document.createElement("canvas"), { width: cols * small, height: rows.length * small }).getContext("2d")!;
+  pen.drawImage(r.domElement, 0, 0, cols * small, rows.length * small);
+  const white = rows.map((row, j) =>
+    row.times.map((_, i) => {
+      const { data } = pen.getImageData(i * small, j * small, small, small);
+      let n = 0;
+      for (let k = 0; k < data.length; k += 4) if (Math.min(data[k]!, data[k + 1]!, data[k + 2]!) > 180) n++;
+      return n / small ** 2;
+    }),
+  );
+  return { W, H, white };
 };
 /** Photographs finished game files: loaded back from the bytes, one level at a time, in the middle of a move. */
 window.levels = async (files, cell) => {

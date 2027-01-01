@@ -533,7 +533,8 @@ test("the plan: no step for nothing, one pass for neighbours, the depth only if 
     "shadow clear write keep",
     "opaque+decal+sky clear write keep",
     "half clear read",
-    "transparent  read",
+    "transparent  read keep",
+    "bend clear read",
     "bloom clear",
     "final+ui clear",
   ]);

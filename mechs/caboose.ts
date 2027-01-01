@@ -15,9 +15,21 @@ export default defineMech({
     ember: { color: "#ffa63d", finish: "glow" },
   },
   omitFrame: ["neck", "wingmount"],
-  slots: { "hand.R": "spanner" },
+  slots: { "hand.R": "spanner", "tank-gun": "kettle-bazooka", "tank-wheel": "plain-track" },
+  modes: { tank: { bones: { hips: { pos: [0, -12, 2] } } } },
   mounts: { crest: false },
   loose: { shoulder: 0 },
+  effects: [
+    // The boiler breathes: a chuff from the stack all the time, steam at each stroke of the cylinder, a fire in the firebox.
+    { play: "stack-steam", on: "always", bone: "head", at: [0, 46.5, 5], toward: [0, 1, 0] },
+    { play: "firebox-fire", on: "always", bone: "chest", at: [0, 8, 13.4], toward: [0, 0.2, 1] },
+    { play: "cylinder-chuff", on: ["walk", "run", "tank-drive"], bone: "foreArm.L", at: [8, -9, 0], toward: [1, 0.4, 0], mirror: true },
+    { play: "steam-burst", on: "hit" },
+    // The tank's cannon: a heavy ring of smoke, soot behind it, and hot air.
+    { play: "tank-shot", on: ["tank-fire"], bone: "head", at: [0, 6, 40], toward: [0, 0.1, 1] },
+    // His end: the boiler lets go when the power fails.
+    { play: "boiler-blast", on: ["shutdown"], bone: "head", at: [0, 15, -2], toward: [0, 1, 0] },
+  ],
   parts: [
     { name: "boiler", bone: "head", shape: "cyl", color: "olive", r: 15.5, h: 26, axis: "z", sides: 28, pos: [0, 15, -2], bevel: 2 },
     {

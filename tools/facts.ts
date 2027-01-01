@@ -175,7 +175,7 @@ export function lint(text: (file: string) => string = read): string[] {
           .filter((a) => a && !/^[&|-]/.test(a)),
         args = all.filter((a) => !/^[<[]/.test(a));
       for (const a of script === "shot" ? args : [])
-        if (!designs.includes(a) && !SHEETS.some(([s]) => s.split(":")[0] === a.split(":")[0]) && !/^(on|without):/.test(a))
+        if (!designs.includes(a) && !SHEETS.some(([s]) => s.split(":")[0] === a.split(":")[0]) && !/^((on|at|to|without):|wall$)/.test(a))
           faults.push(`${at}: "${a}" is no design and no sheet of bun run shot.`);
       for (const a of a_move(args)) if (!moves.includes(a)) faults.push(`${at}: there is no move "${a}".`);
       if (["inspect", "export"].includes(script)) for (const a of args) if (!designs.includes(a)) faults.push(`${at}: there is no design "${a}".`);
@@ -250,7 +250,9 @@ import { CODE, FxRenderer } from "../../fx/webgpu.ts";
 import { GlRenderer } from "../../fx/webgl.ts";
 import { onProcessor } from "../../fx/processor.ts";
 import { poseOf } from "../../viewer/particles.ts";
-import type { Player } from "../../fx/core.ts";
+import { Player } from "../../fx/core.ts";
+import { extra } from "../../fx/extra/core.ts";
+import { EXTRA_CODE, EXTRA_PIPELINES, withExtra } from "../../fx/extra/gpu.ts";
 import type { AnimationAction, Object3D } from "three";
 declare const device: GPUDevice, encoder: GPUCommandEncoder, camera: Camera, player: Player, robot: Object3D, action: AnimationAction, dt: number;
 declare const opaquePass: GPURenderPassEncoder, laterPass: GPURenderPassEncoder, depthView: GPUTextureView, canvas: HTMLCanvasElement;

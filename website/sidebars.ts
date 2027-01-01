@@ -41,6 +41,7 @@ const sidebars: SidebarsConfig = {
       "reference/effect",
       "reference/effect-engine",
       "reference/render-order",
+      "reference/effect-experiments",
       "reference/genre",
       "reference/gallery",
     ]),

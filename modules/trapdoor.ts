@@ -94,7 +94,7 @@ export default defineModule({
             ] as const
           ).flatMap(([x, y]) => [
             { geometry: tooth([side * x, y, 5], [side * -0.1, 0.25, 1], [0, 0, 0], 5, 0.7) },
-            { geometry: put(new SphereGeometry(1.25, 8, 6), [side * (x - 0.6), y + 1.5, 9.6]), color: "dew" as const },
+            { geometry: put(new SphereGeometry(1.25, 6, 4), [side * (x - 0.6), y + 1.5, 9.6]), color: "dew" as const },
           ]),
         ),
       ]),

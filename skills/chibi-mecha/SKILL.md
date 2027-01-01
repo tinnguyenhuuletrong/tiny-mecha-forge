@@ -50,7 +50,7 @@ The tools measure; only you can see. **Clean means it can be judged, not that it
 8. **Finish the back.** A game shows it most.
 9. **It moves.** Look at `motion` before you are done: what is fine at rest can cut, hide or look stiff in a run. His moves follow from [what he carries](../../docs/guides/moves.md): a blade cuts and stabs, a gun shoots.
 10. **An upgrade changes the outline.** As black shapes side by side, the new one is clearly wider or taller, and every new part shows in it. New parts repeat a shape the base already has.
-11. **Effects are made of what he is.** The octopus squirts ink, the castle throws dust. Look at them on him, with `shot <mech> fx`: they start at the barrel, they have the colour of the weapon, and they never hide him for longer than a second.
+11. **Effects are made of what he is.** The octopus squirts ink, the castle throws dust. Look at them on him, with `shot <mech> fx`: they start at the barrel, they have the colour of the weapon, and they never hide him for longer than a second. For his biggest moment (a heavy gun, an entrance, an end) reach for [the wilder tools](../../docs/guides/make-an-effect.md#the-wilder-tools): a laser that burns, sparks that bounce off walls, fire with a volume, a shock that bends the picture, a body built out of blocks. One such moment for a robot, not six.
 12. **A transformer is two machines.** The ship has an outline of its own: long and pointed if it is fast, no limbs as lumps. The robot's biggest shapes become its nose, wings and tail. The tank is low and wide, and the head is its turret, so draw a head that looks good as one.
 
 ## Done

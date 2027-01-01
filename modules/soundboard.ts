@@ -46,6 +46,7 @@ export default defineModule({
   fits: ["arm"],
   size: "L",
   hp: 110,
+  effects: [{ play: "soundboard-hum", on: ["guard"], at: [0, -6, 9] }],
   palette: {
     belly: "@main",
     ebony: "@second",

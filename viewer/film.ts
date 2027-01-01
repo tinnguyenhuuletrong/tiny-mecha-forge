@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { BODIES } from "../bodies/index.ts";
 import { Player } from "../fx/core.ts";
 import type { Effect } from "../fx/format.ts";
+import { extra } from "../fx/extra/core.ts";
 import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech } from "../src/build.ts";
@@ -18,6 +19,7 @@ import { GRASS, wallOf } from "./colors.ts";
 import { type Story, TITLE, cardTime, drawCards } from "./cards.ts";
 import { type Chat, TET, chatTime, drawChat } from "./chat.ts";
 import { Particles } from "./particles.ts";
+import { type Burn, burnOf } from "./skin.ts";
 import { stand } from "./stand.ts";
 import { TOCSIN } from "./stories.ts";
 
@@ -388,6 +390,7 @@ interface Actor {
   clips: Record<string, Clip>;
   show: Show<Effect, Player>;
   particles: Particles;
+  burn?: Burn;
   twin?: Actor;
 }
 interface Loose {
@@ -441,8 +444,9 @@ window.openFilm = async ({ name, library, creatures, loadouts, W, H, files }) =>
       mech,
       assembly: a,
       clips: clipsOf(a),
-      show: new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24), placeIn(mech, a)),
+      show: new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24, extra), placeIn(mech, a)),
       particles: new Particles(),
+      burn: burnOf(mech, bundleOf(a)?.effects ?? []),
     };
     if (film.twin) {
       const stiff = buildMech(a);
@@ -479,7 +483,7 @@ function fly(dt: number) {
 }
 
 /** What plays in this picture: the cues of the move, and the hit of a blow that lands. */
-function effects({ mech, clips, show, particles }: Actor, { clip }: Beat, time: number) {
+function effects({ mech, clips, show, particles, burn }: Actor, { clip }: Beat, time: number) {
   const { hit, strikes, loop, time: long } = clips[clip]!,
     slot = strikes?.find((s) => mech.pieces[s as Slot]);
   if (slot && hit && time >= hit && time - 1 / FPS < hit) {
@@ -489,6 +493,7 @@ function effects({ mech, clips, show, particles }: Actor, { clip }: Beat, time: 
   }
   show.step(1 / FPS, clip, loop ? time % long : time);
   particles.update(show.player, cam.position);
+  burn?.(show.player);
 }
 
 window.drawFrame = (i, skip) => {
@@ -551,7 +556,7 @@ window.drawFrame = (i, skip) => {
   effects(a, b, time);
   if (skip) return "";
   stage.shade(Math.max(2.6, tall * 0.8));
-  stage.draw(cam);
+  stage.draw(cam, undefined, a.particles.bends);
   stage.show();
   if (film.twin) {
     pen.drawImage(stage.renderer.domElement, 0, 0);
