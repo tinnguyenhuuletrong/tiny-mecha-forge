@@ -144,6 +144,25 @@ All tests take minutes. One alone takes seconds:
 bun test tools/forge.test.ts -t "mistakes are explained"
 ```
 
+## Change a film or a GIF
+
+The films and GIFs of the docs are not in git, so a clone stays small. They live in a GitHub Release, and `docs/films.json` says which version belongs to a commit. Pictures (`.jpg`) stay in git.
+
+1. Make it: `bun run film <name>`, or put your own file into `docs/assets/`.
+2. Send it: `bun run films put`. This needs `gh`, logged in, and the right to write to this repository. You do not have that? Drop the file into the text of your pull request, and a maintainer sends it.
+3. Commit `docs/films.json` with the page.
+
+In a page, a film is a path and a GIF is a full address, because the README on GitHub shows it too:
+
+```html
+<video src="../../<name>.mp4" poster="../../<name>.jpg" width="100%" controls muted playsinline></video>
+<img src="https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/<name>.gif" alt="What happens in it" width="100%" />
+```
+
+- **Did you change an old film? Do not forget step 2.** Git does not see the film, so nothing turns red, and the website keeps the old one. `bun run films` tells you which films are new on your computer.
+- A new GIF shows in the README only after the merge, when the website is out.
+- You want to see the films on your computer? `bun run films` gets them. The website does it by itself, here and on GitHub.
+
 ## Four common jobs
 
 | Job                  | Write it in                                                                                                  | See it                              | Prove it                                      |

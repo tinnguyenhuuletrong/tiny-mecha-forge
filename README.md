@@ -6,7 +6,7 @@
 
 **You say "a lighthouse that turns into a boat". Your AI agent builds it: a small 3D robot, or a creature, that walks, fights and breaks apart. Ready for your game or your video.**
 
-[<img src="docs/assets/dinh-mui.gif" alt="A white goat with big curled horns carries a yellow mai tree in bloom on its back, in a blue and white pot, and a lit lantern. It laughs. It walks, then rams. Words: Chúc mừng năm mới, 2027" width="100%">](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui)
+[<img src="https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/dinh-mui.gif" alt="A white goat with big curled horns carries a yellow mai tree in bloom on its back, in a blue and white pot, and a lit lantern. It laughs. It walks, then rams. Words: Chúc mừng năm mới, 2027" width="100%">](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui)
 
 **Chúc mừng năm mới! 2027 is Đinh Mùi, the year of the goat.** Somebody asked it to carry the best mai tree of the market home. It laughs all the way to your door. [Play with it in your browser](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#dinh-mui), next to [Giao Thừa](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#giao-thua), our lion of the New Year.
 
@@ -85,21 +85,21 @@ Press one to play with it. All of them, and their weapons: [the gallery](docs/re
 
 **It moves at once.** One run animation, nine robots. Nobody animated them one by one. [The moves](docs/guides/moves.md)
 
-<img src="docs/assets/one-skeleton.gif" alt="Nine different robots take turns in the same run, without missing a step" width="100%">
+<img src="https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/one-skeleton.gif" alt="Nine different robots take turns in the same run, without missing a step" width="100%">
 
 **It breaks, and it can be armed again.** Armour in ten pieces. Slots for weapons, shields, packs and drones, in three sizes. Under the armour is a bare frame. [Refits](docs/guides/refit.md)
 
-<img src="docs/assets/break-and-refit.gif" alt="A falcon robot loses all its armour, then comes back with the shoulders and legs of a castle" width="100%">
+<img src="https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/break-and-refit.gif" alt="A falcon robot loses all its armour, then comes back with the shoulders and legs of a castle" width="100%">
 
 **Robots become ships and tanks.** Hide the weapon, leap, fold part after part, and the cannon and the tracks come out. [How to fold](docs/guides/transform.md)
 
-<img src="docs/assets/transform.gif" alt="A lighthouse robot folds into a boat, a tortoise robot folds into a tank" width="100%">
+<img src="https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/transform.gif" alt="A lighthouse robot folds into a boat, a tortoise robot folds into a tank" width="100%">
 
 **Creatures have bodies of their own:** a beast, a bird and a monster, each with its own bones and attacks. [Make a creature](docs/guides/make-a-creature.md)
 
 **Creatures become any thing.** Your agent draws the thing in a few plain blocks and says where each joint goes. The forge holds the folded creature against the drawing from five sides, and says what sticks out. [How it works](docs/guides/make-a-creature.md#make-it-turn-into-a-thing)
 
-<img src="docs/assets/suitcase.gif" alt="A monster made of old luggage falls on its back, its tail cases slide into each other, and one big suitcase lies on the floor. Then it jumps up again" width="100%">
+<img src="https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/suitcase.gif" alt="A monster made of old luggage falls on its back, its tail cases slide into each other, and one big suitcase lies on the floor. Then it jumps up again" width="100%">
 
 **It goes into your game.** GLB files for Unity, Godot, Unreal, Blender and three.js: one light mesh, or parts that break off, each in three levels of detail. [Use it in a game](docs/guides/use-in-a-game.md)
 

@@ -7,7 +7,7 @@ slug: /
 
 Tiny mecha forge helps an AI agent build **small robots with big heads**. The agent writes a TypeScript file. The forge turns it into a 3D robot that already walks, fights, breaks apart and, if you like, folds into a ship or a tank.
 
-![The same run, nine robots](./assets/one-skeleton.gif)
+![The same run, nine robots](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/one-skeleton.gif)
 
 **For whom?** For people who have an AI subscription and want a tiny mecha for a game, a video or just for fun. You bring the idea, your AI agent does the work. You do not need to know 3D modelling.
 

@@ -3,7 +3,7 @@ title: Turn a robot into a ship or a tank
 description: Five beats, taken from how film animators do it. You design one of them.
 ---
 
-![Lantern becomes a boat, Testudo becomes a tank](../assets/transform.gif)
+![Lantern becomes a boat, Testudo becomes a tank](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/transform.gif)
 
 ## Watch it
 
@@ -15,7 +15,7 @@ description: Five beats, taken from how film animators do it. You design one of 
 
 <video src="../../ship.mp4" poster="../../ship.jpg" width="100%" controls autoplay loop muted playsinline></video>
 
-They do not play here? Open [the tank](../assets/tank.mp4) and [the ship](../assets/ship.mp4).
+They do not play here? Open [the tank](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/tank.mp4) and [the ship](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/ship.mp4).
 
 ## Five beats
 
@@ -141,7 +141,7 @@ slots: {
 
 **Tako**, an octopus with every slot but the side guns. A small model made him and all his parts. [How that went](../how-it-works/trials.md#an-octopus-for-both-shapes):
 
-![Tako, the octopus, becomes a ship and then a tank](../assets/tako.gif)
+![Tako, the octopus, becomes a ship and then a tank](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/tako.gif)
 
 ```ts
 modes: { ship: { nose: "head" }, tank: {} },   // his file also moves a few bones by hand
@@ -161,7 +161,7 @@ slots: {
 
 <video src="../../giao-thua.mp4" poster="../../giao-thua.jpg" width="100%" controls autoplay loop muted playsinline></video>
 
-It does not play here? Open [the film](../assets/giao-thua.mp4).
+It does not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/giao-thua.mp4).
 
 One part can fit many slots. The gun says so in its own file: `fits: ["hand", "ship-gun", "tank-gun"]`.
 

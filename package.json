@@ -16,6 +16,7 @@
     "docs": "bun tools/docs.ts",
     "fx": "bun tools/fx.ts",
     "film": "bun tools/film.ts",
+    "films": "bun tools/films.ts",
     "log": "bun tools/log.ts",
     "advice": "bun tools/advice.ts",
     "site": "cd website && bun install && bun run start",

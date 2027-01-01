@@ -53,7 +53,7 @@ One line gives a gun its flash: `effects: [{ play: "muzzle", on: "shot" }]`. A b
 
 ## Two hands
 
-![Oar, scythe, rifle, greatsword, gatling: all in two hands](../assets/two-hands.gif)
+![Oar, scythe, rifle, greatsword, gatling: all in two hands](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/two-hands.gif)
 
 Add one line. It says where the second fist closes:
 

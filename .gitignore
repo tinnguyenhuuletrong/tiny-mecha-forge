@@ -2,3 +2,6 @@ node_modules/
 out/
 dist/
 fx/swift/.build
+# the films of the docs: `bun run films` gets them
+docs/assets/*.mp4
+docs/assets/*.gif
