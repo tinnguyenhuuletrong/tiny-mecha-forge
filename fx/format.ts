@@ -163,6 +163,8 @@ export interface GameCue {
   clip?: string;
   /** Seconds in that clip. */
   at?: number;
+  /** A shot that gathers first: so many seconds after `at` the gun fires, and its ray goes. Until then it turns with the gun. */
+  gather?: number;
   /** Stop it here, or when the clip is left. Without it, it ends by itself. */
   until?: number;
   /** The node it plays at. +z is where it points. */
@@ -178,8 +180,23 @@ export interface Bundle {
   cues: GameCue[];
 }
 
+/** When a layer is born. What comes out of another layer waits until that one dies. */
+export const bornAt = (e: Pick<Effect, "layers">, { spawn }: Layer): number => {
+  const from = e.layers.find((l) => l.name === spawn.onDeathOf);
+  return from ? bornAt(e, from) + top(from.life) : (spawn.at ?? 0);
+};
+/** How long an effect gathers before its ray goes. The shot, or the blow, is the moment of the ray: so it has to start that much sooner. */
+export const gatherOf = (e: Pick<Effect, "layers">): number => {
+  const rays = e.layers.filter((l) => l.extra?.draw?.as === "beam").map((l) => bornAt(e, l));
+  return rays.length ? Math.min(...rays) : 0;
+};
 /** What an engine without fx/extra plays: no layer that is nothing without its extra. The .fxpack file is always this one. */
 export const plain = (e: Effect): Effect => ({ ...e, layers: e.layers.filter((l) => !l.extra?.only) });
+/** The same without the word "extra" at all, for an engine that stops at a word it does not know. */
+export const bare = (b: Bundle): Bundle => ({
+  ...b,
+  effects: b.effects.map(({ extra: _, ...e }) => ({ ...e, layers: plain(e).layers.map(({ extra: __, ...l }) => l) })),
+});
 /** A sorted layer sorts in one go on the graphics chip, and this many fit. */
 export const MOST = 2048;
 /** The most with extra.sim: nobody sorts them. */

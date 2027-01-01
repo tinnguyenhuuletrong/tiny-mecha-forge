@@ -15,6 +15,7 @@ export default defineModule({
   size: "L",
   hold: "gun",
   muzzles: [[0, AXIS - 0.4, 37]],
+  effects: [{ play: "ink-stroke", on: "shot", color: "ink" }],
   palette: {
     ink: "@main",
     paper: "@second",

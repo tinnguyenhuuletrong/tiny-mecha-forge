@@ -141,6 +141,7 @@ A weapon in one hand snaps. A weapon in two hands is **heavy**, so each move has
 - **The body goes first.** Hips and feet start one frame before the arms. The body throws the weapon.
 - **The front foot stamps** when a `chop` lands.
 - **A big gun in two hands** comes up slowly too. Its kick is strong and pushes him back a step.
+- **First the shot, then the kick.** The gun holds still for one frame, and then it takes three to go back. If it jumps in one, people see the arm first and the shot second, and call it a bug.
 
 ### The gun of a ship or a tank
 
@@ -194,6 +195,10 @@ One letter is one frame, 1/30 of a second:
 | `form`   | `ship`, `tank`, or what a creature turns into, such as `suitcase`: only while he is one, or on the way. The robot's own moves have no `form` | moves of a ship or a tank                  |
 | `fold`   | `[leap, land]`: when he leaves the ground, and when all parts are home. A tank or a robot lands then: time for dust and a thud               | `to-` and `from-` moves                    |
 | `needs`  | what he must carry: `blade`, `staff`, `gun`, `palm` or `launcher`. One of them is enough                                                     | attacks of the robot                       |
+
+All of it together, ready for a game, is [`hurts`](use-in-a-game.md#what-hurts-says): who is hurt by the blade, the bullet, the ray or the great move.
+
+A gun whose ray gathers light first fires that much later in `ship-fire` and the other moves of a form, so that the kick comes with the ray: [Ironhex](../reference/gallery.md) at 0.24 s. The file says it.
 
 `reach` and `arc` are **measured** on this robot with this weapon. The same move reaches farther with a longer sword:
 

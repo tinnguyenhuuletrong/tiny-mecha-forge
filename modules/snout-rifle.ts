@@ -9,6 +9,7 @@ export default defineModule({
   hold: "gun",
   second: { at: [0, -1.5, 16], along: "y" },
   muzzles: [[0, 6, 37]],
+  effects: [{ play: "beetle-spit", on: "shot", color: "shell" }],
   palette: {
     shell: "@main",
     under: "@second",

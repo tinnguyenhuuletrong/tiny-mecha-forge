@@ -449,7 +449,7 @@ Little endian. Everything is a word of 4 bytes, `f32` or `i32`. Names are UTF-8 
                        the layer it waits for or -1,
                        the most alive in one play, 0,
                        then the 204 numbers of the packed layer
-   cue      32 words   effect, on, at, until (-1: none), size, 0, 0, 0,
+   cue      32 words   effect, on, at, until (-1: none), size, gather, 0, 0,
                        clip (8), node (8), slot (8)
 ```
 
@@ -476,7 +476,10 @@ Each picture, after the animation, with the clip that plays and its clock:
    cue has none?    start it when the clock passes `at`,
                     also when the clip starts again in between.
                     Move it with its node while the clip plays.
-                    Not a shot: the barrel kicks up, the shot does not
+                    A shot goes with it too, and keeps the way it was fired:
+                    the barrel kicks up, the shot does not.
+                    With `gather` it is fired so many seconds after `at`,
+                    and until then it turns with its node
    clock went back? the clip began again: count from its start
    on hit?          the game starts it, where the blow lands
    on break?        the game starts it in the middle of the piece, +z the way it flies,

@@ -11,6 +11,7 @@ export default defineModule({
   hold: "blade",
   muzzles: [[0, 4.1, 61.3]], // as the gun of a ship it fires from the tip
   second: { at: [0, 0, -10] },
+  effects: [{ play: "ice-lance", on: "shot" }],
   palette: {
     stock: "@main",
     pale: "@second",

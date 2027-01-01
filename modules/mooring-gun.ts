@@ -62,6 +62,7 @@ export default defineModule({
   hold: "gun",
   second: { at: [0, -1.4, 17], along: "y" },
   muzzles: [[0, AXIS, 38]],
+  effects: [{ play: "harbour-light", on: "shot" }],
   palette: {
     lacquer: "@main",
     stripe: "@second",

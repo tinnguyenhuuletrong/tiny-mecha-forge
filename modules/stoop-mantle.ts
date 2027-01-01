@@ -21,6 +21,7 @@ export default defineModule({
   fits: ["shoulder"],
   size: "L",
   muzzles: [[0, 1.4, 31.7]],
+  effects: [{ play: "raptor-screech", on: "shot" }],
   palette: {
     hood: "@main",
     down: "@second",

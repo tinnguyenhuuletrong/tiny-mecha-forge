@@ -1,0 +1,82 @@
+import { defineEffect } from "../src/forge.ts";
+
+// For boxes of rockets and darts. Each shot is one rocket.
+export default defineEffect({
+  name: "rockets-away",
+  title: "Rockets away",
+  concept: "The fuse is short: a red nose jumps out on its own fire and draws a white rope of smoke, and the box spits the rest of the flame back.",
+  duration: 0.24,
+  layers: [
+    {
+      name: "rocket",
+      spawn: { count: 1 },
+      life: 0.32,
+      from: { shape: "cone", angle: 1 },
+      speed: 11,
+      size: 0.1,
+      color: "#d8402c",
+      draw: { as: "mesh", mesh: "rock" },
+    },
+    {
+      name: "fire",
+      spawn: { count: 1 },
+      life: 0.32,
+      from: { shape: "cone", angle: 1 },
+      speed: 10.6,
+      size: 0.1,
+      color: "#ffb13c",
+      glow: 4,
+      draw: { as: "trail", long: 0.07, blend: "add" },
+    },
+    {
+      name: "rope",
+      spawn: { count: 12 },
+      life: [0.4, 0.8],
+      from: { shape: "cone", radius: 0.02, angle: 2.5 },
+      speed: [1, 11],
+      move: { drag: 2.5, gravity: -0.4 },
+      size: [0.07, 0.12],
+      sizeOverLife: [
+        [0, 0.4],
+        [1, 1.7],
+      ],
+      color: ["#eeeae2", "#b9b4ac"],
+      alphaOverLife: [
+        [0, 0.8],
+        [0.5, 0.5],
+        [1, 0],
+      ],
+      angle: [0, 360],
+      draw: { as: "sprite", look: "smoke" },
+    },
+    {
+      name: "flash",
+      spawn: { count: 1 },
+      life: 0.08,
+      space: "local",
+      size: 0.36,
+      angle: [0, 360],
+      sizeOverLife: [
+        [0, 0.7],
+        [0.3, 1],
+        [1, 0],
+      ],
+      color: "#ffcf6a",
+      glow: 4,
+      draw: { as: "sprite", look: "star", blend: "add" },
+    },
+    {
+      name: "lamp",
+      spawn: { count: 1 },
+      life: 0.16,
+      size: 2.2,
+      color: "#ffb347",
+      glow: 3,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "light" },
+    },
+  ],
+});

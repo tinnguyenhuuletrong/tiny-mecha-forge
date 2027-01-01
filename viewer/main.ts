@@ -1035,7 +1035,7 @@ for (const style of ["one", "parts"] as Style[])
       const name = `${n}${mixed(n) ? "-mix" : ""}-${style}`,
         made = await gameFiles(designOf(n), style, name),
         lines = summary(made);
-      const saved = await save(`${name}.zip`, zip([...made.files, ...made.effects]));
+      const saved = await save(`${name}.zip`, zip([...made.files, ...made.effects, ...made.moves]));
       if (exported === n) list("exported", [["ok", saved], ...lines.map((l): [string, string] => ["", l])]);
     } catch (e) {
       if (exported === n) list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);

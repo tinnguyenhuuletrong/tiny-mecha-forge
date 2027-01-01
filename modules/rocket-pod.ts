@@ -12,6 +12,7 @@ export default defineModule({
     [-3.2, 11, 11],
     [3.2, 11, 11],
   ],
+  effects: [{ play: "rockets-away", on: "shot" }],
   palette: {
     case: "@main",
     trim: "@accent",

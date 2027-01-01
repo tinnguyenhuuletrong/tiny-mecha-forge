@@ -9,10 +9,12 @@ interface Plays<E> {
   play(effect: E, pose: Pose): Play;
   step(dt: number): void;
 }
+/** After so many seconds the fire of a shot is out. */
+const BURNS = 2;
 export class Show<E extends { name: string }, P extends Plays<E>> {
   private readonly runs = new Map<GameCue, Play>();
-  /** What plays once in this round of the clip, and goes with its node. Not a shot: the barrel kicks up, the shot does not. */
-  private once: { cue: GameCue; play: Play }[] = [];
+  /** What plays once in this round of the clip, and goes with its node. A shot keeps the way it was fired, `rot`: the barrel kicks up, the shot does not. */
+  private once: { cue: GameCue; play: Play; age: number; rot?: Pose["rot"] }[] = [];
   private readonly effects: Map<string, E>;
   private clip = "";
   private time = 0;
@@ -41,10 +43,13 @@ export class Show<E extends { name: string }, P extends Plays<E>> {
     const again = clip !== this.clip || time < this.time,
       before = again ? -1 : this.time,
       last = again && clip === this.clip ? this.time : Infinity; // a new round: what the last one still owes comes too
-    if (again) this.once = [];
-    for (const { cue, play } of this.once) {
-      const pose = this.node(cue.from!);
-      if (pose) play.pose = this.sized(cue, pose);
+    // A ray may burn on in the next move: it stays at the mouth of the gun.
+    this.once = this.once.filter((o) => (o.cue.on === "shot" ? (o.age += dt) < BURNS : !again));
+    for (const o of this.once) {
+      const pose = this.node(o.cue.from!);
+      if (!pose) continue;
+      if (o.cue.on === "shot" && o.age >= (o.cue.gather ?? 0)) o.rot ??= pose.rot;
+      o.play.pose = this.sized(o.cue, o.rot ? { ...pose, rot: o.rot } : pose);
     }
     for (const c of this.bundle.cues) {
       const pose = c.from === undefined ? undefined : this.node(c.from),
@@ -59,7 +64,7 @@ export class Show<E extends { name: string }, P extends Plays<E>> {
       } else if (now && pose) this.runs.set(c, this.start(c, pose)!);
       if (c.until === undefined && c.clip === clip && pose && ((c.at! > before && c.at! <= time) || c.at! > last)) {
         const play = this.start(c, pose);
-        if (play && c.on !== "shot") this.once.push({ cue: c, play });
+        if (play) this.once.push({ cue: c, play, age: 0, ...(c.on === "shot" && !c.gather && { rot: pose.rot }) });
       }
     }
     [this.clip, this.time] = [clip, time];

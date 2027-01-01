@@ -33,7 +33,7 @@ The folder `src/`, file by file:
 | `src/build.ts`       | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                           |
 | `src/clips.ts`       | The moves every mech shares                                                                                            |
 | `src/effects.ts`     | Which effect plays when, and where: the cues of a robot or a creature, and the file a game reads them from             |
-| `src/facts.ts`       | What a game AI must know about a blow: how far it reaches, and how wide                                                |
+| `src/facts.ts`       | What a game must know about a move: how far a blow reaches, and how wide, measured on this robot with this weapon      |
 | `src/flight.ts`      | The change from robot to form and back                                                                                 |
 | `src/forge.ts`       | The authoring API                                                                                                      |
 | `src/form-checks.ts` | The checks of a form: does the folded robot read as a ship or a tank, and does every part get there without harm?      |

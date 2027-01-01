@@ -3,7 +3,7 @@
 //   header    8 words   "FXP1", effects, layers, cues, then the word where each of those three lists starts, 0
 //   effect   12 words   name (8 words of UTF-8, zeros after it), duration, 1 if it loops, first layer, number of layers
 //   layer   212 words   what it is, count, rate, at, long, the layer it waits for or -1, the most alive in one play, 0, then the 204 of pack()
-//   cue      32 words   effect, on, at, until (-1: none), size, 0, 0, 0, clip (8), node (8), slot (8)
+//   cue      32 words   effect, on, at, until (-1: none), size, gather, 0, 0, clip (8), node (8), slot (8)
 //
 // f32 or i32 as the word needs. "What it is" is the place in KINDS, `on` the place in WHENS.
 import { LAYER, pack } from "./core.ts";
@@ -51,7 +51,7 @@ export function toBin({ effects: all, cues }: Bundle): Uint8Array<ArrayBuffer> {
   cues.forEach((c, i) => {
     const o = starts[2] + i * CUE;
     ints.set([effects.findIndex((e) => e.name === c.play), WHENS.indexOf(c.on)], o);
-    floats.set([c.at ?? 0, c.until ?? -1, c.size ?? 1], o + 2);
+    floats.set([c.at ?? 0, c.until ?? -1, c.size ?? 1, c.gather ?? 0], o + 2);
     text(o + 8, c.clip);
     text(o + 16, c.from);
     text(o + 24, c.slot);

@@ -80,7 +80,7 @@ bun run export rookie --form tank --most 1800
    rookie-ship.glb    body      zero is its middle (--form ship)
 ```
 
-No bones, no moves, one material for each colour. `--most` is the limit for the triangles of all parts together (1800 without it).
+`muzzle_tank-gun_0` sits at the end of the gun, and `fx_...` where his effects play. No bones, no moves, one material for each colour. `--most` is the limit for the triangles of all parts together (1800 without it).
 
 ### All forms, for a game that only moves stiff parts
 
@@ -88,7 +88,7 @@ No bones, no moves, one material for each colour. `--most` is the limit for the 
 bun run export rookie --form all --most 2600
 ```
 
-`out/rookie/rookie-all.glb` is the robot with every form in it. Each bone carries its own small mesh, so the game needs no skinning: it only moves, turns and scales parts. The moves are `idle`, and for each form `to-tank` (he changes), `tank` (he waits) and `from-tank`. What a form does not show has almost no size: do not draw it.
+`out/rookie/rookie-all.glb` is the robot with every form in it. Each bone carries its own small mesh, so the game needs no skinning: it only moves, turns and scales parts. The moves are `idle`, and for each form `to-tank` (he changes), `tank` (he waits) and `from-tank`. What a form does not show has almost no size: do not draw it. With `--moves` you get all his moves, also `tank-fire` and `ship-fire`.
 
 Without `--one` or `--parts`, `bun run export kestrel` writes the full model with named materials: the right one to open in Blender.
 
@@ -117,15 +117,77 @@ A command that makes a short film of your robot by itself is [on the roadmap](..
    '-- idle, walk, run, slash ...    the moves that fit what he carries
 ```
 
-## Effects
+## Wire it in
 
-If he has [effects](make-an-effect.md), you get two more files: `kestrel-parts.fx.json`, and the same packed as `kestrel-parts.fxpack`. They say what the fire and smoke look like, and **when and where** each one plays: "`muzzle`, in `shoot`, at 0.267 s, at the node `muzzle_hand_R_0`".
+A robot that fights needs three things at the same moment: the move, the effect, and the damage. They come as three files that share **one clock and the same names**:
 
-`"hit"` and `"break"` have no time in the file: only your game knows when a blow lands or a piece comes off. Start them there. Keep a `"break"` on the piece while it flies, then its fire and smoke are a trail.
+```text
+   kestrel-parts.glb          the model, his moves, the empty points
+   kestrel-parts.fx.json      WHEN an effect starts, and at which point
+                              (kestrel-parts.fxpack is the same, packed)
+   kestrel-parts.moves.json   WHO is hurt: when, where, and how much
+
+                move "ship-fire", seconds
+   0 ----------- 0.24 ------------------ 0.64 ------- 1.64
+   |             |                       |            |
+   ray gathers   ray + kick + damage     free         end
+   (fx.json)     (fx.json, glb,          (moves.json)
+                  moves.json)
+```
+
+The harness lines them up, and a test holds them together. So never add a delay of your own. Does a laser gather light first? Then its effect starts that much sooner, and the gun waits for it.
+
+For the game it is two lines in each step, the same for every robot and every move:
+
+```ts
+const show = new Show(effects, player, node); // fx/show.ts, with kestrel-parts.fx.json
+const fight = new Fight(moves, { node, hurt, bullet }); // fx/fight.ts, with kestrel-parts.moves.json
+
+// in each step, after the animation. `time` is the clock of the move, 100 what the whole move costs
+show.step(dt, "ship-fire", time);
+fight.step("ship-fire", time, { pos: me.pos, yaw: me.yaw }, enemies, 100);
+```
+
+Your engine gives three small functions:
+
+| Function               | What it does                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `node(name)`           | where is this empty point now, in the world: `{ pos, rot }`. `undefined` if it was shot off |
+| `hurt(enemy, damage)`  | your damage, your numbers, your sound                                                       |
+| `bullet(from, damage)` | a gun fires: start your bullet there. It hurts when it lands                                |
+
+With a fourth one, `reach(from)`, you say how far a ray gets before a wall stops it. An enemy is `{ pos, radius }`: `pos` is the middle of his body.
+
+`fx/fight.ts` has no three.js in it, only numbers, and is easy to write again in Swift, C++ or C#. A game server needs only it and the `.moves.json`, and for a ray the place of the muzzle. Our [arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html) asks the same `touches`, so what you try there is what you get.
+
+### What `hurts` says
+
+```text
+"ship-fire": {
+  "time": 1.64, "free": 0.64, "form": "ship",
+  "hurts": [{ "at": 0.24, "takes": 0.65, "how": "ray", "from": "muzzle_ship-gun_0", "share": 1, "set": 0 }]
+}
+```
+
+| `how`      | Who is hurt                                                    | Its words                        |
+| ---------- | -------------------------------------------------------------- | -------------------------------- |
+| `"fan"`    | a blade: who is near enough and in front of it                 | `reach`, `arc`                   |
+| `"shot"`   | nobody yet: a bullet leaves the muzzle, and your game flies it | `from`                           |
+| `"ray"`    | who stands in the ray, as long as it burns                     | `from`                           |
+| `"line"`   | who stands where it runs over the floor, when it comes past    | `long`, `wide`, `turn` (degrees) |
+| `"target"` | those he means: the places you give the effect as `targets`    | `reach` round each place         |
+| `"round"`  | everybody near him                                             | `reach`                          |
+
+`at` is the second in the move, and `takes` how long it goes on. `share` is his part of the damage of the whole move: three shots have a third each. What has the same `set` hurts each one only once.
+
+### The effects
+
+`"hit"` and `"break"` have no time in the file: only your game knows when a blow lands or a piece comes off. Call `show.tell("hit", ...)` there. Keep a `"break"` on the piece while it flies, then its fire and smoke are a trail.
 
 - **On the web with WebGPU** the player is ready: `fx/fx.wasm` and `fx/webgpu.ts`.
 - **On the web with three.js and WebGL**: `viewer/particles.ts`. Our hangar uses it.
 - **In Unity, Unreal, Godot or your own engine** somebody has to write a small player once. [The spec](../reference/effect-engine.md) says how, and has a test for it. Until then the file still helps: play your engine's own effect at that time and place.
+- **Your engine does not know the word `extra`?** Add `--plain` to the export. Then each effect has only the plain words. The times stay the same.
 
 ## Closed surfaces
 
@@ -183,8 +245,7 @@ Each attack brings its facts: when it hurts, how far, how wide, which barrel fir
    moves with shots, or with reach > distance      nothing? walk closer
         |
         v
-   turn to him --> play it --> at `hit`: is he inside reach and arc?      a blow
-                         '--> at each of `shots`: start a bullet there   a gun
+   turn to him --> play it --> the loop of "Wire it in" does the rest
         |
         v
    at `free`: choose again
@@ -193,7 +254,7 @@ Each attack brings its facts: when it hurts, how far, how wide, which barrel fir
 In three.js:
 
 ```ts
-let facts = {}; // they sit on the top node of the robot
+let facts = {}; // they sit on the top node of the robot too, the same as in the .moves.json
 robot.scene.traverse((o) => (facts = o.userData.clips ?? facts));
 
 /** What he can do from here. `form` is "ship", "tank", a form of a creature such as "suitcase", or undefined while he is himself. */
@@ -202,16 +263,6 @@ const choices = (metres: number, form?: string) =>
     const f = facts[name];
     return f.form === form && (f.shots || f.reach > metres);
   });
-
-/** Call it once, when the clock of the move passes `hit`. `side` is the angle to the enemy: 0 is ahead, + is to his left. */
-const lands = (f, metres: number, side: number) => metres < f.reach && side > f.arc[0] - 20 && side < f.arc[1] + 20; // 20 degrees: an enemy is not a point
-
-/** Call it for each shot, when the clock passes `shot.at`. */
-function fire(shot) {
-  const muzzle = robot.scene.getObjectByName(shot.from);
-  if (!muzzle) return; // with --parts: also stop if that gun was knocked off
-  bullets.add(muzzle.getWorldPosition(new THREE.Vector3()), muzzle.getWorldDirection(new THREE.Vector3()));
-}
 ```
 
 - **Test a blow once, at `hit`.** A cut turns 160 degrees in one or two frames, so "does the blade touch him?" misses.
@@ -222,13 +273,7 @@ function fire(shot) {
 
 ## His great move
 
-`stomp`, `call`, `whirl` and `open` have no `reach` and no `shots`, so the function above never chooses one. The body only gives the moment, `hit`. Whom it hurts is in his effects:
-
-```text
-   play the clip --> give the effect `targets` and `reach` --> hurt each one when it gets there
-```
-
-[The words for that](../reference/effect-experiments.md#whom-he-means), and what each one hurts, are [here](make-an-effect.md#a-great-move). `blows()` in `viewer/fighter.ts` reads it from a design, and `great()` in `viewer/arena.ts` plays it: copy both. An engine without `fx/extra` plays the plain layers, so there make it a ring round him.
+`stomp`, `call`, `whirl` and `open` have no `reach` and no `shots`, so the function above never chooses one. But they have `hurts` like every other attack, and the loop of [Wire it in](#wire-it-in) plays them. Give the effect `targets` and `reach` too: [the words for that](../reference/effect-experiments.md#whom-he-means). What each one hurts comes from [the effect itself](make-an-effect.md#a-great-move).
 
 ## Change into a ship or a tank
 
@@ -244,6 +289,8 @@ The top node carries extra data for each move, under `clips.<name>`:
 
 | Key                                                                       | Meaning                                                                                        |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `time`                                                                    | how long it is, in seconds                                                                     |
 | `loop`                                                                    | play it again and again                                                                        |
 | `speed`                                                                   | metres per second for `walk`, `run` and `tank-drive`. Move this fast and the feet do not slide |
+| `hurts`                                                                   | who is hurt, when and where: [what it says](#what-hurts-says)                                  |
 | `hit`, `danger`, `reach`, `arc`, `shots`, `free`, `needs`, `form`, `fold` | for a fight: [what a game is told](moves.md#what-a-game-is-told)                               |

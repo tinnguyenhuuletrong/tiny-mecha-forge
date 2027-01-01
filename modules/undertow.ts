@@ -10,6 +10,7 @@ export default defineModule({
     [-4, 6, 33],
     [4, 6, 33],
   ],
+  effects: [{ play: "torpedo-run", on: "shot" }],
   palette: {
     case: "@main",
     trim: "@accent",

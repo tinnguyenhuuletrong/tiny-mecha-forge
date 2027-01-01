@@ -5,7 +5,7 @@
 import { availableParallelism } from "node:os";
 import { clipsOf } from "../src/moves.ts";
 import { movesFor } from "../src/free-form.ts";
-import { SCRAP, bundleOf, silent, toShow, validateEffect } from "../src/effects.ts";
+import { SCRAP, bundleOf, gaps, plainGuns, toShow, validateEffect } from "../src/effects.ts";
 import type { Recipe } from "../src/types.ts";
 import { KINDS, assembled, find, isEffect, judge, library, load, names } from "./lib.ts";
 import { touched } from "./touched.ts";
@@ -58,11 +58,13 @@ for (const n of want) {
   const a = f.kind !== "module" && !errors.length && assembled(f, lib),
     all = a && bundleOf(a),
     fx = all && all.cues.some((c) => c.play !== SCRAP) ? all : null, // what everybody has is no news
-    quiet = a && fx ? silent(a, fx) : [],
+    plain = a ? plainGuns(a) : [],
     things = f.kind === "creature" ? Object.keys(f.creature.forms ?? {}).flatMap(movesFor) : null,
     played = new Set(fx?.cues.map((c) => c.clip)),
     changes = a && fx ? (things?.filter((c) => played.has(c)) ?? Object.keys(clipsOf(a)).filter((c) => /^(to|from)-/.test(c))) : [];
-  if (quiet.length) console.log(`  look   A gun without a muzzle flash: ${quiet.join(", ")}. Its module has no effect with on: "shot".`);
+  if (plain.length)
+    console.log(`  look   A gun with the plain flash that everybody has: ${plain.join(", ")}. Its own is an effect in its module with on: "shot".`);
+  for (const g of a && fx ? gaps(a, fx) : []) console.log(`  look   ${g}: in between nothing happens. Let it go on until then.`);
   for (const { cue, in: moves, from } of fx ? toShow(fx) : [])
     console.log(`  plays  ${cue.play} on ${cue.on}${from.length ? ` at ${from.join(", ")}` : ""}${moves.length ? `: ${moves.join(", ")}` : ""}`);
   if (!errors.length)

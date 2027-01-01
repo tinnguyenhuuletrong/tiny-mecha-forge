@@ -7,6 +7,7 @@ export default defineModule({
   fits: ["hip", "shin", "shoulder"],
   size: "S",
   muzzles: [[0, 2, 5]],
+  effects: [{ play: "rockets-away", on: "shot", size: 0.7 }],
   palette: { case: "@second", dart: "@accent", dark: { color: "#24272e", finish: "matte" } },
   parts: [
     { name: "case", shape: "box", color: "case", size: [7, 5, 7], chamfer: 1.3, pos: [0, 1.6, -0.6] },

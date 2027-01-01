@@ -128,15 +128,16 @@ The pictures are a few lines in the shader. So an effect needs no image file, an
 }
 ```
 
-| Word    | Meaning                                                                                                                |
-| ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `play`  | the name of the effect                                                                                                 |
-| `clip`  | the move, the same name as in the GLB                                                                                  |
-| `at`    | seconds in that move. The effect starts here                                                                           |
-| `until` | and is stopped here, or when the move ends. Without it, it ends by itself                                              |
-| `from`  | the node of the model. Its `+z` is the way                                                                             |
-| `slot`  | `hit`, `break`: which weapon or piece it belongs to. The game knows when and where. `+z` points out of what was struck |
-| `size`  | times bigger                                                                                                           |
+| Word     | Meaning                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `play`   | the name of the effect                                                                                                 |
+| `clip`   | the move, the same name as in the GLB                                                                                  |
+| `at`     | seconds in that move. The effect starts here                                                                           |
+| `gather` | a shot that gathers first: so many seconds after `at` the gun fires, and its ray goes                                  |
+| `until`  | and is stopped here, or when the move ends. Without it, it ends by itself                                              |
+| `from`   | the node of the model. Its `+z` is the way                                                                             |
+| `slot`   | `hit`, `break`: which weapon or piece it belongs to. The game knows when and where. `+z` points out of what was struck |
+| `size`   | times bigger                                                                                                           |
 
 `on: "always"` without a `clip` starts with the game and never stops.
 

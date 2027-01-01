@@ -18,6 +18,7 @@ export default defineModule({
   hold: "blade",
   muzzles: [[0, -5.6, 62.1]], // as the gun of a ship it fires from the tip
   second: { at: [0, 0, -10] },
+  effects: [{ play: "paper-volley", on: "shot", color: "corner" }],
   palette: {
     sheet: "@second",
     fold: "@main",

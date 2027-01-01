@@ -10,6 +10,7 @@ export default defineModule({
     [-1.9, 6, 25],
     [1.9, 6, 25],
   ],
+  effects: [{ play: "muzzle", on: "shot", size: 0.6 }],
   palette: { tub: "@main", trim: "@accent", steel: { color: "#8d949e", finish: "metal" }, dark: { color: "#1d2027", finish: "matte" } },
   parts: [
     { name: "pylon", shape: "box", color: "dark", size: [4, 5, 10], pos: [0, 0.6, -2], chamfer: 0.8 },

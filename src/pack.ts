@@ -25,7 +25,7 @@ export async function writeGlb(object: Object3D, animations: AnimationClip[], pa
   if (effects) object.userData.effects = effects;
   // glTF exporters drop what clips carry, so loop, speed and hit times ride on the top node.
   if (animations.length) object.userData.clips = Object.fromEntries(animations.map((c) => [c.name, c.userData]));
-  const glb = (await new GLTFExporter().parseAsync(object, { binary: true, animations, onlyVisible: false })) as ArrayBuffer;
+  const glb = (await new GLTFExporter().parseAsync(object, { binary: true, animations, onlyVisible: false, trs: true })) as ArrayBuffer;
   return paints ? finish(glb, paints) : glb;
 }
 

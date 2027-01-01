@@ -34,15 +34,15 @@ test("each design can stand, go and change its form, and each of its moves can b
 test("a great move hurts somebody, and its effects say when", () => {
   const blows = (n: string) => {
     const f = fighterOf(all.find((a) => a.name === n)!);
-    return f.blows(f.skill!.move);
+    return f.hurts(f.skill!.move);
   };
   for (const a of all) {
     const f = fighterOf(a);
     if (!f.skill) continue;
     expect([f.best(""), f.way(f.skill.move)], a.name).toEqual([f.skill.move, "skill"]);
-    for (const { at } of f.blows(f.skill.move)) expect(at, a.name).toBeLessThan(2.5); // later, nobody knows any more whose it was
+    for (const { at } of f.hurts(f.skill.move)) expect(at, a.name).toBeLessThan(2.5); // later, nobody knows any more whose it was
   }
-  expect(blows("sastruga")).toEqual([{ at: 0.8, how: "line", takes: 0.5, long: 4.2, wide: 0.8, turn: 0 }]);
+  expect(blows("sastruga")).toEqual([{ at: 0.8, takes: 0.5, share: 1, set: 0, how: "line", long: 4.2, wide: 0.8, turn: 0 }]);
   expect(blows("aerogram").map((b) => b.how)).toEqual(["target", "target", "target"]);
 });
 test("the hand sees the shape of each move that hurts, before he does it", () => {

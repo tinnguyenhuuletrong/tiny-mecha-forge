@@ -7,7 +7,8 @@ import { type Looseness, plateOf } from "./loose.ts";
 import { type Lump, lumpsOf } from "./mass.ts";
 import { type Rig, bonesOf, rigOf } from "./rig.ts";
 import { type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
-import type { Clip, Guns } from "./moves.ts";
+import type { Clip, Guns, Mover } from "./moves.ts";
+import { gatherOf } from "../fx/format.ts";
 import { inside, pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
@@ -67,6 +68,8 @@ export interface Assembly {
   holds: Holds;
   /** How many barrels the gun in each slot has. A gun that a ship uses and a hand holds as a sword is no gun in the hand. */
   guns: Guns;
+  /** How long each gun gathers before its ray goes. */
+  gathers?: Mover["gathers"];
   /** His great move. */
   skill?: string;
   /** The forms it can take: those its design has, if every slot that such a form needs is filled. */
@@ -194,6 +197,12 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     chunks,
     holds,
     guns,
+    gathers: Object.fromEntries(
+      chunks.flatMap(({ slot, module: m }) => {
+        const all = (m?.effects ?? []).flatMap((c) => (c.on === "shot" && library.effects?.[c.play] ? [gatherOf(library.effects[c.play]!)] : []));
+        return all.some(Boolean) ? [[slot, Math.max(...all)]] : [];
+      }),
+    ),
     skill: mech.skill?.move,
     ...(able.length && {
       modes: Object.fromEntries(able.map(([form, mode]) => [form, mode.turret === "gun" ? { ...mode, pivot: footOf(chunks) } : mode])),
