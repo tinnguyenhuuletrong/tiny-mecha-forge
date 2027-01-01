@@ -21,6 +21,7 @@ export default defineModule({
   hold: "gun",
   second: { at: [0, -3, 16], along: "y" },
   muzzles: [[0, 5, 38]],
+  effects: [{ play: "low-note", on: "shot", color: "trim" }],
   palette: {
     pipe: "@second",
     trim: "@accent",

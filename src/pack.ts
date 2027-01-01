@@ -1,8 +1,8 @@
 // Finishes a game model as one .glb: three small pictures hold every colour, and nothing is stored twice.
 import type { AnimationClip, Object3D } from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import type { Bundle } from "../fx/format.ts";
 import { FINISHES, type FullPaint } from "./build.ts";
+import { type Played, told } from "./effects.ts";
 
 // The exporter is written for browsers; this is the one piece Bun lacks.
 class Reader {
@@ -20,12 +20,15 @@ class Reader {
 // biome-ignore lint: glTF is a loose tree
 type Any = any;
 
-export async function writeGlb(object: Object3D, animations: AnimationClip[], paints?: FullPaint[], effects?: Bundle | null): Promise<ArrayBuffer> {
-  // No engine plays them from here by itself, but one file then has all: the same as the .fx.json next to it.
-  if (effects) object.userData.effects = effects;
-  // glTF exporters drop what clips carry, so loop, speed and hit times ride on the top node.
-  if (animations.length) object.userData.clips = Object.fromEntries(animations.map((c) => [c.name, c.userData]));
-  const glb = (await new GLTFExporter().parseAsync(object, { binary: true, animations, onlyVisible: false })) as ArrayBuffer;
+export async function writeGlb(object: Object3D, animations: AnimationClip[], paints?: FullPaint[], fx?: Played | null): Promise<ArrayBuffer> {
+  if (fx) {
+    const { cues, ...looks } = fx,
+      on = told(cues);
+    // No engine plays them from here by itself, but one file then has all: the same as the .fx.json next to it.
+    object.userData.effects = looks;
+    if (on.length) object.userData.on = on;
+  }
+  const glb = (await new GLTFExporter().parseAsync(object, { binary: true, animations, onlyVisible: false, trs: true })) as ArrayBuffer;
   return paints ? finish(glb, paints) : glb;
 }
 

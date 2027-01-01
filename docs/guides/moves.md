@@ -141,6 +141,7 @@ A weapon in one hand snaps. A weapon in two hands is **heavy**, so each move has
 - **The body goes first.** Hips and feet start one frame before the arms. The body throws the weapon.
 - **The front foot stamps** when a `chop` lands.
 - **A big gun in two hands** comes up slowly too. Its kick is strong and pushes him back a step.
+- **First the shot, then the kick.** The gun holds still for one frame, and then it takes three to go back. If it jumps in one, people see the arm first and the shot second, and call it a bug.
 
 ### The gun of a ship or a tank
 
@@ -183,17 +184,21 @@ One letter is one frame, 1/30 of a second:
    #  danger: the weapon hurts      >  free: the next move may start
 ```
 
-| Fact     | Meaning                                                                                                                                      | Who has it                                 |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `hit`    | the best single moment: the blow lands, or the first shot leaves                                                                             | every attack                               |
-| `danger` | from when to when the weapon hurts                                                                                                           | blows                                      |
-| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front                                                    | blows                                      |
-| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                                                                 | blows                                      |
-| `shots`  | `at`: the second. `from`: the empty point where the shot starts, along its own `+z`                                                          | moves that fire                            |
-| `free`   | from here on the next move may start. Before it only a hit should stop him                                                                   | attacks, dodges, `ship-boost`, `ship-roll` |
-| `form`   | `ship`, `tank`, or what a creature turns into, such as `suitcase`: only while he is one, or on the way. The robot's own moves have no `form` | moves of a ship or a tank                  |
-| `fold`   | `[leap, land]`: when he leaves the ground, and when all parts are home. A tank or a robot lands then: time for dust and a thud               | `to-` and `from-` moves                    |
-| `needs`  | what he must carry: `blade`, `staff`, `gun`, `palm` or `launcher`. One of them is enough                                                     | attacks of the robot                       |
+These words are for who makes a robot. They stand on every picture of a move, and `bun run inspect` prints them:
+
+| Fact     | Meaning                                                                                                                        | Who has it                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| `hit`    | the best single moment: the blow lands, or the first shot leaves                                                               | every attack                               |
+| `danger` | from when to when the weapon hurts                                                                                             | blows                                      |
+| `reach`  | metres from the middle of the robot to the tip in that time. For `tank-ram`: to the front                                      | blows                                      |
+| `arc`    | degrees it sweeps over, `[right, left]`. 0 is straight ahead                                                                   | blows                                      |
+| `shots`  | the seconds when a shot leaves, at an empty point of the weapon and along its `+z`                                             | moves that fire                            |
+| `free`   | from here on the next move may start. Before it only a hit should stop him                                                     | attacks, dodges, `ship-boost`, `ship-roll` |
+| `fold`   | `[leap, land]`: when he leaves the ground, and when all parts are home. A tank or a robot lands then: time for dust and a thud | `to-` and `from-` moves                    |
+
+A game gets one list for each move, made out of these and of his effects: [the events](use-in-a-game.md#the-events). Event x happens at second y.
+
+A gun whose ray gathers light first fires that much later in `ship-fire` and the other moves of a form, so that the kick comes with the ray: [Ironhex](../reference/gallery.md) at 0.24 s. The file says it.
 
 `reach` and `arc` are **measured** on this robot with this weapon. The same move reaches farther with a longer sword:
 

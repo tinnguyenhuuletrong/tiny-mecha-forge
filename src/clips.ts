@@ -195,7 +195,10 @@ interface Aim {
 }
 const SHOT: Aim = { gather: 0, shot: 8, free: 17, end: 26 },
   BIG_SHOT: Aim = { gather: 4, shot: 16, free: 29, end: 40 };
-/** One shot. Up, still for a moment, and then the kick throws him back a step. */
+/**
+ * One shot. Up, still for a moment, and then the kick pushes him back a step. It takes three frames: in one, the gun is at his head
+ * before the eye has seen the shot, and it looks as if he kicks first and fires then.
+ */
 const shot = (p: Aim, aim: PoseChange, kick: PoseChange): Beat => ({
   time: frame(p.end),
   shots: [frame(p.shot)],
@@ -205,8 +208,8 @@ const shot = (p: Aim, aim: PoseChange, kick: PoseChange): Beat => ({
     ...(p.gather ? [[frame(p.gather), UNDER] as Key] : []),
     [frame(p.shot - 2), aim, p.gather ? "smooth" : "back"],
     [frame(p.shot + 1), aim],
-    [frame(p.shot + 2), kick, "out"],
-    [frame(p.shot + 4), kick],
+    [frame(p.shot + 4), kick, "smooth"],
+    [frame(p.shot + 6), kick],
     [frame(p.free), aim],
     [frame(p.end), {}],
   ]),
@@ -224,14 +227,14 @@ const burst = (aim: PoseChange, kick: PoseChange, slow = 0): Beat => {
       ...at.flatMap((n): Key[] => [
         [frame(n), aim],
         [frame(n + 1), aim],
-        [frame(n + 2), kick, "out"],
+        [frame(n + 3), kick, "smooth"],
       ]),
       [frame(at[2]! + 6), aim],
       [frame(32 + slow), {}],
     ]),
   };
 };
-/** A palm shot is a ray, not a bang: he leans into it as long as it burns, and it pushes him back. */
+/** A palm shot is a ray, not a bang: he leans into it as long as it burns, and it pushes him back little by little. A quick kick looks like a shot before the ray. */
 const ray = (at: readonly [back: number, up: number, out: number, end: number], back: PoseChange, up: PoseChange, push: PoseChange): Beat => ({
   time: frame(at[3]),
   shots: [frame(at[1])],
@@ -242,7 +245,7 @@ const ray = (at: readonly [back: number, up: number, out: number, end: number], 
     [frame(at[0] + 2), back],
     [frame(at[1] - 1), up, "out"],
     [frame(at[1] + 1), up],
-    [frame(at[1] + 4), push, "out"],
+    [frame(at[1] + 10), push, "smooth"],
     [frame(at[2]), push],
     [frame(at[3]), {}],
   ]),
@@ -783,10 +786,10 @@ export const CLIPS: Record<string, SharedClip> = {
       return {
         ...shot(SHOT, aim, {
           ...aim,
-          hips: { turn: -4, y: -7.5, z: -5, lean: -8 },
-          chest: { turn: -6, lean: -10 },
-          head: { turn: 8, lean: -2 },
-          armR: { fwd: 102, in: -16, out: 3, bend: 13 },
+          hips: { turn: 4, y: -7.5, z: -6, lean: 0 },
+          chest: { turn: 8, lean: -4 },
+          head: { turn: -10, lean: -4 },
+          armR: { fwd: 98, in: -20, out: 2, bend: 9 },
           footL: { z: 9, pitch: -12 },
           footR: { z: -11 },
           wings: 0.8,
@@ -794,10 +797,10 @@ export const CLIPS: Record<string, SharedClip> = {
         both: {
           gun: shot(BIG_SHOT, side, {
             ...side,
-            hips: { turn: -34, y: -10, z: -7, lean: -9 },
-            chest: { turn: -40, lean: -10 },
-            head: { turn: 62, lean: 6 },
-            carry: { y: 4, z: -3, aim: 1, kick: 24 },
+            hips: { turn: -30, y: -10, z: -8, lean: -3 },
+            chest: { turn: -36, lean: -5 },
+            head: { turn: 58, lean: 1 },
+            carry: { y: 4, z: -3, aim: 1, kick: 16 },
             footL: { x: 12, z: 10, y: 2, pitch: -14 },
             footR: { x: 14, z: -13, yaw: 40 },
             wings: 1,
@@ -909,7 +912,7 @@ export const CLIPS: Record<string, SharedClip> = {
           footR: { x: 14, z: -10, yaw: 40 },
         };
       return {
-        ...burst(low, plus(low, { hips: { z: -3, lean: -1 }, chest: { turn: 8, lean: -1 }, armR: { fwd: 105, bend: 12 } })),
+        ...burst(low, plus(low, { hips: { z: -4, lean: 2 }, chest: { turn: 11, lean: 2 }, armR: { fwd: 100, bend: 8 } })),
         both: { gun: burst(side, plus(side, { hips: { z: -4, lean: -3 }, chest: { lean: -2 }, carry: { y: 3.6, z: -2.2, kick: 9 } }), 5) },
       };
     })(),
@@ -932,16 +935,16 @@ export const CLIPS: Record<string, SharedClip> = {
         footR: { x: 16, z: -7 },
         wings: 0.8,
       };
-      const kick: PoseChange = { ...brace, hips: { y: -14, z: -6, lean: -7 }, chest: { lean: -11 }, head: { lean: 6 }, wings: 1 };
+      const kick: PoseChange = { ...brace, hips: { y: -14, z: -8, lean: -2 }, chest: { lean: -5 }, head: { lean: 0 }, wings: 1 };
       return keyed([
         [0, {}],
         [0.13, { hips: { y: -1, lean: -5 }, chest: { lean: -6 }, armL: { out: 36 }, armR: { out: 38 }, carry: { y: 2 }, wings: 0.6 }], // up, to come down hard
         [0.3, brace, "in"],
         [frame(13), brace],
-        [0.5, kick, "out"],
+        [frame(16), kick, "smooth"],
         [0.6, brace],
         [frame(19), brace],
-        [0.7, kick, "out"],
+        [frame(22), kick, "smooth"],
         [0.95, brace],
         [1.3, {}],
       ]);

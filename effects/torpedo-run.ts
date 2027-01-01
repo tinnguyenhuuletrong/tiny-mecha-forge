@@ -1,0 +1,82 @@
+import { defineEffect } from "../src/forge.ts";
+
+// For the two tubes under the manta.
+export default defineEffect({
+  name: "torpedo-run",
+  title: "Torpedo run",
+  concept: "He flies, but his torpedoes think they are in the sea: a fat brass nose jumps out in a crown of water, with a rope of bubbles behind it.",
+  duration: 0.1,
+  layers: [
+    {
+      name: "nose",
+      spawn: { count: 1 },
+      life: 0.34,
+      from: { shape: "cone", angle: 0 },
+      speed: 10,
+      size: 0.14,
+      color: "#d9a23c",
+      glow: 1.3,
+      draw: { as: "mesh", mesh: "rock" },
+    },
+    {
+      name: "rope",
+      spawn: { count: 14 },
+      life: [0.3, 0.6],
+      from: { shape: "cone", radius: 0.03, angle: 3 },
+      speed: [2, 10],
+      move: { drag: 1, gravity: -1.2 },
+      size: [0.04, 0.09],
+      sizeOverLife: [
+        [0, 0.5],
+        [0.6, 1],
+        [1, 0.2],
+      ],
+      color: ["#e6fbff", "#7fdcee"],
+      glow: 1.4,
+      draw: { as: "sprite", look: "ring" },
+    },
+    {
+      name: "crown",
+      spawn: { count: 1 },
+      life: 0.24,
+      space: "local",
+      size: 0.6,
+      sizeOverLife: [
+        [0, 0.35],
+        [1, 1],
+      ],
+      color: "#9be8f5",
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2,
+      draw: { as: "sprite", look: "ring", blend: "add", face: "axis" },
+    },
+    {
+      name: "splash",
+      spawn: { count: 18 },
+      life: [0.25, 0.55],
+      from: { shape: "cone", radius: 0.06, angle: 38 },
+      speed: [2, 6],
+      move: { gravity: 8, drag: 2 },
+      size: [0.02, 0.05],
+      color: ["#ffffff", "#5fcbe4"],
+      glow: 1.3,
+      draw: { as: "sprite", look: "disc" },
+    },
+    {
+      name: "lamp",
+      spawn: { count: 1 },
+      life: 0.16,
+      size: 2.2,
+      color: "#7fe3f2",
+      glow: 3,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "light" },
+    },
+  ],
+});

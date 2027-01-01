@@ -25,7 +25,7 @@ So to come to a new platform you write a **renderer**, about 200 lines, and tran
 
 :::note[Is this FBX?]
 
-No. FBX is a format for models. There is no way to put a particle emitter in it that Unity, Unreal or Blender would read, and glTF has none either. So the effects have a small file of their own. The robot himself is a normal `.glb`, and that also carries a copy of the effects as text (`extras.effects` on the top node): one file with everything. `toBin(...)` of `fx/bin.ts` makes the packed form out of it.
+No. FBX is a format for models. There is no way to put a particle emitter in it that Unity, Unreal or Blender would read, and glTF has none either. So the effects have a small file of their own. The robot himself is a normal `.glb`, and that also carries a copy of the effects as text (`extras.effects` on the top node), and on each move [when they play](../guides/use-in-a-game.md#the-events): one file with everything. `toBin(...)` of `fx/bin.ts` makes the packed form out of the text.
 
 :::
 
@@ -65,7 +65,9 @@ Everything is in the folder `fx/`. It does not need the rest of the forge: copy 
 | `webgpu.ts`                                | the renderer for the web                                                |
 | `processor.ts`                             | in place of the compute shaders, where there are none                   |
 | `webgl.ts`, `gles/`                        | the renderer for old phones: WebGL2, OpenGL ES 3.0                      |
-| `show.ts`                                  | plays the cues beside an animation                                      |
+| `events.ts`                                | looks at the clock of an animation, and says what happens now           |
+| `show.ts`                                  | listens to it, and plays the effects at their nodes                     |
+| `fight.ts`                                 | listens to it, and says who is hurt                                     |
 | `extra/`                                   | [experiments](effect-experiments.md): leave it out, and nothing breaks  |
 | `demo/`                                    | the smallest scene round it, and the exam                               |
 | `../viewer/particles.ts`                   | another way: no compute shaders, no list, in three.js with WebGL        |
@@ -104,11 +106,13 @@ const file = new Uint8Array(await (await fetch("tako.fxpack")).arrayBuffer()),
   wasm = await (await fetch("fx.wasm")).arrayBuffer(),
   player = await WasmPlayer.create(wasm, file),
   show = new Show(readNames(file), player, (name) => poseOf(robot.getObjectByName(name))),
+  events = new Events(movesOf(animations), show), // the animations of the GLB
   queue = new Queue(player),
   fx = new FxRenderer(device, "rgba16float", "depth32float");
 
 // each picture, after the animation:
-show.step(dt, "shoot", action.time);
+events.step("shoot", action.time);
+show.step(dt);
 fx.prepare(encoder, queue, camera, QUALITY.high); // the compute pass, before yours
 fx.draw(opaquePass, queue, "opaque"); // inside your pass of all solid things
 fx.draw(laterPass, queue, "transparent", depthView); // in a pass that reads the depth and does not write it
@@ -441,49 +445,58 @@ Colours are linear, angles are radians. In the size row, the third and fourth nu
 Little endian. Everything is a word of 4 bytes, `f32` or `i32`. Names are UTF-8 in 32 bytes with a zero at the end.
 
 ```text
-   header    8 words   "FXP1", effects, layers, cues,
-                       the word where effects, layers, cues start, 0
+   header    8 words   "FXP2", effects, layers,
+                       the word where effects, layers start, 0, 0, 0
    effect   12 words   name (8), duration, 1 if loop,
                        its first layer, how many layers
    layer   212 words   kind, count, rate, at, long,
                        the layer it waits for or -1,
                        the most alive in one play, 0,
                        then the 204 numbers of the packed layer
-   cue      32 words   effect, on, at, until (-1: none), size, 0, 0, 0,
-                       clip (8), node (8), slot (8)
 ```
 
-| Number | kind   | on     |
-| ------ | ------ | ------ |
-| 0      | sprite | shot   |
-| 1      | trail  | swing  |
-| 2      | light  | land   |
-| 3      | rock   | move   |
-| 4      | shard  | always |
-| 5      | box    | hit    |
-| 6      | card   | break  |
-| 7      | ribbon |        |
+| Number | kind   |
+| ------ | ------ |
+| 0      | sprite |
+| 1      | trail  |
+| 2      | light  |
+| 3      | rock   |
+| 4      | shard  |
+| 5      | box    |
+| 6      | card   |
+| 7      | ribbon |
 
 `room` of a batch is "the most alive in one play" times how many plays you allow. `long` in the file is final already: a loop has a very large number there.
 
-## Cues
+## When it plays
 
-Each picture, after the animation, with the clip that plays and its clock:
+The file says nothing about time. That is on the animations of the GLB: [the events](../guides/use-in-a-game.md#the-events). Each picture, after the animation, with the move that plays and its clock:
 
 ```text
-   cue has until?   start it when at <= time < until, move it with its node,
-                    stop it when that ends, or the clip, or the node is gone
-   cue has none?    start it when the clock passes `at`,
-                    also when the clip starts again in between.
-                    Move it with its node while the clip plays.
-                    Not a shot: the barrel kicks up, the shot does not
-   clock went back? the clip began again: count from its start
-   on hit?          the game starts it, where the blow lands
-   on break?        the game starts it in the middle of the piece, +z the way it flies,
-                    and moves it with the piece. Its scale: the piece from corner to corner, in metres
+   clock passes `at`?      say it, once. Also when a slow picture jumps over it
+   clock passes `until`?   say that it is over
+   clock went back?        the move began again. A move that loops still says
+                           what was left at the end of its last round
+   another move?           what goes on is over, and what was left never comes
 ```
 
-`show.ts` does this in one page. A node that was shot off does not play.
+`events.ts` does this in one page. And this is what `show.ts` does with an effect:
+
+```text
+   has `until`?      it moves with its node, and stops when it is told.
+                     A flame of a move that loops burns on into the next round.
+                     The node is gone? It stops, and starts when the node is back
+   has none?         it moves with its node while the move plays
+   has `gather`?     it is a shot: so many seconds after `at` it is fired.
+                     Until then it turns with its node, and then it keeps its way:
+                     the barrel kicks up, the shot does not.
+                     It burns on when the next move starts
+   on hit?           the game starts it, where the blow lands
+   on break?         the game starts it in the middle of the piece, +z the way it flies,
+                     and moves it with the piece. Its scale: the piece from corner to corner, in metres
+```
+
+A node that was shot off does not play.
 
 ## The exam
 

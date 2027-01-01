@@ -240,6 +240,7 @@ export const all = [BoxGeometry, SphereGeometry, aim, cut, defineEffect, defineL
 const palette = { main: "#111111", second: "#222222", accent: "#333333", teal: "#1c7c86", cream: "#efe7d6", gold: "#d4af37", trim: "#444444", body: "#555555", dark: "#000000" };`;
 /** What the game has already, in the examples of the page for engines. */
 const ENGINE = `import { WasmPlayer, readNames } from "../../fx/wasm.ts";
+import { Events, movesOf } from "../../fx/events.ts";
 import { Show } from "../../fx/show.ts";
 import { type Camera, PIPELINES, Queue, cook } from "../../fx/frame.ts";
 import { QUALITY } from "../../fx/plan.ts";
@@ -250,14 +251,25 @@ import { poseOf } from "../../viewer/particles.ts";
 import { Player } from "../../fx/core.ts";
 import { extra } from "../../fx/extra/core.ts";
 import { EXTRA_CODE, EXTRA_PIPELINES, withExtra } from "../../fx/extra/gpu.ts";
-import type { AnimationAction, Object3D } from "three";
-declare const device: GPUDevice, encoder: GPUCommandEncoder, camera: Camera, player: Player, robot: Object3D, action: AnimationAction, dt: number;
+import type { AnimationAction, AnimationClip, Object3D } from "three";
+declare const device: GPUDevice, encoder: GPUCommandEncoder, camera: Camera, player: Player, robot: Object3D, animations: AnimationClip[], action: AnimationAction, dt: number;
 declare const opaquePass: GPURenderPassEncoder, laterPass: GPURenderPassEncoder, depthView: GPUTextureView, canvas: HTMLCanvasElement;
 declare const myToonShader: string, yourLights: { add(light: object): void };`;
+/** What a game has before the lines of docs/guides/use-in-a-game.md. */
+const GAME = `import type { Player, Pose } from "../../fx/core.ts";
+import type { AnimationClip } from "three";
+import { Events, movesOf } from "../../fx/events.ts";
+import { Fight, type Foe, type Game } from "../../fx/fight.ts";
+import type { Effect, Vec3 } from "../../fx/format.ts";
+import { Show } from "../../fx/show.ts";
+declare const effects: Effect[], player: Player, animations: AnimationClip[], enemies: Foe[], me: { pos: Vec3; yaw: number }, dt: number, time: number;
+declare function node(name: string): Pose | undefined;
+declare const hurt: Game<Foe>["hurt"], bullet: Game<Foe>["bullet"];`;
 /** A piece of a design becomes a whole file: parts go into a mech or a module, keys into an object of that type. */
 function example(at: string, text: string): string {
   if (/THREE\.|\.scene\b/.test(text)) return ""; // the game's side, not ours
   if (/new Queue\(/.test(text)) return `// ${at}\n${ENGINE}\nexport async function example() {\n${text}\n}\n`;
+  if (/new Fight\(/.test(text)) return `// ${at}\n${GAME}\nexport function example() {\n${text}\n}\n`;
   const body = text.replace(/^import .*$/gm, ""),
     first = (body.match(/^const .*$/gm) ?? []).join("\n"),
     rest = body.replace(/^const .*$/gm, "");

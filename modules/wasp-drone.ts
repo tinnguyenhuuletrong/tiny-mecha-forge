@@ -8,6 +8,7 @@ export default defineModule({
   size: "M",
   hp: 15,
   muzzles: [[0, -1, 15]],
+  effects: [{ play: "rivet-spit", on: "shot", size: 0.6 }],
   palette: { shell: "@accent", band: "@main", steel: { color: "#545b66", finish: "metal" }, lamp: { color: "#ffd76a", finish: "glow" } },
   parts: [
     { name: "lantern", shape: "ball", color: "shell", size: [13, 13, 15], pos: [0, 0, 0] },

@@ -1,0 +1,105 @@
+import { defineEffect } from "../src/forge.ts";
+
+// For what is blown and not fired: the organ pipe, the conch.
+export default defineEffect({
+  name: "low-note",
+  title: "Low note",
+  concept: "A pipe as thick as an arm says one word, and you feel it in your knees: three fat rings of air, and the dust that lay in the pipe.",
+  duration: 0.14,
+  layers: [
+    {
+      name: "press",
+      spawn: { count: 1 },
+      life: 0.45,
+      from: { shape: "cone", angle: 0 },
+      speed: 6,
+      move: { drag: 1.5 },
+      size: 1.1,
+      sizeOverLife: [
+        [0, 0.2],
+        [1, 1],
+      ],
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "sprite", look: "ring" },
+      extra: { draw: { as: "bend", push: 0.12 }, only: true },
+    },
+    {
+      name: "rings",
+      spawn: { rate: 24, long: 0.125 },
+      life: 0.42,
+      from: { shape: "cone", angle: 0 },
+      speed: 7,
+      move: { drag: 1.8 },
+      size: 0.95,
+      sizeOverLife: [
+        [0, 0.35],
+        [1, 1],
+      ],
+      color: "@accent",
+      alphaOverLife: [
+        [0, 1],
+        [0.5, 0.7],
+        [1, 0],
+      ],
+      glow: 2,
+      draw: { as: "sprite", look: "ring", blend: "add", face: "axis" },
+    },
+    {
+      name: "mouth",
+      spawn: { count: 1 },
+      life: 0.14,
+      space: "local",
+      size: 0.5,
+      sizeOverLife: [
+        [0, 0.7],
+        [0.4, 1],
+        [1, 0.3],
+      ],
+      color: "@accent",
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 2,
+      draw: { as: "sprite", look: "soft", blend: "add" },
+    },
+    {
+      name: "dust",
+      spawn: { count: 9 },
+      life: [0.4, 0.8],
+      from: { shape: "cone", radius: 0.05, angle: 20 },
+      speed: [1, 5],
+      move: { drag: 4, gravity: 0.3 },
+      size: [0.09, 0.17],
+      sizeOverLife: [
+        [0, 0.5],
+        [1, 1.6],
+      ],
+      color: ["#efe4cc", "#c8b48c"],
+      alpha: 0.55,
+      alphaOverLife: [
+        [0, 1],
+        [0.4, 0.6],
+        [1, 0],
+      ],
+      angle: [0, 360],
+      draw: { as: "sprite", look: "smoke", soft: 0.1 },
+    },
+    {
+      name: "lamp",
+      spawn: { count: 1 },
+      life: 0.16,
+      size: 2.6,
+      color: "@accent",
+      glow: 3,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "light" },
+    },
+  ],
+});

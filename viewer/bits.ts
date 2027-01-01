@@ -1,8 +1,13 @@
 // Pieces that broke off: they fly, spin and roll, and the effect of the break rides on them.
 import * as THREE from "three";
 import { type Play, type Pose, aimed } from "../fx/core.ts";
+import { Events } from "../fx/events.ts";
 import type { Skin, Skinned } from "../fx/extra/skin.ts";
+import type { Effect } from "../fx/format.ts";
+import { Show } from "../fx/show.ts";
 import type { Assembly, BuiltMech } from "../src/build.ts";
+import { type Played, fxEvents, told } from "../src/effects.ts";
+import type { Clip } from "../src/moves.ts";
 import { runtimeName } from "../src/skeleton.ts";
 import { slotNames } from "../src/slots.ts";
 import type { SlotName } from "../src/types.ts";
@@ -30,6 +35,25 @@ export const placeIn =
       ? undefined
       : dressed(poseOf(node), (skins[slot ?? ""] ??= skinOf(mech, slot && [slot])));
   };
+/** His effects beside his moves, wired as in a game: the clock says what happens, and the show plays it. */
+export function showOf<P extends { play(effect: Effect, pose: Pose): Play; step(dt: number): void }>(
+  { effects, cues }: Pick<Played, "effects" | "cues"> = { effects: [], cues: [] },
+  clips: Record<string, Clip>,
+  player: P,
+  node: (name: string) => Pose | undefined,
+) {
+  const show = new Show(effects, player, node, told(cues)),
+    events = new Events(Object.fromEntries(Object.entries(clips).map(([n, c]) => [n, { loop: !!c.loop, events: fxEvents(cues, n) }])), show);
+  return {
+    player,
+    tell: show.tell.bind(show),
+    step(dt: number, clip: string, time: number) {
+      events.step(clip, time);
+      show.step(dt);
+    },
+  };
+}
+export type Shows<P extends { play(effect: Effect, pose: Pose): Play; step(dt: number): void }> = ReturnType<typeof showOf<P>>;
 /** Breaks a piece off, with all that it carries. `lot` gives numbers from 0 to 1. */
 export function knock(mech: BuiltMech, slot: string, show: { tell(on: "break", pose: Pose, slot: string): Play[] }, lot = Math.random): Bit[] {
   mech.object.updateMatrixWorld(true);

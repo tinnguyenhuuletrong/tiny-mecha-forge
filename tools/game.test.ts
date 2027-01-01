@@ -1,16 +1,26 @@
 // The files for a game engine. Slow, so they have a file of their own, like the folds. The files of each design: tools/designs-game.test.ts.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { Box3, BoxGeometry, CylinderGeometry, type Mesh, type Object3D, Vector3 } from "three";
+import { AnimationMixer, Box3, BoxGeometry, CylinderGeometry, type Mesh, type Object3D, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Player, type Pose, turn } from "../fx/core.ts";
+import { extra } from "../fx/extra/core.ts";
+import { Events, type Move, movesOf } from "../fx/events.ts";
+import { type Foe, Fight } from "../fx/fight.ts";
+import { type Bundle, bare, check } from "../fx/format.ts";
+import { Show } from "../fx/show.ts";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { assemble, buildMech } from "../src/build.ts";
 import { bundleOf } from "../src/effects.ts";
 import { cut, free, put } from "../src/forge.ts";
-import { formModel, gameFiles, gameModel, stiffModel } from "../src/game.ts";
+import { gameClips } from "../src/facts.ts";
+import { effectFiles, formModel, gameFiles, gameModel, stiffModel } from "../src/game.ts";
+import { writeGlb } from "../src/pack.ts";
 import { clipsOf } from "../src/moves.ts";
 import { floats } from "../src/shapes.ts";
 import type { Mech, Module } from "../src/types.ts";
 import { union } from "../src/union.ts";
+import { poseOf } from "../viewer/particles.ts";
 import { openEdges } from "./edges.ts";
 import { library, load } from "./lib.ts";
 
@@ -126,4 +136,141 @@ test("a rim that cuts through a field stays closed when it gets fewer triangles"
       "one",
     );
   expect(levels.map(({ object }) => openEdges(object))).toEqual([0, 0, 0]);
+});
+/** A game that knows nothing of the forge: it has the files, three.js, and fx/. */
+async function played(name: string, move: string, foes: readonly Foe[], form?: "all") {
+  const a = assemble(mech(name), {}, lib),
+    stiff = form && (await stiffModel(a, 2000, true)),
+    { files, effects } = stiff
+      ? { files: [{ data: await writeGlb(stiff.object, stiff.clips) }], effects: effectFiles(bundleOf(a), name) }
+      : await gameFiles(a, "one", name),
+    looks = JSON.parse(new TextDecoder().decode(effects[0]!.data)) as Bundle;
+  // ---- from here on nothing but the files
+  const { scene, animations } = await new GLTFLoader().parseAsync(files[0]!.data, ""),
+    moves = movesOf(animations),
+    mixer = new AnimationMixer(scene),
+    node = (n: string) => poseOf(scene.getObjectByName(n)),
+    player = new Player(24, extra),
+    show = new Show(looks.effects, player, node),
+    hurt = foes.map(() => [] as { at: number; share: number }[]),
+    rays: number[] = [],
+    FRAME = 1 / 60;
+  let now = 0;
+  const fight = new Fight<Foe>({ node, bullet() {}, hurt: (who, share) => void hurt[foes.indexOf(who)]!.push({ at: now, share }) });
+  const events = new Events(moves, show, fight);
+  mixer.clipAction(animations.find((c) => c.name === move)!).play();
+  for (; now < moves[move]!.time; now += FRAME) {
+    mixer.setTime(now);
+    scene.updateMatrixWorld(true);
+    events.step(move, now);
+    show.step(now ? FRAME : 0);
+    if (player.batches.some((b) => b.layer.extra?.draw?.as === "beam" && player.instances(b).count)) rays.push(now);
+    fight.step(now, { pos: [0, 0, 0], yaw: 0, targets: [foes[0]!.pos] }, foes, 1);
+  }
+  return { hurt, rays };
+}
+test("a game that has only the files sees the ray and the damage at the same moment", async () => {
+  const sum = (l: { share: number }[]) => l.reduce((n, h) => n + h.share, 0),
+    ahead: Foe = { pos: [0, 1.1, 5], radius: 0.6 },
+    behind: Foe = { pos: [0, 1.1, -5], radius: 0.6 };
+  for (const [move, form, at] of [
+    ["palm-both", undefined, 0.7],
+    ["ship-fire", undefined, 0.24],
+    ["ship-fire", "all", 0.24],
+  ] as const) {
+    const { hurt, rays } = await played("ironhex", move, [ahead, behind], form);
+    expect(sum(hurt[0]!), move).toBeCloseTo(1, 2);
+    expect(hurt[1], move).toEqual([]);
+    for (const t of [rays[0]!, hurt[0]![0]!.at]) expect(Math.abs(t - at), `${move} ${t}`).toBeLessThan(0.034);
+  }
+  // Ice runs over the floor: who stands near is hit first, who stands beside it is not.
+  const { hurt } = await played("sastruga", "stomp", [{ pos: [0, 1, 1.5], radius: 0.4 }, { pos: [0, 1, 4], radius: 0.4 }, { pos: [2, 1, 2], radius: 0.4 }]); // prettier-ignore
+  expect(hurt.map(sum)).toEqual([1, 1, 0]);
+  expect(hurt[0]![0]!.at).toBeLessThan(hurt[1]![0]!.at - 0.1);
+  const blow = await played("sastruga", "slash", [
+    { pos: [0, 1, 1.6], radius: 0.4 },
+    { pos: [0, 1, 4], radius: 0.4 },
+  ]);
+  expect(blow.hurt.map((l) => l.length)).toEqual([1, 0]);
+});
+test("a game bakes a table out of the GLB, and its server needs no model", async () => {
+  const stiff = await stiffModel(assemble(mech("rookie"), {}, lib), 2000, true),
+    { scene, animations } = await new GLTFLoader().parseAsync(await writeGlb(stiff.object, stiff.clips), ""),
+    TICKS = 30;
+  // ---- the recipe of docs/guides/use-in-a-game.md
+  const moves = movesOf(animations),
+    mixer = new AnimationMixer(scene),
+    places: Record<string, Record<string, Pose[]>> = {};
+  for (const clip of animations) {
+    const names = new Set(moves[clip.name]!.events?.flatMap((e) => (e.do !== "fx" && "from" in e ? [e.from] : [])));
+    if (!names.size) continue;
+    mixer.stopAllAction();
+    mixer.clipAction(clip).play();
+    const own: Record<string, Pose[]> = (places[clip.name] = Object.fromEntries([...names].map((n) => [n, []])));
+    for (let tick = 0; tick <= clip.duration * TICKS; tick++) {
+      mixer.setTime(tick / TICKS);
+      for (const n of names) own[n]!.push(poseOf(scene.getObjectByName(n))!);
+    }
+  }
+  const table = JSON.parse(JSON.stringify({ moves, places })) as { moves: typeof moves; places: typeof places };
+  // ---- the server: a table and a clock
+  const bullets: { at: number; from: { pos: readonly number[]; rot: readonly number[] } }[] = [],
+    fire = (move: string) => {
+      let tick = 0;
+      const fight = new Fight<Foe>({
+          node: (name) => table.places[move]![name]![tick],
+          bullet: (from) => void bullets.push({ at: tick, from }),
+          hurt() {},
+        }),
+        events = new Events(table.moves, fight);
+      for (; tick <= table.moves[move]!.time * TICKS; tick++) {
+        events.step(move, tick / TICKS);
+        fight.step(tick / TICKS, { pos: [0, 0, 0], yaw: 0 }, [], 100);
+      }
+      return bullets.splice(0);
+    };
+  const [shell, ...more] = fire("tank-fire");
+  expect(more).toEqual([]);
+  expect(shell!.at).toBe(3); // 0.1 s
+  expect(shell!.from.pos[1]!).toBeCloseTo(0.8, 1); // at the mouth of his gun
+  expect(shell!.from.pos[2]!).toBeGreaterThan(0.9);
+  expect(turn(shell!.from.rot, [0, 0, 1])[2]).toBeGreaterThan(0.99); // straight ahead
+  expect(fire("burst").map((b) => b.at)).toEqual([9, 12, 16]); // 0.267, 0.4 and 0.533 s: the first tick that is not before it
+});
+test("each move that attacks says who is hurt, and each point it names is in every model", async () => {
+  for (const m of Object.values(lib.mechs)) {
+    const a = assemble(m, {}, lib);
+    for (const c of gameClips(a)) {
+      const { events = [], time } = c.userData as unknown as Move,
+        { hit, shots } = clipsOf(a)[c.name]!,
+        who = `${m.name} ${c.name}`;
+      expect(events, who).toEqual([...events].sort((x, y) => x.at - y.at));
+      for (const e of events) expect(e.at, `${who}: ${e.do} comes when the move is over`).toBeLessThanOrEqual(time);
+      // A flame that burns for the whole round may not go out a moment before the next one.
+      for (const e of events) if (e.do === "fx" && e.until) expect(e.until < c.duration && e.until > c.duration - 0.01, `${who}: ${e.play}`).toBe(false); // prettier-ignore
+      const free = events.findIndex((e) => e.do === "free");
+      if (free >= 0) expect(events.slice(free).filter((e) => e.do === "hurt" || e.do === "shot"), `${who} is free before his last blow`).toEqual([]); // prettier-ignore
+      if (!hit && !shots) continue;
+      const costs = new Map(
+        events.flatMap((e, i) => (e.do === "shot" ? [[`shot ${i}`, e.share]] : e.do === "hurt" ? [[`set ${e.set}`, e.share]] : [])),
+      );
+      expect(
+        [...costs.values()].reduce((n, s) => n + s, 0),
+        who,
+      ).toBeCloseTo(1, 1);
+    }
+  }
+  const ray = bundleOf(assemble(mech("ironhex"), {}, lib))!,
+    simple = bare(ray);
+  expect(JSON.stringify(simple)).not.toContain('"extra"');
+  expect(simple.cues).toEqual(ray.cues);
+  expect(simple.effects.flatMap(check)).toEqual([]);
+  const rookie = assemble(mech("rookie"), {}, lib),
+    names = (o: Object3D) => new Set(o.getObjectsByProperty("type", "Object3D").map((n) => n.name)),
+    tank = (await formModel(rookie, "tank", 1500)).object,
+    gun = new Box3().setFromObject(tank.getObjectByName("gun")!),
+    muzzle = tank.getObjectByName("muzzle_tank-gun_0")!;
+  expect(muzzle.parent!.name).toBe("gun");
+  expect(Math.abs(muzzle.position.z - gun.max.z)).toBeLessThan(0.05); // at the end of the barrel
+  expect(names((await stiffModel(rookie, 2000)).object)).toContain("muzzle_ship-gun_0");
 });

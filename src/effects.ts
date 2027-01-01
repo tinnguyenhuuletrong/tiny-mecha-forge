@@ -4,14 +4,47 @@
 //   mech "tako"          effects: [{ play: "dust", on: "land" }]      --+--> bundleOf(robot) --> tako.fx.json, tako.fxpack
 //   his moves            shoot fires at 0.267 from muzzle_hand_R_0    --+
 import { INSTANCE, Player } from "../fx/core.ts";
-import { type Bundle, type Effect, type GameCue, check } from "../fx/format.ts";
+import type { FxEvent } from "../fx/events.ts";
+import { type Bundle, type Effect, check, gatherOf, top } from "../fx/format.ts";
+import type { Cue as Told } from "../fx/show.ts";
 import { type Assembly, type Colors, STOCK, effectName, modulePalette, placesOf } from "./build.ts";
-import { CLIPS } from "./clips.ts";
+import { CLIPS, type SharedClip } from "./clips.ts";
 import { type Clip, FORM_CLIPS, clipsOf } from "./moves.ts";
 import { FPS } from "./pose.ts";
 import { muzzleName } from "./skeleton.ts";
 import { SLOTS, SLOT_TYPES, isGun } from "./slots.ts";
 import type { Cue, Mech, Module, Recipe, SlotName } from "./types.ts";
+
+/** An effect, in which move, when and where. With a `clip` it becomes an event of that move, without one the game starts it. */
+export interface GameCue {
+  play: string;
+  /** shot, swing, land, move: the clip says when. always: from the start. hit, break: the game says when and where. */
+  on: "shot" | "swing" | "land" | "move" | "always" | "hit" | "break";
+  clip?: string;
+  /** Seconds in that clip. */
+  at?: number;
+  /** A shot that gathers first: so many seconds after `at` the gun fires, and its ray goes. */
+  gather?: number;
+  /** Stop it here, or when the clip is left. Without it, it ends by itself. */
+  until?: number;
+  /** The node it plays at. */
+  from?: string;
+  /** hit and break: which weapon or piece. */
+  slot?: string;
+  size?: number;
+}
+export type Played = Bundle & { cues: GameCue[] };
+/** Up, not near: a flame that goes on for the whole round must not go out a moment before its end. */
+const up = (t: number) => Math.ceil(t * 1000 - 1e-6) / 1000;
+/** The cues of one move, as a game gets them: on the animation. */
+export const fxEvents = (cues: readonly GameCue[], move: string): FxEvent[] =>
+  cues.flatMap(({ play, on, clip, at = 0, until, from, size, gather = 0 }) =>
+    clip === move && from
+      ? [{ at: +at.toFixed(3), do: "fx", play, from, ...(until !== undefined && { until: up(until) }), ...(size && { size }), ...(on === "shot" && { gather }) }] // prettier-ignore
+      : [],
+  );
+/** Those that no move brings: on the top node of the model. */
+export const told = (cues: readonly GameCue[]): Told[] => cues.filter((c) => !c.clip).map((c) => c as Told);
 
 type Owner = Pick<Mech, "palette" | "theme">;
 /** The recipe in the colours of who plays it: "@main" becomes the hex of his paint. */
@@ -27,6 +60,7 @@ export function dress({ title: _, concept: __, ...recipe }: Recipe, mech: Owner 
 }
 /** The same effect in another colour is another effect for the game. */
 const dyed = (name: string, accent?: string) => (accent ? `${name}-${accent.slice(1)}` : name);
+const sooner = (at: number, gather: number) => +Math.max(0, at - gather).toFixed(3);
 const sized = ({ size = 1 }: Cue) => (size === 1 ? {} : { size });
 /** What a game does not have to look for in a move: "chop@hit" is when the blow lands, or the first shot flies. */
 const MOMENTS: Record<string, (c: Clip) => readonly [at?: number, until?: number]> = {
@@ -68,12 +102,23 @@ const runs = (on: Cue["on"], slot: SlotName | undefined, clips: Record<string, C
 };
 /** What plays when a piece breaks off, until the mech has its own. */
 export const SCRAP = "scrap";
+/** What a gun shows until it has its own: a kick out of which nothing comes looks broken. */
+export const FLASH = "muzzle";
+const cuesOf = (m: Module, effects: Record<string, Recipe>): readonly Cue[] => [
+  ...(m.effects ?? []),
+  ...(m.muzzles?.length && effects[FLASH] && !m.effects?.some((c) => c.on === "shot") ? [{ play: FLASH, on: "shot", size: 0.7 } as const] : []),
+];
 /** All that a game needs: the effects of this robot, dressed, and when each plays. Null: he has none. */
-export function bundleOf(a: Assembly): Bundle | null {
+export function bundleOf(a: Assembly): Played | null {
   const body = a.mech ?? a.creature,
     big = a.creature?.size ?? 1, // a giant has giant fire. A break is as big as its piece, and the game knows that
     cues: GameCue[] = [],
     clips = clipsOf(a),
+    /** The shot is when the ray goes. What gathers first starts sooner. */
+    fired = (c: Cue, at: number) => {
+      const gather = gatherOf(recipeOf(a.effects, c.play)[0] ?? { layers: [] });
+      return gather ? { at: sooner(at, gather), gather } : { at };
+    },
     add = (own: readonly Cue[] | undefined, slot?: SlotName, colors?: Colors, twice?: boolean) => {
       const list = own?.map((c) => dye(big === 1 || c.on === "break" ? c : { ...c, size: +((c.size ?? 1) * big).toFixed(3) }, colors));
       for (const c of list ?? []) {
@@ -81,38 +126,47 @@ export function bundleOf(a: Assembly): Bundle | null {
         if (c.on === "shot" && !c.at)
           for (const [clip, { shots = [] }] of Object.entries(clips))
             for (const s of shots)
-              if (slot && s.from.startsWith(muzzleName(slot, 0).slice(0, -1))) cues.push({ play: c.play, on: "shot", clip, ...s, ...sized(c) });
+              if (slot && s.from.startsWith(muzzleName(slot, 0).slice(0, -1)))
+                cues.push({ play: c.play, on: "shot", clip, ...fired(c, s.at), from: s.from, ...sized(c) });
       }
       placesOf(list).forEach((c, i) => {
         const from = effectName(slot ?? "body", i),
           rest = { play: c.play, on: Array.isArray(c.on) ? ("move" as const) : (c.on as GameCue["on"]), from, ...sized(c) };
         if (c.on === "shot") {
           for (const [clip, { shots = [] }] of Object.entries(clips))
-            for (const at of new Set(shots.filter((s) => slot && s.from.startsWith(muzzleName(slot, 0).slice(0, -1))).map((s) => s.at))) cues.push({ ...rest, clip, at }); // prettier-ignore
+            for (const at of new Set(shots.filter((s) => slot && s.from.startsWith(muzzleName(slot, 0).slice(0, -1))).map((s) => s.at))) cues.push({ ...rest, clip, ...fired(c, at) }); // prettier-ignore
         } else if (c.on === "always" && !(slot && SLOT_TYPES[SLOTS[slot].type].form)) cues.push(rest);
         else {
-          const goesOn = recipeOf(a.effects, c.play)[0]?.loop;
-          for (const [clip, at, until] of runs(c.on, slot, clips, twice)) cues.push({ ...rest, clip, at, ...(goesOn && until && { until }) });
+          const goesOn = recipeOf(a.effects, c.play)[0]?.loop,
+            blow = (clip: string, at: number) => (Array.isArray(c.on) && c.on.includes(`${clip}@hit`) && at ? fired(c, at).at : at);
+          for (const [clip, at, until] of runs(c.on, slot, clips, twice))
+            cues.push({ ...rest, clip, at: blow(clip, at), ...(goesOn && until && { until }) });
         }
       });
     };
   // The sword that is also the gun of the ship: while he changes, it is the one in his hand.
-  for (const c of a.chunks) if (c.module) add(c.module.effects, c.slot as SlotName, c.palette, a.chunks.some((o) => o !== c && o.module === c.module && !SLOT_TYPES[SLOTS[o.slot as SlotName].type].form)); // prettier-ignore
+  for (const c of a.chunks) if (c.module) add(cuesOf(c.module, a.effects), c.slot as SlotName, c.palette, a.chunks.some((o) => o !== c && o.module === c.module && !SLOT_TYPES[SLOTS[o.slot as SlotName].type].form)); // prettier-ignore
   add(body?.effects);
   // Something flies when a piece breaks off, on everybody.
   if (a.effects[SCRAP] && !body?.effects?.some((c) => c.on === "break")) add([{ play: SCRAP, on: "break" }]);
   return made(cues, a.effects, body);
 }
 /** The same for a weapon by itself: the game knows when it fires. */
-export function bundleOfModule(m: Module, effects: Record<string, Recipe>, mech?: Owner): Bundle | null {
+export function bundleOfModule(m: Module, effects: Record<string, Recipe>, mech?: Owner): Played | null {
   const colors = modulePalette(m, mech ?? STOCK),
-    own = m.effects?.map((c) => dye(c, colors)),
+    own = cuesOf(m, effects).map((c) => dye(c, colors)),
+    gathers = (c: Cue) => {
+      const gather = gatherOf(recipeOf(effects, c.play)[0] ?? { layers: [] });
+      return gather ? { gather } : {};
+    },
     on = (c: Cue): GameCue["on"] => (Array.isArray(c.on) ? "move" : (c.on as GameCue["on"]));
   return made(
     [
-      ...(own ?? []).flatMap((c): GameCue[] => {
+      ...own.flatMap((c): GameCue[] => {
         if (c.on === "hit" || c.on === "break") return [{ play: c.play, on: c.on, ...sized(c) }];
-        return c.on === "shot" && !c.at ? (m.muzzles ?? []).map((_, i) => ({ play: c.play, on: "shot", from: `muzzle_${i}`, ...sized(c) })) : [];
+        return c.on === "shot" && !c.at
+          ? (m.muzzles ?? []).map((_, i) => ({ play: c.play, on: "shot", from: `muzzle_${i}`, ...gathers(c), ...sized(c) }))
+          : [];
       }),
       ...placesOf(own).map((c, i): GameCue => ({ play: c.play, on: on(c), from: `fx_${i}`, ...sized(c) })),
     ],
@@ -126,7 +180,7 @@ export const recipeOf = (effects: Record<string, Recipe>, n: string): [recipe?: 
   const [, name = n, hex] = effects[n] ? [] : (/^(.*)-([0-9a-f]{6})$/i.exec(n) ?? []);
   return [effects[name], hex && `#${hex}`];
 };
-const made = (cues: GameCue[], effects: Record<string, Recipe>, mech?: Owner): Bundle | null =>
+const made = (cues: GameCue[], effects: Record<string, Recipe>, mech?: Owner): Played | null =>
   cues.length
     ? {
         fx: 1,
@@ -138,19 +192,31 @@ const made = (cues: GameCue[], effects: Record<string, Recipe>, mech?: Owner): B
       }
     : null;
 
-/** Weapons that fire while nothing is to be seen, each with its moves. */
-export function silent(a: Assembly, bundle: Bundle): string[] {
-  const guns = new Map<string, string[]>();
+/** Guns that have only the plain flash, each with the moves that fire it. */
+export function plainGuns(a: Assembly): string[] {
+  const guns = new Map<string, Set<string>>();
   for (const [clip, { shots = [] }] of Object.entries(clipsOf(a)))
     for (const s of shots) {
-      if (bundle.cues.some((c) => c.on === "shot" && c.clip === clip && c.at === s.at && (c.from === s.from || c.from?.startsWith("fx_")))) continue;
-      const gun = a.chunks.find((c) => c.module && s.from.startsWith(muzzleName(c.slot as SlotName, 0).slice(0, -1)))?.from;
-      if (gun) guns.set(gun, [...new Set([...(guns.get(gun) ?? []), clip])]);
+      const gun = a.chunks.find((c) => c.module && s.from.startsWith(muzzleName(c.slot as SlotName, 0).slice(0, -1)));
+      if (gun && gun.module!.effects?.every((c) => c.on !== "shot") !== false) guns.set(gun.from, (guns.get(gun.from) ?? new Set()).add(clip));
     }
-  return [...guns].map(([gun, clips]) => `${gun} (${clips.join(", ")})`);
+  return [...guns].map(([gun, clips]) => `${gun} (${[...clips].join(", ")})`);
+}
+/** What plays from the start of a move and is over before its shot or its blow: for a moment nothing happens, and the two look like strangers. */
+export function gaps(a: Assembly, bundle: Played): string[] {
+  const clips = clipsOf(a),
+    long = new Map<string, number>();
+  return bundle.cues.flatMap(({ play, clip, on, at, until }, i) => {
+    const hit = clips[clip ?? ""]?.hit;
+    if (on !== "move" || at !== 0 || until !== undefined || !hit || bundle.cues.findIndex((c) => c.play === play && c.clip === clip) < i) return [];
+    if (!long.has(play))
+      long.set(play, validateEffect({ title: "-", concept: "-", ...bundle.effects.find((e) => e.name === play)! }).report?.seconds as number);
+    const end = long.get(play)!;
+    return end < hit - 0.08 ? [`${play} is over at ${end} s in "${clip}", and that hits at ${hit} s`] : [];
+  });
 }
 /** One cue of each kind, in the move that shows it best: for a picture, and for the list of `inspect`. */
-export function toShow(bundle: Bundle): { cue: GameCue; in: string[]; from: string[] }[] {
+export function toShow(bundle: Played): { cue: GameCue; in: string[]; from: string[] }[] {
   const BEST = ["shoot", "slash", "run", "boost", "to-ship", "to-tank", "ship", "tank"],
     plays = (clip?: string) => new Set(bundle.cues.filter((c) => c.clip === clip).map((c) => c.play)).size,
     // Where the fewest others play too. Then the move that everybody knows.
@@ -238,6 +304,23 @@ export function cueFaults(
     if (creature && c.bone !== undefined && !creature.bones.includes(c.bone))
       say(`there is no bone "${c.bone}". It has ${creature.bones.join(", ")}.`);
     if (c.on === "land" && owner) say('"land" is for a body: write it in the mech.');
+    if (effect && Array.isArray(effect.layers)) {
+      // The ray goes at the shot, so what gathers needs time before it. And what flies must not come after the kick.
+      const gather = gatherOf(effect),
+        firsts = Object.entries(all as Record<string, Partial<SharedClip>>).flatMap(([n, m]): [string, number][] => {
+          const at = m.shots?.[0] ?? m.hit;
+          return at && (c.on === "shot" ? m.shots && owner?.hold && m.needs?.includes(owner.hold) : moves && c.on.includes(`${n}@hit`))
+            ? [[n, at]]
+            : [];
+        }),
+        [move, at = Infinity] = firsts.sort((x, y) => x[1] - y[1])[0] ?? [],
+        flies = effect.layers.filter((l) => l.draw.as !== "light" && !l.extra?.back && !l.spawn.onDeathOf && top(l.speed ?? 0) >= 5),
+        late = Math.min(...flies.map((l) => l.spawn.at ?? 0));
+      if (gather > at)
+        say(`its ray waits ${gather} s, and "${move}" fires at ${at} s already. Let it gather for ${at} s at most: spawn.at of the ray.`);
+      if (c.on === "shot" && !gather && flies.length && late > 0.1 && !effect.layers.some((l) => l.extra?.draw?.as === "beam"))
+        say(`what flies out comes ${late} s after the shot, when the gun has kicked already. Let it start at 0. Only a ray may gather first.`);
+    }
     if (effect && c.on === "always" && !effect.loop) say(`it goes on and on, so effects/${c.play}.ts needs loop: true.`);
     if (effect?.loop && !goesOn) say(`it would never end: effects/${c.play}.ts has loop: true, and "${String(c.on)}" is one moment.`);
   }

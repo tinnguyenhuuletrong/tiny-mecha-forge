@@ -8,6 +8,7 @@ export default defineModule({
   size: "M",
   hold: "gun",
   muzzles: [[0, 6.4, 37]],
+  effects: [{ play: "hook-cast", on: "shot" }],
   palette: {
     coral: "#f0644a",
     canvas: { color: "#e8dfc8", finish: "matte" },

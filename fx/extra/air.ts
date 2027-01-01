@@ -44,8 +44,9 @@ export class Air {
     for (const skin of skins) if (!this.who.has(skin)) this.who.set(skin, { balls: ballsOf(skin, EACH), was: [] });
     for (let i = 0; i < EACH; i++)
       for (const [skin, { balls, was }] of this.who) {
-        if (!balls[i]) continue;
-        const { group, at, reach } = balls[i],
+        const ball = balls[i];
+        if (!ball) continue;
+        const { group, at, reach } = ball,
           m = skin.group(group),
           from = was[i],
           p = m && ([0, 1, 2].map((k) => m[k]! * at[0] + m[k + 4]! * at[1] + m[k + 8]! * at[2] + m[k + 12]!) as unknown as Vec3);

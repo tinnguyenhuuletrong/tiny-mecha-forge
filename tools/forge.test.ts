@@ -1,5 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import {
   Box3,
@@ -19,6 +19,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { movesOf } from "../fx/events.ts";
 import { assemble, buildMech, buildModule, expand, seat, solidGeometry } from "../src/build.ts";
 import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge.ts";
 import { bothOf } from "../src/modes.ts";
@@ -231,10 +232,10 @@ test("the GLB opens again with pieces, sockets, bones and clips", async () => {
     all = nodes(g.scene),
     called = (n: string) => all.some((o) => o.name === n);
   expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(a)).sort());
-  const info = all.find((o) => o.userData.clips)!.userData.clips;
-  expect(info.walk.speed).toBeGreaterThan(0);
-  expect(info.slash.hit).toBeGreaterThan(0);
-  expect(info.idle.loop).toBe(true);
+  const info = movesOf(g.animations);
+  expect(info.walk!.speed).toBeGreaterThan(0);
+  expect(info.slash!.events!.find((e) => e.do === "hurt")!.at).toBeGreaterThan(0);
+  expect(info.idle!.loop).toBe(true);
   for (const b of BONES) expect(called(runtimeName(b.name)), b.name).toBe(true);
   expect(called("socket_hand_R")).toBe(true);
   expect(called("piece_head")).toBe(true);
@@ -249,12 +250,18 @@ test("a module exports with its muzzles", async () => {
 });
 
 test("`new` writes files that check clean, for every slot and size", async () => {
+  // In a copy of the project: the other tests read its folders at the same time, and a design that comes and goes breaks them.
+  const copy = mkdtempSync(`${tmpdir()}/forge-new-`);
   const run = (...a: string[]) => {
-    const r = Bun.spawnSync(["bun", ...a], { cwd: ROOT });
+    const r = Bun.spawnSync(["bun", ...a], { cwd: copy });
     return { ok: r.success, text: r.stdout.toString() + r.stderr.toString() };
   };
   const made: string[] = [];
   try {
+    const left = ["node_modules", ".git", "out", "dist", "docs", "website"];
+    for (const f of readdirSync(ROOT)) if (!left.includes(f)) cpSync(ROOT + f, `${copy}/${f}`, { recursive: true });
+    symlinkSync(realpathSync(`${ROOT}node_modules`), `${copy}/node_modules`, "dir");
+    const { load } = (await import(`${copy}/tools/lib.ts`)) as typeof import("./lib.ts");
     const types = [...new Set(slotNames.map((s) => s.split(".")[0]!))];
     expect(types.sort()).toEqual(Object.keys(SLOT_TYPES).sort());
     for (const t of types.flatMap((k) => (k === "hand" ? HOLD_NAMES : [k])))
@@ -272,7 +279,7 @@ test("`new` writes files that check clean, for every slot and size", async () =>
     expect(run("tools/new.ts", "mech", "kestrel").ok).toBe(false);
     expect(run("check", "--no-pretty", ...made).ok).toBe(true);
   } finally {
-    for (const f of made) rmSync(ROOT + f, { force: true });
+    rmSync(copy, { recursive: true, force: true });
   }
 }, 60000);
 

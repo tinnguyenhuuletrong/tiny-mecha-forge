@@ -55,7 +55,7 @@ test("an engine without the experiments plays the rest of the layer, and leaves 
     // The lots of a layer follow from its place, so only the numbers of births are the same behind a missing layer.
     expect(a!.map((r) => r[0])).toEqual(b!.map((r) => r[0]));
     if (bare.layers.length === e.layers.length) expect(a).toEqual(b!);
-    expect(toBin({ fx: 1, effects: [e], cues: [] })).toEqual(toBin({ fx: 1, effects: [bare], cues: [] }));
+    expect(toBin({ fx: 1, effects: [e] })).toEqual(toBin({ fx: 1, effects: [bare] }));
   }
 });
 test("born on the skin: on it, in its paint, out along it, and not where a piece broke off", () => {

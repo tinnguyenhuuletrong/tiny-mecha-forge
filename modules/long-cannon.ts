@@ -7,6 +7,7 @@ export default defineModule({
   fits: ["shoulder"],
   size: "L",
   muzzles: [[0, 10, 31]],
+  effects: [{ play: "tank-shot", on: "shot" }],
   palette: { body: "@second", trim: "@main", steel: { color: "#59606b", finish: "metal" }, bell: { color: "#c4964a", finish: "metal" } },
   parts: [
     { name: "turntable", shape: "cyl", color: "steel", r: 4.6, h: 4, pos: [0, 0.6, 0], sides: 16 },

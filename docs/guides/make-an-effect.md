@@ -176,7 +176,7 @@ effects: [
 
 | `on`               | It plays                                                                                                                                             | Needs                    |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it                                                                                  | `muzzles`                |
+| `"shot"`           | each time the gun fires, at its muzzle, in every move that fires it. A gun without one gets the plain `muzzle` flash, and `inspect` names it         | `muzzles`                |
 | `"swing"`          | while the weapon falls and hurts. Only in a weapon                                                                                                   | `at`                     |
 | `["run", "boost"]` | as long as one of [these moves](moves.md) plays                                                                                                      | `at` in a weapon         |
 | `"always"`         | all the time. On an engine of a ship: as long as he is a ship                                                                                        | `at`, and `loop: true`   |
@@ -196,7 +196,7 @@ You never write a time. The harness knows when each move fires, when it hurts an
 
 **His finishing move?** His heaviest blow: `["chop@hit"]`, or `"shot"` of his big gun. **He is destroyed?** `["shutdown"]`: the power fails, and he goes down on one knee.
 
-**A laser is two effects.** The ray, at the barrel (`on: "shot"`), and what it does where it lands (`on: "hit"`): a burn, sparks. If he also strikes with a blade, `"hit"` would burn at each blow: then put the burn on `["chop@hit"]`, at a place in front of him. The game knows how far it goes and where it ends. In the pictures nobody knows, so the ray leaves the sheet `shot <mech> fx`. With `wall` it ends there, and a burn lies on it: `bun run shot laser wall`, `bun run shot laser-hit wall`.
+**A laser is two effects.** The ray, at the barrel (`on: "shot"`), and what it does where it lands (`on: "hit"`): a burn, sparks. If he also strikes with a blade, `"hit"` would burn at each blow: then put the burn on `["chop@hit"]`, at a place in front of him. **Does the ray gather light first?** Give the ray a `spawn.at`, and change nothing else: the harness starts the effect that much sooner, so the ray, the kick of the gun and the damage are one moment. `inspect` says it if a move has no time for it. What is no ray starts at 0. The game knows how far it goes and where it ends. In the pictures nobody knows, so the ray leaves the sheet `shot <mech> fx`. With `wall` it ends there, and a burn lies on it: `bun run shot laser wall`, `bun run shot laser-hit wall`.
 
 **A special that only the game starts**, with no move of its own? Do not attach it. It is a file by itself, `bun run export <effect>`, and the game plays it where it wants.
 
@@ -242,8 +242,8 @@ In the [hangar](../getting-started/quickstart.md) (`bun run dev`) the effects pl
 `bun run export tako --parts` writes them next to the model:
 
 ```text
-   tako-parts.glb       the robot, his moves, a node where each effect sits
-   tako-parts.fx.json   effects and cues as text, for you to read
+   tako-parts.glb       the robot, his moves with the times of each effect, a node where it sits
+   tako-parts.fx.json   how the effects look, as text, for you to read
    tako-parts.fxpack       the same, packed, ready for the graphics chip
 ```
 

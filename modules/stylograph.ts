@@ -28,6 +28,7 @@ export default defineModule({
   hold: "gun",
   second: { at: [0, -1, 15.5], along: "y" },
   muzzles: [[0, 4.4, 34.6]],
+  effects: [{ play: "ink-stroke", on: "shot", color: "ink" }],
   palette: {
     barrel: { color: "#ddd0b2", finish: "gloss" },
     cap: "@main",

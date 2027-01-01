@@ -66,15 +66,15 @@ struct Player {
     /// From when on each slot is free again: its play is over, and so is the last particle that moves with it.
     var free: [Double] = []
 
-    /// Nil: this is no .fxpack file of version 1, or a damaged one.
+    /// Nil: this is no .fxpack file of version 2, or a damaged one.
     init?(file: UnsafeRawPointer, bytes: Int, plays: Int) {
         let words = file.assumingMemoryBound(to: Int32.self)
-        guard bytes >= 32, words[0] == 0x3150_5846 else { return nil }  // "FXP1"
+        guard bytes >= 32, words[0] == 0x3250_5846 else { return nil }  // "FXP2"
         let floats = file.assumingMemoryBound(to: Float.self), size = 8 + packedCount
-        let (e, l) = (Int(words[4]), Int(words[5]))
+        let (e, l) = (Int(words[3]), Int(words[4]))
         let (effectCount, layerCount) = (Int(words[1]), Int(words[2]))
         func fits(_ start: Int, _ count: Int, _ each: Int) -> Bool { start >= 8 && count >= 0 && start + count * each <= bytes / 4 }
-        guard plays > 0, fits(e, effectCount, 12), fits(l, layerCount, size), fits(Int(words[6]), Int(words[3]), 32) else { return nil }
+        guard plays > 0, fits(e, effectCount, 12), fits(l, layerCount, size) else { return nil }
         for i in 0..<effectCount {
             let o = e + i * 12, first = Int(words[o + 10]), count = Int(words[o + 11]), duration = floats[o + 8]
             guard first >= 0, count >= 0, first + count <= layerCount, duration >= 0, duration > 0 || words[o + 9] == 0 else { return nil }

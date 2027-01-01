@@ -5,11 +5,11 @@ export default defineEffect({
   name: "hex-gather",
   title: "Hex gather",
   concept: "Green light runs into the palm from all sides, and a seal closes round it: now he means it.",
-  duration: 0.34,
+  duration: 0.7,
   layers: [
     {
       name: "drawn",
-      spawn: { rate: 110, long: 0.28 },
+      spawn: { rate: 110, long: 0.52 },
       life: [0.14, 0.24],
       from: { shape: "sphere", radius: 0.3, fill: "surface" },
       speed: [-1.9, -1.2],
@@ -22,7 +22,7 @@ export default defineEffect({
     {
       name: "seal",
       spawn: { count: 1 },
-      life: 0.36,
+      life: 0.7,
       space: "local",
       size: 0.5,
       sizeOverLife: [
@@ -33,7 +33,7 @@ export default defineEffect({
       color: "#3cff88",
       alphaOverLife: [
         [0, 0],
-        [0.3, 0.8],
+        [0.2, 0.8],
         [1, 1],
       ],
       glow: 1.8,
@@ -42,7 +42,7 @@ export default defineEffect({
     {
       name: "core",
       spawn: { count: 1 },
-      life: 0.38,
+      life: 0.72,
       space: "local",
       size: 0.17,
       sizeOverLife: [
