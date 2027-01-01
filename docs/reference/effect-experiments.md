@@ -23,7 +23,9 @@ These are the wilder effects. They are **not** part of the plain [effect format]
 
 ![A blast in four moments, the shield, the fountain, the hole, mist after a blast, and the laser with its burn, on WebGPU](../assets/experiments-2.jpg)
 
-**[Play with them in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html)**: drive a robot between walls, shoot, and switch the walls or the whole of `extra` off. It is one file, `viewer/arena.ts`, and shows what a game has to do: tell the walls, say how far a ray goes, and play each robot's own effects. While you work on it: `bun dev`, then http://localhost:5173/arena.
+**[Play with them in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html)**: be any robot or creature, change into his forms, and play each of his moves with its effects. Break pieces off with a tap, or wreck everybody. Switch the walls or the whole of `extra` off. Name somebody in the address, and you are him: `arena/index.html#riposte`.
+
+`viewer/arena.ts` shows what a game has to do: tell the walls, say how far a ray goes, and play each robot's own effects. `viewer/fighter.ts` reads from a design what he can do. So a new design is in the arena without a word about it, and `tools/arena.test.ts` looks if each of his moves can be seen there. While you work on it: `bun dev`, then http://localhost:5173/arena.
 
 Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`, beside him: `bun run shot blast on:tako at:0.9,0.3,0.3`, beside a wall: `bun run shot blast wall`.
 

@@ -121,6 +121,15 @@ export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen
     put(actors, walls) {
       for (const a of burns.keys()) stage.scene.remove(a.mech.object);
       burns.clear();
+      for (const a of known.keys()) {
+        if (actors.includes(a)) continue;
+        known.delete(a);
+        a.mech.object.traverse((o) => {
+          if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments)) return;
+          o.geometry.dispose();
+          for (const m of [o.material].flat() as THREE.Material[]) m.dispose();
+        });
+      }
       for (const a of actors) {
         if (!known.has(a)) {
           inkLines(a.mech);
