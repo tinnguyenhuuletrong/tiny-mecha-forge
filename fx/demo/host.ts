@@ -36,6 +36,14 @@ export interface Body {
   /** How many groups it has. */
   groups: number;
 }
+/** A game that draws its own bodies and its own ground, in its own light. It fills the scene and its depth before the first effect. */
+export interface World {
+  /** The way to the sun: smoke is bright on that side. */
+  sun: Vec3;
+  /** Its colours stay as they are, this much brighter, and only what is very bright is pressed together. */
+  exposure: number;
+  draw(encoder: GPUCommandEncoder, to: { color: GPUTexture; depth: GPUTexture }, cam: Camera, lamps: readonly Float32Array[], line?: Line): void;
+}
 const BLOCK = new Float32Array(
     Array.from({ length: 36 }, (_, v) => {
       const face = Math.floor(v / 6),
@@ -112,7 +120,9 @@ export class Host {
   private readonly figure: GPURenderPipeline;
   private readonly shade: GPURenderPipeline;
   private readonly bright: GPURenderPipeline;
-  private readonly out: GPURenderPipeline;
+  private out: GPURenderPipeline;
+  private readonly finish: (exposure: number) => GPURenderPipeline;
+  private world?: World;
   private readonly uniform: GPUBuffer;
   private readonly smooth: GPUSampler;
   private size = "";
@@ -130,11 +140,11 @@ export class Host {
     format: GPUTextureFormat,
   ) {
     const module = device.createShaderModule({ code: sceneCode }),
-      full = (entryPoint: string, target: GPUTextureFormat) =>
+      full = (entryPoint: string, target: GPUTextureFormat, constants?: Record<string, number>) =>
         device.createRenderPipeline({
           layout: "auto",
           vertex: { module, entryPoint: "full" },
-          fragment: { module, entryPoint, targets: [{ format: target }] },
+          fragment: { module, entryPoint, targets: [{ format: target }], constants },
         });
     this.fx = new FxRenderer(device, "rgba16float", "depth32float", {
       code: { ...CODE, ...EXTRA_CODE, draw: CODE.draw + toonCode },
@@ -175,7 +185,8 @@ export class Host {
     this.shade = standing("shade", "shadePixel");
     this.stand(PILLAR);
     this.bright = full("bright", "rgba16float");
-    this.out = full("finish", format);
+    this.finish = (exposure) => full("finish", format, { exposure });
+    this.out = this.finish(0);
     this.uniform = device.createBuffer({ size: 64 + 16 + 16 + 8 * 32 + 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     if (device.features.has("timestamp-query"))
       this.clock = {
@@ -204,6 +215,11 @@ export class Host {
     this.device.queue.writeBuffer(corners, 0, of.corners);
     this.body = { of, corners, bones: this.device.createBuffer({ size: of.groups * 64, usage: STORAGE | COPY_DST }) };
   }
+  /** From now on this draws all that stands there. */
+  show(world: World) {
+    this.world = world;
+    this.out = this.finish(world.exposure);
+  }
   use(player: Player) {
     if (this.queue) this.fx.forget(this.queue);
     const own = new Queue(player),
@@ -212,8 +228,9 @@ export class Host {
     this.lines = () => lines(player);
     this.queue = comic(timed({ frame: (...a) => (this.processor ? here : chip).frame(...a) }, this.busy), () => this.toon);
   }
-  draw(cam: Camera, quality: Quality = QUALITY.high) {
-    const { device, queue, fx, clock } = this,
+  draw(from: Camera, quality: Quality = QUALITY.high) {
+    const { device, queue, fx, clock, world } = this,
+      cam = world ? { ...from, sun: world.sun } : from,
       to = this.context.getCurrentTexture(),
       { width, height } = to;
     if (this.size !== `${width}x${height}`) {
@@ -247,6 +264,7 @@ export class Host {
       new Float32Array([...(line?.color ?? [0, 0, 0]), line?.y ?? 1e9, line?.wide ?? 0, bends ? 1 : 0, ...(this.only ?? [0, 1e9])]),
     );
     device.queue.writeBuffer(this.uniform, 0, new Float32Array([...cam.matrix, ...cam.sun, lamps.length, ...cam.eye, quality.bloom ? 1 : 0, ...lamps.flatMap((l) => [...l])])); // prettier-ignore
+    world?.draw(encoder, { color: this.hdr, depth: this.depth }, cam, lamps, line);
     const view: Record<Exclude<Target, "none" | "shadow">, GPUTextureView> = {
         scene: this.hdr.createView(),
         half: this.half.createView(),
@@ -268,8 +286,8 @@ export class Host {
       /** What this game does in each step. A step that is not here does not run. */
       jobs: Partial<Record<Step, (pass: GPURenderPassEncoder, way: Pass) => void>> = {
         opaque: (pass) => {
-          own(pass, this.floor, 6, this.uniform);
-          for (const p of [this.shade, this.figure]) {
+          if (!world) own(pass, this.floor, 6, this.uniform);
+          for (const p of world ? [] : [this.shade, this.figure]) {
             pass.setPipeline(p);
             pass.setBindGroup(0, bind(p, this.uniform, bones));
             pass.setVertexBuffer(0, corners);
@@ -291,7 +309,7 @@ export class Host {
         colorAttachments: [
           {
             view: view[p.target as keyof typeof view],
-            loadOp: p.clear ? "clear" : "load",
+            loadOp: p.clear && !(world && p.target === "scene") ? "clear" : "load",
             storeOp: "store",
             clearValue: p.target === "scene" ? [0.045, 0.06, 0.09, 1] : [0, 0, 0, 0],
           },
@@ -301,7 +319,7 @@ export class Host {
           depthStencilAttachment:
             p.depth === "read"
               ? { view: depth, depthReadOnly: true }
-              : { view: depth, depthLoadOp: "clear", depthStoreOp: p.keepDepth ? "store" : "discard", depthClearValue: 1 },
+              : { view: depth, depthLoadOp: world ? "load" : "clear", depthStoreOp: p.keepDepth ? "store" : "discard", depthClearValue: 1 },
         }),
         timestampWrites: time(i + 1),
       });

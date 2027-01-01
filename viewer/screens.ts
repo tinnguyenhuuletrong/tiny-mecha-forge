@@ -14,7 +14,9 @@ import type { Effect } from "../fx/format.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { Particles } from "./particles.ts";
 import type { Chunk } from "./yard.ts";
-import { type Burn, burnOf, cornersOf } from "./skin.ts";
+import { bakeRoom } from "./room.ts";
+import { type Burn, burnOf, cornersOf, finishOf, inkOf } from "./skin.ts";
+import { FINISH, Solids } from "./solid.ts";
 
 /** Somebody to draw. `skin` says where each group is now, also of what broke off and flies. */
 export interface Actor {
@@ -35,6 +37,13 @@ export interface Screen {
   /** The graphics chip went away, and this picture stands still for ever. */
   lost?: Promise<unknown>;
 }
+/** How rough the walls are. */
+const STONE = 0.8;
+function joined<T extends Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>>(Kind: new (length: number) => T, lists: readonly T[]): T {
+  const out = new Kind(lists.reduce((n, l) => n + l.length, 0));
+  lists.reduce((n, l) => (out.set(l, n), n + l.length), 0);
+  return out;
+}
 /** The triangles of a chunk where it was built: place 3, normal 3, paint 3, group. */
 function triangles({ mid, half, turn, paint }: Chunk, group: number): number[] {
   const out: number[] = [],
@@ -49,31 +58,43 @@ function triangles({ mid, half, turn, paint }: Chunk, group: number): number[] {
 }
 export async function chip(canvas: HTMLCanvasElement): Promise<Screen> {
   const host = await Host.create(canvas),
-    quality = { ...(matchMedia("(pointer: coarse)").matches ? QUALITY.medium : QUALITY.high), half: true },
+    small = matchMedia("(pointer: coarse)").matches,
+    quality = { ...(small ? QUALITY.medium : QUALITY.high), half: true },
+    solids = new Solids(host.device, bakeRoom(), small ? 1 : 4),
     ahead = new THREE.Vector3();
   let from = new Map<Actor, [number, number]>();
+  host.show(solids);
   return {
     most: Infinity,
     lost: host.device.lost,
     put(actors, chunks) {
-      const lists: Float32Array[] = [],
+      const lists: Float32Array<ArrayBuffer>[] = [],
+        finish: Uint8Array<ArrayBuffer>[] = [],
+        ink: Float32Array<ArrayBuffer>[] = [],
         owner: [Skin, number][] = [];
       from = new Map();
       for (const a of actors) {
         const corners = cornersOf(a.mech),
+          lines = inkOf(a.mech),
           first = owner.length,
           many = Object.keys(a.mech.pieces).length * a.mech.skeleton.bones.length;
         for (let i = 9; i < corners.length; i += 10) corners[i]! += first;
+        for (let i = 3; i < lines.length; i += 4) lines[i]! += first;
         for (let i = 0; i < many; i++) owner.push([a.skin, i]);
         lists.push(corners);
+        finish.push(finishOf(a.mech));
+        ink.push(lines);
         from.set(a, [first, owner.length]);
       }
       const first = owner.length;
-      lists.push(new Float32Array(chunks.flatMap((c, i) => triangles(c, first + i))));
-      const corners = new Float32Array(lists.reduce((n, l) => n + l.length, 0));
-      lists.reduce((n, l) => (corners.set(l, n), n + l.length), 0);
-      host.stand({
+      const stones = new Float32Array(chunks.flatMap((c, i) => triangles(c, first + i)));
+      lists.push(stones);
+      finish.push(new Uint8Array((stones.length / 10) * FINISH).map((_, i) => (i % FINISH ? 0 : STONE * 255)));
+      const corners = joined(Float32Array, lists);
+      solids.stand({
         corners,
+        finish: joined(Uint8Array, finish),
+        ink: joined(Float32Array, ink),
         groups: first + chunks.length,
         skin: { spots: scatter(corners, 1), group: (i) => (owner[i] ? owner[i][0].group(owner[i][1]) : chunks[i - first]!.m.elements) },
       });
@@ -81,7 +102,7 @@ export async function chip(canvas: HTMLCanvasElement): Promise<Screen> {
     use: (player) => host.use(player),
     draw(cam, told, lined) {
       host.solids = told;
-      host.only = (lined && from.get(lined)) ?? [0, 0]; // no line for nobody
+      solids.only = (lined && from.get(lined)) ?? [0, 0]; // no line for nobody
       host.draw(camera(cam.position.toArray(), cam.getWorldDirection(ahead).add(cam.position).toArray(), cam.aspect), quality);
     },
     loose() {},
@@ -98,7 +119,7 @@ export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen
     burns = new Map<Actor, Burn | undefined>(),
     nobody = { playing: [] } as unknown as Player,
     BOX = new THREE.BoxGeometry(2, 2, 2),
-    STONE = new THREE.MeshStandardMaterial({ roughness: 0.8 }),
+    stone = new THREE.MeshStandardMaterial({ roughness: STONE }),
     [built, turn] = [new THREE.Matrix4(), new THREE.Quaternion()],
     UP = new THREE.Vector3(0, 1, 0);
   let yard: THREE.InstancedMesh | undefined,
@@ -133,7 +154,7 @@ export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen
         yard.dispose();
       }
       stones = chunks;
-      yard = new THREE.InstancedMesh(BOX, STONE, chunks.length);
+      yard = new THREE.InstancedMesh(BOX, stone, chunks.length);
       chunks.forEach((c, i) => yard!.setColorAt(i, new THREE.Color(...c.paint)));
       yard.castShadow = yard.receiveShadow = true;
       yard.frustumCulled = false; // they fly

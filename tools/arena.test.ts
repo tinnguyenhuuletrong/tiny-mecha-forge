@@ -2,8 +2,10 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
-import { type Assembly, assemble } from "../src/build.ts";
+import { type Assembly, assemble, buildMech } from "../src/build.ts";
 import { fighterOf } from "../viewer/fighter.ts";
+import { cornersOf, finishOf, inkOf } from "../viewer/skin.ts";
+import { FINISH } from "../viewer/solid.ts";
 import { library, load, names } from "./lib.ts";
 
 setDefaultTimeout(60_000); // slow machines need the time
@@ -66,4 +68,13 @@ test("the move he shows first", () => {
   expect(best("fenwarden")[1]).toBe("shots");
   expect(best("rookie", "tank")).toEqual(["tank-fire", "shots"]);
   expect(best("dinh-mui")[1]).toBe("blow");
+});
+test("the painter of WebGPU has a finish for each corner, and ink for each robot", () => {
+  const mech = buildMech(all.find((a) => a.name === "sastruga")!),
+    [corners, finish, ink] = [cornersOf(mech), finishOf(mech), inkOf(mech)],
+    groups = Object.keys(mech.pieces).length * mech.skeleton.bones.length;
+  expect(finish.length / FINISH).toBe(corners.length / 10);
+  expect(new Set(finish.filter((_, i) => i % FINISH === 2)).size).toBeGreaterThan(1); // some of him has clear coat, some has not
+  expect(ink.length % 8).toBe(0); // two ends for each line
+  for (let i = 3; i < ink.length; i += 4) expect(ink[i]! < groups).toBe(true);
 });

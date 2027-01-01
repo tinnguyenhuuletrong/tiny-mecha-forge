@@ -996,7 +996,9 @@ function look(dt: number) {
   cam.updateMatrixWorld();
 }
 const told = () => (state.told ? yard.solids : []);
-let sharp = Math.min(devicePixelRatio, 1.5),
+/** As the screen is, but for a very large one: there it would be too many pixels. */
+const sharpest = () => Math.min(devicePixelRatio, 2, Math.sqrt(6e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
+let sharp = 2,
   last = 0,
   seen = true,
   slow = 0,
@@ -1005,6 +1007,7 @@ let sharp = Math.min(devicePixelRatio, 1.5),
 function size() {
   const { clientWidth: w, clientHeight: h } = canvas;
   if (!w || !h) return;
+  sharp = Math.min(sharp, sharpest());
   screen.size(w, h, sharp);
   cam.aspect = w / h;
   cam.updateProjectionMatrix();
