@@ -278,11 +278,11 @@ Look three times, for red at 0.86 of the way and for blue at 1.14, and the shock
 
 ## What could come next
 
-| Idea                                            | Why it waits                                                                                                          |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Burns that stay for the whole match, and tracks | a burn is a particle here, so 2048 are the most, and each has an end. A game can keep them in a picture of the ground |
-| Shadows of a cloud, and its light on the robot  | one more look through the cloud for each                                                                              |
-| The experiments in Swift, for Treadline         | when you say which ones are good                                                                                      |
+| Idea                                            | Why it waits                                                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Burns that stay for the whole match, and tracks | a burn is a particle here, so 2048 are the most, and each has an end. A game can keep them in a picture of the ground                                              |
+| Shadows of a cloud, and its light on the robot  | one more look through the cloud for each                                                                                                                           |
+| The experiments in Swift, for Treadline         | In review: bounce, air, beam, burn, shield and bend, with a level for each device ([pull request](https://github.com/tinnguyenhuuletrong/tiny-game-tank/pull/150)) |
 
 ## Where the ideas come from
 
