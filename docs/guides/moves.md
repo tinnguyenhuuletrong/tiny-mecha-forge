@@ -27,6 +27,7 @@ So a robot with a sword and a shield has no `shoot`. It is not in the hangar's m
 - **One hand or two?** The same names. If a weapon has a place for the second fist and that hand is free, he plays the two-handed version.
 - **Left hand?** Then the left hand does it, as in a mirror.
 - **A gun in each hand?** The right one fires.
+- **A palm in each hand?** Then he also has `palm-both`, and both shoot.
 - **Many barrels?** They share the shots: with four barrels, `launch` fires two and then two.
 - **A staff** always stands upright, so it only gets `slash` and `chop`.
 
@@ -180,7 +181,7 @@ One letter is one frame, 1/30 of a second:
 | `free`   | from here on the next move may start. Before it only a hit should stop him                                                                   | attacks, dodges, `ship-boost`, `ship-roll` |
 | `form`   | `ship`, `tank`, or what a creature turns into, such as `suitcase`: only while he is one, or on the way. The robot's own moves have no `form` | moves of a ship or a tank                  |
 | `fold`   | `[leap, land]`: when he leaves the ground, and when all parts are home. A tank or a robot lands then: time for dust and a thud               | `to-` and `from-` moves                    |
-| `needs`  | what he must carry: `blade`, `staff`, `gun` or `launcher`. One of them is enough                                                             | attacks of the robot                       |
+| `needs`  | what he must carry: `blade`, `staff`, `gun`, `palm` or `launcher`. One of them is enough                                                     | attacks of the robot                       |
 
 `reach` and `arc` are **measured** on this robot with this weapon. The same move reaches farther with a longer sword:
 

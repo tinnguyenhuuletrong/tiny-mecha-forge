@@ -237,7 +237,7 @@ export default defineModule({
   concept: "What everyday thing is it made from, and what does it do?",
   fits: ["hand"], // one or more slots; it must suit the directions of each
   size: "M",
-  hold: "gun", // hand only: "gun", "blade" or "staff"
+  hold: "gun", // hand only: "gun", "blade", "staff" or "palm"
   muzzles: [[0, 5.5, 38.2]], // where shots leave, along +z. Every gun needs one. Becomes muzzle_<slot>_<n> in the GLB
   effects: [{ play: "muzzle", on: "shot" }], // effects/muzzle.ts at each shot. More: docs/guides/make-an-effect.md
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
@@ -251,6 +251,7 @@ export default defineModule({
 - Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
 - `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38 minus 0.6 of the muzzle's radius (a mouth 9u in radius ends at z = 32), because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
 - `staff`: like a blade, but it **stays upright** in every clip: a pole, a banner, a lantern, an umbrella. It leans 16° away from the face, tips forward in a strike, and may go up to 20u higher than a blade (z = 82 in size L). The end below the fist stops at z = -24, near the floor. Things that hang from the tip hang to -Z. -Y is the front, and in the right hand -X is away from the head. Example: `cay-neu`. Never draw a long pole as armour on `hand.R`: it swings with the arm and goes into the floor.
+- `palm`: worn on the open hand. He lifts the arm, the wrist bends back, and it shoots a ray **out of the palm**: +z is the way the palm looks, +y is where the fingers point, the origin is the wrist. Draw a glove round the fist (x -4 to 4, y 0 to 8, z -4 to 4), fingers above it, and the eye of the ray in front. One gives the move `palm`, and one in each hand `palm-both` too. The ray is an effect with a `beam`, and the move holds still for 0.45 s of it. Example: `hex-palm`, on `ironhex`.
 - In a fold, whatever the hands and arms carry hides by itself. A hand weapon can also be the gun of a ship or a tank: `fits: ["hand", "tank-gun"]`.
 
 ### Weapons for two hands

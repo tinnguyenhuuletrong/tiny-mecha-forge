@@ -49,6 +49,21 @@ test("a robot has the moves that fit what he carries, and no others", () => {
   expect(attacks(kestrel({}))).toEqual([]);
   expect(Object.keys(clipsOf()).sort()).toEqual(Object.keys(CLIPS).sort()); // any robot: the shared file has them all
 });
+test("an open hand shoots: the palm looks straight ahead as long as the ray burns, and two palms shoot together", () => {
+  const one = kestrel({ "hand.L": "hex-palm" }),
+    both = kestrel({ hand: "hex-palm" });
+  expect(attacks(one)).toEqual(["palm"]);
+  expect(clipsOf(one).palm!.shots!.map((s) => s.from)).toEqual(["muzzle_hand_L_0"]);
+  expect(attacks(both)).toEqual(["palm", "palm-both"]);
+  expect(
+    clipsOf(both)
+      ["palm-both"]!.shots!.map((s) => s.from)
+      .sort(),
+  ).toEqual(["muzzle_hand_L_0", "muzzle_hand_R_0"]);
+  for (const name of attacks(both))
+    for (const { at, from } of clipsOf(both)[name]!.shots!)
+      for (const way of barrel(both, name, [at, at + 0.2, at + 0.44], from)) expect(way.z, `${name} ${from}`).toBeGreaterThan(0.99);
+});
 test("a gun is level and points ahead when it fires, in either hand, in both, and on a ship or a tank", () => {
   const left = kestrel({ "hand.L": "thermal" });
   expect(clipsOf(left).shoot!.shots).toEqual([{ at: 0.267, from: "muzzle_hand_L_0" }]);

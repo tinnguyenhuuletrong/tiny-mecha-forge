@@ -192,7 +192,9 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     chunks,
     holds,
     guns,
-    ...(able.length && { modes: Object.fromEntries(able.map(([form, mode]) => [form, mode.turret === "gun" ? { ...mode, pivot: footOf(chunks) } : mode])) }),
+    ...(able.length && {
+      modes: Object.fromEntries(able.map(([form, mode]) => [form, mode.turret === "gun" ? { ...mode, pivot: footOf(chunks) } : mode])),
+    }),
     effects: library.effects ?? {},
     body: perForm((form) => lumpsOf(expand(assembly), form)),
     loose: Object.fromEntries(
@@ -213,7 +215,8 @@ const perForm = <T>(make: (form?: FormName) => T) => {
   return (form?: FormName) => (made[form ?? "robot"] ??= make(form));
 };
 /** Where the shots of a chunk start. */
-const muzzlesOf = ({ slot, module: m }: Chunk) => (SLOTS[slot as SlotName]?.type === "hand" && m?.hold !== "gun" ? [] : (m?.muzzles ?? []));
+const muzzlesOf = ({ slot, module: m }: Chunk) =>
+  SLOTS[slot as SlotName]?.type === "hand" && m?.hold !== "gun" && m?.hold !== "palm" ? [] : (m?.muzzles ?? []);
 const modeOf = (mech: Mech, slot: SlotName) => {
   const { form } = SLOT_TYPES[SLOTS[slot].type];
   return form && mech.modes?.[form];

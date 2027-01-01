@@ -83,7 +83,7 @@ export const SLOT_TYPES: Record<SlotType, SlotDef> = {
         [15, 18, 62],
       ],
     },
-    what: "guns and blades",
+    what: "guns, blades, and what shoots from the palm",
   },
   arm: {
     sides: true,
@@ -416,9 +416,24 @@ export const SLOT_TYPES: Record<SlotType, SlotDef> = {
     what: "a front plate, a plow, a bumper",
   },
 };
-/** The room of a size in a slot. A staff never swings past the floor, so it may stand taller than a blade. */
+const PALM: Record<Size, Room> = {
+  S: [
+    [-6, -8, -8],
+    [6, 12, 8],
+  ],
+  M: [
+    [-8, -10, -10],
+    [8, 15, 11],
+  ],
+  L: [
+    [-10, -12, -12],
+    [10, 18, 14],
+  ],
+};
+/** The room of a size in a slot. A staff never swings past the floor, so it may stand taller than a blade. What a palm wears is as big as a hand. */
 export function roomOf(type: SlotType, size: Size, hold?: Hold): readonly [Vec3, Vec3] {
   const [lo, hi] = SLOT_TYPES[type].box[size];
+  if (hold === "palm") return PALM[size];
   return hold === "staff" ? [lo, [hi[0], hi[1], hi[2] + 20]] : [lo, hi];
 }
 
@@ -441,7 +456,7 @@ export const slotsOf = (form: FormName, must = false) =>
   });
 /** A sword can be one too, as the gun of a ship. A lamp or a hatch may sit on the turret. */
 export const isGun = ({ hold, fits }: Pick<Module, "hold" | "fits">) =>
-  hold === "gun" || fits.some((f) => f.endsWith("-gun") && f !== "tank-top-gun");
+  hold === "gun" || hold === "palm" || fits.some((f) => f.endsWith("-gun") && f !== "tank-top-gun");
 export const regionNames = Object.keys(REGIONS) as RegionName[];
 /** The armour a hardpoint is bolted to, if any. */
 export const regionUnder = (slot: SlotName): RegionName | undefined => regionNames.find((r) => REGIONS[r].carries.includes(slot));

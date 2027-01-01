@@ -81,7 +81,7 @@ ${SHEETS.map(([s, what]) => `    ${s.padEnd(wide)}${what}`).join("\n")}
     on:<mech> paints a module in a mech's colours; without:<slot> leaves a slot empty
     an effect: on:<mech> beside him, at:<x>,<y>,<z> there, wall beside a wall: does it bounce? to:1,0,0 shoots it at the wall
 
-  slots:  gun blade staff (all three go in the hand) ${robot.join(" ")}
+  slots:  gun blade staff palm (all four go in the hand) ${robot.join(" ")}
           ${["ship", "tank"].map((f) => `for a ${f}: ${slots.filter((t) => SLOT_TYPES[t].form === f).join(" ")}`).join("   ")}
   shapes: ${Object.keys(SHAPES)
     .filter((x) => x !== "free")

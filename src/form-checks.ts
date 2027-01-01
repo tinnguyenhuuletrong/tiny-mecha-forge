@@ -295,7 +295,9 @@ function checkTurn(put: { s: Measured }[], mode: Formed, m: Record<Bone, THREE.M
       gun = lift.get("tank-gun"),
       place = put.find(({ s }) => s.slot === "tank-gun")?.s.chunk.mount || undefined,
       [x, y, z] = place?.pos ?? SLOT_TYPES["tank-gun"].line,
-      lifted = [...lift].filter(([b]) => b !== "tank-gun").map(([b, by]) => `${b}: { pos: [${bones[b]?.pos.map((v, i) => +(v + up.getComponent(i) * by).toFixed(1)).join(", ")}] }`);
+      lifted = [...lift]
+        .filter(([b]) => b !== "tank-gun")
+        .map(([b, by]) => `${b}: { pos: [${bones[b]?.pos.map((v, i) => +(v + up.getComponent(i) * by).toFixed(1)).join(", ")}] }`);
     say(
       `the turret cannot turn all the way round: ${worst
         .slice(0, 4)

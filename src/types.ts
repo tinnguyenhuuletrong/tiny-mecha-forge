@@ -163,8 +163,11 @@ export interface Cue {
 }
 /** What swings by itself when he moves. */
 export type LooseName = "skirtF" | "skirtS" | "skirtB" | "shoulder" | "wing" | "back" | "shield";
-/** In a hand: a gun runs along the forearm, a blade stands across the fist, a staff too, and it stays upright in every clip. */
-export type Hold = "gun" | "blade" | "staff";
+/**
+ * In a hand: a gun runs along the forearm, a blade stands across the fist, a staff too, and it stays upright in every clip.
+ * A palm is worn on the open hand: the wrist bends back, and it shoots out of the palm.
+ */
+export type Hold = "gun" | "blade" | "staff" | "palm";
 export interface Module<C extends string = string> {
   name: string;
   title: string;

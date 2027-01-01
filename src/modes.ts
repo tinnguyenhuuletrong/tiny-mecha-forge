@@ -72,7 +72,7 @@ export type Holds = Partial<Record<SlotName, Held>>;
 /** The weapon that takes both hands, if there is one. */
 export function bothOf(holds?: Holds): Both | null {
   for (const [slot, h] of Object.entries(holds ?? {}))
-    if (h.second && h.hold !== "staff") return { hold: h.hold, second: h.second, main: slot.slice(-1) as "L" | "R" };
+    if (h.second && h.hold !== "staff" && h.hold !== "palm") return { hold: h.hold, second: h.second, main: slot.slice(-1) as "L" | "R" };
   return null;
 }
 /** How far a staff leans away from the face, in degrees. */

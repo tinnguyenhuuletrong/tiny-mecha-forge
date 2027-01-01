@@ -36,6 +36,8 @@ export interface SharedClip extends Beat {
   sideways?: boolean;
   /** Its own version for a weapon in both hands: other arms, and a slower clock, because it is heavy. */
   both?: Partial<Record<Kind, Beat>>;
+  /** He needs such a thing in each hand, and uses the two at once. */
+  pair?: boolean;
 }
 /** A two-handed cut: wound up to the right, through the front, out to the left. The carry at the three key moments, and how far the body has turned (to its left) at the hit so that the edge is in front. */
 type Cut = Record<"back" | "front" | "through", Partial<Carry>> & { body: number };
@@ -229,6 +231,22 @@ const burst = (aim: PoseChange, kick: PoseChange, slow = 0): Beat => {
     ]),
   };
 };
+/** A palm shot is a ray, not a bang: he leans into it as long as it burns, and it pushes him back. */
+const ray = (at: readonly [back: number, up: number, out: number, end: number], back: PoseChange, up: PoseChange, push: PoseChange): Beat => ({
+  time: frame(at[3]),
+  shots: [frame(at[1])],
+  free: frame(at[2] + 2),
+  pose: keyed([
+    [0, {}],
+    [frame(at[0]), back, "smooth"],
+    [frame(at[0] + 2), back],
+    [frame(at[1] - 1), up, "out"],
+    [frame(at[1] + 1), up],
+    [frame(at[1] + 4), push, "out"],
+    [frame(at[2]), push],
+    [frame(at[3]), {}],
+  ]),
+});
 /** A low hop to his left. The game moves him; the hop hides that the feet slide. */
 const dodge = keyed([
   [0, {}],
@@ -629,6 +647,85 @@ export const CLIPS: Record<string, SharedClip> = {
           }),
         },
       };
+    })(),
+  },
+
+  palm: {
+    group: "Attack",
+    what: "One open hand goes up, and the palm shoots a ray.",
+    needs: ["palm"],
+    ...(() => {
+      const up: PoseChange = {
+        hips: { turn: 8, y: -5, lean: 5 },
+        chest: { turn: 16, lean: 2 },
+        head: { turn: -22, lean: -6 },
+        armR: { fwd: 92, in: -24, out: 0, bend: 3, wrist: -88 },
+        armL: { fwd: -12, out: 38, bend: 56 },
+        footL: { z: 9 },
+        footR: { z: -9 },
+        wings: 0.4,
+      };
+      return ray(
+        [6, 11, 24, 34],
+        {
+          hips: { turn: -12, y: -6 },
+          chest: { turn: -14 },
+          head: { turn: 20 },
+          armR: { fwd: -14, out: 34, bend: 92, wrist: -50 },
+          armL: { fwd: 34, out: 30, bend: 44 },
+        },
+        up,
+        plus(up, {
+          hips: { turn: 2, z: -3.5, lean: -2 },
+          chest: { turn: 8, lean: -4 },
+          head: { turn: -10, lean: 2 },
+          armR: { bend: 14, fwd: 84, in: -14, wrist: -76 },
+          wings: 0.8,
+        }),
+      );
+    })(),
+  },
+
+  "palm-both": {
+    group: "Attack",
+    what: "Both palms at once. He gathers it at his hips first.",
+    needs: ["palm"],
+    pair: true,
+    ...(() => {
+      const arm = { fwd: 90, in: 6, out: 4, bend: 4, wrist: -98 },
+        up: PoseChange = {
+          hips: { y: -8, z: 2, lean: 9 },
+          chest: { lean: 4 },
+          head: { lean: -12 },
+          armL: arm,
+          armR: arm,
+          footL: { x: 13, z: 9 },
+          footR: { x: 13, z: -9 },
+          wings: 0.6,
+        },
+        low = { fwd: -26, out: 30, bend: 96, wrist: -40 };
+      return ray(
+        [14, 21, 40, 54],
+        {
+          hips: { y: -11, lean: 12 },
+          chest: { lean: 8 },
+          head: { lean: -16 },
+          armL: low,
+          armR: low,
+          footL: { x: 13, z: 6 },
+          footR: { x: 13, z: -6 },
+          wings: 1,
+        },
+        up,
+        plus(up, {
+          hips: { y: -9, z: -5, lean: -4 },
+          chest: { lean: -5 },
+          head: { lean: 4 },
+          armL: { bend: 16, fwd: 86, wrist: -69 },
+          armR: { bend: 16, fwd: 86, wrist: -69 },
+          wings: 1,
+        }),
+      );
     })(),
   },
 

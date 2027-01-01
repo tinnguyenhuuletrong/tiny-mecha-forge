@@ -35,7 +35,7 @@ export interface Shot {
   from: string;
 }
 /** A move of one robot: what CLIPS or a form says, and what follows from what he carries. */
-export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shots" | "sideways"> {
+export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shots" | "sideways" | "pair"> {
   /** A kind of move, or the form it belongs to: a creature gives its forms names of its own. */
   group: SharedClip["group"] | FormName | (string & {});
   shots?: Shot[];
@@ -201,15 +201,17 @@ export function clipsOf(mover: Mover = {}): Record<string, Clip> {
     both = bothOf(holds),
     launchers = (Object.keys(guns ?? {}) as SlotName[]).filter((slot) => SLOTS[slot].type !== "hand" && !SLOT_TYPES[SLOTS[slot].type].form),
     out: Record<string, Clip> = {};
-  for (const [name, { both: own, sideways, ...shared }] of Object.entries(CLIPS)) {
+  for (const [name, { both: own, sideways, pair, ...shared }] of Object.entries(CLIPS)) {
     // The hand that does it: the right one, if what it holds will do.
     const { needs } = shared,
-      hand = needs && (["hand.R", "hand.L"] as const).find((slot) => holds[slot] && suits(shared, holds[slot].hold)),
+      able = needs ? (["hand.R", "hand.L"] as const).filter((slot) => holds[slot] && suits(shared, holds[slot].hold)) : [],
+      hands = able.slice(0, pair ? 2 : 1),
+      hand = hands.length === (pair ? 2 : 1) ? hands[0] : undefined,
       launch = !!launchers.length && needs?.includes("launcher");
     if (guns && needs && !hand && !launch) continue;
     const { pose, shots: times, ...clip } = { ...shared, ...(both && own?.[kindOf(both)]) }, // two hands have their own clock
-      flip = sideways ? both?.main === "L" : !both && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
-      shots = times && guns && shotsOf(Object.fromEntries((hand ? [hand] : launchers).map((slot) => [slot, times])), guns),
+      flip = sideways ? both?.main === "L" : !both && !pair && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
+      shots = times && guns && shotsOf(Object.fromEntries((hand ? hands : launchers).map((slot) => [slot, times])), guns),
       hit = clip.hit ?? times?.[0];
     const move: Clip = {
       ...clip,
