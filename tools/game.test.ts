@@ -2,9 +2,10 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { AnimationMixer, Box3, BoxGeometry, CylinderGeometry, type Mesh, type Object3D, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { Player } from "../fx/core.ts";
+import { Player, type Pose, turn } from "../fx/core.ts";
 import { extra } from "../fx/extra/core.ts";
-import { type Foe, type MoveFacts, Fight } from "../fx/fight.ts";
+import { Events, type Move, movesOf } from "../fx/events.ts";
+import { type Foe, Fight } from "../fx/fight.ts";
 import { type Bundle, bare, check } from "../fx/format.ts";
 import { Show } from "../fx/show.ts";
 import { BODIES } from "../bodies/index.ts";
@@ -13,7 +14,7 @@ import { assemble, buildMech } from "../src/build.ts";
 import { bundleOf } from "../src/effects.ts";
 import { cut, free, put } from "../src/forge.ts";
 import { gameClips } from "../src/facts.ts";
-import { effectFiles, formModel, gameFiles, gameModel, moveFiles, stiffModel } from "../src/game.ts";
+import { effectFiles, formModel, gameFiles, gameModel, stiffModel } from "../src/game.ts";
 import { writeGlb } from "../src/pack.ts";
 import { clipsOf } from "../src/moves.ts";
 import { floats } from "../src/shapes.ts";
@@ -140,29 +141,31 @@ test("a rim that cuts through a field stays closed when it gets fewer triangles"
 async function played(name: string, move: string, foes: readonly Foe[], form?: "all") {
   const a = assemble(mech(name), {}, lib),
     stiff = form && (await stiffModel(a, 2000, true)),
-    { files, effects, moves } = stiff
-      ? { files: [{ data: await writeGlb(stiff.object, stiff.clips) }], effects: effectFiles(bundleOf(a), name), moves: moveFiles(stiff.clips, name) }
+    { files, effects } = stiff
+      ? { files: [{ data: await writeGlb(stiff.object, stiff.clips) }], effects: effectFiles(bundleOf(a), name) }
       : await gameFiles(a, "one", name),
-    json = (f: { data: ArrayBuffer } | undefined) => JSON.parse(new TextDecoder().decode(f!.data));
+    looks = JSON.parse(new TextDecoder().decode(effects[0]!.data)) as Bundle;
   // ---- from here on nothing but the files
   const { scene, animations } = await new GLTFLoader().parseAsync(files[0]!.data, ""),
-    facts = (json(moves[0]) as Record<string, MoveFacts>)[move]!,
+    moves = movesOf(animations),
     mixer = new AnimationMixer(scene),
     node = (n: string) => poseOf(scene.getObjectByName(n)),
     player = new Player(24, extra),
-    show = new Show(json(effects[0]) as Bundle, player, node),
+    show = new Show(looks.effects, player, node),
     hurt = foes.map(() => [] as { at: number; share: number }[]),
     rays: number[] = [],
     FRAME = 1 / 60;
   let now = 0;
-  const fight = new Fight<Foe>(json(moves[0]), { node, bullet() {}, hurt: (who, share) => void hurt[foes.indexOf(who)]!.push({ at: now, share }) });
+  const fight = new Fight<Foe>({ node, bullet() {}, hurt: (who, share) => void hurt[foes.indexOf(who)]!.push({ at: now, share }) });
+  const events = new Events(moves, show, fight);
   mixer.clipAction(animations.find((c) => c.name === move)!).play();
-  for (; now < facts.time; now += FRAME) {
+  for (; now < moves[move]!.time; now += FRAME) {
     mixer.setTime(now);
     scene.updateMatrixWorld(true);
-    show.step(now ? FRAME : 0, move, now);
+    events.step(move, now);
+    show.step(now ? FRAME : 0);
     if (player.batches.some((b) => b.layer.extra?.draw?.as === "beam" && player.instances(b).count)) rays.push(now);
-    fight.step(move, now, { pos: [0, 0, 0], yaw: 0, targets: [foes[0]!.pos] }, foes, 1);
+    fight.step(now, { pos: [0, 0, 0], yaw: 0, targets: [foes[0]!.pos] }, foes, 1);
   }
   return { hurt, rays };
 }
@@ -190,23 +193,75 @@ test("a game that has only the files sees the ray and the damage at the same mom
   ]);
   expect(blow.hurt.map((l) => l.length)).toEqual([1, 0]);
 });
+test("a game bakes a table out of the GLB, and its server needs no model", async () => {
+  const stiff = await stiffModel(assemble(mech("rookie"), {}, lib), 2000, true),
+    { scene, animations } = await new GLTFLoader().parseAsync(await writeGlb(stiff.object, stiff.clips), ""),
+    TICKS = 30;
+  // ---- the recipe of docs/guides/use-in-a-game.md
+  const moves = movesOf(animations),
+    mixer = new AnimationMixer(scene),
+    places: Record<string, Record<string, Pose[]>> = {};
+  for (const clip of animations) {
+    const names = new Set(moves[clip.name]!.events?.flatMap((e) => (e.do !== "fx" && "from" in e ? [e.from] : [])));
+    if (!names.size) continue;
+    mixer.stopAllAction();
+    mixer.clipAction(clip).play();
+    const own: Record<string, Pose[]> = (places[clip.name] = Object.fromEntries([...names].map((n) => [n, []])));
+    for (let tick = 0; tick <= clip.duration * TICKS; tick++) {
+      mixer.setTime(tick / TICKS);
+      for (const n of names) own[n]!.push(poseOf(scene.getObjectByName(n))!);
+    }
+  }
+  const table = JSON.parse(JSON.stringify({ moves, places })) as { moves: typeof moves; places: typeof places };
+  // ---- the server: a table and a clock
+  const bullets: { at: number; from: { pos: readonly number[]; rot: readonly number[] } }[] = [],
+    fire = (move: string) => {
+      let tick = 0;
+      const fight = new Fight<Foe>({
+          node: (name) => table.places[move]![name]![tick],
+          bullet: (from) => void bullets.push({ at: tick, from }),
+          hurt() {},
+        }),
+        events = new Events(table.moves, fight);
+      for (; tick <= table.moves[move]!.time * TICKS; tick++) {
+        events.step(move, tick / TICKS);
+        fight.step(tick / TICKS, { pos: [0, 0, 0], yaw: 0 }, [], 100);
+      }
+      return bullets.splice(0);
+    };
+  const [shell, ...more] = fire("tank-fire");
+  expect(more).toEqual([]);
+  expect(shell!.at).toBe(3); // 0.1 s
+  expect(shell!.from.pos[1]!).toBeCloseTo(0.8, 1); // at the mouth of his gun
+  expect(shell!.from.pos[2]!).toBeGreaterThan(0.9);
+  expect(turn(shell!.from.rot, [0, 0, 1])[2]).toBeGreaterThan(0.99); // straight ahead
+  expect(fire("burst").map((b) => b.at)).toEqual([9, 12, 16]); // 0.267, 0.4 and 0.533 s: the first tick that is not before it
+});
 test("each move that attacks says who is hurt, and each point it names is in every model", async () => {
   for (const m of Object.values(lib.mechs)) {
     const a = assemble(m, {}, lib);
     for (const c of gameClips(a)) {
-      const { hurts, hit, shots } = c.userData as unknown as MoveFacts;
+      const { events = [], time } = c.userData as unknown as Move,
+        { hit, shots } = clipsOf(a)[c.name]!,
+        who = `${m.name} ${c.name}`;
+      expect(events, who).toEqual([...events].sort((x, y) => x.at - y.at));
+      for (const e of events) expect(e.at, `${who}: ${e.do} comes when the move is over`).toBeLessThanOrEqual(time);
+      const free = events.findIndex((e) => e.do === "free");
+      if (free >= 0) expect(events.slice(free).filter((e) => e.do === "hurt" || e.do === "shot"), `${who} is free before his last blow`).toEqual([]); // prettier-ignore
       if (!hit && !shots) continue;
-      expect(hurts?.length, `${m.name} ${c.name}`).toBeGreaterThan(0);
+      const costs = new Map(
+        events.flatMap((e, i) => (e.do === "shot" ? [[`shot ${i}`, e.share]] : e.do === "hurt" ? [[`set ${e.set}`, e.share]] : [])),
+      );
       expect(
-        [...new Set(hurts!.map((h) => h.set))].reduce((n, s) => n + hurts!.find((h) => h.set === s)!.share, 0),
-        `${m.name} ${c.name}`,
+        [...costs.values()].reduce((n, s) => n + s, 0),
+        who,
       ).toBeCloseTo(1, 1);
     }
   }
   const ray = bundleOf(assemble(mech("ironhex"), {}, lib))!,
     simple = bare(ray);
   expect(JSON.stringify(simple)).not.toContain('"extra"');
-  expect(simple.cues).toEqual(ray.cues); // the shot is still on time
+  expect(simple.cues).toEqual(ray.cues);
   expect(simple.effects.flatMap(check)).toEqual([]);
   const rookie = assemble(mech("rookie"), {}, lib),
     names = (o: Object3D) => new Set(o.getObjectsByProperty("type", "Object3D").map((n) => n.name)),

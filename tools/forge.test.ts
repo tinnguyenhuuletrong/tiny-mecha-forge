@@ -19,6 +19,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { movesOf } from "../fx/events.ts";
 import { assemble, buildMech, buildModule, expand, seat, solidGeometry } from "../src/build.ts";
 import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge.ts";
 import { bothOf } from "../src/modes.ts";
@@ -231,10 +232,10 @@ test("the GLB opens again with pieces, sockets, bones and clips", async () => {
     all = nodes(g.scene),
     called = (n: string) => all.some((o) => o.name === n);
   expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(a)).sort());
-  const info = all.find((o) => o.userData.clips)!.userData.clips;
-  expect(info.walk.speed).toBeGreaterThan(0);
-  expect(info.slash.hit).toBeGreaterThan(0);
-  expect(info.idle.loop).toBe(true);
+  const info = movesOf(g.animations);
+  expect(info.walk!.speed).toBeGreaterThan(0);
+  expect(info.slash!.events!.find((e) => e.do === "hurt")!.at).toBeGreaterThan(0);
+  expect(info.idle!.loop).toBe(true);
   for (const b of BONES) expect(called(runtimeName(b.name)), b.name).toBe(true);
   expect(called("socket_hand_R")).toBe(true);
   expect(called("piece_head")).toBe(true);

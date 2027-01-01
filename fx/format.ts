@@ -155,29 +155,10 @@ export interface Effect {
   extra?: { sweep?: Sweep };
 }
 
-/** When an effect plays. Names are nodes of the model and moves in it, so a game needs no other table. */
-export interface GameCue {
-  play: string;
-  /** shot, swing, land, move: the model says when, in `clip` at `at`. always: from the start. hit, break: the game says when and where. */
-  on: "shot" | "swing" | "land" | "move" | "always" | "hit" | "break";
-  clip?: string;
-  /** Seconds in that clip. */
-  at?: number;
-  /** A shot that gathers first: so many seconds after `at` the gun fires, and its ray goes. Until then it turns with the gun. */
-  gather?: number;
-  /** Stop it here, or when the clip is left. Without it, it ends by itself. */
-  until?: number;
-  /** The node it plays at. +z is where it points. */
-  from?: string;
-  /** hit and break: which weapon or piece. */
-  slot?: string;
-  size?: number;
-}
-/** The .fx.json file of a robot, a weapon or one effect. The .fxpack file has the same, packed. */
+/** The .fx.json file of a robot, a weapon or one effect: what they look like. The .fxpack file has the same, packed. When each plays: events.ts. */
 export interface Bundle {
   fx: 1;
   effects: Effect[];
-  cues: GameCue[];
 }
 
 /** When a layer is born. What comes out of another layer waits until that one dies. */
@@ -193,7 +174,7 @@ export const gatherOf = (e: Pick<Effect, "layers">): number => {
 /** What an engine without fx/extra plays: no layer that is nothing without its extra. The .fxpack file is always this one. */
 export const plain = (e: Effect): Effect => ({ ...e, layers: e.layers.filter((l) => !l.extra?.only) });
 /** The same without the word "extra" at all, for an engine that stops at a word it does not know. */
-export const bare = (b: Bundle): Bundle => ({
+export const bare = <B extends Bundle>(b: B): B => ({
   ...b,
   effects: b.effects.map(({ extra: _, ...e }) => ({ ...e, layers: plain(e).layers.map(({ extra: __, ...l }) => l) })),
 });

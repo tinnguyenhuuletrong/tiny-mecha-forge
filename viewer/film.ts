@@ -2,9 +2,7 @@
 import * as THREE from "three";
 import { BODIES } from "../bodies/index.ts";
 import { Player } from "../fx/core.ts";
-import type { Effect } from "../fx/format.ts";
 import { extra } from "../fx/extra/core.ts";
-import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
@@ -14,7 +12,7 @@ import { BONES } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { FormName, Library, Loadout, SlotType } from "../src/types.ts";
-import { placeIn } from "./bits.ts";
+import { placeIn, showOf, type Shows } from "./bits.ts";
 import { GRASS, wallOf } from "./colors.ts";
 import { type Story, TITLE, cardTime, drawCards } from "./cards.ts";
 import { type Chat, TET, chatTime, drawChat } from "./chat.ts";
@@ -388,7 +386,7 @@ interface Actor {
   mech: BuiltMech;
   assembly: Assembly;
   clips: Record<string, Clip>;
-  show: Show<Effect, Player>;
+  show: Shows<Player>;
   particles: Particles;
   burn?: Burn;
   twin?: Actor;
@@ -444,7 +442,7 @@ window.openFilm = async ({ name, library, creatures, loadouts, W, H, files }) =>
       mech,
       assembly: a,
       clips: clipsOf(a),
-      show: new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24, extra), placeIn(mech, a)),
+      show: showOf(bundleOf(a) ?? undefined, clipsOf(a), new Player(24, extra), placeIn(mech, a)),
       particles: new Particles(),
       burn: burnOf(mech, bundleOf(a)?.effects ?? []),
     };

@@ -23,7 +23,7 @@ import {
 import { toBin } from "../fx/bin.ts";
 import { type Bundle, bare } from "../fx/format.ts";
 import { bundleOf, bundleOfModule } from "./effects.ts";
-import { factsOf, gameClips } from "./facts.ts";
+import { gameClips } from "./facts.ts";
 import { paletteWidth, writeGlb } from "./pack.ts";
 import { modeAt, turretOf, worldMatrices } from "./modes.ts";
 import { BONES, BONE, HIDDEN, U, hideForms, runtimeName } from "./skeleton.ts";
@@ -235,18 +235,16 @@ export interface GameFiles extends GameModel {
   files: { name: string; data: ArrayBuffer }[];
   /** His effects, twice: as text, and packed. Empty: he has none. */
   effects: { name: string; data: ArrayBuffer }[];
-  /** What a game is told about his moves, without the model. */
-  moves: { name: string; data: ArrayBuffer }[];
 }
+[];
+/** What they look like. When each one plays is in the model. */
 export const effectFiles = (fx: Bundle | null, name: string): GameFiles["effects"] =>
   fx
     ? [
-        { name: `${name}.fx.json`, data: new TextEncoder().encode(JSON.stringify(fx)).buffer },
+        { name: `${name}.fx.json`, data: new TextEncoder().encode(JSON.stringify({ fx: 1, effects: fx.effects } satisfies Bundle)).buffer },
         { name: `${name}.fxpack`, data: toBin(fx).buffer },
       ]
     : [];
-export const moveFiles = (clips: readonly THREE.AnimationClip[], name: string): GameFiles["moves"] =>
-  clips.length ? [{ name: `${name}.moves.json`, data: new TextEncoder().encode(JSON.stringify(factsOf(clips), null, 1)).buffer }] : [];
 /** The finished files, and what went into them. The moves are in the first one: the bones are the same in all three. */
 export async function gameFiles(
   subject: Assembly | Module,
@@ -263,16 +261,15 @@ export async function gameFiles(
     files: GameFiles["files"] = [];
   for (const [i, { object }] of model.levels.entries())
     files.push({ name: `${name}${i ? `-lod${i}` : ""}.glb`, data: await writeGlb(object, i ? [] : clips, model.paints, i ? null : fx) });
-  return { ...model, files, effects: effectFiles(fx, name), moves: moveFiles(clips, name) };
+  return { ...model, files, effects: effectFiles(fx, name) };
 }
 /** One line per file for people. */
-export const summary = ({ drawn, loose, levels, files, effects, moves }: GameFiles): string[] => [
+export const summary = ({ drawn, loose, levels, files, effects }: GameFiles): string[] => [
   ...files.map(
     ({ name, data }, i) =>
       `${name}  ${levels[i]!.triangles.toLocaleString("en")} triangles in ${levels[i]!.meshes} mesh${levels[i]!.meshes > 1 ? "es" : ""}, ${Math.round(data.byteLength / 1024)} KB`,
   ),
   ...effects.map(({ name, data }) => `${name}  his effects, ${Math.max(1, Math.round(data.byteLength / 1024))} KB`),
-  ...moves.map(({ name, data }) => `${name}  what each move does, ${Math.max(1, Math.round(data.byteLength / 1024))} KB`),
   `The design has ${drawn.toLocaleString("en")} triangles. ${loose ? `${loose} shapes in it stay open.` : "Every surface is closed."}`,
 ];
 

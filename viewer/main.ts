@@ -6,9 +6,7 @@ import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { Player } from "../fx/core.ts";
-import type { Effect } from "../fx/format.ts";
 import { extra } from "../fx/extra/core.ts";
-import { Show } from "../fx/show.ts";
 import { CLIPS, GROUPS, formOf } from "../src/clips.ts";
 import { bundleOf } from "../src/effects.ts";
 import { strikeOf } from "../src/facts.ts";
@@ -19,7 +17,7 @@ import { REGIONS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, s
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
 import { validate } from "../src/validate.ts";
-import { type Bit, fall, knock, placeIn } from "./bits.ts";
+import { type Bit, fall, knock, placeIn, showOf, type Shows } from "./bits.ts";
 import { wallOf } from "./colors.ts";
 import { Particles } from "./particles.ts";
 import { type Burn, burnOf } from "./skin.ts";
@@ -56,7 +54,7 @@ interface State {
 }
 interface Shown {
   /** What plays his effects, and what draws them. */
-  show: Show<Effect, Player>;
+  show: Shows<Player>;
   particles: Particles;
   burn?: Burn;
   mech: BuiltMech;
@@ -177,17 +175,19 @@ function show(aim = true) {
   mech.object.rotation.y = 0.12;
   stage.scene.add(mech.object);
   const particles = new Particles(),
-    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24, extra), placeIn(mech, a));
+    bundle = bundleOf(a) ?? undefined,
+    clips = clipsOf(a),
+    show = showOf(bundle, clips, new Player(24, extra), placeIn(mech, a));
   stage.scene.add(particles.group);
   shown = {
     show,
     particles,
-    burn: burnOf(mech, show.bundle.effects),
+    burn: burnOf(mech, bundle?.effects ?? []),
     mech,
     armed: "",
     assembly: a,
     mixer: new THREE.AnimationMixer(mech.object),
-    clips: clipsOf(a),
+    clips,
     acts: Object.fromEntries(makeClips(a).map((c) => [c.name, c])),
   };
   const g = wall(state.pick);
@@ -1035,7 +1035,7 @@ for (const style of ["one", "parts"] as Style[])
       const name = `${n}${mixed(n) ? "-mix" : ""}-${style}`,
         made = await gameFiles(designOf(n), style, name),
         lines = summary(made);
-      const saved = await save(`${name}.zip`, zip([...made.files, ...made.effects, ...made.moves]));
+      const saved = await save(`${name}.zip`, zip([...made.files, ...made.effects]));
       if (exported === n) list("exported", [["ok", saved], ...lines.map((l): [string, string] => ["", l])]);
     } catch (e) {
       if (exported === n) list("exported", [["bad", `Export failed: ${(e as Error).message}`]]);

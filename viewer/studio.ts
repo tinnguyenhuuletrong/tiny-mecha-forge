@@ -4,7 +4,6 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BODIES } from "../bodies/index.ts";
 import { INSTANCE, Player, aimed } from "../fx/core.ts";
 import { extra } from "../fx/extra/core.ts";
-import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule, solidGeometry } from "../src/build.ts";
 import { bundleOf, dress } from "../src/effects.ts";
@@ -14,7 +13,7 @@ import { formOf } from "../src/clips.ts";
 import { mouldOf } from "../src/mould.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
-import { type Bit, fall, knock, placeIn } from "./bits.ts";
+import { type Bit, fall, knock, placeIn, showOf } from "./bits.ts";
 import { GRASS } from "./colors.ts";
 import { burnOf, skinOf } from "./skin.ts";
 import { rounds, stand } from "./stand.ts";
@@ -331,7 +330,7 @@ window.scenes = (subject, rows, cell) => {
     a = (bp || creature) && designOf(subject),
     mech = a && buildMech(a),
     clips = a ? clipsOf(a) : {},
-    bundle = (a && bundleOf(a)) ?? { fx: 1 as const, effects: [], cues: [] };
+    bundle = (a && bundleOf(a)) ?? { effects: [], cues: [] };
   if (mech) inkLines(mech);
   const burn = mech && burnOf(mech, [...bundle.effects, ...rows.flatMap((r) => r.alone?.recipe ?? [])]);
   r.setPixelRatio(1);
@@ -401,7 +400,7 @@ window.scenes = (subject, rows, cell) => {
       sweep();
       pose(0);
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
-        show = new Show({ ...bundle, cues }, new Player(24, row.side === "plain" ? undefined : extra), (n) => mech && seen(n));
+        show = showOf({ ...bundle, cues }, clips, new Player(24, row.side === "plain" ? undefined : extra), (n) => mech && seen(n));
       if (alone) show.player.play(alone, from!, 1);
       if (row.hit && !row.blow) show.tell(row.hit, { pos: HIT, rot: [0, 1, 0, 0] });
       let now = 0,

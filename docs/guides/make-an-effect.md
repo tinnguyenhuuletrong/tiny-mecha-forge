@@ -242,8 +242,8 @@ In the [hangar](../getting-started/quickstart.md) (`bun run dev`) the effects pl
 `bun run export tako --parts` writes them next to the model:
 
 ```text
-   tako-parts.glb       the robot, his moves, a node where each effect sits
-   tako-parts.fx.json   effects and cues as text, for you to read
+   tako-parts.glb       the robot, his moves with the times of each effect, a node where it sits
+   tako-parts.fx.json   how the effects look, as text, for you to read
    tako-parts.fxpack       the same, packed, ready for the graphics chip
 ```
 

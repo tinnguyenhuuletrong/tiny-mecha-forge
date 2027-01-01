@@ -7,7 +7,7 @@
 // bun run export <name> --form all --moves   the same with all his moves, also those with which he shoots.
 //                             Effects: <name>.fx.json and <name>.fxpack next to it, if he has any. See docs/reference/effect.md
 // bun run export <name> ... --plain   effects without the word "extra", for an engine that does not know it, such as Treadline.
-//                             Moves: <name>.moves.json, who is hurt when and where. See docs/guides/use-in-a-game.md
+//                             What happens when is in the GLB, on each animation. See docs/guides/use-in-a-game.md
 // bun run export <effect>         out/effects/<effect>.fx.json and .fxpack, in plain colours.
 // bun run export --clips      out/clips.glb: only the skeleton and the shared clips.
 // bun run export --clips <weapon>   the same clips with both hands on that weapon: out/clips-<weapon>.glb.
@@ -16,16 +16,16 @@ import { Group, type Object3D } from "three";
 import { type Assembly, buildMech, buildModule } from "../src/build.ts";
 import { gameClips } from "../src/facts.ts";
 import { type Mover, makeClips } from "../src/moves.ts";
-import { bundleOf, bundleOfModule, dress, validateEffect } from "../src/effects.ts";
+import { type Played, bundleOf, bundleOfModule, dress, validateEffect } from "../src/effects.ts";
 import type { FormName, Recipe } from "../src/types.ts";
-import { type Style, effectFiles, formModel, gameFiles, moveFiles, stiffModel, summary } from "../src/game.ts";
+import { type Style, effectFiles, formModel, gameFiles, stiffModel, summary } from "../src/game.ts";
 import { writeGlb } from "../src/pack.ts";
 import { bonesOf, rigOf } from "../src/rig.ts";
 import { hideForms } from "../src/skeleton.ts";
 import { KINDS, ROOT, assembled, find, isEffect, judge, library, load, names } from "./lib.ts";
 
 /** An assembly for the moves it has, nothing for every shared move, false for no moves. */
-export const glb = (object: Object3D, mover: Assembly | Mover | false = {}, effects?: Bundle | null): Promise<ArrayBuffer> =>
+export const glb = (object: Object3D, mover: Assembly | Mover | false = {}, effects?: Played | null): Promise<ArrayBuffer> =>
   writeGlb(object, !mover ? [] : "chunks" in mover ? gameClips(mover) : makeClips(mover), undefined, effects);
 const write = async (file: string, data: ArrayBuffer) => {
   await Bun.write(ROOT + file, data);
@@ -34,10 +34,9 @@ const write = async (file: string, data: ArrayBuffer) => {
 
 const isPlain = process.argv.includes("--plain"),
   said = <B extends Bundle | null>(fx: B) => (fx && isPlain ? bare(fx) : fx);
-/** His effects and the facts of his moves, next to the model: the same for each model of him. */
+/** His effects, next to the model: the same for each model of him. */
 const beside = async (a: Assembly) => {
-  for (const { name, data } of [...effectFiles(said(bundleOf(a)), a.name), ...moveFiles(gameClips(a), a.name)])
-    await write(`out/${a.name}/${name}`, data);
+  for (const { name, data } of effectFiles(said(bundleOf(a)), a.name)) await write(`out/${a.name}/${name}`, data);
 };
 
 if (import.meta.main) {
@@ -70,8 +69,7 @@ if (import.meta.main) {
         if (errors.length) {
           console.error(`${n}:\n  ${errors.join("\n  ")}`);
           process.exitCode = 1;
-        } else
-          for (const { name, data } of effectFiles(said({ fx: 1, effects: [dress(recipe)], cues: [] }), n)) await write(`out/effects/${name}`, data);
+        } else for (const { name, data } of effectFiles(said({ fx: 1, effects: [dress(recipe)] }), n)) await write(`out/effects/${name}`, data);
         continue;
       }
       const f = await find(n),
@@ -106,7 +104,7 @@ if (import.meta.main) {
         const module = f.kind === "module",
           dir = module ? "out/modules/" : `out/${n}/`,
           made = await gameFiles(f.kind === "module" ? f.module : assembled(f, lib), style, `${n}-${module ? "game" : style}`, lib.effects, isPlain);
-        for (const { name, data } of [...made.files, ...made.effects, ...made.moves]) await Bun.write(ROOT + dir + name, data);
+        for (const { name, data } of [...made.files, ...made.effects]) await Bun.write(ROOT + dir + name, data);
         for (const l of summary(made)) console.log(l.startsWith(n) ? dir + l : l);
       }
       if (styles.length) continue;

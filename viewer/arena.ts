@@ -13,7 +13,6 @@ import { MANY, extra } from "../fx/extra/core.ts";
 import type { Skinned } from "../fx/extra/skin.ts";
 import { ray } from "../fx/extra/solids.ts";
 import type { Effect, Vec3 } from "../fx/format.ts";
-import { Show } from "../fx/show.ts";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, assemble, buildMech } from "../src/build.ts";
@@ -21,8 +20,9 @@ import { dress } from "../src/effects.ts";
 import { turnTurret } from "../src/modes.ts";
 import type { Library } from "../src/types.ts";
 import { CAST } from "./cast.ts";
-import { type Bit, fall, knock, placeIn } from "./bits.ts";
-import { type Hurt, touches } from "../fx/fight.ts";
+import { type Bit, fall, knock, placeIn, showOf, type Shows } from "./bits.ts";
+import type { HurtEvent } from "../fx/events.ts";
+import { touches } from "../fx/fight.ts";
 import { ROUND } from "../src/facts.ts";
 import { type Fighter, type Form, SLIDE, fighterOf } from "./fighter.ts";
 import { icon, makeHud } from "./hud.ts";
@@ -91,7 +91,7 @@ interface Robot extends Actor {
   boxes: Record<Form, { mid: Vec3; half: Vec3 }>;
   /** A new round: nothing of him plays any more. */
   again: () => void;
-  show: Show<Effect, { play(effect: Effect, pose: Pose): Play; step(): void }>;
+  show: Shows<{ play(effect: Effect, pose: Pose): Play; step(): void }>;
   /** Where a node of his is. Whatever starts there knows how far it can go: a ray ends at the first thing on its way. */
   node: (name: string) => Skinned | undefined;
   pos: THREE.Vector3;
@@ -160,7 +160,7 @@ function make(name: string): Robot {
     slots = Object.keys(mech.pieces),
     place = placeIn(mech, a),
     m = new THREE.Matrix4();
-  const show = () => new Show(f.bundle, { play: (e, pose) => begin(r, e, pose), step() {} }, (name) => r.node(name)),
+  const show = () => showOf(f.bundle, f.clips, { play: (e: Effect, pose: Pose) => begin(r, e, pose), step() {} }, (name) => r.node(name)),
     r: Robot = {
       name,
       mech,
@@ -403,7 +403,7 @@ function act(r: Robot, clip: string, to?: THREE.Vector3) {
   }
 }
 /** The same question that a game asks. */
-const struck = (r: Robot, h: Hurt, age: number, o: Robot, targets?: THREE.Vector3[]) =>
+const struck = (r: Robot, h: HurtEvent, age: number, o: Robot, targets?: THREE.Vector3[]) =>
   touches(h, age, { pos: r.pos.toArray(), yaw: r.yaw, targets: targets?.map((p) => p.toArray()) }, { pos: o.pos.toArray(), radius: 0.45 });
 /** His great move. His effects say what it does, and when: see hurtsOf() in facts.ts. */
 function great(r: Robot, clip: string, to: THREE.Vector3, todo: Act["todo"]) {
@@ -415,7 +415,7 @@ function great(r: Robot, clip: string, to: THREE.Vector3, todo: Act["todo"]) {
     foes = robots.filter((o) => o !== r && !o.end && (r === robots[0] || o === robots[0])).sort((x, y) => far(x) - far(y)),
     /** All of his blows together. */
     all = r.f.hurts(clip),
-    strikes = (who: Robot, { share }: Hurt) => {
+    strikes = (who: Robot, { share }: HurtEvent) => {
       const pos = from(who),
         out = r.pos.clone().sub(who.pos).setY(0).normalize();
       r.show.tell("hit", aimed(pos.clone().addScaledVector(out, 0.35).toArray(), out.toArray()));
@@ -441,9 +441,10 @@ function great(r: Robot, clip: string, to: THREE.Vector3, todo: Act["todo"]) {
       });
     else if (b.how === "ray" || b.how === "line") {
       // It looks at many moments who stands there now.
-      const N = Math.max(1, Math.round(b.takes / 0.05));
+      const takes = (b.until ?? b.at) - b.at,
+        N = Math.max(1, Math.round(takes / 0.05));
       for (let n = 1; n <= N; n++)
-        when(b.at + (b.takes * n) / N, () => {
+        when(b.at + (takes * n) / N, () => {
           const here: Robot[] = [];
           if (b.how === "ray") {
             const pose = r.node(b.from),
@@ -455,7 +456,7 @@ function great(r: Robot, clip: string, to: THREE.Vector3, todo: Act["todo"]) {
               wall = ray(yard.edge, [r.pos.x, 0.3, r.pos.z], [x, 0, z], 30)?.reach ?? 30,
               end = Math.min(wall, (b.long * n) / N);
             crash(new THREE.Vector3(r.pos.x + x * end, 0, r.pos.z + z * end), b.wide / 2 + 0.1, 1);
-            here.push(...robots.filter((o) => o !== r && !o.end && struck(r, b, (b.takes * n) / N, o)));
+            here.push(...robots.filter((o) => o !== r && !o.end && struck(r, b, (takes * n) / N, o)));
           }
           for (const o of here) if (!met.has(o)) strikes(met.add(o) && o, b);
         });

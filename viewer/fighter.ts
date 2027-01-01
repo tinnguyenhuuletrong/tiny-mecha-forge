@@ -1,6 +1,6 @@
 // What a robot or a creature can do in the arena: his forms, how he stands and goes in each, and what each of his moves does to others.
 // Nothing here draws, so a test can ask it (tools/arena.test.ts).
-import type { Hurt } from "../fx/fight.ts";
+import type { HurtEvent } from "../fx/events.ts";
 import { gatherOf } from "../fx/format.ts";
 import { bundleOf } from "../src/effects.ts";
 import type { Assembly } from "../src/build.ts";
@@ -39,10 +39,14 @@ export function fighterOf(a: Assembly) {
       return undefined;
     },
     skill = a.mech?.skill,
-    hurts = new Map<string, Hurt[]>(),
-    /** Who is hurt by it, when and where: what a game reads from his file. Worked out once, when somebody asks. */
-    hurtsIn = (clip: string): Hurt[] => {
-      if (!hurts.has(clip)) hurts.set(clip, hurtsOf(a, clip, clips[clip]!, bundle));
+    hurts = new Map<string, HurtEvent[]>(),
+    /** Who is hurt by it, when and where: what a game reads from his file, without the bullets. Worked out once, when somebody asks. */
+    hurtsIn = (clip: string): HurtEvent[] => {
+      if (!hurts.has(clip))
+        hurts.set(
+          clip,
+          hurtsOf(a, clip, clips[clip]!, bundle).filter((h) => h.do === "hurt"),
+        );
       return hurts.get(clip)!;
     },
     way = (clip: string): Way =>

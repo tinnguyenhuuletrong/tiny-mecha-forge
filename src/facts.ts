@@ -1,9 +1,9 @@
 // What a game must know about a move: how far a blow reaches, and how wide, measured on this robot with this weapon. And who is hurt, when and where.
 import { type AnimationClip, Vector3 } from "three";
-import { type Hurt, type MoveFacts } from "../fx/fight.ts";
-import { type Bundle, type Effect, type Layer, bornAt, gatherOf, top } from "../fx/format.ts";
+import type { HurtEvent, MoveEvent, ShotEvent } from "../fx/events.ts";
+import { type Effect, type Layer, bornAt, gatherOf, top } from "../fx/format.ts";
 import { type Assembly, expand, solidGeometry } from "./build.ts";
-import { bundleOf } from "./effects.ts";
+import { type Played, bundleOf, fxEvents } from "./effects.ts";
 import { worldMatrices } from "./modes.ts";
 import { type Clip, clipsOf, makeClips, sample } from "./moves.ts";
 import { floats } from "./shapes.ts";
@@ -56,27 +56,26 @@ const burns = (e: Effect, { spawn, life }: Layer) => top(life) + (spawn.rate ? M
  * Who is hurt by a move, when and where. Nobody writes it down: a blade is measured, and the effects say the rest.
  * So what a player sees and what hurts him is one thing.
  */
-export function hurtsOf(a: Assembly, name: string, clip: Clip, bundle: Bundle | null = bundleOf(a)): Hurt[] {
+export function hurtsOf(a: Assembly, name: string, clip: Clip, bundle: Played | null = bundleOf(a)): (HurtEvent | ShotEvent)[] {
   const effects = new Map(bundle?.effects.map((e) => [e.name, e])),
     cues = (bundle?.cues ?? []).flatMap((c) => {
       const e = effects.get(c.play);
       return e && c.clip === name && c.on !== "hit" && c.on !== "break" ? [{ ...c, at: c.at ?? 0, e }] : [];
     }),
-    round = (t: number) => +t.toFixed(3);
+    round = (t: number) => +t.toFixed(3),
+    till = (at: number, takes: number) => (takes ? { until: round(at + takes) } : {});
   if (name === a.mech?.skill?.move) {
     const all = cues.flatMap(({ at: start, e, from }) =>
-        e.layers.flatMap((l): Hurt[] => {
+        e.layers.flatMap((l): HurtEvent[] => {
           const { extra: x, spawn } = l,
             at = round(start + bornAt(e, l)),
-            one = { share: 1, set: 0 };
+            one = { do: "hurt", share: 1, set: 0 } as const;
           if (x?.run)
-            return [{ at, takes: spawn.rate ? round(Math.min(spawn.long ?? 9, e.duration - (spawn.at ?? 0))) : 0, ...one, how: "line", long: x.run.long, wide: x.run.wide ?? 0, turn: x.run.turn ?? 0 }]; // prettier-ignore
+            return [{ at, ...till(at, spawn.rate ? Math.min(spawn.long ?? 9, e.duration - (spawn.at ?? 0)) : 0), ...one, how: "line", long: x.run.long, wide: x.run.wide ?? 0, turn: x.run.turn ?? 0 }]; // prettier-ignore
           // It has to get there first.
           if (x?.seek || x?.from === "target")
-            return [
-              { at: round(at + ((x.seek && !x.back) || (x.over ?? 0) > 1 ? top(l.life) : 0.1)), takes: 0, ...one, how: "target", reach: LANDS },
-            ];
-          return isRay(l) ? [{ at, takes: round(burns(e, l)), ...one, how: "ray", from: from! }] : [];
+            return [{ at: round(at + ((x.seek && !x.back) || (x.over ?? 0) > 1 ? top(l.life) : 0.1)), ...one, how: "target", reach: LANDS }];
+          return isRay(l) ? [{ at, ...till(at, burns(e, l)), ...one, how: "ray", from: from! }] : [];
         }),
       ),
       // Many layers are one thing: one blow for each way on the floor, and for what flies, three that the eye can tell apart.
@@ -85,31 +84,39 @@ export function hurtsOf(a: Assembly, name: string, clip: Clip, bundle: Bundle | 
       flies = all
         .filter((h) => h.how === "target")
         .sort((x, y) => x.at - y.at)
-        .reduce<Hurt[]>((l, h) => (l.length < 3 && h.at - (l.at(-1)?.at ?? -9) > 0.15 ? [...l, h] : l), [])
+        .reduce<HurtEvent[]>((l, h) => (l.length < 3 && h.at - (l.at(-1)?.at ?? -9) > 0.15 ? [...l, h] : l), [])
         .map((h, i, { length }) => ({ ...h, share: +(1 / length).toFixed(3), set: i + 1 })),
       out = [...ways.values(), ...rays.values(), ...flies].sort((x, y) => x.at - y.at);
-    return out.length ? out : [{ at: clip.hit ?? 0, takes: 0, share: 1, set: 0, how: "round", reach: ROUND }];
+    return out.length ? out : [{ at: clip.hit ?? 0, do: "hurt", share: 1, set: 0, how: "round", reach: ROUND }];
   }
-  const out: Omit<Hurt, "share" | "set">[] = [],
-    strike = strikeOf(a, clip),
+  const strike = strikeOf(a, clip),
     rays = cues.flatMap((c) => {
-      const layers = c.e.layers.filter(isRay);
-      return layers.length ? [{ at: round(c.at + gatherOf(c.e)), takes: round(Math.max(...layers.map((l) => burns(c.e, l)))), how: "ray", from: c.from! } as const] : []; // prettier-ignore
-    });
-  if (strike) out.push({ at: clip.hit!, takes: 0, how: "fan", ...strike } as Hurt);
-  out.push(...rays);
-  for (const s of clip.shots ?? []) if (!rays.some((r) => r.from === s.from && Math.abs(r.at - s.at) < 0.002)) out.push({ at: s.at, takes: 0, how: "shot", from: s.from } as Hurt); // prettier-ignore
-  return out.sort((x, y) => x.at - y.at).map((h, set) => ({ ...h, share: +(1 / out.length).toFixed(3), set }) as Hurt);
+      const layers = c.e.layers.filter(isRay),
+        at = round(c.at + gatherOf(c.e));
+      return layers.length ? [{ at, ...till(at, Math.max(...layers.map((l) => burns(c.e, l)))), do: "hurt", how: "ray", from: c.from! } as const] : []; // prettier-ignore
+    }),
+    shots = (clip.shots ?? [])
+      .filter((s) => !rays.some((r) => r.from === s.from && Math.abs(r.at - s.at) < 0.002))
+      .map(({ at, from }) => ({ at, do: "shot", from }) as const),
+    out = [...(strike ? [{ at: clip.hit!, do: "hurt", how: "fan", ...strike } as const] : []), ...rays, ...shots].sort((x, y) => x.at - y.at),
+    share = +(1 / out.length).toFixed(3);
+  return out.map((h, set) => (h.do === "shot" ? { ...h, share } : { ...h, share, set }));
 }
-/** The moves of a robot for a game file, each with its facts. */
+/** All that happens in a move, sorted by time: what plays, what hurts, and when he is free again. */
+function eventsOf(a: Assembly, name: string, clip: Clip, bundle: Played | null): MoveEvent[] {
+  const hurts = hurtsOf(a, name, clip, bundle),
+    // Who goes on at `free` must not lose the last of his bombs.
+    free = clip.free && Math.max(clip.free, ...hurts.map((h) => h.at));
+  return [...fxEvents(bundle?.cues ?? [], name), ...hurts, ...(free ? [{ at: free, do: "free" } as const] : [])].sort((x, y) => x.at - y.at);
+}
+/** The moves of a robot for a game file, each with its events. */
 export function gameClips(a: Assembly): AnimationClip[] {
   const clips = clipsOf(a),
     bundle = bundleOf(a);
   return makeClips(a).map((c) => {
-    const hurts = hurtsOf(a, c.name, clips[c.name]!, bundle);
-    Object.assign(c.userData, strikeOf(a, clips[c.name]!), hurts.length && { hurts });
+    const { events: _, ...facts } = c.userData,
+      events = eventsOf(a, c.name, clips[c.name]!, bundle);
+    c.userData = { ...facts, ...(events.length && { events }) };
     return c;
   });
 }
-/** The same facts without the model: for a game server, or for an engine that cannot read the extras of a GLB. */
-export const factsOf = (clips: readonly AnimationClip[]) => Object.fromEntries(clips.map((c) => [c.name, c.userData as unknown as MoveFacts]));

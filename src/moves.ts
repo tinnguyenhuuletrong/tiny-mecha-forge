@@ -4,6 +4,7 @@ import { kindOf } from "./both.ts";
 import { CLIPS, type Need, type SharedClip, formOf } from "./clips.ts";
 import { fromForm, toForm } from "./flight.ts";
 import { type Looseness, swinging } from "./loose.ts";
+import type { Move } from "../fx/events.ts";
 import type { Lump } from "./mass.ts";
 import { type Doing, type Holds, type Modes, type Sample, bothOf, modeAt, posed, sizeOf, smooth } from "./modes.ts";
 import { FPS, mirrored } from "./pose.ts";
@@ -276,14 +277,14 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
       time: +c.time.toFixed(3),
       loop: !!c.loop,
       ...(c.speed && { speed: +(c.speed * u).toFixed(3) }),
-      ...(c.hit && { hit: c.hit }),
-      ...(c.danger && { danger: c.danger }),
-      ...(c.shots && { shots: c.shots }),
-      ...(c.free && { free: c.free }),
       ...(c.needs && { needs: c.needs }),
       ...(formOf(c) && { form: formOf(c) }),
       ...(c.fold && { fold: c.fold.map((t) => +t.toFixed(3)) }),
-    };
+      // What a move says without a robot. gameClips() of facts.ts knows more.
+      ...((c.hit || c.free) && {
+        events: [...(c.hit ? [{ at: c.hit, do: "hit" } as const] : []), ...(c.free ? [{ at: c.free, do: "free" } as const] : [])],
+      }),
+    } satisfies Move;
     return clip;
   });
 }

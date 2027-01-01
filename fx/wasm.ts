@@ -2,9 +2,9 @@
 // `new Queue(wasmPlayer)` of frame.ts makes its frames, just as for a Player of core.ts. Built from fx/swift by `bun run fx`.
 //
 //   tako.fxpack --> fx.wasm --> records, poses, clock --> webgpu.ts, or your own renderer
-import { CUE, EFFECT, HEADER, KINDS, WHENS } from "./bin.ts";
+import { EFFECT, HEADER, KINDS, PACKED } from "./bin.ts";
 import { INSTANCE, LAYER, type Lamp, type Play, type Pose, RECORD, lampOf, lookOf } from "./core.ts";
-import { type GameCue, LOOKS, type Layer, MESHES } from "./format.ts";
+import { LOOKS, type Layer, MESHES } from "./format.ts";
 import type { Births } from "./frame.ts";
 
 type Numbers = (...a: number[]) => number;
@@ -25,31 +25,16 @@ interface Core {
   fx_instances: Numbers;
   fx_out: Numbers;
 }
-/** The names in an .fxpack file with the number of their first layer, and its cues: what Show needs. The rest of the file is for the core. */
+/** The names in an .fxpack file with the number of their first layer: what Show needs. The rest of the file is for the core. */
 const DAMAGED = "This .fxpack file is cut off or damaged.";
-export function readNames(file: Uint8Array): { effects: { name: string; first: number }[]; cues: GameCue[] } {
+export function readNames(file: Uint8Array): { name: string; first: number }[] {
   if (file.length % 4) throw new Error(DAMAGED);
   const bytes = file.slice(),
     ints = new Int32Array(bytes.buffer),
-    floats = new Float32Array(bytes.buffer),
     text = (at: number) => new TextDecoder().decode(bytes.subarray(at * 4, bytes.indexOf(0, at * 4)));
-  if (text(0).slice(0, 4) !== "FXP1") throw new Error("This is no .fxpack file of version 1.");
-  if ((ints[6]! + ints[3]! * CUE) * 4 > bytes.length) throw new Error(DAMAGED);
-  const effects = Array.from({ length: ints[1]! }, (_, i) => ({ name: text(HEADER + i * EFFECT), first: ints[HEADER + i * EFFECT + 10]! })),
-    cues = Array.from({ length: ints[3]! }, (_, i): GameCue => {
-      const o = ints[6]! + i * CUE,
-        [clip, from, slot] = [text(o + 8), text(o + 16), text(o + 24)];
-      return {
-        play: effects[ints[o]!]!.name,
-        on: WHENS[ints[o + 1]!]!,
-        ...(clip && { clip, at: floats[o + 2]! }),
-        ...(floats[o + 3]! >= 0 && { until: floats[o + 3]! }),
-        ...(from && { from }),
-        ...(slot && { slot }),
-        ...(floats[o + 4] !== 1 && { size: floats[o + 4]! }),
-      };
-    });
-  return { effects, cues };
+  if (text(0).slice(0, 4) !== "FXP2") throw new Error("This is no .fxpack file of version 2. Export the robot again.");
+  if ((ints[4]! + ints[2]! * (PACKED + LAYER)) * 4 > bytes.length) throw new Error(DAMAGED);
+  return Array.from({ length: ints[1]! }, (_, i) => ({ name: text(HEADER + i * EFFECT), first: ints[HEADER + i * EFFECT + 10]! }));
 }
 const drawOf = (kind: number, packed: Float32Array): Layer["draw"] => {
   const as = KINDS[kind]!;
@@ -100,7 +85,7 @@ export class WasmPlayer {
     for (const { module: from, name } of WebAssembly.Module.imports(module)) (imports[from] ??= {})[name] = nothing;
     const core = (await WebAssembly.instantiate(module, imports)).exports as unknown as Core;
     core._initialize();
-    const { effects } = readNames(file),
+    const effects = readNames(file),
       room = core.fx_room(file.length);
     new Uint8Array(core.memory.buffer).set(file, room);
     const count = core.fx_load(room, file.length, plays);
