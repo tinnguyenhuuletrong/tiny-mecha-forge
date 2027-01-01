@@ -16,10 +16,24 @@ export default defineMech({
   },
   omitFrame: ["neck", "wingmount"],
   slots: { "hand.R": "spanner", "tank-gun": "kettle-bazooka", "tank-wheel": "plain-track" },
-  modes: { tank: { bones: { hips: { pos: [0, -12, 2] } } } },
-  mounts: { crest: false },
+  modes: {
+    tank: {
+      bones: {
+        hips: { pos: [0, -17, 2] },
+        head: { pos: [0, 2, 18] },
+        back: { pos: [0, 20, 41], via: { pos: [0, 18, 0] } },
+        "upperArm.L": { pos: [3, 2, 1] },
+        "foreArm.L": { pos: [0, 0, 4] },
+      },
+    },
+  },
+  mounts: { crest: false, "tank-gun": { pos: [0, 12.5, 20] } },
   loose: { shoulder: 0 },
+  skill: { move: "open", title: "Ghost express" },
   effects: [
+    // His great move: the rails while he curls up, and then the train.
+    { play: "ghost-rails", on: ["open"], bone: "root", at: [0, 2, 16] },
+    { play: "ghost-express", on: ["open@hit"], bone: "root", at: [0, 42, 10] },
     // The boiler breathes: a chuff from the stack all the time, steam at each stroke of the cylinder, a fire in the firebox.
     { play: "stack-steam", on: "always", bone: "head", at: [0, 46.5, 5], toward: [0, 1, 0] },
     { play: "firebox-fire", on: "always", bone: "chest", at: [0, 8, 13.4], toward: [0, 0.2, 1] },
@@ -31,6 +45,8 @@ export default defineMech({
     { play: "boiler-blast", on: ["shutdown"], bone: "head", at: [0, 15, -2], toward: [0, 1, 0] },
   ],
   parts: [
+    // The ring on which the turret turns. As a robot it is in his chest.
+    { name: "neck", bone: "head", shape: "cyl", color: "soot", r: 9, h: 9, sides: 20, pos: [0, -2.5, 0] },
     { name: "boiler", bone: "head", shape: "cyl", color: "olive", r: 15.5, h: 26, axis: "z", sides: 28, pos: [0, 15, -2], bevel: 2 },
     {
       name: "backnut",

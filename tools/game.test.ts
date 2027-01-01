@@ -66,6 +66,11 @@ test("one form for a game without robots: few triangles, and the turret turns ab
   expect(hull.max.y).toBeLessThan(Math.min(...wide) + 0.03); // and all the rest turns above it
   expect(Math.abs(turret.max.x + turret.min.x)).toBeLessThan(0.02);
   expect(gun.max.z).toBeGreaterThan(turret.max.z + 0.3);
+  // Only the gun of the tractor turns, so the gun is the turret, and its foot is the middle.
+  const plow = await formModel(assemble(mech("iron-plow"), {}, lib), "tank", 1500),
+    stack = box(plow.object.getObjectByName("turret")!);
+  expect(Object.keys(plow.triangles).sort()).toEqual(["hull", "turret"]);
+  expect(stack.min.z * stack.max.z).toBeLessThan(0);
   await expect(formModel(assemble(mech("kestrel"), {}, lib), "tank", 1500)).rejects.toThrow("no form");
 });
 

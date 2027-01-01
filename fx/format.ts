@@ -80,8 +80,17 @@ export interface Layer {
   extra?: Extra;
 }
 export interface Extra {
-  /** Born on the skin of who plays it, his armour or his weapon, and it points straight out. "sweep": only where the line is now. */
-  from?: "skin" | "sweep";
+  /**
+   * Born on the skin of who plays it, his armour or his weapon, and it points straight out. "sweep": only where the line is now.
+   * "target": at those he means, as the game says; a bolt jumps from him to the first, and on to the next. Nobody said? At the emitter.
+   */
+  from?: "skin" | "sweep" | "target";
+  /** So many metres over the floor, wherever the emitter is: 0.02 lies under somebody, 5 falls on him out of the sky. */
+  over?: number;
+  /** The births walk over the floor, from the emitter along its +z, `long` metres while it spawns, and each points up. With a `count` they are there at once. `wide`: to both sides. `turn`: the way goes so many degrees beside +z. */
+  run?: { long: number; wide?: number; turn?: number };
+  /** It leaves as its `speed` says, and bends until it lands on one of those he means. Nobody said? `long` metres along +z. `wide`: so far beside. `whole`: all keep their places to each other, so a body flies as a body. */
+  seek?: { long: number; wide?: number; whole?: boolean };
   /** Its colour is times the paint of the skin there. */
   paint?: boolean;
   /** It runs its way backwards, and ends where it would be born. */
@@ -95,6 +104,7 @@ export interface Extra {
   /**
    * bolt: lightning to another place on the skin, about `long` metres away. bend: no light, it bends what is behind it, `push` times its size.
    * cloud: smoke with a volume, lit by the sun. With `fire` it burns while it is young: color is then [smoke, fire]. shield: a ball of cells, and a wave from where +z points.
+   * gate: a hole in the air, flat across z: color is [rim, what is behind it].
    * mark: a burn on whatever lies across z. With `heat` it has cracks that glow and get cold: color is then [soot, glow]. beam: along +z, `long` metres, and bright where it hits. `heat`: how white its heart is, 1 if left out, 0 for its own colour.
    */
   draw?:
@@ -102,6 +112,7 @@ export interface Extra {
     | { as: "bend"; push: number }
     | { as: "cloud"; fire?: number }
     | { as: "shield"; cells?: number }
+    | { as: "gate" }
     | { as: "mark"; heat?: number }
     | { as: "beam"; long: number; heat?: number };
   /** Nothing is left of it without its extra: leave the whole layer out. */
@@ -173,7 +184,7 @@ export const plain = (e: Effect): Effect => ({ ...e, layers: e.layers.filter((l)
 export const MOST = 2048;
 /** The most with extra.sim: nobody sorts them. */
 export const MOST_SIM = 131072;
-const top = (v: Value) => (typeof v === "number" ? v : v[1]);
+export const top = (v: Value) => (typeof v === "number" ? v : v[1]);
 /** The most births of a layer in any `span` of seconds. A child is written down when its parent is born, so it waits that life too. */
 function mostBorn(e: Effect, l: Layer, span: number): number {
   const { count = 0, rate = 0, long = e.duration, onDeathOf } = l.spawn,
@@ -249,6 +260,7 @@ const EXTRA: Record<string, Rule> = {
     bend: record({ as: text, push: num() }),
     cloud: record({ as: text }, { fire: num(0) }),
     shield: record({ as: text }, { cells: whole(1, 12) }),
+    gate: record({ as: text }),
     mark: record({ as: text }, { heat: num(0) }),
     beam: record({ as: text, long: num(0.01) }, { heat: num(0) }),
   },
@@ -297,7 +309,10 @@ const EXTRA: Record<string, Rule> = {
       extra: record(
         {},
         {
-          from: word("skin", "sweep"),
+          from: word("skin", "sweep", "target"),
+          over: num(0),
+          run: record({ long: num(0.01) }, { wide: num(0), turn: num(-180, 180) }),
+          seek: record({ long: num(0.01) }, { wide: num(0), whole: yes }),
           paint: yes,
           back: yes,
           swirl: record({ size: num(0), wide: num(0.01) }, { drift: num() }),
@@ -373,15 +388,20 @@ export function check(e: unknown): string[] {
       if (chance.length || sway.length) say(`${name} is one sheet, and ${[...chance, ...sway].join(", ")} would tear it: remove that.`);
       if (l.space === "local") say(`${name} is what stays behind an edge, and "local" would leave nothing behind: leave out "space".`);
     }
-    const { from, draw: other, back, paint, sim, swirl } = l.extra ?? {};
+    const { from, draw: other, back, paint, sim, swirl, over, run, seek } = l.extra ?? {};
     if (from === "sweep" && !(e as Effect).extra?.sweep) say(`${name} is born on the sweep, and the effect has none: extra: { sweep: { ... } }.`);
-    if (from && onDeathOf) say(`${name} starts where "${onDeathOf}" dies, so it cannot be born on the skin too: remove one of the two.`);
-    if (from && l.space === "local") say(`${name} is born on the skin, and "local" goes with the emitter: leave out "space".`);
-    if (paint && !from) say(`${name} takes the paint of the skin, so it must be born there: extra: { from: "skin" }.`);
+    const own = Object.entries({ [`from: "${from}"`]: from, over, run }).flatMap(([word, v]) => (v === undefined ? [] : [word])); // its own place
+    if (own[0] && onDeathOf) say(`${name} starts where "${onDeathOf}" dies, so it cannot have "${own[0]}" too: remove one of the two.`);
+    if ((own[0] || seek) && l.space === "local") say(`${name} has "${own[0] ?? "seek"}", and "local" goes with the emitter: leave out "space".`);
+    if (from && run) say(`${name}: "run" and "from" both say where it is born: remove one of the two.`);
+    if (seek && l.move?.inherit) say(`${name}: "seek" knows where it ends, so the speed of the emitter does nothing: remove "inherit".`);
+    if (paint && (!from || from === "target")) say(`${name} takes the paint of the skin, so it must be born there: extra: { from: "skin" }.`);
     if (other?.as === "bolt" && (draw.as !== "trail" || !from))
-      say(`${name}: a bolt goes from skin to skin. It needs from: "skin", and draw: { as: "trail" }.`);
+      say(`${name}: a bolt goes from skin to skin, or from target to target. It needs from: "skin" or "target", and draw: { as: "trail" }.`);
     if (other?.as === "bend" && (draw.as !== "sprite" || !["ring", "soft", "disc"].includes(draw.look)))
       say(`${name}: "bend" needs draw: { as: "sprite" } with the look "ring" (a shock), "soft" (hot air) or "disc" (a lens).`);
+    if (other?.as === "gate" && (draw.as !== "sprite" || draw.blend === "add" || !Array.isArray(l.color)))
+      say(`${name}: a gate covers what is behind it: draw: { as: "sprite", look: "disc", face: "axis" }, and two colours: [rim, behind it].`);
     if ((other?.as === "cloud" || other?.as === "mark") && (draw.as !== "sprite" || draw.blend === "add"))
       say(
         `${name}: a ${other.as} covers what is behind it: draw: { as: "sprite", look: "smoke" }${other.as === "mark" ? ', and face: "axis"' : ""}.`,
@@ -393,7 +413,7 @@ export function check(e: unknown): string[] {
     if (other?.as === "shield" && (draw.as !== "sprite" || draw.blend !== "add"))
       say(`${name}: a shield is light: draw: { as: "sprite", blend: "add" }.`);
     if (sim) {
-      const not = [back && "back", swirl && "swirl", other && other.as !== "cloud" && "draw", l.move?.wave && "move.wave", l.from?.even && "from.even", l.space === "local" && 'space: "local"'].filter(Boolean); // prettier-ignore
+      const not = [back && "back", swirl && "swirl", other && other.as !== "cloud" && "draw", seek && "seek", l.move?.wave && "move.wave", l.from?.even && "from.even", l.space === "local" && 'space: "local"'].filter(Boolean); // prettier-ignore
       if (not.length)
         say(
           `${name} has a memory (extra.sim: each particle keeps its own place), and ${not.join(", ")} is for those without one: remove it. For curls it has sim.curl.`,

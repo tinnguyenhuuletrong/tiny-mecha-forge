@@ -43,14 +43,14 @@ export const FORMS: Record<FormName, Folds> = {
   // He sits down and leans right back: the chest is the deck, the legs lie along it, the head and the pack stay upright as the turret.
   tank: {
     hips: { pos: [0, -17, 2], rot: [-90, 0, 0] },
-    "upperArm.L": { pos: [3, 2, 7], when: 0, via: { rot: [0, 0, 40] } },
+    "upperArm.L": { pos: [3, 2, 4], when: 0, via: { rot: [0, 0, 40] } },
     "foreArm.L": { when: 0 },
     "hand.L": { pos: [0, 7.5, 0], when: 0.06 },
-    "shoulder.L": { pos: [2, 1, 7], when: 0 },
+    "shoulder.L": { pos: [2, 1, -1], when: 0 },
     "shield.L": { when: 0 },
     chest: { when: 0.03 },
-    head: { pos: [0, 3, 6], rot: [90, 0, 0] },
-    back: { pos: [0, 19, 9], rot: [90, 0, 0] },
+    head: { pos: [0, 3, 16], rot: [90, 0, 0] }, // high enough to turn over the shoulders
+    back: { pos: [0, 19, 34], rot: [90, 0, 0] },
     "upperLeg.L": { pos: [10, 24, -6], when: 0.17 },
     "lowerLeg.L": { when: 0.17 },
     "foot.L": { rot: [90, 0, 0] },
@@ -60,7 +60,9 @@ export const FORMS: Record<FormName, Folds> = {
     "drone.L": { pos: [8, -30, 4], when: 0.17 },
   },
 };
-export type Modes = Partial<Record<FormName, Mode>>;
+/** A form of one robot: with the place where its gun stands, if only that turns. */
+export type Formed = Mode & { pivot?: Vec3 };
+export type Modes = Partial<Record<FormName, Formed>>;
 /** A weapon in a fist: how it is held, and where the other hand closes, if it is free to. */
 export interface Held {
   hold: Hold;
@@ -70,7 +72,7 @@ export type Holds = Partial<Record<SlotName, Held>>;
 /** The weapon that takes both hands, if there is one. */
 export function bothOf(holds?: Holds): Both | null {
   for (const [slot, h] of Object.entries(holds ?? {}))
-    if (h.second && h.hold !== "staff") return { hold: h.hold, second: h.second, main: slot.slice(-1) as "L" | "R" };
+    if (h.second && h.hold !== "staff" && h.hold !== "palm") return { hold: h.hold, second: h.second, main: slot.slice(-1) as "L" | "R" };
   return null;
 }
 /** How far a staff leans away from the face, in degrees. */
@@ -176,7 +178,7 @@ const DONE: Folding = { start: READY, hide: 1, part: () => 1, slot: () => 1 };
 /** The pose of a form, or one on the way to it. */
 export function modeAt(
   form: FormName,
-  mode: Mode,
+  mode: Formed,
   { holds = {}, bank = 0, pitch = 0, yaw = 0, bob = 0, push = 0, aim = 0, kick = {}, level = 0 }: Doing = {},
   { start: robot, hide, part, slot: out }: Folding = DONE,
 ): Sample {
@@ -248,16 +250,24 @@ export function modeAt(
     }
     size[slot] = new Vector3().setScalar(Math.max(HIDDEN, out(order.indexOf(type))));
   }
-  if (aim) {
-    // The pack is the back of the turret: it turns about the same upright line, through the neck.
-    const neck = at.head.clone(),
-      turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), aim * DEG); // the chest lies on its back: its +z is up
-    for (const b of ["head", "back"] as const) {
-      at[b].sub(neck).applyQuaternion(turn).add(neck);
-      q[b].premultiply(turn);
-    }
+  const made: Sample = { q, at, size };
+  return aim ? turnTurret(made, mode, aim) : made;
+}
+/** The bones that turn in a tank, with all that hangs from them. */
+export const turretOf = ({ turret }: Mode): Bone[] => (turret === "gun" ? ["tank-gun"] : ["head", "back"]);
+/** Turns the turret of a tank by so many degrees to its left. The pack is its back: it turns about the same upright line, through the neck. */
+export function turnTurret(s: Sample, mode: Formed, deg: number): Sample {
+  const bones = turretOf(mode),
+    deck = new Quaternion().setFromRotationMatrix(goalOf(modeBones("tank", mode), BONE[bones[0]!].parent)).invert(),
+    turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0).applyQuaternion(deck), deg * DEG),
+    middle = mode.pivot ? new Vector3(...mode.pivot).applyQuaternion(deck) : s.at[bones[0]!]!.clone(),
+    q = { ...s.q },
+    at = { ...s.at };
+  for (const b of bones) {
+    at[b] = at[b]!.clone().sub(middle).applyQuaternion(turn).add(middle);
+    q[b] = turn.clone().multiply(q[b]);
   }
-  return { q, at, size };
+  return { ...s, q, at };
 }
 /** Where a bone is when the form is complete. */
 const goalOf = (to: ReturnType<typeof modeBones>, bone: Bone | null): Matrix4 => {

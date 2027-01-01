@@ -128,6 +128,12 @@ export default defineMech({
   omitFrame: ["neck", "wingmount"],
   mounts: { "arm.L": { pos: [2.5, -2, 2], rot: [0, -30, -8] } },
   slots: { "hand.R": "countersign", "arm.L": "broadnib" },
+  skill: { move: "open", title: "The last word" },
+  effects: [
+    { play: "last-word", on: ["open@hit"], bone: "root", at: [0, 56, 4], toward: [0, 0.8, 1] },
+    // Without somebody to fall on, it lands in front of him.
+    { play: "full-stop", on: ["open@hit"], bone: "root", at: [0, 1, 120], toward: [0, 1, 0] },
+  ],
   loose: { skirtS: 0.6 },
   parts: [
     // head

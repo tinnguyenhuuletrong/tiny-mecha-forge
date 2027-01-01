@@ -1,11 +1,12 @@
 // bun run new mech <name>                     a plain block on every bone, ready to reshape
 // bun run new creature <name> <body>         the same on another body: one of bodies/
 // bun run new module <name> <slot> <S|M|L>    a block that fills the slot's room, with its plug in the right place.
-//                                             For the hand, say "gun", "blade" or "staff" as the slot
+//                                             For the hand, say "gun", "blade", "staff" or "palm" as the slot
 // bun run new effect <name>                   a burst with a flash, a body and bits, ready to change
 // bun run new loadout <name> <mech>           a mech with every region and slot written out
 import { existsSync } from "node:fs";
 import { SIZES, SLOT_TYPES, roomOf, regionNames } from "../src/slots.ts";
+import { HOLD_NAMES } from "../src/skeleton.ts";
 import type { Size, SlotType } from "../src/types.ts";
 import { BODIES } from "../bodies/index.ts";
 import { KINDS, ROOT, fail, names } from "./lib.ts";
@@ -57,14 +58,14 @@ export default defineCreature(${a.toUpperCase()}, {
 });
 `;
 } else if (kind === "module") {
-  const hold = a === "gun" || a === "blade" || a === "staff" ? a : null,
+  const hold = HOLD_NAMES.find((h) => h === a) ?? null,
     type = (hold ? "hand" : a) as SlotType,
     size = b as Size,
     t = SLOT_TYPES[type];
-  if (type === "hand" && !hold) fail(`Say what the hand holds: bun run new module ${name} gun ${size}, or blade, or staff.`);
+  if (type === "hand" && !hold) fail(`Say what the hand holds: bun run new module ${name} gun ${size}, or blade, staff, palm.`);
   if (!t)
     fail(
-      `Slot must be gun, blade, staff, or one of ${Object.keys(SLOT_TYPES)
+      `Slot must be gun, blade, staff, palm, or one of ${Object.keys(SLOT_TYPES)
         .filter((k) => k !== "hand")
         .join(", ")}.`,
     );
@@ -73,12 +74,14 @@ export default defineCreature(${a.toUpperCase()}, {
     hi = hold === "gun" ? [top[0], top[1], Math.min(top[2], 35)] : top, // further, and it cuts the floor when the arm hangs
     mid = [0, 1, 2].map((i) => (i === 0 ? 0 : +((lo[i]! + hi[i]!) / 2).toFixed(1))),
     room = [Math.min(-lo[0], hi[0]) * 1.7, (hi[1] - lo[1]) * 0.86, (hi[2]! - lo[2]) * 0.86].map((v) => +v.toFixed(1));
-  const gun = hold === "gun" || type.endsWith("-gun");
+  const gun = hold === "gun" || hold === "palm" || type.endsWith("-gun");
   const plug =
     type === "hand"
       ? hold === "gun"
         ? '{ name: "grip", shape: "box", color: "dark", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] }'
-        : '{ name: "grip", shape: "cyl", color: "dark", axis: "z", r: 1.5, h: 12, pos: [0, 0, 0] }'
+        : hold === "palm"
+          ? '{ name: "glove", shape: "box", color: "dark", size: [8, 8, 9], pos: [0, 4, 0] }' // round the fist
+          : '{ name: "grip", shape: "cyl", color: "dark", axis: "z", r: 1.5, h: 12, pos: [0, 0, 0] }'
       : type === "drone"
         ? '{ name: "core", shape: "ball", color: "dark", size: [6, 6, 6] }'
         : type === "arm"
@@ -95,7 +98,7 @@ export default defineModule({
   title: "${title}",
   concept: "One sentence: what everyday thing is it made from, and what does it do?",
   fits: ["${type}"],${hold === "gun" ? ' // add "ship-gun" or "tank-gun", and it is also the gun of his ship or tank' : ""}
-  size: "${size}",${type === "hand" ? `\n  hold: "${hold}",${hold === "gun" ? " // it ends by z = 35, or it cuts the floor" : ""}${hold === "staff" ? "" : "\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick"}` : ""}${hold === "staff" ? "" : `\n  muzzles: [${gun ? `[0, ${mid[1]}, ${(mid[2]! + room[2]! / 2).toFixed(1)}]` : ""}], // where shots leave, along +z${gun ? ". Keep it at the front end" : ", if it shoots"}`}
+  size: "${size}",${type === "hand" ? `\n  hold: "${hold}",${hold === "gun" ? " // it ends by z = 35, or it cuts the floor" : ""}${hold === "staff" || hold === "palm" ? "" : "\n  // second: { at: [0, 0, 16] }, // for two hands: where the other fist closes, on a bar about 3u thick"}` : ""}${hold === "staff" ? "" : `\n  muzzles: [${gun ? `[0, ${mid[1]}, ${(mid[2]! + room[2]! / 2).toFixed(1)}]` : ""}], // where shots leave, along +z${gun ? ". Keep it at the front end" : ", if it shoots"}`}
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
   parts: [
     ${plug},

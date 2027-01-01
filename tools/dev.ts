@@ -5,9 +5,11 @@ import type { BunPlugin } from "bun";
 import { watch } from "node:fs";
 import { resolve } from "node:path";
 import { KINDS, ROOT, library, load, names } from "./lib.ts";
-import type { Creature } from "../src/body.ts";
+import { type Creature, assembleCreature } from "../src/body.ts";
 import type { Loadout } from "../src/types.ts";
-import { CAST } from "../viewer/cast.ts";
+import { assemble } from "../src/build.ts";
+import { bundleOf } from "../src/effects.ts";
+import { BODIES } from "../bodies/index.ts";
 
 /** The welding engine as text inside the page, so the page stays one file. */
 const inside: BunPlugin = {
@@ -31,14 +33,16 @@ async function page(extra = ""): Promise<string> {
   }
   return whole("viewer/index.html", "viewer/main.ts", "FORGE", { ...lib, loadouts, creatures, pictures }, extra);
 }
-/** The arena has four robots, their gear and all effects. */
+/** The arena has every robot and creature with its gear and its effects, and how many effects each one brings. */
 async function arena(extra = ""): Promise<string> {
-  const { mechs, modules, effects } = await library(),
-    cast = Object.fromEntries(CAST.map((n) => [n, mechs[n]!])),
-    named = <T>(list: Record<string, T>, text: string) => Object.fromEntries(Object.entries(list).filter(([n]) => text.includes(`"${n}"`))),
-    gear = named(modules, JSON.stringify(cast)),
-    code = await Bun.file(`${ROOT}viewer/arena.ts`).text();
-  return whole("viewer/arena.html", "viewer/arena.ts", "ARENA", { mechs: cast, modules: gear, effects: named(effects!, JSON.stringify([cast, gear, "scrap"]) + code) }, extra); // prettier-ignore
+  const lib = await library(),
+    creatures = Object.fromEntries(await Promise.all(names("creatures").map(async (n) => [n, await load<Creature>("creatures", n)] as const))),
+    all = [
+      ...Object.values(lib.mechs).map((m) => assemble(m, {}, lib)),
+      ...Object.values(creatures).map((c) => assembleCreature(c, BODIES[c.body]!, lib.effects)),
+    ],
+    many = Object.fromEntries(all.map((a) => [a.name, bundleOf(a)?.effects.length ?? 0]));
+  return whole("viewer/arena.html", "viewer/arena.ts", "ARENA", { ...lib, creatures, many }, extra);
 }
 /** One page as one file: its script, and what it shows as data. */
 async function whole(html: string, script: string, name: string, what: object, extra: string): Promise<string> {

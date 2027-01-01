@@ -24,7 +24,7 @@ import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge
 import { bothOf } from "../src/modes.ts";
 import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { leaks } from "../src/leaks.ts";
-import { BONES, SOLE, runtimeName } from "../src/skeleton.ts";
+import { BONES, HOLD_NAMES, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.ts";
 import { validate, validateModule, worldMatrices } from "../src/validate.ts";
@@ -257,7 +257,7 @@ test("`new` writes files that check clean, for every slot and size", async () =>
   try {
     const types = [...new Set(slotNames.map((s) => s.split(".")[0]!))];
     expect(types.sort()).toEqual(Object.keys(SLOT_TYPES).sort());
-    for (const t of types.flatMap((k) => (k === "hand" ? ["gun", "blade", "staff"] : [k])))
+    for (const t of types.flatMap((k) => (k === "hand" ? HOLD_NAMES : [k])))
       for (const s of SIZES) {
         const n = `zz-${t}-${s.toLowerCase()}`;
         made.push(`modules/${n}.ts`);

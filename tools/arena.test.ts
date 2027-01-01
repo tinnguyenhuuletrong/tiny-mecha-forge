@@ -1,0 +1,69 @@
+// The arena: everybody can play, and nothing that an author made stays unseen.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { BODIES } from "../bodies/index.ts";
+import { type Creature, assembleCreature } from "../src/body.ts";
+import { type Assembly, assemble } from "../src/build.ts";
+import { fighterOf } from "../viewer/fighter.ts";
+import { library, load, names } from "./lib.ts";
+
+setDefaultTimeout(60_000); // slow machines need the time
+
+const lib = await library();
+const all: Assembly[] = Object.values(lib.mechs).map((m) => assemble(m, {}, lib));
+for (const n of names("creatures")) {
+  const c = await load<Creature>("creatures", n);
+  all.push(assembleCreature(c, BODIES[c.body]!, lib.effects));
+}
+test("each design can stand, go and change its form, and each of its moves can be seen", () => {
+  for (const a of all) {
+    const f = fighterOf(a),
+      seen = new Set<string>(["shutdown"]); // his end
+    for (const form of f.forms) {
+      for (const clip of [f.stand(form), f.go(form), ...f.moves(form), ...f.change(f.forms[0]!, form), ...f.change(form, "")]) {
+        expect(f.clips, a.name).toHaveProperty(clip);
+        seen.add(clip);
+      }
+    }
+    expect(Object.keys(f.clips).filter((n) => !seen.has(n)), a.name).toEqual([]); // prettier-ignore
+    expect(f.bundle.cues.filter((c) => c.clip && !seen.has(c.clip)).map((c) => c.play), a.name).toEqual([]); // prettier-ignore
+  }
+});
+test("a great move hurts somebody, and its effects say when", () => {
+  const blows = (n: string) => {
+    const f = fighterOf(all.find((a) => a.name === n)!);
+    return f.blows(f.skill!.move);
+  };
+  for (const a of all) {
+    const f = fighterOf(a);
+    if (!f.skill) continue;
+    expect([f.best(""), f.way(f.skill.move)], a.name).toEqual([f.skill.move, "skill"]);
+    for (const { at } of f.blows(f.skill.move)) expect(at, a.name).toBeLessThan(2.5); // later, nobody knows any more whose it was
+  }
+  expect(blows("sastruga")).toEqual([{ at: 0.8, how: "line", takes: 0.5, long: 4.2, wide: 0.8, turn: 0 }]);
+  expect(blows("aerogram").map((b) => b.how)).toEqual(["target", "target", "target"]);
+});
+test("the hand sees the shape of each move that hurts, before he does it", () => {
+  for (const a of all) {
+    const f = fighterOf(a);
+    for (const form of f.forms) for (const n of f.moves(form)) expect(f.marks(n).length > 0, `${a.name} ${n}`).toBe(f.way(n) !== undefined);
+    expect(f.basic(""), a.name).toBeDefined();
+  }
+  const marks = (n: string) => {
+    const f = fighterOf(all.find((a) => a.name === n)!);
+    return f.marks(f.skill!.move);
+  };
+  expect(marks("sastruga")).toEqual([{ as: "strip", long: 4.2, wide: 0.8, turn: 0 }]);
+  expect(marks("aerogram")).toEqual([{ as: "ring", long: 0.9, there: true }]);
+  expect(marks("rubric").length).toBe(5);
+});
+test("the move he shows first", () => {
+  const best = (n: string, form = "") => {
+    const f = fighterOf(all.find((a) => a.name === n)!),
+      move = f.best(form)!;
+    return [move, f.way(move)];
+  };
+  expect(best("sekhem")).toEqual(["chop", "beam"]);
+  expect(best("fenwarden")[1]).toBe("shots");
+  expect(best("rookie", "tank")).toEqual(["tank-fire", "shots"]);
+  expect(best("dinh-mui")[1]).toBe("blow");
+});

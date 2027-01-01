@@ -9,7 +9,7 @@
 //   close:<bone>    one place from near, such as close:back; a slot works too: close:shin; in a form: close:head@ship, close:tank-gun@tank
 //   without:<slot>  leaves a slot empty: `motion without:arm.L` shows a two-handed weapon in both hands
 //   game            the files for a game, loaded back, at each level of detail
-//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass), @wide (from far: a big one fits). fx:break  a piece comes off
+//   fx              his effects, each in a move that plays it   fx:<clip>  those of one move, such as fx:shoot, or fx:shoot@back, @front, @rts (from above, on grass), @wide (from far: a big one fits), @far (from above, a great move fits), @plain (the same without the extras). fx:break  a piece comes off
 //   mode            what transforms: as it stands, half-way, and the other form from all sides (a creature: with its mould)
 // An effect works too: eight moments of it, by itself. On a robot or a weapon, see it with the sheet fx. at:<x>,<y>,<z>  puts it there, beside on:<mech>. to:<x>,<y>,<z>  the way it goes: what is shot at a wall is `wall to:1,0,0`. wall  a wall stands beside it: does it bounce? A beam ends there, a burn lies on it
 // A module name works too and gives its own turn sheet; on:<mech> paints it in that mech's colours.
@@ -366,8 +366,10 @@ async function scenes(page: Page, w: string) {
     list = all && !asked ? toShow(all).filter(({ cue }) => !own || own.some((n) => cue.play.startsWith(n))) : [];
   if (asked && asked !== "break" && !moves[asked])
     return fail(`${name} has no move "${asked}". He has ${Object.keys(moves).join(", ")}. Or fx:break: a piece comes off.`);
-  if (side && !["back", "front", "rts", "wide"].includes(side))
-    return fail(`"@${side}": the sides are @front, @back, @rts (from above, on grass) and @wide (from far).`);
+  if (side && !["back", "front", "rts", "wide", "far", "plain"].includes(side))
+    return fail(
+      `"@${side}": the sides are @front, @back, @rts (from above, on grass), @wide (from far), @far (from above, for a great move) and @plain (the same without the extras).`,
+    );
   for (const n of new Set(all?.cues.map((c) => recipeOf(lib.effects!, c.play)[0]?.name ?? c.play))) {
     const { errors } = lib.effects![n] ? validateEffect(lib.effects![n]) : { errors: [] };
     if (errors.length) console.error(`effects/${n}.ts is not right yet, so the picture may lie:\n  ${errors.join("\n  ")}`);
@@ -430,7 +432,11 @@ async function scenes(page: Page, w: string) {
     for (const slot of bits) rows.push({ label: `break: ${slot}`, hit: "break", blow: { at: 0, slot }, side, times: [0.02, 0.07, 0.14, last * 0.32, last * 0.58, last] }); // prettier-ignore
   } else if (asked) {
     // The whole move, with all that plays in it. A flash is short: the moment nearest to the start of an effect is that start.
-    const step = moves[asked]!.time / 12,
+    // A great move goes on when he is done: you see how the floor gets free.
+    const ends = all.cues.map(({ clip, at = 0, play }) =>
+        clip === asked ? at + Number(validateEffect(recipeOf(lib.effects!, play)[0]!).report?.seconds ?? 0) : 0,
+      ),
+      step = (moves[asked]!.group === "Skill" ? Math.max(moves[asked]!.time, ...ends) : moves[asked]!.time) / 12,
       times = Array.from({ length: 12 }, (_, i) => (i + 0.5) * step);
     for (const { clip, at = 0, play } of all.cues) {
       const starts = at + waits(play);

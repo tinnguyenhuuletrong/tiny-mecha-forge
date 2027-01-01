@@ -146,6 +146,9 @@ export default defineMech({
       },
     },
   },
+  loose: { wing: 0.6 },
+  skill: { move: "stomp", title: "White-out" },
+  effects: [{ play: "white-out", on: ["stomp@hit"], bone: "root", at: [0, 1, 20] }],
   parts: [
     // ---- head: the bow, keel up
     { name: "helm", bone: "head", shape: "free", color: "hull", mesh: free(shell) },

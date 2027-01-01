@@ -5,7 +5,7 @@
     <title>Effects arena</title>
     <meta
       name="claude:search"
-      content="A small playable 3D arena that shows the particle effects of Tiny Mecha Forge. Drive a toy robot or tank between white walls, shoot a laser, an explosion, a black hole or his own finishing ray, and see sparks, smoke and scrap bounce off walls and robots. Runs on WebGPU, and simpler without it."
+      content="A 3D skill test arena for every robot and creature of Tiny Mecha Forge. Choose a hero and a puppet, aim with the mouse and cast with Q W E A S D and R. Walls, crates and fuel drums break, and the puppet comes back. Runs on WebGPU, and simpler without it."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet" />
@@ -38,7 +38,7 @@
           Arial,
           sans-serif;
         display: grid;
-        grid-template-rows: auto minmax(0, 1fr) auto auto;
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px;
       }
       a {
         color: inherit;
@@ -48,8 +48,9 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        grid-column: 1 / -1;
         gap: 6px 22px;
-        padding: 12px max(16px, env(safe-area-inset-left, 0px));
+        padding: 6px max(16px, env(safe-area-inset-left, 0px));
         background: var(--wall);
         color: var(--ink);
       }
@@ -99,7 +100,7 @@
         display: none;
       }
       #tip {
-        inset: 14px 0 auto;
+        inset: 52px 0 auto;
       }
       #tip span {
         max-width: calc(100% - 32px);
@@ -108,24 +109,17 @@
         border-radius: 8px;
         padding: 7px 12px;
       }
-      section {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 4px 24px;
-        min-height: 46px;
-        padding: 6px max(16px, env(safe-area-inset-left, 0px));
-        background: #0f1316;
-        font-size: 15px;
-      }
-      #says p,
       #meter {
+        position: absolute;
+        left: 12px;
+        top: 12px;
         margin: 0;
-      }
-      #meter {
-        flex: none;
-        text-align: right;
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: var(--glass);
+        font-size: 14px;
         font-variant-numeric: tabular-nums;
+        pointer-events: none;
       }
       code {
         font:
@@ -135,12 +129,60 @@
         color: #ffe08a;
         overflow-wrap: anywhere;
       }
-      footer {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px 26px;
-        padding: 12px max(16px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-bottom, 0px));
+      #panel {
+        overflow-y: auto;
+        display: grid;
+        align-content: start;
+        gap: 16px;
+        padding: 16px max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) 16px;
         background: #171c21;
+      }
+      #panel p {
+        margin: 7px 0 0;
+        font-size: 14px;
+        color: #c3ccd3;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        font-size: 14px;
+        color: #c3ccd3;
+      }
+      select {
+        font: inherit;
+        font-size: 16px;
+        font-weight: 600;
+        width: 100%;
+        min-height: 44px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 8px;
+        background: #2c353d;
+        color: var(--paper);
+      }
+      #moves button {
+        min-height: 38px;
+        padding: 0 11px;
+        font-size: 15px;
+      }
+      /* This move brings effects of his own. */
+      #moves .shows::after {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-left: 7px;
+        border-radius: 50%;
+        background: #ff9d3c;
+        vertical-align: 2px;
+      }
+      #moves .shows[aria-pressed="true"]::after {
+        background: #b4400a;
       }
       fieldset {
         border: 0;
@@ -180,66 +222,235 @@
         outline: 3px solid #6fd3ff;
         outline-offset: 2px;
       }
-      #more {
-        display: none;
-      }
       kbd {
         font: inherit;
         opacity: 0.6;
         margin-right: 5px;
       }
+      /* What lies over the picture: life, numbers, the shape of a move. Nothing of it catches the mouse. */
+      #over,
+      #over > * {
+        position: absolute;
+        inset: 0 auto auto 0;
+        pointer-events: none;
+      }
+      #over,
+      #over svg {
+        width: 100%;
+        height: 100%;
+      }
+      #over .aim {
+        fill: #ffd26a38;
+        stroke: #ffd26a;
+        stroke-width: 2;
+        stroke-linejoin: round;
+      }
+      .life {
+        display: grid;
+        justify-items: center;
+        gap: 2px;
+      }
+      .life span {
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 600;
+        text-shadow: 0 1px 3px #000c;
+      }
+      .track {
+        width: 84px;
+        height: 8px;
+        padding: 1px;
+        border-radius: 3px;
+        background: #0d1114;
+      }
+      .track i {
+        display: block;
+        height: 100%;
+        border-radius: 2px;
+        background: #ff5d47;
+        transition: width 0.15s;
+      }
+      .life.mine i {
+        background: #5fd66f;
+      }
+      .life.gone .track {
+        display: none;
+      }
+      .life.gone span {
+        padding: 3px 9px;
+        border-radius: 8px;
+        background: var(--glass);
+      }
+      .hit b,
+      .hit i {
+        position: absolute;
+        transform: translate(-50%, -50%);
+      }
+      .hit b {
+        font-size: 24px;
+        font-weight: 800;
+        color: #ffe08a;
+        text-shadow:
+          0 0 3px #000,
+          0 2px 4px #000;
+        animation: up 0.8s ease-out forwards;
+      }
+      .hit b.mine {
+        color: #ff8f7d;
+      }
+      .hit i {
+        width: 34px;
+        height: 20px;
+        border: 3px solid #7fe08c;
+        border-radius: 50%;
+        animation: ping 0.45s ease-out forwards;
+      }
+      .hit i.angry {
+        border-color: #ff5d47;
+      }
+      @keyframes up {
+        from {
+          transform: translate(-50%, 0) scale(1.35);
+        }
+        25% {
+          transform: translate(-50%, -18px);
+        }
+        to {
+          transform: translate(-50%, -54px);
+          opacity: 0;
+        }
+      }
+      @keyframes ping {
+        to {
+          transform: translate(-50%, -50%) scale(0.2);
+          opacity: 0;
+        }
+      }
+      #bar {
+        position: absolute;
+        left: 50%;
+        bottom: 12px;
+        transform: translateX(-50%);
+        max-width: calc(100% - 16px);
+        display: flex;
+        justify-content: safe center;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 7px;
+        border-radius: 12px;
+        background: var(--glass);
+      }
+      #bar button {
+        position: relative;
+        flex: 0 0 auto;
+        width: 74px;
+        min-height: 68px;
+        padding: 17px 3px 5px;
+        display: grid;
+        align-content: start;
+        justify-items: center;
+        gap: 3px;
+        font-size: 12px;
+      }
+      #bar svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+      #bar kbd {
+        position: absolute;
+        left: 6px;
+        top: 3px;
+        margin: 0;
+        font-size: 12px;
+        font-weight: 800;
+        opacity: 0.85;
+      }
+      #bar .great {
+        width: 92px;
+        background: #ff9d3c;
+        color: #1b2127;
+      }
+      #bar .on {
+        outline: 3px solid var(--paper);
+        outline-offset: -3px;
+      }
       /* For the film of it: only the picture. */
       .film > :not(#stage),
+      .film #meter,
+      .film #over,
+      .film #bar,
       .film #tip {
         display: none;
       }
       .film {
-        grid-template-rows: 100%;
+        grid-template: 100% / 100%;
       }
-      /* In a small window the picture comes first. */
-      @media (max-width: 720px), (max-height: 840px) {
-        body:not(.more) #more ~ fieldset {
+      /* A narrow window: the picture is on top and stays there, and the panel scrolls under it. */
+      @media (max-width: 720px) and (orientation: portrait) {
+        /* A small picture: only the numbers, in one line above the names. */
+        #meter {
+          padding: 2px 8px;
+          font-size: 11px;
+        }
+        #chip {
           display: none;
         }
-        #more {
-          display: block;
-          align-self: end;
+        body {
+          grid-template: auto 50% minmax(0, 1fr) / minmax(0, 1fr);
         }
-      }
-      @media (max-width: 720px) {
         header {
           flex-wrap: nowrap;
           justify-content: space-between;
-          padding-block: 4px;
+          padding-block: 2px;
         }
         h1 {
           font-size: 19px;
         }
-        header p,
         kbd {
           display: none;
         }
-        footer {
-          gap: 8px 16px;
-          padding-block: 8px;
+        #bar {
+          justify-content: safe start;
+          bottom: 6px;
+          gap: 4px;
+          padding: 4px;
+        }
+        #bar button {
+          width: 62px;
+          min-height: 56px;
+          padding: 5px 2px;
+          font-size: 11px;
+        }
+        #panel {
+          padding: 12px;
+          gap: 12px;
         }
         button {
           padding: 0 11px;
           font-size: 15px;
         }
-        section {
-          flex-wrap: wrap;
-          font-size: 14px;
-          padding-inline: 12px;
-        }
-        #says {
-          min-height: 60px;
-        }
-        #meter {
-          text-align: left;
-        }
-        #meter br {
+      }
+      @media (max-width: 1100px) {
+        header p {
           display: none;
+        }
+        header {
+          justify-content: space-between;
+        }
+      }
+      @media (max-width: 900px) and (orientation: landscape) {
+        body {
+          grid-template-columns: minmax(0, 1fr) 270px;
+        }
+        .pair {
+          grid-template-columns: 1fr;
+        }
+        header {
+          padding-block: 0;
         }
       }
     </style>
@@ -247,42 +458,57 @@
   <body>
     <header>
       <h1>Effects arena</h1>
-      <p>Sparks, smoke and scrap know the walls and the robots.</p>
+      <p>Choose a hero and a puppet, and try every skill.</p>
       <nav><a href="../play/index.html">Robots</a><a href="../docs/reference/effect-experiments">How it works</a></nav>
     </header>
     <div id="stage">
-      <canvas id="view" aria-label="An arena seen from above: your robot, three others, walls, and the effects that play"></canvas>
-      <p id="tip"><span>Drag, or use W A S D, to drive. Tap where you want to shoot.</span></p>
+      <canvas id="view" aria-label="A yard seen from above: your hero, a puppet, walls that break, and the effects that play"></canvas>
+      <div id="over"></div>
+      <p id="tip"><span id="how">Right click: walk or attack. Hold a key to see its range, let go to cast at the mouse.</span></p>
+      <p id="meter"><b id="many">0</b> particles, <b id="fps">0</b> fps, <b id="wrecks">0</b> wrecks <span id="chip"></span></p>
+      <div id="bar" role="toolbar" aria-label="What he can do"></div>
       <div id="wait">Building the robots…</div>
     </div>
-    <section>
-      <div id="says">
-        <p data-says="laser"><code>draw: { as: "beam" }</code> The ray ends at the first thing on its way, and leaves a burn there.</p>
-        <p data-says="blast" hidden><code>sim: { many: 30, bounce: 0.35 }</code> Shoot beside a wall: fire rolls along it, and sparks come back.</p>
-        <p data-says="own" hidden>His own move. For all but Rookie, an AI agent made the effects, from a few words of a wish.</p>
-        <p data-says="hole" hidden><code>sim: { pull }</code> It pulls sparks and robots, and bends the picture.</p>
+    <div id="panel">
+      <div class="pair">
+        <label>Your hero<select id="who"></select></label>
+        <label>The puppet<select id="foe"></select></label>
       </div>
-      <p id="meter">
-        <b id="many">0</b> particles, <b id="fps">0</b> fps, <b id="wrecks">0</b> wrecks<br />
-        <span id="chip"></span>
-      </p>
-    </section>
-    <footer>
+      <div class="row"><button id="still" aria-pressed="true">It stands still</button><button id="three" aria-pressed="false">Two more</button></div>
+      <fieldset id="form">
+        <legend>His form</legend>
+        <div class="row" id="forms"></div>
+      </fieldset>
       <fieldset>
-        <legend>Weapon</legend>
+        <legend>All his moves, at the puppet</legend>
+        <div class="row" id="moves"></div>
+        <p id="brings"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Tools for your click</legend>
         <div class="row">
-          <button data-weapon="laser"><kbd>1</kbd>Laser</button><button data-weapon="blast"><kbd>2</kbd>Blast</button
-          ><button data-weapon="own"><kbd>3</kbd><span id="own">His gun</span></button><button data-weapon="hole"><kbd>4</kbd>Black hole</button>
+          <button data-tool="laser" aria-pressed="false"><kbd>1</kbd>Laser</button
+          ><button data-tool="blast" aria-pressed="false"><kbd>2</kbd>Blast</button
+          ><button data-tool="hole" aria-pressed="false"><kbd>3</kbd>Black hole</button
+          ><button data-tool="break" aria-pressed="false"><kbd>4</kbd>Break off</button>
+        </div>
+        <p data-says="">Off: a click is his quick shot or blow.</p>
+        <p data-says="laser" hidden>The ray ends at the first thing on its way, and leaves a burn there.</p>
+        <p data-says="blast" hidden>Fire rolls along the walls that still stand.</p>
+        <p data-says="hole" hidden>It pulls sparks, robots and broken walls.</p>
+        <p data-says="break" hidden>Click a piece of any robot, also of yours. The last piece is his end.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Destruction</legend>
+        <div class="row">
+          <button id="wreck">Wreck the puppet</button><button id="ruin">Break the yard</button><button id="mend">Repair all</button
+          ><button id="wreck-me">Wreck me</button><button id="shield" aria-pressed="true">My shield</button>
         </div>
       </fieldset>
       <fieldset>
-        <legend>You are</legend>
-        <div class="row">
-          <button data-who="rookie">Rookie</button><button data-who="caboose">Caboose</button><button data-who="fenwarden">Fenwarden</button
-          ><button data-who="lantern">Lantern</button><button data-who="sekhem">Sekhem</button><button data-who="cadenza">Cadenza</button>
-        </div>
+        <legend>Time</legend>
+        <div class="row"><button id="slow" aria-pressed="false">Slow</button><button id="pause">Pause</button></div>
       </fieldset>
-      <button id="more" aria-expanded="false">More</button>
       <fieldset>
         <legend>Particles</legend>
         <div class="row">
@@ -295,11 +521,7 @@
           <button data-extras="true" aria-pressed="true">All tools</button><button data-extras="false" aria-pressed="false">Plain</button>
         </div>
       </fieldset>
-      <fieldset>
-        <legend>Time</legend>
-        <div class="row"><button id="slow" aria-pressed="false">Slow</button><button id="pause">Pause</button></div>
-      </fieldset>
-    </footer>
+    </div>
     <!--SCRIPT-->
   </body>
 </html>

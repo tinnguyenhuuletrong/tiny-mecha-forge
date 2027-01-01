@@ -115,6 +115,8 @@ export interface Mode {
   /** What leads the way. Say "head" only if the face is meant to be a figurehead. */
   nose?: RegionName;
   bones?: Partial<Record<ArmourBone, Fold>>;
+  /** What a tank turns towards the enemy: the head with the pack if left out. "gun" is for a machine with a cab, and turns only its main gun. */
+  turret?: "gun";
 }
 
 export interface Mech<C extends string = string> {
@@ -134,10 +136,14 @@ export interface Mech<C extends string = string> {
   modes?: Readonly<Partial<Record<FormName, Mode>>>;
   /** How loose the plates hang: 1 if left out, 0 is bolted on, 0.5 swings half as far. */
   loose?: Partial<Record<LooseName, number>>;
+  /** His one great move: how the body does it, and what people call it. What is seen and who is hurt comes from his effects on that move. */
+  skill?: { move: Skill; title: string };
   /** Effects of the body itself: dust when he lands, steam from the chest. A weapon brings its own. */
   effects?: readonly (Cue & { bone?: ArmourBone })[];
   parts: readonly Part<NoInfer<C> | "frame">[];
 }
+/** How a body does its great move: leaps and lands on his fists, calls it down from the sky, turns like a top, or opens his chest. */
+export type Skill = "stomp" | "call" | "whirl" | "open";
 /** An effect, and when it plays. The effect is effects/<name>.ts. */
 export interface Cue {
   play: string;
@@ -161,8 +167,11 @@ export interface Cue {
 }
 /** What swings by itself when he moves. */
 export type LooseName = "skirtF" | "skirtS" | "skirtB" | "shoulder" | "wing" | "back" | "shield";
-/** In a hand: a gun runs along the forearm, a blade stands across the fist, a staff too, and it stays upright in every clip. */
-export type Hold = "gun" | "blade" | "staff";
+/**
+ * In a hand: a gun runs along the forearm, a blade stands across the fist, a staff too, and it stays upright in every clip.
+ * A palm is worn on the open hand: the wrist bends back, and it shoots out of the palm.
+ */
+export type Hold = "gun" | "blade" | "staff" | "palm";
 export interface Module<C extends string = string> {
   name: string;
   title: string;

@@ -7,23 +7,48 @@ These are the wilder effects. They are **not** part of the plain [effect format]
 
 ![Blocks fly in and become a robot, he burns to ash from the top, lightning between his plates, and a nova](../assets/experiments.jpg)
 
-| Effect        | What you see                                                                     | It uses                   |
-| ------------- | -------------------------------------------------------------------------------- | ------------------------- |
-| `warp-in`     | a line of light climbs, blocks of his own paint rush in and become him           | sweep, back, paint, swirl |
-| `ash`         | he burns from the top down, and drifts off as flakes in his own colours          | sweep, paint, swirl, bend |
-| `overload`    | lightning from plate to plate, the air shakes                                    | skin, bolt, bend          |
-| `nova`        | all light is pulled into one point, then a shock bends the picture               | back, swirl, bend         |
-| `blast`       | a shock bends the picture, fire rolls up into smoke, sparks bounce off him       | bend, cloud, sim          |
-| `barrier`     | cells of light wake up where a shot lands, and a wave runs round the ball        | shield, bend              |
-| `fountain`    | a ring of sparks goes up and rains down on his shoulders                         | sim                       |
-| `singularity` | a hole bends the picture round itself, and a disc of light falls into it         | sim, bend                 |
-| `laser`       | light runs back into the barrel, then a white line holds, and ends where it hits | back, beam, bend          |
-| `laser-hit`   | metal boils: sparks bounce, and a burn stays with cracks that glow and get cold  | mark, sim                 |
-| `mist`        | low mist that parts before his legs, and a blast sweeps it away                  | sim with air              |
+| Effect             | What you see                                                                     | It uses                   |
+| ------------------ | -------------------------------------------------------------------------------- | ------------------------- |
+| `warp-in`          | a line of light climbs, blocks of his own paint rush in and become him           | sweep, back, paint, swirl |
+| `ash`              | he burns from the top down, and drifts off as flakes in his own colours          | sweep, paint, swirl, bend |
+| `overload`         | lightning from plate to plate, the air shakes                                    | skin, bolt, bend          |
+| `nova`             | all light is pulled into one point, then a shock bends the picture               | back, swirl, bend         |
+| `blast`            | a shock bends the picture, fire rolls up into smoke, sparks bounce off him       | bend, cloud, sim          |
+| `white-out`        | spikes of ice break out of the floor and run ahead                               | run, over                 |
+| `live-wire`        | lightning jumps from one to the next                                             | target, bolt              |
+| `return-to-sender` | gates burn open in the air, and a swarm comes out of them and finds everybody    | gate, seek                |
+| `seven-shadows`    | his own shape in points of light flies at them                                   | skin, seek                |
+| `high-water`       | a wave as high as his chest rolls over the floor, and lamps ride on it           | run                       |
+| `siege-night`      | burning boulders fall on them from the sky                                       | target, over              |
+| `air-support`      | a ring of light on the floor round each, then rockets come down on it            | target, seek              |
+| `geyser`           | water breaks out of the floor under them                                         | target, over              |
+| `eight-arms`       | gates open in the floor, and arms of ink come out                                | target, gate              |
+| `golden-horn`      | a horn as high as a house breaks out beside each one                             | target                    |
+| `red-line`         | five lines of ink run out of him, and burn                                       | run                       |
+| `last-word`        | nibs write a ring round him, turn, and find them                                 | seek                      |
+| `barrier`          | cells of light wake up where a shot lands, and a wave runs round the ball        | shield, bend              |
+| `fountain`         | a ring of sparks goes up and rains down on his shoulders                         | sim                       |
+| `singularity`      | a hole bends the picture round itself, and a disc of light falls into it         | sim, bend                 |
+| `laser`            | light runs back into the barrel, then a white line holds, and ends where it hits | back, beam, bend          |
+| `laser-hit`        | metal boils: sparks bounce, and a burn stays with cracks that glow and get cold  | mark, sim                 |
+| `mist`             | low mist that parts before his legs, and a blast sweeps it away                  | sim with air              |
 
 ![A blast in four moments, the shield, the fountain, the hole, mist after a blast, and the laser with its burn, on WebGPU](../assets/experiments-2.jpg)
 
-**[Play with them in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html)**: drive a robot between walls, shoot, and switch the walls or the whole of `extra` off. It is one file, `viewer/arena.ts`, and shows what a game has to do: tell the walls, say how far a ray goes, and play each robot's own effects. While you work on it: `bun dev`, then http://localhost:5173/arena.
+**[Try them in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html)**: your hero against a puppet, and you choose both. It is a place to test moves, so nothing has to cool down.
+
+```text
+   Q W E A S D     his moves in this form. Hold the key: its shape lies on the floor. Let go: he does it at the mouse
+   R               his great move, from any form
+   right click     walk there, or attack him until he falls
+   left click      his quick shot or blow
+   Space, F        a dodge to the mouse, and his next form
+   a finger        drag to drive, tap the floor or the puppet, tap a move
+```
+
+The puppet has a life bar, and is back three seconds after its end. Let it stand still or fight back. Walls, crates and drums of fuel break, a drum lights the next one, and after a while all of it flies together again. Name somebody in the address, and you are him: `arena/index.html#riposte`.
+
+`viewer/arena.ts` shows what a game has to do: tell the walls, say how far a ray goes, and play each robot's own effects. `viewer/fighter.ts` reads from a design what he can do, `viewer/yard.ts` is the yard that breaks, and `viewer/hud.ts` is what lies over the picture. So a new design is in the arena without a word about it, and `tools/arena.test.ts` looks if each of his moves can be seen there. While you work on it: `bun dev`, then http://localhost:5173/arena.
 
 Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`, beside him: `bun run shot blast on:tako at:0.9,0.3,0.3`, beside a wall: `bun run shot blast wall`.
 
@@ -54,22 +79,27 @@ export default defineEffect({
 });
 ```
 
-| Word in `extra`                    | Meaning                                                                                                                                                                                                                                                                        |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `from: "skin"`                     | **the mesh emitter.** Born on the skin of who plays it, and `+z` points straight out. A cue on a weapon: only on that weapon. A cue on a body: on all of him. Not on a piece that broke off. `from.shape` then counts from there                                               |
-| `from: "sweep"`                    | only where the line of the sweep is at that moment                                                                                                                                                                                                                             |
-| `paint: true`                      | its colour is times the paint of the armour there                                                                                                                                                                                                                              |
-| `back: true`                       | it runs its way backwards and ends where it would be born: an explosion becomes a robot                                                                                                                                                                                        |
-| `swirl: { size, wide, drift }`     | curls in the air. `size`: how far they carry it, `wide`: how wide one is, both in metres. `drift`: how fast they rise                                                                                                                                                          |
-| `draw: { as: "bolt", long }`       | lightning to another place on the skin, about `long` metres away. The plain layer is a `trail`                                                                                                                                                                                 |
-| `draw: { as: "bend", push }`       | no light: it moves what is behind it, `push` times its size. The plain layer is a sprite with the look `ring` (a shock), `soft` (hot air) or `disc` (a lens: nothing is bent in its middle, 0.14 of its size, so a black disc fits there)                                      |
-| `draw: { as: "cloud", fire }`      | smoke with a volume, and the sun lights it. With `fire`, about 1, it burns while it is young, and `color` is then `[smoke, fire]`. The plain layer is a sprite with the look `smoke`. Few and large: 5 to 10                                                                   |
-| `draw: { as: "shield", cells }`    | a ball of cells round the emitter. `+z` points to where it was hit, and the wave starts there. The plain layer is a sprite that adds light                                                                                                                                     |
-| `draw: { as: "beam", long, heat }` | a line of light from the emitter along `+z`, `long` metres. It ends at the `reach` that the game gives, and is bright where it touches something. `heat`: how white its heart is. 1 if you leave it out, 0 keeps your own colour. The plain layer is a `trail` that adds light |
-| `draw: { as: "mark", heat }`       | a burn that lies on what is there, across `+z`. With `heat`, about 1, its cracks glow and get cold, and `color` is then `[soot, glow]`. The plain layer is a sprite with the look `smoke` and `face: "axis"`                                                                   |
-| `blow: 20`                         | while it lives, it blows the air away: so many metres per second at half its size. Only what has `sim.air` feels it                                                                                                                                                            |
-| `sim: { many, ... }`               | **a memory**, see below                                                                                                                                                                                                                                                        |
-| `only: true`                       | nothing is left of the layer without its extra: another engine leaves it out                                                                                                                                                                                                   |
+| Word in `extra`                    | Meaning                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from: "skin"`                     | **the mesh emitter.** Born on the skin of who plays it, and `+z` points straight out. A cue on a weapon: only on that weapon. A cue on a body: on all of him. Not on a piece that broke off. `from.shape` then counts from there                                                                                                         |
+| `from: "sweep"`                    | only where the line of the sweep is at that moment                                                                                                                                                                                                                                                                                       |
+| `from: "target"`                   | born at those he means: the game gives the middle of each, as `targets` of the pose. The first birth goes to the nearest, the second to the next, and so on. Layers that start together go together. With a `bolt`, it jumps from the emitter to the first, and every 0.07 s on to the next. Nobody was given? At the emitter            |
+| `over: 0.02`                       | so many metres over the floor, wherever the emitter is. 0.02 lies under somebody, 5 is the sky over him                                                                                                                                                                                                                                  |
+| `run: { long, wide, turn }`        | the births walk over the floor, `long` metres along `+z` as long as the layer spawns, and each points up. With a `count` all are there at once. `wide`: the whole width of the way. `turn`: so many degrees beside `+z`, so three layers make a fan. A wall at `reach` ends it: give a function of the turn if each way has its own wall |
+| `seek: { long, wide, whole }`      | it leaves as `speed` says, then bends, and lands on one of the `targets` at the end of its life. Nobody was given? `long` metres along `+z`. `wide`: so far beside. `whole`: all who are born together have one goal and keep their places, so a body of points flies as a body. With `back` it comes out of them and into him           |
+| `paint: true`                      | its colour is times the paint of the armour there                                                                                                                                                                                                                                                                                        |
+| `back: true`                       | it runs its way backwards and ends where it would be born: an explosion becomes a robot                                                                                                                                                                                                                                                  |
+| `swirl: { size, wide, drift }`     | curls in the air. `size`: how far they carry it, `wide`: how wide one is, both in metres. `drift`: how fast they rise                                                                                                                                                                                                                    |
+| `draw: { as: "bolt", long }`       | lightning to another place on the skin, about `long` metres away. The plain layer is a `trail`                                                                                                                                                                                                                                           |
+| `draw: { as: "bend", push }`       | no light: it moves what is behind it, `push` times its size. The plain layer is a sprite with the look `ring` (a shock), `soft` (hot air) or `disc` (a lens: nothing is bent in its middle, 0.14 of its size, so a black disc fits there)                                                                                                |
+| `draw: { as: "gate" }`             | a hole in the air, flat across `+z`. `color` is `[rim, what is behind it]`. The rim burns and turns, and what is behind it has depth. It covers what it lies on. The plain layer is a sprite with the look `disc` and `face: "axis"`                                                                                                     |
+| `draw: { as: "cloud", fire }`      | smoke with a volume, and the sun lights it. With `fire`, about 1, it burns while it is young, and `color` is then `[smoke, fire]`. The plain layer is a sprite with the look `smoke`. Few and large: 5 to 10                                                                                                                             |
+| `draw: { as: "shield", cells }`    | a ball of cells round the emitter. `+z` points to where it was hit, and the wave starts there. The plain layer is a sprite that adds light                                                                                                                                                                                               |
+| `draw: { as: "beam", long, heat }` | a line of light from the emitter along `+z`, `long` metres. It ends at the `reach` that the game gives, and is bright where it touches something. `heat`: how white its heart is. 1 if you leave it out, 0 keeps your own colour. The plain layer is a `trail` that adds light                                                           |
+| `draw: { as: "mark", heat }`       | a burn that lies on what is there, across `+z`. With `heat`, about 1, its cracks glow and get cold, and `color` is then `[soot, glow]`. The plain layer is a sprite with the look `smoke` and `face: "axis"`                                                                                                                             |
+| `blow: 20`                         | while it lives, it blows the air away: so many metres per second at half its size. Only what has `sim.air` feels it                                                                                                                                                                                                                      |
+| `sim: { many, ... }`               | **a memory**, see below                                                                                                                                                                                                                                                                                                                  |
+| `only: true`                       | nothing is left of the layer without its extra: another engine leaves it out                                                                                                                                                                                                                                                             |
 
 ### `sim`: particles with a memory
 
@@ -129,6 +159,16 @@ Another colour or another time? They are two small recipes, `effects/laser.ts` a
 
 An engine without the extras draws the line as a trail, 40 metres long. It does not know `reach`, so behind a thin thing the line comes out again.
 
+### Whom he means
+
+`from: "target"` and `seek` need to know who is there. That is one more word of the pose, and only your game can give it:
+
+```text
+   pose = { ...hand, targets: [[2, 0.7, 1], [3, 0.7, -1]] }     the middle of each, the nearest first
+```
+
+Where it goes is decided at its birth. Who runs away in time is not hit, and so a game should look again at that moment: `great()` in `viewer/arena.ts` does.
+
 ### `sweep`: a line over the body
 
 `sweep` is a word of the whole effect: a line that goes over the body. What is above it is not there, what is just under it burns, `wide` metres deep.
@@ -168,21 +208,24 @@ const fx = new FxRenderer(device, "rgba16float", "depth32float", {
 
 But for `sim`, still no particle has a memory. Where it is follows from its birth record and its age, also in a swirl and backwards. So each experiment fits in one place:
 
-| Word              | Where it is done                                                                                     | What a port must add                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `from`            | the **birth record**: its place and its turn are those of the skin                                   | nothing in the shaders                                    |
-| `paint`           | three bytes in the word `before` of the record                                                       | 2 lines in `look()`                                       |
-| `back`            | the age is counted from the other end                                                                | 1 line in `motion()`                                      |
-| `swirl`           | a flow of sines, added to the place                                                                  | 10 lines in `motion()`                                    |
-| `bolt`            | the other end is in the word `carried`                                                               | one vertex function                                       |
-| `bend`            | a small picture of "how far to look beside it"                                                       | one pipeline, one pass, 1 line at the end                 |
-| `cloud`, `shield` | one flat piece in front of a ball, and each pixel looks along its line through it: `volume.wgsl`     | two pixel functions                                       |
-| `mark`            | the same flat piece: the depth says which place each pixel is, and what lies near its plane is burnt | one pixel function                                        |
-| `beam`            | a strip from the emitter to its end. How long it is stands in the word `carried` of the record       | one vertex and one pixel function                         |
-| `air`, `blow`     | at most 32 balls of air, 8 numbers each, behind the constants of the camera: `air.ts`                | a loop in the compute shader                              |
-| `sim`             | one compute shader, and one buffer more: `sim.wgsl`. The reference is `sim.ts`                       | that shader, the buffer, and last picture's depth         |
-| walls             | one loop over 24 boxes and 32 balls: `solids.ts`                                                     | that loop, 192 numbers behind the constants of the camera |
-| `sweep`           | `lines(player)` gives height, width and colour, like a lamp                                          | a few lines in **your** shader of the robot               |
+| Word                    | Where it is done                                                                                     | What a port must add                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `from`                  | the **birth record**: its place and its turn are those of the skin                                   | nothing in the shaders                                    |
+| `over`, `run`, `target` | the **birth record** again: another place                                                            | nothing in the shaders                                    |
+| `seek`                  | the way to its goal is in the word `carried`, and the older it is, the more it counts                | 3 lines in `motion()`                                     |
+| `gate`                  | the flat piece of `mark`, and behind it four pictures, each deeper                                   | one pixel function                                        |
+| `paint`                 | three bytes in the word `before` of the record                                                       | 2 lines in `look()`                                       |
+| `back`                  | the age is counted from the other end                                                                | 1 line in `motion()`                                      |
+| `swirl`                 | a flow of sines, added to the place                                                                  | 10 lines in `motion()`                                    |
+| `bolt`                  | the other end is in the word `carried`                                                               | one vertex function                                       |
+| `bend`                  | a small picture of "how far to look beside it"                                                       | one pipeline, one pass, 1 line at the end                 |
+| `cloud`, `shield`       | one flat piece in front of a ball, and each pixel looks along its line through it: `volume.wgsl`     | two pixel functions                                       |
+| `mark`                  | the same flat piece: the depth says which place each pixel is, and what lies near its plane is burnt | one pixel function                                        |
+| `beam`                  | a strip from the emitter to its end. How long it is stands in the word `carried` of the record       | one vertex and one pixel function                         |
+| `air`, `blow`           | at most 32 balls of air, 8 numbers each, behind the constants of the camera: `air.ts`                | a loop in the compute shader                              |
+| `sim`                   | one compute shader, and one buffer more: `sim.wgsl`. The reference is `sim.ts`                       | that shader, the buffer, and last picture's depth         |
+| walls                   | one loop over 24 boxes and 32 balls: `solids.ts`                                                     | that loop, 192 numbers behind the constants of the camera |
+| `sweep`                 | `lines(player)` gives height, width and colour, like a lamp                                          | a few lines in **your** shader of the robot               |
 
 ### The mesh emitter
 
@@ -261,6 +304,8 @@ Look three times, for red at 0.86 of the way and for blue at 1.14, and the shock
 ## Not good yet
 
 - What flies in lands where the skin **was** when it was born. If he runs meanwhile, it lands beside him. Let him stand.
+- What seeks somebody lands where he **was** when it was born.
+- `run` is a straight way on flat ground. It does not climb, and goes round nothing.
 - A bolt stays where it was born, and does not go with the arm. Keep its life under 0.2 s.
 - Places inside the armour count too, so some births nobody sees.
 - `bend` moves everything behind it, and in the hangar also what stands in front of it. On WebGPU it looks at the depth.

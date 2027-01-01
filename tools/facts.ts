@@ -8,7 +8,7 @@ import { STAFF_LEAN } from "../src/modes.ts";
 import { FORM_CLIPS } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import { SHAPES } from "../src/shapes.ts";
-import { BONES, isFormBone } from "../src/skeleton.ts";
+import { BONES, HOLD_NAMES, isFormBone } from "../src/skeleton.ts";
 import { REGIONS, SIZES, SLOT_TYPES, roomOf } from "../src/slots.ts";
 import { LIMITS } from "../src/limits.ts";
 import { LOOKS } from "../src/validate.ts";
@@ -180,13 +180,7 @@ export function lint(text: (file: string) => string = read): string[] {
           faults.push(`${at}: "${a}" is no design and no sheet of bun run shot.`);
       for (const a of a_move(args)) if (!moves.includes(a)) faults.push(`${at}: there is no move "${a}".`);
       if (["inspect", "export"].includes(script)) for (const a of args) if (!designs.includes(a)) faults.push(`${at}: there is no design "${a}".`);
-      if (
-        script === "new" &&
-        all[0] === "module" &&
-        /^\w/.test(all[2] ?? "<") &&
-        !(all[2]! in SLOT_TYPES) &&
-        !["gun", "blade", "staff"].includes(all[2]!)
-      )
+      if (script === "new" && all[0] === "module" && /^\w/.test(all[2] ?? "<") && !(all[2]! in SLOT_TYPES) && !HOLD_NAMES.some((h) => h === all[2]))
         faults.push(`${at}: "${all[2]}" is no slot. The slots: ${Object.keys(SLOT_TYPES).join(", ")}.`);
     },
     a_move = (args: string[]) => args.filter((a) => /^strip:\w/.test(a)).map((a) => a.slice(6)),

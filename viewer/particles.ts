@@ -177,6 +177,23 @@ const MARK_PIXEL = /* glsl */ `${LINE}
     vec4 front = projectionMatrix * viewMatrix * vec4(cameraPosition + normalize(world - cameraPosition) * (t * middle.w - 0.01), 1.0); gl_FragDepth = front.z / front.w * 0.5 + 0.5;
     gl_FragColor = vec4(colorA * 0.5 * a + (colorB * 6.0 * crack * hot + colorB * 1.6 * hot * hot * (1.0 - r)) * color.a, a);
   }`;
+const GATE_PIXEL = /* glsl */ `${LINE}
+  uniform vec3 colorA, colorB; uniform float now, glow; uniform mat4 projectionMatrix;
+  vec3 turn(vec4 q, vec3 v) { vec3 t = 2.0 * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }
+  void main() {
+    vec4 back = vec4(-rot.xyz, rot.w); vec3 eye = turn(back, (cameraPosition - middle.xyz) / middle.w), way = turn(back, normalize(world - cameraPosition));
+    float t = -eye.z / way.z; vec2 p = eye.xy + way.xy * t; float r = length(p), own = id * 71.0; if (t < 0.0 || r > 1.0) discard;
+    float a = atan(p.y, p.x) + r * 2.5 - now * 3.0, flame = noise(vec2(cos(a), sin(a)) * 3.0 + own) * 0.65 + noise(vec2(cos(a * 2.0), sin(a * 2.0)) * 4.0 + own) * 0.35;
+    float edge = 0.74 + (flame - 0.5) * 0.3, inside = 1.0 - smoothstep(edge - 0.05, edge, r), rim = exp(-abs(r - edge) * 24.0) + 0.35 * exp(-abs(r - edge) * 7.0) * flame;
+    vec3 deep = vec3(0.0);
+    for (float n = 1.0; n < 5.0; n += 1.0) {
+      vec2 q = p + way.xy / max(abs(way.z), 0.2) * n * 0.3; float b = atan(q.y, q.x) + length(q) * 4.0 - now * (2.4 - n * 0.4), arms = noise(vec2(cos(b), sin(b)) * (1.5 + n * 0.5) + own + n * 9.0);
+      deep += colorB * (arms * arms * arms * 1.5 + 0.5 * exp(-dot(q, q) * (9.0 - n))) / n;
+    }
+    float cover = max(inside, clamp(rim, 0.0, 1.0)) * color.a, open = 1.0 - smoothstep(0.75, 0.98, r);
+    vec4 front = projectionMatrix * viewMatrix * vec4(cameraPosition + normalize(world - cameraPosition) * (t * middle.w - 0.01), 1.0); gl_FragDepth = front.z / front.w * 0.5 + 0.5;
+    gl_FragColor = vec4((colorA * glow * rim + deep * inside) * color.a * open, cover * open);
+  }`;
 const BEAM_PIXEL = /* glsl */ `${NOISE}
   uniform float now, heat;
   void main() {
@@ -191,6 +208,7 @@ const SHADERS = {
   shield: [BALL, SHIELD_PIXEL],
   bend: [BEND, BEND_PIXEL],
   mark: [BALL, MARK_PIXEL],
+  gate: [BALL, GATE_PIXEL],
   beam: [TRAIL, BEAM_PIXEL],
   sprite: [SPRITE, PICTURE],
   trail: [TRAIL, TRAIL_PIXEL],
@@ -281,6 +299,7 @@ export class Particles {
             bolt: { value: as === "bolt" || as === "beam" ? 1 : 0 },
             heat: { value: b.packed[HEAT] ?? 0 },
             fire: { value: b.packed[FIRE] ?? 0 },
+            glow: number(AT.glow),
             cells: { value: b.packed[CELLS] ?? 0 },
           },
           transparent: true,

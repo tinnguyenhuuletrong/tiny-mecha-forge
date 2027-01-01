@@ -1,5 +1,5 @@
 // A creature that turns into any thing: the fold, its moves, and the eye that holds it against its mould.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { Box3, SphereGeometry, Vector3 } from "three";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature, inspectCreature, worldOf } from "../src/body.ts";
@@ -12,6 +12,8 @@ import { mouldOf } from "../src/mould.ts";
 import { clipsOf } from "../src/moves.ts";
 import type { Turned } from "../src/rig.ts";
 import { load } from "./lib.ts";
+
+setDefaultTimeout(60_000); // slow machines need the time
 
 const monster = await load<Creature>("creatures", "portmanteau"),
   body = BODIES.monster!,

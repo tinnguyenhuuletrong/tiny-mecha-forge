@@ -43,7 +43,7 @@ test.each(robots)("every gun on %s has a move that fires it, from a muzzle that 
     ).toBe(true);
   }
 });
-/** Both fists are on the bar of a two-handed weapon in every move that fights with it. */
+/** Both fists are on the bar of a two-handed weapon in every move that fights with it. In a great move one lets go, and is back at the end. */
 function bothHandsStay(a: Assembly) {
   const S = bothOf(a.holds)?.main;
   if (!S) return;
@@ -51,7 +51,7 @@ function bothHandsStay(a: Assembly) {
     turn = new Euler(...(HOLDS[hold][S].map((v) => (v * Math.PI) / 180) as [number, number, number]));
   for (const [name, c] of Object.entries(clipsOf(a))) {
     if (["shutdown", "victory"].includes(name) || c.group in FORMS) continue; // there the hands let go
-    for (let i = 0; i <= 10; i++) {
+    for (let i = 0; i <= 10; i += c.group === "Skill" ? 10 : 1) {
       const m = worldMatrices(sample(c, (c.time * i) / 10)),
         bar = new Vector3(...second!.at).applyEuler(turn).applyMatrix4(m[`grip.${S}`]),
         fist = new Vector3().setFromMatrixPosition(m[`grip.${S === "R" ? "L" : "R"}`]);

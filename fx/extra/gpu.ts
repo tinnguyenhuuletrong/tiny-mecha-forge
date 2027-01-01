@@ -32,7 +32,7 @@ const changed = (text: string, from: string, to: string) => {
         "  sizeOver: array<vec4f, 8>,",
         `  sizeOver: array<vec4f, 8>,
   back: f32, paint: f32, swirl: f32, wide: f32,
-  drift: f32, push: f32, spareA: f32, spareB: f32,
+  drift: f32, push: f32, seek: f32, spareB: f32,
   many: f32, bounce: f32, grip: f32, spread: f32,
   curl: f32, curlWide: f32, curlDrift: f32, pull: f32,
   turns: f32, hole: f32, fire: f32, cells: f32,
@@ -56,6 +56,7 @@ export const EXTRA_PIPELINES: Record<string, Shape> = {
   cloud: { ...round, pixel: "cloudPixel" },
   halfCloud: { ...PIPELINES.half, file: "extraDraw", entry: "ball", pixel: "cloudPixel" },
   shield: { ...round, pixel: "shieldPixel" },
+  gate: { ...round, pixel: "gatePixel" },
   mark: { ...round, pixel: "markPixel" },
   beam: { ...PIPELINES.trail, file: "extraDraw", entry: "beam" },
   sim: { stage: "simulate", file: "sim", entry: "sim", reads: "scene", memory: true },
@@ -66,8 +67,8 @@ function drawn({ layer: { extra, draw } }: Batch, c: Command, soft: boolean): Pi
   const as = extra?.draw?.as,
     { stage } = c;
   if (as === "bend") return { pipeline: "bend", stage: "bend" };
-  if ((as === "cloud" || as === "shield" || as === "mark") && !soft) return { pipeline: name(c.pipeline!), stage }; // without the depth: the plain way
-  if (as === "mark") return { pipeline: "mark", stage: "transparent" };
+  if ((as === "cloud" || as === "shield" || as === "mark" || as === "gate") && !soft) return { pipeline: name(c.pipeline!), stage }; // without the depth: the plain way
+  if (as === "mark" || as === "gate") return { pipeline: as, stage: "transparent" };
   if (as === "cloud") return { pipeline: stage === "half" ? "halfCloud" : "cloud", stage };
   if (extra?.sim && draw.as === "trail") return { pipeline: "simTrail", stage };
   return { pipeline: as ?? name(c.pipeline!), stage };
@@ -115,7 +116,7 @@ export function withExtra(
               data = new Float32Array([...c.data!, ...old, ...boxes]);
             const bits = new Int32Array(data.buffer);
             bits.set(new Int32Array(c.data!.buffer, c.data!.byteOffset, c.data!.length)); // some are whole numbers: bit by bit
-            if (b.layer.extra!.draw?.as === "mark") data[37] = 1; // it covers, but in the whole picture: it is sharp
+            if (["mark", "gate"].includes(b.layer.extra!.draw?.as ?? "")) data[37] = 1; // it covers, but in the whole picture: it is sharp
             bits[c.data!.length + 19] = ticks;
             return { ...c, data, size: data.byteLength };
           }

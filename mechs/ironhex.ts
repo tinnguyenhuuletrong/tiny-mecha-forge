@@ -148,7 +148,7 @@ export default defineMech({
   theme: { main: "emerald", second: "iron", accent: "gold" },
   omitFrame: ["neck", "wingmount", "backplate"],
   slots: {
-    "hand.R": "hex-caster",
+    hand: "hex-palm",
     "arm.L": "hex-ward",
     "ship-gun": "hex-prow",
     "ship-wing": "hex-wing",
@@ -159,10 +159,10 @@ export default defineMech({
     crest: false,
     back: false,
     "arm.L": { pos: [2, -5, 8], rot: [15, -30, 0] },
-    "ship-gun": { pos: [0, -1, 18] },
+    "ship-gun": { pos: [0, 0, 18] },
     "ship-side-gun": { pos: [22, 0, -2] },
     "ship-wing": { pos: [0, 2, -8] },
-    "ship-engine": { pos: [0, 12, -2] },
+    "ship-engine": { pos: [0, 12, 0] },
   },
   loose: { wing: 0.45, back: 0.25 },
   modes: {
@@ -195,8 +195,8 @@ export default defineMech({
         "jump",
         "dodge-left",
         "dodge-right",
-        "shoot",
-        "burst",
+        "palm",
+        "palm-both",
         "guard",
         "hit",
         "victory",
@@ -382,7 +382,7 @@ export default defineMech({
     // ---- Shoulders & Arms: layered gothic iron pauldrons, armored gauntlets, emerald emitters
     { name: "pauldron", bone: "shoulder.L", shape: "free", color: "iron", mesh: free(pauldronShell) },
     { name: "pauldronband", bone: "shoulder.L", shape: "free", color: "gold", mesh: free(pauldronBand) },
-    { name: "pauldroncrest", bone: "shoulder.L", shape: "free", color: "emerald", mesh: free(pauldronCrest) },
+    { name: "pauldroncrest", bone: "shoulder.L", shape: "free", color: "emerald", pos: [0, 0, -1.5], mesh: free(pauldronCrest) },
     {
       name: "pauldrongem",
       bone: "shoulder.L",

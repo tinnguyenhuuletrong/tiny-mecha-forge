@@ -20,8 +20,13 @@ export interface Skin {
 /** A pose of somebody with a skin. Without one, a layer is born as if it had no extra. */
 export interface Skinned extends Pose {
   skin?: Skin;
-  /** For a beam: metres to what it hits, as your ray says when it starts. Without it the line is as long as it can be. */
-  reach?: number;
+  /**
+   * Metres to what stops it: what a beam hits, or the wall at the end of a `run`. Your ray says it. Without it the line is as long as it can be.
+   * A `run` with a `turn` meets another wall than the one ahead. Give a function, and it asks for each way, in degrees beside +z.
+   */
+  reach?: number | ((turn: number) => number);
+  /** Those he means, the nearest first: the middle of each. Your game knows; nobody else does. */
+  targets?: readonly Vec3[];
 }
 /** Three corners after another, each with SPOT numbers. A corner takes its group from the first of its triangle: our bodies do not bend. */
 export function scatter(corners: Float32Array, many = 2048, seed = 7): Float32Array {

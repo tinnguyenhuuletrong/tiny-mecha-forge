@@ -19,6 +19,8 @@ export type Guns = Partial<Record<SlotName, number>>;
 export interface Mover {
   holds?: Holds;
   guns?: Guns;
+  /** Which of the great moves is his. */
+  skill?: string;
   modes?: Modes;
   /** What each bone carries, on the robot or in a form. The moves of a form take their time and their force from it, and loose plates swing by it. */
   body?: (form?: FormName) => Lump[];
@@ -35,7 +37,7 @@ export interface Shot {
   from: string;
 }
 /** A move of one robot: what CLIPS or a form says, and what follows from what he carries. */
-export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shots" | "sideways"> {
+export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shots" | "sideways" | "pair"> {
   /** A kind of move, or the form it belongs to: a creature gives its forms names of its own. */
   group: SharedClip["group"] | FormName | (string & {});
   shots?: Shot[];
@@ -116,7 +118,7 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
       speed: 60,
       doing: (t) => ({ bob: Math.abs(wave(t / 0.8)) * 0.9, bank: wave(t / 0.8) * 1.2 }),
     },
-    "tank-turn": { what: "The turret looks left and right.", time: 2.4, doing: (t) => ({ aim: 45 * wave(t / 2.4) }) },
+    "tank-turn": { what: "The turret turns all the way round.", time: 2.4, doing: (t) => ({ aim: 360 * smooth(t / 2.4) }) },
     "tank-fire": {
       what: "The cannon, once. The hull rocks on its wheels.",
       time: 1.5,
@@ -197,19 +199,22 @@ export const suits = ({ needs }: Pick<SharedClip, "needs">, hold: Need) => !need
 /** Everything it can play: the shared moves that fit what it carries, and what its forms add. */
 export function clipsOf(mover: Mover = {}): Record<string, Clip> {
   if (mover.moves) return mover.moves();
-  const { holds = {}, guns, body } = mover,
+  const { holds = {}, guns, body, skill: own } = mover,
     both = bothOf(holds),
     launchers = (Object.keys(guns ?? {}) as SlotName[]).filter((slot) => SLOTS[slot].type !== "hand" && !SLOT_TYPES[SLOTS[slot].type].form),
     out: Record<string, Clip> = {};
-  for (const [name, { both: own, sideways, ...shared }] of Object.entries(CLIPS)) {
+  for (const [name, { both: heavy, sideways, pair, ...shared }] of Object.entries(CLIPS)) {
+    if (guns && shared.group === "Skill" && name !== own) continue;
     // The hand that does it: the right one, if what it holds will do.
     const { needs } = shared,
-      hand = needs && (["hand.R", "hand.L"] as const).find((slot) => holds[slot] && suits(shared, holds[slot].hold)),
+      able = needs ? (["hand.R", "hand.L"] as const).filter((slot) => holds[slot] && suits(shared, holds[slot].hold)) : [],
+      hands = able.slice(0, pair ? 2 : 1),
+      hand = hands.length === (pair ? 2 : 1) ? hands[0] : undefined,
       launch = !!launchers.length && needs?.includes("launcher");
     if (guns && needs && !hand && !launch) continue;
-    const { pose, shots: times, ...clip } = { ...shared, ...(both && own?.[kindOf(both)]) }, // two hands have their own clock
-      flip = sideways ? both?.main === "L" : !both && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
-      shots = times && guns && shotsOf(Object.fromEntries((hand ? [hand] : launchers).map((slot) => [slot, times])), guns),
+    const { pose, shots: times, ...clip } = { ...shared, ...(both && heavy?.[kindOf(both)]) }, // two hands have their own clock
+      flip = sideways ? both?.main === "L" : !both && !pair && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
+      shots = times && guns && shotsOf(Object.fromEntries((hand ? hands : launchers).map((slot) => [slot, times])), guns),
       hit = clip.hit ?? times?.[0];
     const move: Clip = {
       ...clip,

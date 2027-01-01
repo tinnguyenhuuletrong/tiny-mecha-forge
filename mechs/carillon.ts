@@ -16,6 +16,8 @@ export default defineMech({
   omitFrame: ["neck"],
   slots: { "hand.R": "organ-pipe", "arm.L": "gong-shield" },
   mounts: { "arm.L": { pos: [0, -2, 6] } },
+  skill: { move: "stomp", title: "Nine tolls" },
+  effects: [{ play: "nine-tolls", on: ["stomp@hit"], bone: "root", at: [0, 1, 0], toward: [0, 1, 0] }],
   parts: [
     {
       name: "bellhead",

@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { ConvexHull } from "three/examples/jsm/math/ConvexHull.js";
 import { type Kind, SHAPES, floats } from "./shapes.ts";
 import type { Bone, FormName, Library, Loadout, Mech, MeshPiece, Mode, Module, Paint, Part, RegionName, SlotName, SlotType, Vec3 } from "./types.ts";
-import { BONES, BONE, isFormBone } from "./skeleton.ts";
+import { BONES, BONE, HOLD_NAMES, isFormBone } from "./skeleton.ts";
 import {
   type Assembly,
   FINISHES,
@@ -45,6 +45,7 @@ import {
   type V,
 } from "./measure.ts";
 import { checkMode } from "./form-checks.ts";
+import { CLIPS } from "./clips.ts";
 import { LIMITS } from "./limits.ts";
 import { FORMS, type Holds, type Sample, bothOf, posed, worldMatrices } from "./modes.ts";
 import { LOOSE, plateOf } from "./loose.ts";
@@ -72,7 +73,22 @@ import {
 } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "weld"]);
-const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "loose", "hp", "effects", "parts"]);
+const TOP = new Set([
+  "name",
+  "title",
+  "concept",
+  "palette",
+  "omitFrame",
+  "theme",
+  "slots",
+  "mounts",
+  "modes",
+  "loose",
+  "hp",
+  "skill",
+  "effects",
+  "parts",
+]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "effects", "palette", "parts"]);
 
 export interface Result {
@@ -217,13 +233,25 @@ function mechSchema(bp: Mech, err: Say) {
   for (const [k, v] of Object.entries(bp.loose ?? {}))
     if (!(k in LOOSE)) err(`loose: there is no plate "${k}".${near(k, new Set(Object.keys(LOOSE)))}`);
     else if (!isNum(v) || v < 0 || v > 1.5) err(`loose.${k} must be a number from 0 (bolted on) to 1.5; 1 is normal.`);
+  if (bp.skill) {
+    const { move, title } = bp.skill,
+      able = Object.keys(CLIPS).filter((n) => CLIPS[n]!.group === "Skill");
+    if (!able.includes(move)) err(`skill.move: there is no great move "${move}". Use ${able.join(", ")}.`);
+    else if (!bp.effects?.some((c) => Array.isArray(c.on) && c.on.some((n: string) => n.split("@")[0] === move)))
+      err(`skill: nothing is seen in "${move}". Give him an effect there: effects: [{ play: "...", on: ["${move}@hit"] }].`);
+    if (!title) err(`skill.title: write what people call it, such as "White-out".`);
+  }
   const bones: string[] = BONES.map((b) => b.name).filter((b) => !b.startsWith("grip") && !isFormBone(b)); // these hide and come out by themselves
   for (const [name, m] of Object.entries(bp.modes ?? {})) {
     if (!(name in FORMS)) {
       err(`modes: there is no form "${name}". Use ${Object.keys(FORMS).join(" or ")}.`);
       continue;
     }
-    for (const k of Object.keys(m)) if (!["nose", "bones"].includes(k)) err(`modes.${name}: unknown key "${k}". Use nose, bones.`);
+    for (const k of Object.keys(m)) if (!["nose", "bones", "turret"].includes(k)) err(`modes.${name}: unknown key "${k}". Use nose, bones, turret.`);
+    if (m.turret !== undefined && (m.turret !== "gun" || name !== "tank"))
+      err(
+        `modes.${name}.turret: only a tank has one, and the only word is "gun": then just the main gun turns. Leave it out, and the head turns with the pack.`,
+      );
     for (const [b, d] of Object.entries(m.bones ?? {})) {
       const id = `modes.${name}.${b}`;
       if (!bones.includes(b)) {
@@ -793,11 +821,15 @@ export function validateModule(m: Module, effects?: Library["effects"]): Result 
         if (!(f in SLOT_TYPES)) err(`fits: there is no slot type "${f}".${near(f, Object.keys(SLOT_TYPES))}`);
     if (!SIZES.includes(m.size)) err('"size" must be "S", "M" or "L".');
     if (m.fits?.includes("hand")) {
-      if (!["gun", "blade", "staff"].includes(m.hold ?? ""))
-        err('A hand module needs "hold": "gun" (barrel along the forearm), "blade" (across the fist) or "staff" (across the fist, always upright).');
+      if (!HOLD_NAMES.some((h) => h === m.hold))
+        err(
+          'A hand module needs "hold": "gun" (barrel along the forearm), "blade" (across the fist), "staff" (across the fist, always upright) or "palm" (worn on the open hand, it shoots out of the palm).',
+        );
       if (m.fits.some((f) => !inHand(f)))
         err('A hand module fits "hand", and the two main guns, "ship-gun" and "tank-gun". The space of the other slots is turned differently.');
     }
+    if (m.hold === "palm" && (m.fits.length > 1 || m.second))
+      err('A "palm" is worn on a hand, so it fits only "hand", and has no "second". For two, fill both hands.');
     if (m.fits?.includes("arm") && m.fits.length > 1) err('An arm module fits only "arm": its space is turned differently from the others.');
     if (m.fits?.includes("drone") && m.fits.length > 1) err('A drone module fits only "drone": it has no plug.');
     if (m.second !== undefined) {
@@ -1115,8 +1147,12 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         `Mode "${form}" is off: slot "${where}" is empty (${SLOT_TYPES[type].what}). ${fit.length ? `Fill it with ${fit.slice(0, 6).join(", ")}, or draw one: ` : "Draw one: "}bun run new module <name> ${type} M.`,
       );
     }
-    modes[form] = checkMode(form, mode, [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))], assembly.body(form), warn, (t) =>
-      hints.push(t),
+    modes[form] = checkMode(
+      form,
+      assembly.modes?.[form] ?? mode,
+      [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))],
+      assembly.body(form),
+      warn,
     );
   }
 

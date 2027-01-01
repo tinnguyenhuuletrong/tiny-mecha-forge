@@ -25,13 +25,13 @@ import type { Bundle } from "../fx/format.ts";
 import { bundleOf, bundleOfModule } from "./effects.ts";
 import { gameClips } from "./facts.ts";
 import { paletteWidth, writeGlb } from "./pack.ts";
-import { modeAt, worldMatrices } from "./modes.ts";
+import { modeAt, turretOf, worldMatrices } from "./modes.ts";
 import { BONES, BONE, HIDDEN, U, hideForms, runtimeName } from "./skeleton.ts";
 import { type Rig, bonesOf, rigOf } from "./rig.ts";
 import { floats } from "./shapes.ts";
 import { type Painted, union } from "./union.ts";
 import { SLOTS } from "./slots.ts";
-import type { Bone, FormName, Library, Module } from "./types.ts";
+import type { Bone, FormName, Library, Mode, Module } from "./types.ts";
 
 export type Style = "one" | "parts";
 /** For each level: at most this many triangles (or this share of them), and never further than `off` u from the true shape. */
@@ -264,15 +264,16 @@ export const summary = ({ drawn, loose, levels, files, effects }: GameFiles): st
 ];
 
 /** What turns by itself in a form: the turret with its guns. The rest is the hull. */
-const pieceOf = (form: FormName, bone: Bone): string => {
+const pieceOf = (form: FormName, mode: Mode, bone: Bone): string => {
   if (form !== "tank") return "body";
+  if (mode.turret === "gun") return turretOf(mode).includes(bone) ? "turret" : "hull";
   if (bone in SLOTS && SLOTS[bone as keyof typeof SLOTS].type === "tank-gun") return "gun";
-  return bone === "head" || bone === "back" ? "turret" : "hull";
+  return turretOf(mode).includes(bone) ? "turret" : "hull";
 };
 /**
  * One form without bones, for a game that has no robot: `body` of a ship, or `hull`, `turret` and `gun` of a tank.
- * What touches is welded, so nothing is left inside. Zero of a tank is on the ground under the neck,
- * where its turret turns. A ship leans about its middle, so there it is the middle.
+ * What touches is welded, so nothing is left inside. Zero of a tank is on the ground under the middle of its turret:
+ * the neck, or the foot of the gun if only that turns, and then the gun is the turret. A ship leans about its middle, so there it is the middle.
  */
 export async function formModel(
   assembly: Assembly,
@@ -284,14 +285,15 @@ export async function formModel(
   await MeshoptSimplifier.ready;
   const world = worldMatrices(modeAt(form, mode)),
     neck = world.head.elements,
-    zero = new THREE.Matrix4().makeTranslation(-neck[12]!, 0, -neck[14]!),
+    [x, , z] = mode.pivot ?? [0, 0, 0],
+    zero = new THREE.Matrix4().makeTranslation(-neck[12]! - x, 0, -neck[14]! - z),
     paints: FullPaint[] = [],
     color = painter(paints),
     pieces = new Map<string, Painted[][]>();
   for (const s of expand(assembly)) {
     const at = world[s.bone];
     if (at.getMaxScaleOnAxis() < HIDDEN * 2) continue; // put away in this form
-    const piece = pieceOf(form, s.bone);
+    const piece = pieceOf(form, mode, s.bone);
     pieces.set(piece, [...(pieces.get(piece) ?? []), color(s, zero.clone().multiply(at))]);
   }
   const wholes: [string, Whole][] = [];

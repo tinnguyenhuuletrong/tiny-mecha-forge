@@ -87,6 +87,12 @@ Every layer can have a word `extra`. With it a particle can do much more. It is 
 | lightning over his armour                              | `from: "skin"`, `draw: { as: "bolt" }` | `effects/overload.ts`                  |
 | he is built out of blocks, or burns to ash             | `sweep`, `from: "sweep"`, `paint`      | `effects/warp-in.ts`, `effects/ash.ts` |
 | things that fall into a hole, or fly round a point     | `sim: { pull }`                        | `effects/singularity.ts`               |
+| spikes, fire or cracks that run over the floor         | `run: { long, wide }`, `over`          | `effects/white-out.ts`                 |
+| a swarm that bends its way and lands on them           | `seek: { long }`                       | `effects/return-to-sender.ts`          |
+| his own shape flies at them                            | `from: "skin"`, `seek: { whole }`      | `effects/seven-shadows.ts`             |
+| lightning that jumps from one to the next              | `from: "target"`, `as: "bolt"`         | `effects/live-wire.ts`                 |
+| it falls on them from the sky, or opens under them     | `from: "target"`, `over`               | `effects/live-wire.ts`                 |
+| a hole in the air, to another place                    | `draw: { as: "gate" }`                 | `effects/return-to-sender.ts`          |
 
 - **Make it his own.** The files on the right are places to start, not the answer. An octopus does not shoot our blue laser: he squirts a ray of ink that eats into the floor.
 - **The plain layer comes first.** Leave `extra` out in your head: is it still a good layer? An old phone plays only that. What is nothing without its extra gets `only: true`.
@@ -94,6 +100,46 @@ Every layer can have a word `extra`. With it a particle can do much more. It is 
 - Does it hit things? Look at it beside a wall: `bun run shot blast wall`. A ray ends there, a burn lies on it. What he shoots flies at it with `bun run shot nectar-spit wall to:1,0,0`.
 
 [All words, what they cost, and what does not work yet](../reference/effect-experiments.md).
+
+### A great move
+
+A robot can have one move of his own: [`skill`](../reference/blueprint.md#his-great-move). Three lines in his file, and one effect:
+
+```ts
+// mechs/sastruga.ts
+skill: { move: "stomp", title: "White-out" },
+effects: [{ play: "white-out", on: ["stomp@hit"], bone: "root", at: [0, 1, 20] }],
+```
+
+**The effect is the move.** Nobody writes down who is hurt: the arena reads it from the words of the layers.
+
+```text
+   the effect has              who is hurt                              when
+   run                         who stands on the way                    when it comes past
+   seek, or from "target"      the three that he means                  when it lands
+   draw: "beam"                whom the ray touches as it goes round    at that moment
+   none of these               all who are nearer than 2.2 m            at @hit
+```
+
+- **One idea, and it is his.** An ice yacht breaks the ice, an air letter sends all the mail back. Say it in one sentence first. If it fits two robots, it is no good yet.
+- **Big.** People see it from above and from far. A spike is as high as his chest, a gate as large as his head, the way is 4 m long.
+- **Loud, then gone.** It may have 300 particles and more, but after 2 seconds the floor is free.
+- `bone: "root"` is the floor under him, and does not lean with him: take it for all that runs, falls or opens there. `at: [0, 1, 20]` is in front of his feet.
+- From `"target"` the place is the middle of somebody's body. `over: 0.02` brings it to the floor under him, `over: 5` into the sky over him. To let it fall: a cue with `toward: [0, 1, 0]` and a negative `speed`.
+- **A ray that goes round with him** (`whirl`): `spawn: { rate: 60 }`, `life: 0.05`, `space: "local"`. Each is new, so each ends at what stands there now. Example: `effects/all-ships-home.ts`.
+- `bun run shot <name> fx:stomp@far` shows it from above, as the arena does, until the last particle is gone. Three grey posts stand there when it needs somebody to hit. `fx:stomp@plain` is the same for an engine without the extras.
+- **For each target one.** The first birth goes to the nearest target, the second to the next, and so on. So `count: 3` serves three, and a stone and its tail go to the same one if their layers start together with the same `count`.
+- **When does it hurt?** At most three blows count, and those less than 0.15 s apart are one. What lies under a target hurts 0.1 s after its birth, what comes from more than 1 m over him when its life ends.
+
+What people ran into, so you do not:
+
+- **Without `from`, it flies all ways.** That is the shape `point`. Straight up, down or ahead is `from: { shape: "cone", angle: 0 }`.
+- **A `run` begins under him.** So the cue stands in front of his feet, or the first spike is inside him.
+- **A `trail` has a flat head.** You see it when it is thick. A `disc` on the same way hides it.
+- **`smoke` gets holes** in the second half of its life. A body of steam that has to stay whole grows with `sizeOverLife`.
+- **A child looks where the emitter looks**, and not where its parent flew. With `move: { inherit: 0.001 }` and `face: "velocity"` it stands still and points along the way of its parent.
+- **What has to cover something is later in the same list.** Between two effects nobody knows which is in front.
+- **`whirl` turns him to his left:** the way of a positive `run.turn`. In a ring with `even: true` round a cue that points up, the first one is at his left side, 90 degrees.
 
 ## 2. Attach it
 
