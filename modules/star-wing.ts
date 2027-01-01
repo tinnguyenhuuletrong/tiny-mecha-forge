@@ -23,7 +23,7 @@ export default defineModule({
   concept: "The side of a starfighter: a long engine with a nose like a pencil, and a wing swept back from it.",
   fits: ["ship-wing"],
   size: "L",
-  effects: [{ play: "jet", on: ["ship", "ship-boost"], at: [0, ENGINE, -31], toward: [0, 0, -1] }],
+  effects: [{ play: "jet", on: ["to-ship", "ship", "ship-boost", "ship-roll", "ship-fire", "from-ship"], at: [0, ENGINE, -31], toward: [0, 0, -1] }],
   palette: {
     hull: "@main",
     stripe: "@accent",
