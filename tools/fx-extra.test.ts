@@ -49,6 +49,7 @@ test("an engine without the experiments plays the rest of the layer, and leaves 
         const p = new Player(2);
         p.play(x, at, 5);
         for (let i = 0; i < 30; i++) p.step(1 / 60);
+        for (const b of p.batches) if (b.layer.extra?.only) expect(b.head, `${e.name} ${b.layer.name}`).toBe(0); // also what is born where another one dies
         return p.batches.filter((b) => !b.layer.extra?.only).map((b) => [b.head, ...p.instances(b).data.map((v) => (Number.isNaN(v) ? 0 : v))]);
       });
     // The lots of a layer follow from its place, so only the numbers of births are the same behind a missing layer.
@@ -84,6 +85,14 @@ test("whom he means: it is born at them, runs over the floor to them, or bends i
   expect(each(at3({ extra: { from: "target" } }, 0)).every((n) => n > 100)).toBe(true);
   expect(at3({ extra: { from: "target", over: 5 } }, 0).every((p) => p[1] === 5 && foes.some((f) => f[0] === p[0] && f[2] === p[2]))).toBe(true);
   expect(at3({ extra: { from: "target" } }, 0, { targets: [] }).every((p) => near(p, [0, 0, 0]) < 1e-6)).toBe(true); // nobody said
+  // one for each, and the next wave begins with the next one. So a stone and its tail go to the same man
+  const one = (layers: object[]) => {
+    const p = new Player(2, extra);
+    p.play({ fx: 1, name: "t", duration: 1, layers: layers.map((l, i) => ({ name: `${i}`, life: 1, size: 0.1, draw: { as: "sprite", look: "disc" }, extra: { from: "target" }, ...l })) } as unknown as Effect, { ...at, targets: [...foes, [5, 1, 5]] } as Skinned); // prettier-ignore
+    for (let t = 0; t < 0.5; t += 1 / 60) p.step(1 / 60);
+    return p.batches.map((b) => Array.from({ length: b.head }, (_, i) => Math.round(b.records[i * RECORD]!)).join());
+  };
+  expect(one([{ spawn: { count: 3 } }, { spawn: { count: 1 } }, { spawn: { count: 1 } }, { spawn: { at: 0.1, count: 1 } }])).toEqual(["2,-1,5", "2", "2", "-1"]); // prettier-ignore
   // seek: its own way first, and then it is there
   const way = { from: { shape: "sphere" }, speed: 3, extra: { seek: { long: 4 } } };
   expect(Math.min(...at3(way, 0.3).map((p) => p[1]!))).toBeLessThan(-0.3);

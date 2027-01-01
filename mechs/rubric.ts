@@ -253,6 +253,11 @@ export default defineMech({
   omitFrame: ["neck"],
   slots: { "hand.R": "stylograph", "arm.L": "charter" },
   mounts: { "arm.L": { pos: [-1, -5, 8], rot: [20, -40, 0] } },
+  skill: { move: "whirl", title: "Red line" },
+  effects: [
+    { play: "red-line", on: ["whirl@hit"], bone: "root", at: [0, 1, 0] },
+    { play: "nib-fence", on: ["whirl@hit"], bone: "root", at: [0, 1.5, 0], toward: [0, 1, 0] },
+  ],
   parts: [
     // ---- head ----
     { name: "bowl", bone: "head", shape: "free", color: "vermilion", mesh: free(bowl) },

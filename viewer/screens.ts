@@ -13,6 +13,7 @@ import type { BuiltMech } from "../src/build.ts";
 import type { Effect } from "../fx/format.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { Particles } from "./particles.ts";
+import type { Chunk } from "./yard.ts";
 import { type Burn, burnOf, cornersOf } from "./skin.ts";
 
 /** Somebody to draw. `skin` says where each group is now, also of what broke off and flies. */
@@ -23,7 +24,8 @@ export interface Actor {
 export interface Screen {
   /** The most sparks in one layer. */
   most: number;
-  put(actors: readonly Actor[], walls: readonly Solid[]): void;
+  /** `chunks`: all that the yard is made of. Each one is drawn where its `m` says. */
+  put(actors: readonly Actor[], chunks: readonly Chunk[]): void;
   use(player: Player): void;
   /** `told`: the walls that the particles know. `lined`: the only one that a line goes over now, as in warp-in. */
   draw(cam: THREE.PerspectiveCamera, told: readonly Solid[], lined?: Actor): void;
@@ -33,36 +35,16 @@ export interface Screen {
   /** The graphics chip went away, and this picture stands still for ever. */
   lost?: Promise<unknown>;
 }
-const HERE = new THREE.Matrix4().elements,
-  PAINT = [
-    [0.62, 0.68, 0.78],
-    [0.7, 0.75, 0.84],
-  ],
-  WOOD = [0.55, 0.33, 0.16];
-/** The triangles of a wall in blocks of half a metre, with a gap between them: place 3, normal 3, paint 3, group. What stands crooked is a crate. */
-function blocks({ pos, half, turn = 0 }: Solid, group: number): number[] {
+/** The triangles of a chunk where it was built: place 3, normal 3, paint 3, group. */
+function triangles({ mid, half, turn, paint }: Chunk, group: number): number[] {
   const out: number[] = [],
     box = solidMesh("box"),
-    [nx, nz] = [half[0], half[2]].map((h) => (turn ? 1 : Math.max(1, Math.round(h / 0.25)))) as [number, number],
-    size = [half[0] / nx, half[1], half[2] / nz],
     [c, s] = [Math.cos(turn), Math.sin(turn)];
-  for (let a = 0; a < nx; a++)
-    for (let b = 0; b < nz; b++)
-      for (let i = 0; i < box.length; i += 6) {
-        const at = [-half[0] + size[0]! * (2 * a + 1), 0, -half[2] + size[2]! * (2 * b + 1)],
-          [x, y, z] = at.map((v, k) => v + Math.sign(box[i + k]!) * size[k]! * (k === 1 ? 1 : 0.965)) as [number, number, number],
-          [n, m, o] = [box[i + 3]!, box[i + 4]!, box[i + 5]!];
-        out.push(
-          c * x + s * z + pos[0],
-          y + pos[1],
-          c * z - s * x + pos[2],
-          c * n + s * o,
-          m,
-          c * o - s * n,
-          ...(turn ? WOOD : PAINT[(a + b) % 2]!),
-          group,
-        );
-      }
+  for (let i = 0; i < box.length; i += 6) {
+    const [x, y, z] = half.map((v, k) => Math.sign(box[i + k]!) * v) as [number, number, number],
+      [n, m, o] = [box[i + 3]!, box[i + 4]!, box[i + 5]!];
+    out.push(c * x + s * z + mid[0], y + mid[1], c * z - s * x + mid[2], c * n + s * o, m, c * o - s * n, ...paint, group);
+  }
   return out;
 }
 export async function chip(canvas: HTMLCanvasElement): Promise<Screen> {
@@ -73,7 +55,7 @@ export async function chip(canvas: HTMLCanvasElement): Promise<Screen> {
   return {
     most: Infinity,
     lost: host.device.lost,
-    put(actors, walls) {
+    put(actors, chunks) {
       const lists: Float32Array[] = [],
         owner: [Skin, number][] = [];
       from = new Map();
@@ -86,13 +68,14 @@ export async function chip(canvas: HTMLCanvasElement): Promise<Screen> {
         lists.push(corners);
         from.set(a, [first, owner.length]);
       }
-      lists.push(new Float32Array(walls.flatMap((w) => blocks(w, owner.length))));
+      const first = owner.length;
+      lists.push(new Float32Array(chunks.flatMap((c, i) => triangles(c, first + i))));
       const corners = new Float32Array(lists.reduce((n, l) => n + l.length, 0));
       lists.reduce((n, l) => (corners.set(l, n), n + l.length), 0);
       host.stand({
         corners,
-        groups: owner.length + 1,
-        skin: { spots: scatter(corners, 1), group: (i) => (owner[i] ? owner[i][0].group(owner[i][1]) : HERE) },
+        groups: first + chunks.length,
+        skin: { spots: scatter(corners, 1), group: (i) => (owner[i] ? owner[i][0].group(owner[i][1]) : chunks[i - first]!.m.elements) },
       });
     },
     use: (player) => host.use(player),
@@ -113,12 +96,19 @@ export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen
     /** Everybody who was here once: he has his ink, and his shader with the line. */
     known = new Map<Actor, Burn | undefined>(),
     burns = new Map<Actor, Burn | undefined>(),
-    nobody = { playing: [] } as unknown as Player;
-  let yard: THREE.Mesh | undefined, player: Player, particles: Particles | undefined;
+    nobody = { playing: [] } as unknown as Player,
+    BOX = new THREE.BoxGeometry(2, 2, 2),
+    STONE = new THREE.MeshStandardMaterial({ roughness: 0.8 }),
+    [built, turn] = [new THREE.Matrix4(), new THREE.Quaternion()],
+    UP = new THREE.Vector3(0, 1, 0);
+  let yard: THREE.InstancedMesh | undefined,
+    stones: readonly Chunk[] = [],
+    player: Player,
+    particles: Particles | undefined;
   stage.shade(6.5);
   return {
     most: 5000,
-    put(actors, walls) {
+    put(actors, chunks) {
       for (const a of burns.keys()) stage.scene.remove(a.mech.object);
       burns.clear();
       for (const a of known.keys()) {
@@ -140,14 +130,13 @@ export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen
       }
       if (yard) {
         stage.scene.remove(yard);
-        yard.geometry.dispose();
-        (yard.material as THREE.Material).dispose();
+        yard.dispose();
       }
-      const data = new THREE.InterleavedBuffer(new Float32Array(walls.flatMap((w) => blocks(w, 0))), 10),
-        shape = new THREE.BufferGeometry();
-      for (const [name, at] of [["position", 0], ["normal", 3], ["color", 6]] as const) shape.setAttribute(name, new THREE.InterleavedBufferAttribute(data, 3, at)); // prettier-ignore
-      yard = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+      stones = chunks;
+      yard = new THREE.InstancedMesh(BOX, STONE, chunks.length);
+      chunks.forEach((c, i) => yard!.setColorAt(i, new THREE.Color(...c.paint)));
       yard.castShadow = yard.receiveShadow = true;
+      yard.frustumCulled = false; // they fly
       stage.scene.add(yard);
     },
     use(p) {
@@ -160,6 +149,11 @@ export function old(canvas: HTMLCanvasElement, lines: readonly Effect[]): Screen
       particles!.around = told;
       particles!.update(player, cam.position);
       for (const [a, burn] of burns) burn?.(a === lined ? player : nobody, a === lined);
+      stones.forEach((c, i) => {
+        built.compose(new THREE.Vector3(...c.mid), turn.setFromAxisAngle(UP, c.turn), new THREE.Vector3(...c.half));
+        yard!.setMatrixAt(i, built.premultiply(c.m));
+      });
+      if (yard) yard.instanceMatrix.needsUpdate = true;
       stage.draw(cam, undefined, particles!.bends);
       stage.show();
     },

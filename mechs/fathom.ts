@@ -16,6 +16,8 @@ export default defineMech({
   omitFrame: ["neck", "wingmount"],
   slots: { "hand.R": "gaff" },
   mounts: { crest: false },
+  skill: { move: "whirl", title: "Maelstrom" },
+  effects: [{ play: "maelstrom", on: ["whirl@hit"], bone: "root", at: [0, 2, 0], toward: [0, 1, 0] }],
   parts: [
     { name: "helmet", bone: "head", shape: "ball", color: "navy", size: [39, 36, 38], pos: [0, 15, 0] },
     { name: "neckring", bone: "head", shape: "cyl", color: "brass", r: 14, r2: 13, h: 4, sides: 28, pos: [0, 0, 0] },

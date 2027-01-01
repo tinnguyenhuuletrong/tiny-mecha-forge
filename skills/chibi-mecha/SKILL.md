@@ -14,6 +14,7 @@ You write TypeScript data; the harness builds, checks, photographs and exports i
 | a gun, blade, hammer, shield, pod, booster, drone | `modules/<name>.ts`: solids in the module's own space, with a slot type and a size | `bun run new module <name> <slot, or gun / blade / staff / palm> <S\|M\|L>`                           |
 | a refit of what exists                            | `loadouts/<name>.ts`: a base mech, swapped armour, filled slots                    | `bun run new loadout <name> <mech>`                                                                   |
 | fire, smoke, a streak                             | `effects/<name>.ts`, and a line `effects: [{ play, on }]` in the module or mech    | `bun run new effect <name>`, then [the guide](../../docs/guides/make-an-effect.md)                    |
+| a great move that only he has                     | `skill: { move, title }` in the mech, and one large effect on that move            | [the guide](../../docs/guides/make-an-effect.md#a-great-move)                                         |
 | a creature that turns into a thing                | a `forms` entry in the creature: a mould, and a place for each joint               | [make-a-creature.md](../../docs/guides/make-a-creature.md#make-it-turn-into-a-thing)                  |
 | robot to ship or tank                             | a `modes` entry in the mech, and its "must" slots filled                           | [docs/reference/transform.md](../../docs/reference/transform.md)                                      |
 

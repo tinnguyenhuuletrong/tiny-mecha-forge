@@ -184,7 +184,7 @@ export const plain = (e: Effect): Effect => ({ ...e, layers: e.layers.filter((l)
 export const MOST = 2048;
 /** The most with extra.sim: nobody sorts them. */
 export const MOST_SIM = 131072;
-const top = (v: Value) => (typeof v === "number" ? v : v[1]);
+export const top = (v: Value) => (typeof v === "number" ? v : v[1]);
 /** The most births of a layer in any `span` of seconds. A child is written down when its parent is born, so it waits that life too. */
 function mostBorn(e: Effect, l: Layer, span: number): number {
   const { count = 0, rate = 0, long = e.duration, onDeathOf } = l.spawn,

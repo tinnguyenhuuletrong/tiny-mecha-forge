@@ -127,7 +127,19 @@ effects: [{ play: "white-out", on: ["stomp@hit"], bone: "root", at: [0, 1, 20] }
 - `bone: "root"` is the floor under him, and does not lean with him: take it for all that runs, falls or opens there. `at: [0, 1, 20]` is in front of his feet.
 - From `"target"` the place is the middle of somebody's body. `over: 0.02` brings it to the floor under him, `over: 5` into the sky over him. To let it fall: a cue with `toward: [0, 1, 0]` and a negative `speed`.
 - **A ray that goes round with him** (`whirl`): `spawn: { rate: 60 }`, `life: 0.05`, `space: "local"`. Each is new, so each ends at what stands there now. Example: `effects/all-ships-home.ts`.
-- `bun run shot <name> fx:stomp` shows it. Three grey posts stand there when it needs somebody to hit.
+- `bun run shot <name> fx:stomp@far` shows it from above, as the arena does, until the last particle is gone. Three grey posts stand there when it needs somebody to hit. `fx:stomp@plain` is the same for an engine without the extras.
+- **For each target one.** The first birth goes to the nearest target, the second to the next, and so on. So `count: 3` serves three, and a stone and its tail go to the same one if their layers start together with the same `count`.
+- **When does it hurt?** At most three blows count, and those less than 0.15 s apart are one. What lies under a target hurts 0.1 s after its birth, what comes from more than 1 m over him when its life ends.
+
+What people ran into, so you do not:
+
+- **Without `from`, it flies all ways.** That is the shape `point`. Straight up, down or ahead is `from: { shape: "cone", angle: 0 }`.
+- **A `run` begins under him.** So the cue stands in front of his feet, or the first spike is inside him.
+- **A `trail` has a flat head.** You see it when it is thick. A `disc` on the same way hides it.
+- **`smoke` gets holes** in the second half of its life. A body of steam that has to stay whole grows with `sizeOverLife`.
+- **A child looks where the emitter looks**, and not where its parent flew. With `move: { inherit: 0.001 }` and `face: "velocity"` it stands still and points along the way of its parent.
+- **What has to cover something is later in the same list.** Between two effects nobody knows which is in front.
+- **`whirl` turns him to his left:** the way of a positive `run.turn`. In a ring with `even: true` round a cue that points up, the first one is at his left side, 90 degrees.
 
 ## 2. Attach it
 

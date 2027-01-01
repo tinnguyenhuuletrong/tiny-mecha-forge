@@ -40,6 +40,20 @@ test("a great move hurts somebody, and its effects say when", () => {
   expect(blows("sastruga")).toEqual([{ at: 0.8, how: "line", takes: 0.5, long: 4.2, wide: 0.8, turn: 0 }]);
   expect(blows("aerogram").map((b) => b.how)).toEqual(["target", "target", "target"]);
 });
+test("the hand sees the shape of each move that hurts, before he does it", () => {
+  for (const a of all) {
+    const f = fighterOf(a);
+    for (const form of f.forms) for (const n of f.moves(form)) expect(f.marks(n).length > 0, `${a.name} ${n}`).toBe(f.way(n) !== undefined);
+    expect(f.basic(""), a.name).toBeDefined();
+  }
+  const marks = (n: string) => {
+    const f = fighterOf(all.find((a) => a.name === n)!);
+    return f.marks(f.skill!.move);
+  };
+  expect(marks("sastruga")).toEqual([{ as: "strip", long: 4.2, wide: 0.8, turn: 0 }]);
+  expect(marks("aerogram")).toEqual([{ as: "ring", long: 0.9, there: true }]);
+  expect(marks("rubric").length).toBe(5);
+});
 test("the move he shows first", () => {
   const best = (n: string, form = "") => {
     const f = fighterOf(all.find((a) => a.name === n)!),

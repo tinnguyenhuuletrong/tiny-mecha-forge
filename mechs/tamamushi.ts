@@ -18,6 +18,8 @@ export default defineMech({
   omitFrame: ["neck"],
   slots: { "hand.R": "snout-rifle", "arm.L": "elytron" },
   mounts: { "arm.L": { pos: [6, -10, 2] } },
+  skill: { move: "whirl", title: "Seven colours" },
+  effects: [{ play: "seven-colours", on: ["whirl@hit"], bone: "chest", at: [0, 4, 0], toward: [1, 0.12, 0], mirror: true }],
   parts: [
     // head: a domed shell, a black face, two big faceted eyes and lamellate antennae
     {

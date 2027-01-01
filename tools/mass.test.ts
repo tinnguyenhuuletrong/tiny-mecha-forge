@@ -71,7 +71,7 @@ test("a heavy gun kicks harder, the hull comes after the barrel, and all is stil
     const most = (gun: number) => Math.max(...Array.from({ length: 45 }, (_, i) => Math.abs(kick(gun, form)(i / FPS).pitch!)));
     expect(most(1), form).toBeGreaterThan(most(0.4) * 1.3);
     expect(kick(1, form)(0.1 + 1 / FPS).kick![`${form}-gun`]).toBeGreaterThan(4);
-    expect(Math.abs(kick(1, form)(0.1 + 1 / FPS).pitch!), form).toBeLessThan(2);
+    expect(Math.abs(kick(1, form)(0.1 + 1 / FPS).pitch!), form).toBeLessThan(most(1) * 0.4); // the hull has only begun
     const { kick: barrel, pitch, push, bank, yaw } = kick(1, form)(1.5);
     for (const x of [pitch, push, bank, yaw, barrel![`${form}-gun`]]) expect(Math.abs(x!)).toBeLessThan(1e-6);
   }

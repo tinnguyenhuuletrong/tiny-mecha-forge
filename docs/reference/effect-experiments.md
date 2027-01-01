@@ -18,6 +18,14 @@ These are the wilder effects. They are **not** part of the plain [effect format]
 | `live-wire`        | lightning jumps from one to the next                                             | target, bolt              |
 | `return-to-sender` | gates burn open in the air, and a swarm comes out of them and finds everybody    | gate, seek                |
 | `seven-shadows`    | his own shape in points of light flies at them                                   | skin, seek                |
+| `high-water`       | a wave as high as his chest rolls over the floor, and lamps ride on it           | run                       |
+| `siege-night`      | burning boulders fall on them from the sky                                       | target, over              |
+| `air-support`      | a ring of light on the floor round each, then rockets come down on it            | target, seek              |
+| `geyser`           | water breaks out of the floor under them                                         | target, over              |
+| `eight-arms`       | gates open in the floor, and arms of ink come out                                | target, gate              |
+| `golden-horn`      | a horn as high as a house breaks out beside each one                             | target                    |
+| `red-line`         | five lines of ink run out of him, and burn                                       | run                       |
+| `last-word`        | nibs write a ring round him, turn, and find them                                 | seek                      |
 | `barrier`          | cells of light wake up where a shot lands, and a wave runs round the ball        | shield, bend              |
 | `fountain`         | a ring of sparks goes up and rains down on his shoulders                         | sim                       |
 | `singularity`      | a hole bends the picture round itself, and a disc of light falls into it         | sim, bend                 |
@@ -27,9 +35,20 @@ These are the wilder effects. They are **not** part of the plain [effect format]
 
 ![A blast in four moments, the shield, the fountain, the hole, mist after a blast, and the laser with its burn, on WebGPU](../assets/experiments-2.jpg)
 
-**[Play with them in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html)**: be any robot or creature, change into his forms, and play each of his moves with its effects. Break pieces off with a tap, or wreck everybody. Switch the walls or the whole of `extra` off. Name somebody in the address, and you are him: `arena/index.html#riposte`.
+**[Try them in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html)**: your hero against a puppet, and you choose both. It is a place to test moves, so nothing has to cool down.
 
-`viewer/arena.ts` shows what a game has to do: tell the walls, say how far a ray goes, and play each robot's own effects. `viewer/fighter.ts` reads from a design what he can do. So a new design is in the arena without a word about it, and `tools/arena.test.ts` looks if each of his moves can be seen there. While you work on it: `bun dev`, then http://localhost:5173/arena.
+```text
+   Q W E A S D     his moves in this form. Hold the key: its shape lies on the floor. Let go: he does it at the mouse
+   R               his great move, from any form
+   right click     walk there, or attack him until he falls
+   left click      his quick shot or blow
+   Space, F        a dodge to the mouse, and his next form
+   a finger        drag to drive, tap the floor or the puppet, tap a move
+```
+
+The puppet has a life bar, and is back three seconds after its end. Let it stand still or fight back. Walls, crates and drums of fuel break, a drum lights the next one, and after a while all of it flies together again. Name somebody in the address, and you are him: `arena/index.html#riposte`.
+
+`viewer/arena.ts` shows what a game has to do: tell the walls, say how far a ray goes, and play each robot's own effects. `viewer/fighter.ts` reads from a design what he can do, `viewer/yard.ts` is the yard that breaks, and `viewer/hud.ts` is what lies over the picture. So a new design is in the arena without a word about it, and `tools/arena.test.ts` looks if each of his moves can be seen there. While you work on it: `bun dev`, then http://localhost:5173/arena.
 
 Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`, beside him: `bun run shot blast on:tako at:0.9,0.3,0.3`, beside a wall: `bun run shot blast wall`.
 
@@ -64,7 +83,7 @@ export default defineEffect({
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `from: "skin"`                     | **the mesh emitter.** Born on the skin of who plays it, and `+z` points straight out. A cue on a weapon: only on that weapon. A cue on a body: on all of him. Not on a piece that broke off. `from.shape` then counts from there                                                                                               |
 | `from: "sweep"`                    | only where the line of the sweep is at that moment                                                                                                                                                                                                                                                                             |
-| `from: "target"`                   | born at those he means: the game gives the middle of each, as `targets` of the pose. With a `bolt`, it jumps from the emitter to the first, and every 0.07 s on to the next. Nobody was given? At the emitter                                                                                                                  |
+| `from: "target"`                   | born at those he means: the game gives the middle of each, as `targets` of the pose. The first birth goes to the nearest, the second to the next, and so on. Layers that start together go together. With a `bolt`, it jumps from the emitter to the first, and every 0.07 s on to the next. Nobody was given? At the emitter  |
 | `over: 0.02`                       | so many metres over the floor, wherever the emitter is. 0.02 lies under somebody, 5 is the sky over him                                                                                                                                                                                                                        |
 | `run: { long, wide, turn }`        | the births walk over the floor, `long` metres along `+z` as long as the layer spawns, and each points up. With a `count` all are there at once. `wide`: the whole width of the way. `turn`: so many degrees beside `+z`, so three layers make a fan. A wall at `reach` ends it                                                 |
 | `seek: { long, wide, whole }`      | it leaves as `speed` says, then bends, and lands on one of the `targets` at the end of its life. Nobody was given? `long` metres along `+z`. `wide`: so far beside. `whole`: all who are born together have one goal and keep their places, so a body of points flies as a body. With `back` it comes out of them and into him |

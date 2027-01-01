@@ -66,7 +66,11 @@ export default defineMech({
     eye: { color: "#ffe27a", finish: "glow" },
   },
   omitFrame: ["neck"],
-  effects: [{ play: "dust", on: "land", size: 1.5 }],
+  skill: { move: "stomp", title: "Eight arms" },
+  effects: [
+    { play: "dust", on: "land", size: 1.5 },
+    { play: "eight-arms", on: ["stomp@hit"], bone: "root", at: [0, 1, 75], toward: [0, 1, 0] },
+  ],
   slots: {
     "hand.R": "ink-cannon",
     "ship-gun": "ink-cannon",

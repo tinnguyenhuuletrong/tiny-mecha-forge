@@ -74,9 +74,11 @@ export interface Scene {
   blow?: { at: number; slot: string };
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
-  /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
-  /** From where. `wide`: from the usual side, twice as far away. */
-  side?: "back" | "front" | "rts" | "wide";
+  /**
+   * From where. `back`: as in most games. `rts`: from above and on grass, as in a strategy game. `wide`: from the usual side, twice as far away.
+   * `far`: from above, with all that a great move reaches. `plain`: the same, as an engine without the extras shows it.
+   */
+  side?: "back" | "front" | "rts" | "wide" | "far" | "plain";
   /** Only the effect. `half` is how much to show, in metres. `body`: he stands there too, and it plays at `at`, for him at 0 0 0 if you say nothing. `wall`: one stands beside it. */
   alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[]; to?: readonly number[]; wall?: boolean };
   label: string;
@@ -399,7 +401,7 @@ window.scenes = (subject, rows, cell) => {
       sweep();
       pose(0);
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
-        show = new Show({ ...bundle, cues }, new Player(24, extra), (n) => mech && seen(n));
+        show = new Show({ ...bundle, cues }, new Player(24, row.side === "plain" ? undefined : extra), (n) => mech && seen(n));
       if (alone) show.player.play(alone, from!, 1);
       if (row.hit && !row.blow) show.tell(row.hit, { pos: HIT, rot: [0, 1, 0, 0] });
       let now = 0,
@@ -438,12 +440,13 @@ window.scenes = (subject, rows, cell) => {
     const [x, y, z] = burns && row.blow ? tip(row.blow.slot) : HIT,
       wall: Solid | undefined = row.alone?.wall ? WALL : burns ? { pos: [x, Math.max(0.7, y), z + 0.1], half: [0.6, 0.7, 0.1] } : undefined;
     const node = row.from && mech?.object.getObjectByName(row.from),
+      above = row.side === "far" || row.side === "plain",
       behind = row.side && row.side !== "wide" ? row.side === "back" : burns || (!!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2),
       [yaw, up] = alone
         ? [-0.5, 0.2]
         : row.side === "front"
           ? [-0.12, 0.12]
-          : row.side === "rts"
+          : row.side === "rts" || above
             ? [-0.56, (VIEWS.rts[1] * Math.PI) / 180]
             : behind
               ? [burns ? -1.95 : -2.3, 0.22]
@@ -451,13 +454,16 @@ window.scenes = (subject, rows, cell) => {
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
       at = new THREE.Vector3(row.alone?.wall ? 0.6 : 0, (row.alone?.half ?? 0) * 0.8, 0);
     let half = row.alone?.half ?? 0;
-    if (mech && !alone) {
+    if (above) {
+      half = 3.4;
+      at.set(0, 0.4, 2.1);
+    } else if (mech && !alone) {
       // He is in the picture, and so is what plays: up to 2.4 m on each side of the middle. A shot may fly out of it.
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
-        above = new THREE.Vector3().crossVectors(eye, right),
+        top = new THREE.Vector3().crossVectors(eye, right),
         him = new THREE.Box2(),
         all = new THREE.Box2(),
-        flat = (v: THREE.Vector3) => new THREE.Vector2(v.dot(right), v.dot(above));
+        flat = (v: THREE.Vector3) => new THREE.Vector2(v.dot(right), v.dot(top));
       run((player) => {
         const box = new THREE.Box3().setFromObject(mech.object, true);
         for (let k = 0; k < 8; k++)
@@ -477,7 +483,7 @@ window.scenes = (subject, rows, cell) => {
       const size = all.getSize(new THREE.Vector2());
       half = Math.min(2.4 * (creature?.size ?? 1), Math.max(1.5, Math.max(size.x, size.y) * 0.52)) * (row.side === "wide" ? 2 : 1);
       const mid = all.getCenter(new THREE.Vector2()).clamp(him.max.clone().subScalar(half), him.min.clone().addScalar(half));
-      at.copy(right).multiplyScalar(mid.x).addScaledVector(above, mid.y);
+      at.copy(right).multiplyScalar(mid.x).addScaledVector(top, mid.y);
     }
     const particles = new Particles();
     stage.scene.add(particles.group);

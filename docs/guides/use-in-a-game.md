@@ -220,6 +220,16 @@ function fire(shot) {
 - **Guns in the hands and on a ship or tank** shoot level and straight ahead. What sits on a shoulder, hip or shin points where the design put it, so let those rockets turn to the enemy by themselves.
 - **Fire while you drive:** play `tank-fire` on top of `tank-drive` as an additive clip (`THREE.AnimationUtils.makeClipAdditive`).
 
+## His great move
+
+`stomp`, `call`, `whirl` and `open` have no `reach` and no `shots`, so the function above never chooses one. The body only gives the moment, `hit`. Whom it hurts is in his effects:
+
+```text
+   play the clip --> give the effect `targets` and `reach` --> hurt each one when it gets there
+```
+
+[The words for that](../reference/effect-experiments.md#whom-he-means), and what each one hurts, are [here](make-an-effect.md#a-great-move). `blows()` in `viewer/fighter.ts` reads it from a design, and `great()` in `viewer/arena.ts` plays it: copy both. An engine without `fx/extra` plays the plain layers, so there make it a ring round him.
+
 ## Change into a ship or a tank
 
 Play `to-tank`, then loop `tank`. Drive with `tank-drive`, shoot with `tank-fire`, and go back with `from-tank`. A ship has `to-ship`, `ship`, `ship-fire`, `from-ship` and more: [the list](moves.md#the-list). A gun has its move only if there is something with a muzzle in its slot.

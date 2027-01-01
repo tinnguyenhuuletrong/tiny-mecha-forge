@@ -1,5 +1,6 @@
 // What a robot or a creature can do in the arena: his forms, how he stands and goes in each, and what each of his moves does to others.
 // Nothing here draws, so a test can ask it (tools/arena.test.ts).
+import { type Layer, top } from "../fx/format.ts";
 import { bundleOf } from "../src/effects.ts";
 import type { Assembly } from "../src/build.ts";
 import { formOf } from "../src/clips.ts";
@@ -20,6 +21,14 @@ export type Blow = { at: number } & (
   | { how: "ray"; takes: number; from: string }
   | { how: "round" }
 );
+/** The shape of a move on the floor. `there`: round the place where the hand points. Else it starts at him. */
+export type Mark =
+  | { as: "ring"; long: number; there?: true }
+  | { as: "fan"; long: number; from: number; to: number }
+  | { as: "strip"; long: number; wide: number; turn: number };
+/** How near somebody has to be to what goes all round, and how far he slides to somebody to hit him. Metres. */
+export const ROUND = 2.2,
+  SLIDE = 1.9;
 
 export function fighterOf(a: Assembly) {
   const clips = clipsOf(a),
@@ -45,9 +54,15 @@ export function fighterOf(a: Assembly) {
       const out: Blow[] = bundle.cues.flatMap((c) => {
         const e = c.clip === clip && effects.get(c.play);
         if (!e) return [];
-        return e.layers.flatMap(({ spawn, life, extra: x }): Blow[] => {
-          const at = (c.at ?? 0) + (spawn.at ?? 0),
-            most = typeof life === "number" ? life : life[1];
+        /** When it is born. What comes out of another layer waits until that one dies. */
+        const born = ({ spawn }: Layer): number => {
+          const from = e.layers.find((l) => l.name === spawn.onDeathOf);
+          return from ? born(from) + top(from.life) : (spawn.at ?? 0);
+        };
+        return e.layers.flatMap((layer): Blow[] => {
+          const { spawn, life, extra: x } = layer,
+            at = (c.at ?? 0) + born(layer),
+            most = top(life);
           if (x?.run)
             return [{ at, how: "line", takes: spawn.rate ? Math.min(spawn.long ?? 9, e.duration - (spawn.at ?? 0)) : 0, long: x.run.long, wide: x.run.wide ?? 0, turn: x.run.turn ?? 0 }]; // prettier-ignore
           if (x?.seek || x?.from === "target") return [{ at: at + ((x.seek && !x.back) || (x.over ?? 0) > 1 ? most : 0.1), how: "target" }]; // it has to get there first
@@ -82,6 +97,27 @@ export function fighterOf(a: Assembly) {
     moves,
     /** Does it bring effects of his own? */
     shows: (clip: string) => shown.has(clip),
+    /** What the hand sees on the floor before he does it. */
+    marks(clip: string): Mark[] {
+      const how = way(clip);
+      if (how === "blow") {
+        const { reach = 1, arc = [-30, 30] } = this.strike(clip) ?? {};
+        return [{ as: "fan", long: reach + SLIDE, from: arc[0]!, to: arc[1]! }];
+      }
+      if (how !== "skill") return how ? [{ as: "strip", long: 11, wide: 0.14, turn: 0 }] : [];
+      return blows(clip).flatMap((b, i, all): Mark[] =>
+        b.how === "line"
+          ? [{ as: "strip", long: b.long, wide: Math.max(0.5, b.wide), turn: b.turn }]
+          : all.findIndex((o) => o.how === b.how) < i
+            ? []
+            : [b.how === "target" ? { as: "ring", long: 0.9, there: true } : { as: "ring", long: b.how === "ray" ? 5 : ROUND }],
+      );
+    },
+    /** What he does when nobody names a move: a quick shot, else a quick blow. */
+    basic(form: Form): string | undefined {
+      const quick = (kind: Way) => moves(form).filter((n) => way(n) === kind).sort((x, y) => clips[x]!.time - clips[y]!.time)[0]; // prettier-ignore
+      return quick("shots") ?? quick("blow") ?? quick("beam");
+    },
     /** His best in this form: his great move, a ray, then his guns, then what has the most effects. */
     best: (form: Form) =>
       moves(form)

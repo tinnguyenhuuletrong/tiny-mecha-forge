@@ -100,18 +100,20 @@ export const extra: Parts = (layer, effect) => {
   /** How much of its time to give birth is over. */
   const { at: first = 0, long = Infinity, rate } = layer.spawn,
     share = (since: number, seed: number) => (rate ? Math.min(1, (since - first) / Math.min(long, effect.duration - first)) : lot(seed, 16)),
+    /** The first one born goes to the nearest target, the next one to the next. What starts later starts with the next target, and layers that start together go together. */
+    wave = [...new Set(effect.layers.map((l) => l.spawn.at ?? 0))].sort((a, b) => a - b).indexOf(first),
     /** What the game says beside the emitter: who is meant, and how high it starts. */
-    placed = (at: Skinned, seed: number, since: number): { at: Skinned; carried?: Vec3 } | null => {
+    placed = (at: Skinned, seed: number, since: number, n: number): { at: Skinned; carried?: Vec3 } | null => {
       const { targets = [], scale = 1, reach = Infinity } = at,
         ahead = (far: number) => turn(at.rot, [0, 0, far * scale]),
-        one = targets[Math.floor(lot(seed, 17) * targets.length)];
+        one = targets[(n + wave) % targets.length];
       let { pos } = at,
         carried: Vec3 | undefined;
       if (x.draw?.as === "bolt" && x.from === "target") {
         // From him to the first, and a moment later on to the next: all that are there by now shine.
-        const n = Math.floor(lot(seed, 17) * Math.min(targets.length, 1 + Math.floor((since - first) / JUMP)));
-        if (n) pos = targets[n - 1]!;
-        carried = targets.length ? less(targets[n]!, pos) : ahead(x.draw.long);
+        const k = Math.floor(lot(seed, 17) * Math.min(targets.length, 1 + Math.floor((since - first) / JUMP)));
+        if (k) pos = targets[k - 1]!;
+        carried = targets.length ? less(targets[k]!, pos) : ahead(x.draw.long);
       } else if (x.from === "target") pos = one ?? pos;
       if (x.run) {
         const [a, , c] = ahead(1),
@@ -137,8 +139,8 @@ export const extra: Parts = (layer, effect) => {
     look: seen,
     motion: moved,
     plays: x.sim && 2,
-    born(from: Skinned, seed, since) {
-      const there = placed(from, seed, since);
+    born(from: Skinned, seed, since, n) {
+      const there = placed(from, seed, since, n);
       if (!there) return null;
       const { at, carried } = there,
         { skin, scale = 1, reach = Infinity } = at;
@@ -160,7 +162,7 @@ export const extra: Parts = (layer, effect) => {
       const pose = facing(spot, at.scale);
       if (x.seek) {
         // From his skin: as a body, or each one alone.
-        const { carried: to } = placed(x.seek.whole ? at : { ...at, ...pose }, x.seek.whole ? Math.round(since * 1e4) : seed, since)!; // one goal for all who are born together
+        const { carried: to } = placed(x.seek.whole ? at : { ...at, ...pose }, seed, since, x.seek.whole ? 0 : n)!; // a body has one goal
         return { pose, carried: to, stamp: x.paint ? stamp(spot.paint) : WHITE };
       }
       if (x.draw?.as !== "bolt") return { pose, stamp: x.paint ? stamp(spot.paint) : WHITE };

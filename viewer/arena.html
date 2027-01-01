@@ -5,7 +5,7 @@
     <title>Effects arena</title>
     <meta
       name="claude:search"
-      content="A small playable 3D arena for every robot and creature of Tiny Mecha Forge. Pick who you are and who is against you, change into a tank or a ship, play each move with its effects, and break robots piece by piece. Sparks, smoke and scrap bounce off walls and robots. Runs on WebGPU, and simpler without it."
+      content="A 3D skill test arena for every robot and creature of Tiny Mecha Forge. Choose a hero and a puppet, aim with the mouse and cast with Q W E A S D and R. Walls, crates and fuel drums break, and the puppet comes back. Runs on WebGPU, and simpler without it."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet" />
@@ -100,7 +100,7 @@
         display: none;
       }
       #tip {
-        inset: 14px 0 auto;
+        inset: 52px 0 auto;
       }
       #tip span {
         max-width: calc(100% - 32px);
@@ -112,7 +112,7 @@
       #meter {
         position: absolute;
         left: 12px;
-        bottom: 10px;
+        top: 12px;
         margin: 0;
         padding: 5px 10px;
         border-radius: 8px;
@@ -211,15 +211,6 @@
         color: var(--paper);
         cursor: pointer;
       }
-      #skill {
-        width: 100%;
-        background: #ff9d3c;
-        color: #1b2127;
-        font-size: 18px;
-      }
-      #skill:hover {
-        background: #ffb365;
-      }
       button:hover {
         background: #3a4650;
       }
@@ -236,9 +227,162 @@
         opacity: 0.6;
         margin-right: 5px;
       }
+      /* What lies over the picture: life, numbers, the shape of a move. Nothing of it catches the mouse. */
+      #over,
+      #over > * {
+        position: absolute;
+        inset: 0 auto auto 0;
+        pointer-events: none;
+      }
+      #over,
+      #over svg {
+        width: 100%;
+        height: 100%;
+      }
+      #over .aim {
+        fill: #ffd26a38;
+        stroke: #ffd26a;
+        stroke-width: 2;
+        stroke-linejoin: round;
+      }
+      .life {
+        display: grid;
+        justify-items: center;
+        gap: 2px;
+      }
+      .life span {
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 600;
+        text-shadow: 0 1px 3px #000c;
+      }
+      .track {
+        width: 84px;
+        height: 8px;
+        padding: 1px;
+        border-radius: 3px;
+        background: #0d1114;
+      }
+      .track i {
+        display: block;
+        height: 100%;
+        border-radius: 2px;
+        background: #ff5d47;
+        transition: width 0.15s;
+      }
+      .life.mine i {
+        background: #5fd66f;
+      }
+      .life.gone .track {
+        display: none;
+      }
+      .life.gone span {
+        padding: 3px 9px;
+        border-radius: 8px;
+        background: var(--glass);
+      }
+      .hit b,
+      .hit i {
+        position: absolute;
+        transform: translate(-50%, -50%);
+      }
+      .hit b {
+        font-size: 24px;
+        font-weight: 800;
+        color: #ffe08a;
+        text-shadow:
+          0 0 3px #000,
+          0 2px 4px #000;
+        animation: up 0.8s ease-out forwards;
+      }
+      .hit b.mine {
+        color: #ff8f7d;
+      }
+      .hit i {
+        width: 34px;
+        height: 20px;
+        border: 3px solid #7fe08c;
+        border-radius: 50%;
+        animation: ping 0.45s ease-out forwards;
+      }
+      .hit i.angry {
+        border-color: #ff5d47;
+      }
+      @keyframes up {
+        from {
+          transform: translate(-50%, 0) scale(1.35);
+        }
+        25% {
+          transform: translate(-50%, -18px);
+        }
+        to {
+          transform: translate(-50%, -54px);
+          opacity: 0;
+        }
+      }
+      @keyframes ping {
+        to {
+          transform: translate(-50%, -50%) scale(0.2);
+          opacity: 0;
+        }
+      }
+      #bar {
+        position: absolute;
+        left: 50%;
+        bottom: 12px;
+        transform: translateX(-50%);
+        max-width: calc(100% - 16px);
+        display: flex;
+        justify-content: safe center;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 7px;
+        border-radius: 12px;
+        background: var(--glass);
+      }
+      #bar button {
+        position: relative;
+        flex: 0 0 auto;
+        width: 74px;
+        min-height: 68px;
+        padding: 17px 3px 5px;
+        display: grid;
+        align-content: start;
+        justify-items: center;
+        gap: 3px;
+        font-size: 12px;
+      }
+      #bar svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+      #bar kbd {
+        position: absolute;
+        left: 6px;
+        top: 3px;
+        margin: 0;
+        font-size: 12px;
+        font-weight: 800;
+        opacity: 0.85;
+      }
+      #bar .great {
+        width: 92px;
+        background: #ff9d3c;
+        color: #1b2127;
+      }
+      #bar .on {
+        outline: 3px solid var(--paper);
+        outline-offset: -3px;
+      }
       /* For the film of it: only the picture. */
       .film > :not(#stage),
       .film #meter,
+      .film #over,
+      .film #bar,
       .film #tip {
         display: none;
       }
@@ -247,6 +391,14 @@
       }
       /* A narrow window: the picture is on top and stays there, and the panel scrolls under it. */
       @media (max-width: 720px) and (orientation: portrait) {
+        /* A small picture: only the numbers, in one line above the names. */
+        #meter {
+          padding: 2px 8px;
+          font-size: 11px;
+        }
+        #chip {
+          display: none;
+        }
         body {
           grid-template: auto 50% minmax(0, 1fr) / minmax(0, 1fr);
         }
@@ -260,6 +412,18 @@
         }
         kbd {
           display: none;
+        }
+        #bar {
+          justify-content: safe start;
+          bottom: 6px;
+          gap: 4px;
+          padding: 4px;
+        }
+        #bar button {
+          width: 62px;
+          min-height: 56px;
+          padding: 5px 2px;
+          font-size: 11px;
         }
         #panel {
           padding: 12px;
@@ -294,55 +458,51 @@
   <body>
     <header>
       <h1>Effects arena</h1>
-      <p>Sparks, smoke and scrap know the walls and the robots.</p>
+      <p>Choose a hero and a puppet, and try every skill.</p>
       <nav><a href="../play/index.html">Robots</a><a href="../docs/reference/effect-experiments">How it works</a></nav>
     </header>
     <div id="stage">
-      <canvas id="view" aria-label="An arena seen from above: you, three others, walls, and the effects that play"></canvas>
-      <p id="tip"><span>Drag, or use W A S D, to drive. Tap to shoot.</span></p>
+      <canvas id="view" aria-label="A yard seen from above: your hero, a puppet, walls that break, and the effects that play"></canvas>
+      <div id="over"></div>
+      <p id="tip"><span id="how">Right click: walk or attack. Hold a key to see its range, let go to cast at the mouse.</span></p>
       <p id="meter"><b id="many">0</b> particles, <b id="fps">0</b> fps, <b id="wrecks">0</b> wrecks <span id="chip"></span></p>
+      <div id="bar" role="toolbar" aria-label="What he can do"></div>
       <div id="wait">Building the robots…</div>
     </div>
     <div id="panel">
       <div class="pair">
-        <label>You are<select id="who"></select></label>
-        <label
-          >Against<select id="foes">
-            <option value="">A mix of three</option>
-          </select></label
-        >
+        <label>Your hero<select id="who"></select></label>
+        <label>The puppet<select id="foe"></select></label>
       </div>
+      <div class="row"><button id="still" aria-pressed="true">It stands still</button><button id="three" aria-pressed="false">Two more</button></div>
       <fieldset id="form">
         <legend>His form</legend>
         <div class="row" id="forms"></div>
       </fieldset>
-      <fieldset id="skills">
-        <legend>His great move <kbd>Q</kbd></legend>
-        <button id="skill"></button>
-      </fieldset>
       <fieldset>
-        <legend>A tap does this</legend>
-        <div class="row">
-          <button data-weapon="laser"><kbd>1</kbd>Laser</button><button data-weapon="blast"><kbd>2</kbd>Blast</button
-          ><button data-weapon="own"><kbd>3</kbd><span id="own">His move</span></button><button data-weapon="hole"><kbd>4</kbd>Black hole</button
-          ><button data-weapon="break"><kbd>5</kbd>Break off</button>
-        </div>
-        <p data-says="laser">The ray ends at the first thing on its way, and leaves a burn there.</p>
-        <p data-says="blast" hidden>Shoot beside a wall: fire rolls along it, and sparks come back.</p>
-        <p data-says="own" hidden>Tap somebody. A blow slides to him, a gun shoots where you tap.</p>
-        <p data-says="hole" hidden>It pulls sparks and robots, and bends the picture.</p>
-        <p data-says="break" hidden>Tap a piece of any robot, also of yours. The last piece is his end.</p>
-      </fieldset>
-      <fieldset>
-        <legend>His moves</legend>
+        <legend>All his moves, at the puppet</legend>
         <div class="row" id="moves"></div>
         <p id="brings"></p>
       </fieldset>
       <fieldset>
+        <legend>Tools for your click</legend>
+        <div class="row">
+          <button data-tool="laser" aria-pressed="false"><kbd>1</kbd>Laser</button
+          ><button data-tool="blast" aria-pressed="false"><kbd>2</kbd>Blast</button
+          ><button data-tool="hole" aria-pressed="false"><kbd>3</kbd>Black hole</button
+          ><button data-tool="break" aria-pressed="false"><kbd>4</kbd>Break off</button>
+        </div>
+        <p data-says="">Off: a click is his quick shot or blow.</p>
+        <p data-says="laser" hidden>The ray ends at the first thing on its way, and leaves a burn there.</p>
+        <p data-says="blast" hidden>Fire rolls along the walls that still stand.</p>
+        <p data-says="hole" hidden>It pulls sparks, robots and broken walls.</p>
+        <p data-says="break" hidden>Click a piece of any robot, also of yours. The last piece is his end.</p>
+      </fieldset>
+      <fieldset>
         <legend>Destruction</legend>
         <div class="row">
-          <button id="wreck">Wreck them</button><button id="wreck-me">Wreck me</button><button id="mend">Repair all</button
-          ><button id="still" aria-pressed="false">They stand still</button><button id="shield" aria-pressed="true">My shield</button>
+          <button id="wreck">Wreck the puppet</button><button id="ruin">Break the yard</button><button id="mend">Repair all</button
+          ><button id="wreck-me">Wreck me</button><button id="shield" aria-pressed="true">My shield</button>
         </div>
       </fieldset>
       <fieldset>

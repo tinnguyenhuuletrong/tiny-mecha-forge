@@ -74,6 +74,8 @@ export default defineMech({
   omitFrame: ["neck"],
   slots: { "hand.R": "mooring-gun", "arm.L": "half-gondola" },
   mounts: { "arm.L": { pos: [0, 1, 4], rot: [0, -18, -8] } },
+  skill: { move: "open", title: "High water" },
+  effects: [{ play: "high-water", on: ["open@hit"], bone: "root", at: [0, 20, 16], toward: [0, 0.2, 1] }],
   parts: [
     // head
     {

@@ -56,7 +56,9 @@ export default defineMech({
       },
     },
   },
+  skill: { move: "call", title: "Air support" },
   effects: [
+    { play: "air-support", on: ["call"], bone: "root", at: [0, 74, -14], toward: [0, 1, 0] },
     { play: "dust", on: "land" },
     { play: "jet", on: ["boost"], bone: "lowerLeg.L", at: [0.5, -11, -9], toward: [0, -1, -0.5], mirror: true },
     { play: "tank-exhaust", on: ["tank-drive"], bone: "back", at: [0, 0, -12], toward: [0, 0.6, -1], size: 0.6 },
