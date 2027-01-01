@@ -996,16 +996,20 @@ function look(dt: number) {
   cam.updateMatrixWorld();
 }
 const told = () => (state.told ? yard.solids : []);
-let sharp = Math.min(devicePixelRatio, 1.5),
+/** As the screen is, but for a very large one: there it would be too many pixels. */
+const sharpest = () => Math.min(devicePixelRatio, 2, Math.sqrt(6e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
+/** What is left of it when the pictures come too slowly. */
+let share = 1,
   last = 0,
   seen = true,
   slow = 0,
   shown = 0,
   pictures = 0;
+const sharp = () => Math.max(Math.min(0.75, sharpest()), sharpest() * share);
 function size() {
   const { clientWidth: w, clientHeight: h } = canvas;
   if (!w || !h) return;
-  screen.size(w, h, sharp);
+  screen.size(w, h, sharp());
   cam.aspect = w / h;
   cam.updateProjectionMatrix();
 }
@@ -1040,8 +1044,8 @@ function tick(t: number) {
   last = t;
   if (!seen || state.paused) return;
   slow = real > 0.024 && real < 0.5 ? slow + 1 : Math.max(0, slow - 1);
-  if (slow > 40 && sharp > 0.75) {
-    sharp = Math.max(0.75, sharp * 0.8); // too slow for a while: fewer pixels
+  if (slow > 40 && sharp() > 0.75) {
+    share *= 0.8; // too slow for a while: fewer pixels
     slow = 0;
     size();
   }
