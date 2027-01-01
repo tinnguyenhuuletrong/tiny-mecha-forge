@@ -6,7 +6,7 @@ description: You say what you want. Your AI agent builds a robot that walks, fig
 
 <video src="../../tet.mp4" poster="../../tet.jpg" width="100%" controls muted playsinline></video>
 
-He is **Giao Thừa**, the lion of the Vietnamese New Year. He was made for this page, with two messages and no code from us. The film is one minute, no sound. It does not play here? Open [the film](../assets/tet.mp4).
+He is **Giao Thừa**, the lion of the Vietnamese New Year. He was made for this page, with two messages and no code from us. The film is one minute, no sound. It does not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/tet.mp4).
 
 ## Your turn
 

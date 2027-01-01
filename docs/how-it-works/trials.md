@@ -261,7 +261,7 @@ Three agents worked at the same time: one drew the body and both folds, one drew
 
 <video src="../../iron-plow.mp4" poster="../../iron-plow/film.jpg" width="100%" controls muted playsinline></video>
 
-Does it not play here? Open [the film](../assets/iron-plow.mp4).
+Does it not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/iron-plow.mp4).
 
 **Take him for your game:** open [his page](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/play/index.html#iron-plow), then **Export**, and press a button. You get a zip with the models and his effects. [How to use it](../guides/use-in-a-game.md).
 

@@ -145,6 +145,7 @@ const heading = (h: string) => h.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "")
 export function lint(text: (file: string) => string = read): string[] {
   const faults: string[] = [],
     scripts = Object.keys(JSON.parse(read("package.json")).scripts),
+    films = Object.keys(JSON.parse(read("docs/films.json"))),
     code = ["src", "tools", "bodies", ...KINDS, "effects", "fx", "parts", "viewer", "templates", ".github"].flatMap((d) => under(d, /\.(ts|html|yml|wgsl|glsl|swift|h)$/)).map(read).join("\n") + read("package.json"), // prettier-ignore
     moves = [
       ...Object.keys(CLIPS),
@@ -211,6 +212,8 @@ export function lint(text: (file: string) => string = read): string[] {
           if (!known(w, file) && !w.split(/[./]/).every((x) => known(x)))
             faults.push(`${at}: \`${w}\` is not in the code. Was it renamed? Write the new name, or add it to EXAMPLES in tools/facts.ts.`);
       }
+      for (const [film] of line.matchAll(/[\w-]+\.(?:mp4|gif)\b/g))
+        if (!films.includes(film)) faults.push(`${at}: there is no film "${film}" in docs/films.json. Is it new? bun run films put`);
       for (const m of line.matchAll(/\]\(([^)\s]+)\)/g)) {
         const [path, anchor] = m[1]!.split("#"),
           to = path ? resolve(dirname(ROOT + file), path).slice(ROOT.length) : file;

@@ -46,6 +46,7 @@ export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
       ["bun run docs", "the pages and pictures that come from the code"],
       ["bun run fx", "fx/fx.wasm, the effect player for games (needs Swift)"],
       ["bun run film [name]", "the short films (needs ffmpeg)"],
+      ["bun run films [put]", "gets the films of the docs, which are not in git. `put` sends new ones"],
       ["bun run log <agent.jsonl>", "what an agent did: time, time it waited for tools, tokens, and which messages came back"],
       ["bun run advice [seed] [cases]", "is the advice true? Breaks good robots, does what `inspect` says, and counts"],
     ],

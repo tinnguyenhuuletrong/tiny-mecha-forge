@@ -113,6 +113,8 @@ Nothing from an existing film, game or model kit: no names, no look-alikes, also
 
 Set up as in the [README](README.md#set-up). Then `bun run help` lists all commands. Only the films need more: `ffmpeg`.
 
+The films and GIFs of the docs are not in git, so a clone stays small. They live in a GitHub Release, and `docs/films.json` says which ones. `bun run films` gets them. Did you make a new one with `bun run film`? Then `bun run films put` sends it, and you commit `docs/films.json`.
+
 Before you commit (GitHub runs the same):
 
 ```bash

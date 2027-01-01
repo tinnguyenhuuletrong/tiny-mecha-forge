@@ -7,7 +7,7 @@ You never write an animation. Each robot gets a set that fits **what he carries*
 
 <video src="../../moves.mp4" poster="../../moves.jpg" width="100%" controls autoplay loop muted playsinline></video>
 
-It does not play here? Open [the film](../assets/moves.mp4).
+It does not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/moves.mp4).
 
 ## Who gets which
 
@@ -245,7 +245,7 @@ The same robot, with all plates bolted on, and as he is:
 
 <video src="../../loose.mp4" poster="../../loose.jpg" width="100%" controls autoplay loop muted playsinline></video>
 
-It does not play here? Open [the film](../assets/loose.mp4).
+It does not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/loose.mp4).
 
 A long plate swings slower than a short one. It opens far and hardly closes: his leg is in the way.
 
