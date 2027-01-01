@@ -246,6 +246,8 @@ test("each move that attacks says who is hurt, and each point it names is in eve
         who = `${m.name} ${c.name}`;
       expect(events, who).toEqual([...events].sort((x, y) => x.at - y.at));
       for (const e of events) expect(e.at, `${who}: ${e.do} comes when the move is over`).toBeLessThanOrEqual(time);
+      // A flame that burns for the whole round may not go out a moment before the next one.
+      for (const e of events) if (e.do === "fx" && e.until) expect(e.until < c.duration && e.until > c.duration - 0.01, `${who}: ${e.play}`).toBe(false); // prettier-ignore
       const free = events.findIndex((e) => e.do === "free");
       if (free >= 0) expect(events.slice(free).filter((e) => e.do === "hurt" || e.do === "shot"), `${who} is free before his last blow`).toEqual([]); // prettier-ignore
       if (!hit && !shots) continue;

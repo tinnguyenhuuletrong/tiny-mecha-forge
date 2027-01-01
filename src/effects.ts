@@ -34,11 +34,13 @@ export interface GameCue {
   size?: number;
 }
 export type Played = Bundle & { cues: GameCue[] };
+/** Up, not near: a flame that goes on for the whole round must not go out a moment before its end. */
+const up = (t: number) => Math.ceil(t * 1000 - 1e-6) / 1000;
 /** The cues of one move, as a game gets them: on the animation. */
 export const fxEvents = (cues: readonly GameCue[], move: string): FxEvent[] =>
   cues.flatMap(({ play, on, clip, at = 0, until, from, size, gather = 0 }) =>
     clip === move && from
-      ? [{ at, do: "fx", play, from, ...(until !== undefined && { until }), ...(size && { size }), ...(on === "shot" && { gather }) }]
+      ? [{ at: +at.toFixed(3), do: "fx", play, from, ...(until !== undefined && { until: up(until) }), ...(size && { size }), ...(on === "shot" && { gather }) }] // prettier-ignore
       : [],
   );
 /** Those that no move brings: on the top node of the model. */
