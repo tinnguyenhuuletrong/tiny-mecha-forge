@@ -169,9 +169,10 @@ export default defineMech({
       bones: {
         hips: { pos: [0, -20, 2] },
         chest: { pos: [0, 0, -2] },
-        head: { pos: [0, 8, 19] },
-        back: { pos: [0, 27, 22] },
-        "shoulder.L": { pos: [3, 2, 15], rot: [90, 0, 0], when: 0.03 },
+        head: { pos: [0, 8, 22], via: { pos: [0, 0, 16] } },
+        back: { pos: [0, 27, 48], via: { pos: [0, 9, -18] } },
+        "wing.L": { pos: [0, -11, 0] },
+        "shoulder.L": { pos: [3, 2, 7], rot: [90, 0, 0], when: 0.03 },
         "upperArm.L": { pos: [3, 20, 5], when: 0.03 },
         "hand.L": { pos: [0, 10.5, 0] },
         "upperLeg.L": { pos: [6, 22, -5] },
@@ -185,7 +186,7 @@ export default defineMech({
     "ship-gun": { pos: [0, 0, 20] },
     "ship-side-gun": { pos: [29, 0, 8] },
     "ship-wing": { pos: [0, 0, -16], rot: aim([1, 0.2, 0], [0, -0.35, 1]) },
-    "tank-gun": { pos: [0, 0, 42] },
+    "tank-gun": { pos: [0, 15, 33] },
     "tank-wheel": { pos: [0, 0, -18] },
     "tank-top-gun": { pos: [0, 0, -7] },
   },
@@ -495,6 +496,8 @@ export default defineMech({
         { thick: 1.6 },
       ),
     },
+    // The ring on which the turret turns. As a robot it is in his chest.
+    { name: "neck", bone: "head", shape: "cyl", color: "son", r: 11, h: 18, sides: 24, pos: [0, -4, 0] },
     {
       name: "neckedge",
       bone: "head",

@@ -80,6 +80,7 @@ export default defineMech({
   },
   modes: {
     tank: {
+      turret: "gun", // the cab is where he sits, so only the gun on the hood turns
       bones: {
         hips: { pos: [0, -22, 2], rot: [0, 0, 0] },
         chest: { pos: [0, -6, 20], rot: [0, 0, 0], when: 0.02 },

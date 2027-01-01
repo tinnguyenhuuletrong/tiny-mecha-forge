@@ -28,7 +28,7 @@ export default defineMech({
   mounts: {
     crest: false,
     "ship-wing": { pos: [0, 0, 11] },
-    "ship-engine": { pos: [0, 16, -9] },
+    "ship-engine": { pos: [0, 16, 0] },
     "tank-gun": { pos: [0, 0, 22] },
     "tank-wheel": { pos: [0, 0, -14] },
   },

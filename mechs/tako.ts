@@ -77,6 +77,7 @@ export default defineMech({
     "tank-top-gun": "siphon-gun",
     "tank-plate": "tentacle-plow",
   },
+  mounts: { "tank-gun": { pos: [0, 9, 24] } },
   modes: {
     ship: {
       nose: "head",
@@ -85,9 +86,18 @@ export default defineMech({
         "skirtS.L": { when: 0.06 },
       },
     },
-    tank: {},
+    tank: {
+      bones: {
+        hips: { pos: [0, -20, 2] },
+        head: { pos: [0, 3, 22] },
+        back: { via: { pos: [0, 8, 0] } },
+        "skirtF.L": { pos: [0, 0, -5] },
+      },
+    },
   },
   parts: [
+    // The ring on which the turret turns. As a robot it is in his chest.
+    { name: "neck", bone: "head", shape: "cyl", color: "deep", r: 9, h: 16, sides: 20, pos: [0, -5, 0] },
     {
       name: "mantle",
       bone: "head",
@@ -132,9 +142,9 @@ export default defineMech({
       color: "mantle",
       path: [
         [0, -1, 12],
-        [0, -6, 16],
-        [0, -10, 17],
-        [0, -13, 13],
+        [0, -4, 17],
+        [0, -6, 20],
+        [0, -7, 24],
       ],
       r: [4, 3, 2.4],
     },

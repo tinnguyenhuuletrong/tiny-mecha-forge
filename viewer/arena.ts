@@ -16,7 +16,7 @@ import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, assemble, buildMech } from "../src/build.ts";
 import { dress } from "../src/effects.ts";
-import type { Sample } from "../src/modes.ts";
+import { turnTurret } from "../src/modes.ts";
 import type { Library } from "../src/types.ts";
 import { CAST } from "./cast.ts";
 import { type Bit, fall, knock, placeIn } from "./bits.ts";
@@ -62,7 +62,6 @@ const lib = window.ARENA,
   film = location.hash === "#film",
   calm = matchMedia("(prefers-reduced-motion: reduce)").matches,
   /** How far a turret turns: every tank was looked at in "tank-turn". Farther, and his hull turns too. */
-  TURRET = Math.PI / 4,
   TOUGH = 5,
   state = {
     who: CAST[0] as string,
@@ -110,6 +109,8 @@ interface Robot extends Actor {
   nose: number;
   /** Where his gun points, in the world. */
   aim: number;
+  /** How far the turret of a tank is turned from his hull. It takes a moment to come round. */
+  turret: number;
   speed: number;
   time: number;
   /** A move that plays once, over the others. */
@@ -174,6 +175,7 @@ function make(name: string): Robot {
       yaw: any(-3, 3),
       nose: 0,
       aim: 0,
+      turret: 0,
       speed: 0,
       time: any(0, 1),
       hp: TOUGH,
@@ -266,11 +268,10 @@ const along = (p: Pose): Vec3 => new THREE.Vector3(0, 0, 1).applyQuaternion(new 
   play = (name: string, pose: Skinned) => player.play(shared[name]!, pose),
   from = (who: Robot) => new THREE.Vector3(...mid(who));
 
-/** He turns to it. A turret turns first, and his hull does the rest. */
+/** He turns to it. Of a tank only the turret does, and his hull stays. */
 function face(r: Robot, to: THREE.Vector3) {
   r.aim = Math.atan2(to.x - r.pos.x, to.z - r.pos.z);
-  const off = round(r.yaw, r.aim);
-  r.yaw = isTank(r) ? r.yaw + off - THREE.MathUtils.clamp(off, -TURRET, TURRET) : r.aim;
+  if (!isTank(r)) r.yaw = r.aim;
   if (r.form === "ship") r.nose = Math.min(0.5, Math.atan2(mid(r)[1] - to.y, Math.hypot(to.x - r.pos.x, to.z - r.pos.z)));
 }
 /** `to`: with a height, it is somebody. Without one it is a place on the floor. */
@@ -316,6 +317,7 @@ function act(r: Robot, clip: string, to?: THREE.Vector3) {
       if (hit.who) hurt(hit.who, much, new THREE.Vector3(...hit.pos));
     };
   if (kind) face(r, to);
+  if (kind === "blow") r.yaw = r.aim; // a tank rams with his hull
   pose(r, 0);
   if (kind === "beam") {
     const go = () => {
@@ -469,17 +471,6 @@ function come(r: Robot, to = one(SPOTS.filter((s) => robots.every((o) => o === r
     if (lined === r) lined = undefined;
   });
 }
-/** The turret of a tank turns about its neck, with the pack: as `aim` of src/modes.ts. */
-function turned(s: Sample, by: number): Sample {
-  const neck = s.at.head!.clone(),
-    q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), by),
-    out = { ...s, q: { ...s.q }, at: { ...s.at } };
-  for (const b of ["head", "back"] as const) {
-    out.at[b] = s.at[b]!.clone().sub(neck).applyQuaternion(q).add(neck);
-    out.q[b] = q.clone().multiply(s.q[b]!);
-  }
-  return out;
-}
 function pose(r: Robot, dt: number) {
   const { f, form } = r,
     goes = r.speed > 0.2,
@@ -493,7 +484,10 @@ function pose(r: Robot, dt: number) {
     s = c.sample(t);
   r.mech.object.position.copy(r.pos);
   r.mech.object.rotation.set(r.nose, r.yaw, 0, "YXZ");
-  stand(r.mech, s.at.head && isTank(r) && !c.fold ? turned(s, THREE.MathUtils.clamp(round(r.yaw, r.aim), -TURRET, TURRET)) : s, r.a);
+  const gun = isTank(r) && !c.fold ? r.a.modes?.tank : undefined,
+    left = round(r.turret, round(r.yaw, r.aim));
+  r.turret = gun ? r.turret + THREE.MathUtils.clamp(left, -dt * 14, dt * 14) : 0;
+  stand(r.mech, gun ? turnTurret(s, gun, THREE.MathUtils.radToDeg(r.turret)) : s, r.a);
   r.mech.object.updateMatrixWorld(true);
   return { clip, t };
 }

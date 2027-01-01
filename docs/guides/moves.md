@@ -94,7 +94,7 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 | `to-tank`       | The robot becomes a tank.                       | 2.07 to 2.33 |                         |
 | `tank`          | It stands, and the engine shakes it.            | 1.2, loop    |                         |
 | `tank-drive`    | It drives.                                      | 0.8, loop    |                         |
-| `tank-turn`     | The turret looks left and right.                | 2.4          |                         |
+| `tank-turn`     | The turret turns all the way round.             | 2.4          |                         |
 | `tank-fire`     | The cannon, once. The hull rocks on its wheels. | 1.5          | a gun in `tank-gun`     |
 | `tank-fire-top` | The small gun on the turret, three quick shots. | 1.2          | a gun in `tank-top-gun` |
 | `tank-ram`      | Backs up and runs into the enemy.               | 1.4          |                         |

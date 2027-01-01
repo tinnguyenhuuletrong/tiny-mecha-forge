@@ -223,7 +223,9 @@ function mechSchema(bp: Mech, err: Say) {
       err(`modes: there is no form "${name}". Use ${Object.keys(FORMS).join(" or ")}.`);
       continue;
     }
-    for (const k of Object.keys(m)) if (!["nose", "bones"].includes(k)) err(`modes.${name}: unknown key "${k}". Use nose, bones.`);
+    for (const k of Object.keys(m)) if (!["nose", "bones", "turret"].includes(k)) err(`modes.${name}: unknown key "${k}". Use nose, bones, turret.`);
+    if (m.turret !== undefined && (m.turret !== "gun" || name !== "tank"))
+      err(`modes.${name}.turret: only a tank has one, and the only word is "gun": then just the main gun turns. Leave it out, and the head turns with the pack.`);
     for (const [b, d] of Object.entries(m.bones ?? {})) {
       const id = `modes.${name}.${b}`;
       if (!bones.includes(b)) {
@@ -1115,9 +1117,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         `Mode "${form}" is off: slot "${where}" is empty (${SLOT_TYPES[type].what}). ${fit.length ? `Fill it with ${fit.slice(0, 6).join(", ")}, or draw one: ` : "Draw one: "}bun run new module <name> ${type} M.`,
       );
     }
-    modes[form] = checkMode(form, mode, [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))], assembly.body(form), warn, (t) =>
-      hints.push(t),
-    );
+    modes[form] = checkMode(form, assembly.modes?.[form] ?? mode, [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))], assembly.body(form), warn);
   }
 
   if (!loadout.base) {

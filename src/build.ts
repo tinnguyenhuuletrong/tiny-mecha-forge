@@ -192,7 +192,7 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     chunks,
     holds,
     guns,
-    ...(able.length && { modes: Object.fromEntries(able) }),
+    ...(able.length && { modes: Object.fromEntries(able.map(([form, mode]) => [form, mode.turret === "gun" ? { ...mode, pivot: footOf(chunks) } : mode])) }),
     effects: library.effects ?? {},
     body: perForm((form) => lumpsOf(expand(assembly), form)),
     loose: Object.fromEntries(
@@ -206,6 +206,8 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
   };
   return assembly;
 }
+/** Where the main gun of a tank stands, seen from the head. */
+const footOf = (chunks: Chunk[]): Vec3 => (chunks.find((c) => c.slot === "tank-gun")?.mount || undefined)?.pos ?? SLOT_TYPES["tank-gun"].line;
 const perForm = <T>(make: (form?: FormName) => T) => {
   const made: Partial<Record<FormName | "robot", T>> = {};
   return (form?: FormName) => (made[form ?? "robot"] ??= make(form));
@@ -412,7 +414,9 @@ export function seat(
   if (!own?.pos || t.form) {
     const [out, ax, az] = t.ground ? [way(1, 0, 0), way(0, 1, 0), way(0, 0, 1)] : [way(0, 1, 0), way(1, 0, 0), way(0, 0, 1)],
       tris: number[][] = [];
-    if (t.form) line.addScaledVector(out, -line.dot(out)); // only the armour says how far out
+    // The armour says how far out a part of a form sits. What its mount says in that direction is added to it.
+    const off = t.form ? line.dot(out) : 0;
+    if (t.form) line.addScaledVector(out, -line.dot(out));
     if (t.ground) line.y = t.ground;
     if (t.form && mode) {
       const { hull, world } = lying(t.form, mode, solids),
@@ -458,6 +462,7 @@ export function seat(
     // The hull may hang high between the wheels: feel further up, as high as the wheel goes.
     if (t.ground) for (const top = t.box[module?.size ?? "M"][1][1]; !hits.length && line.y + 2 < top; hits = feel()) line.y += 2;
     if (hits.length) line.addScaledVector(out, Math.min(...hits) - 0.8);
+    line.addScaledVector(out, off);
     if (t.ground) line.y = 0;
   }
   const m = matrix([line.x, line.y, line.z], rot);

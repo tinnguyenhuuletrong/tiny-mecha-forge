@@ -329,7 +329,7 @@ export const SLOT_TYPES: Record<SlotType, SlotDef> = {
     must: true,
     sides: false,
     bone: "tank-gun",
-    line: [0, 0, 22],
+    line: [0, 9, 22],
     rot: [0, 0, 0],
     box: {
       S: [
@@ -345,7 +345,7 @@ export const SLOT_TYPES: Record<SlotType, SlotDef> = {
         [13, 20, 56],
       ],
     },
-    what: "the cannon, on the deck in front of the turret",
+    what: "the cannon, at the front of the turret",
   },
   "tank-wheel": {
     form: "tank",

@@ -159,10 +159,10 @@ export default defineMech({
     crest: false,
     back: false,
     "arm.L": { pos: [2, -5, 8], rot: [15, -30, 0] },
-    "ship-gun": { pos: [0, -1, 18] },
+    "ship-gun": { pos: [0, 0, 18] },
     "ship-side-gun": { pos: [22, 0, -2] },
     "ship-wing": { pos: [0, 2, -8] },
-    "ship-engine": { pos: [0, 12, -2] },
+    "ship-engine": { pos: [0, 12, 0] },
   },
   loose: { wing: 0.45, back: 0.25 },
   modes: {

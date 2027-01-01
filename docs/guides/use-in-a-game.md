@@ -76,6 +76,7 @@ bun run export rookie --form tank --most 1800
    rookie-tank.glb    hull      stands on the ground
                       turret    turns about zero: the head and the pack
                       gun       turns with the turret, and can jump back
+                                (a tractor with a cab turns only its gun: then the gun is the turret)
    rookie-ship.glb    body      zero is its middle (--form ship)
 ```
 

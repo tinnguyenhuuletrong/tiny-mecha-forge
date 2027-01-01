@@ -116,7 +116,7 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
       speed: 60,
       doing: (t) => ({ bob: Math.abs(wave(t / 0.8)) * 0.9, bank: wave(t / 0.8) * 1.2 }),
     },
-    "tank-turn": { what: "The turret looks left and right.", time: 2.4, doing: (t) => ({ aim: 45 * wave(t / 2.4) }) },
+    "tank-turn": { what: "The turret turns all the way round.", time: 2.4, doing: (t) => ({ aim: 360 * smooth(t / 2.4) }) },
     "tank-fire": {
       what: "The cannon, once. The hull rocks on its wheels.",
       time: 1.5,

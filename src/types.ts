@@ -115,6 +115,8 @@ export interface Mode {
   /** What leads the way. Say "head" only if the face is meant to be a figurehead. */
   nose?: RegionName;
   bones?: Partial<Record<ArmourBone, Fold>>;
+  /** What a tank turns towards the enemy: the head with the pack if left out. "gun" is for a machine with a cab, and turns only its main gun. */
+  turret?: "gun";
 }
 
 export interface Mech<C extends string = string> {

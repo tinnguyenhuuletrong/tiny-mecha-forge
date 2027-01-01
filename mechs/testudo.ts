@@ -21,8 +21,15 @@ export default defineMech({
     "tank-top-gun": "pepper-mill",
     "tank-plate": "snow-shovel",
   },
-  mounts: { crest: false },
-  modes: { tank: {} },
+  mounts: { crest: false, "tank-gun": { pos: [0, 9, 20] } },
+  modes: {
+    tank: {
+      bones: {
+        back: { via: { pos: [0, 8, 0] } },
+        "foreArm.L": { pos: [0, 0, 2] },
+      },
+    },
+  },
   effects: [
     { play: "sand-step", on: ["walk", "run"], bone: "foot.L", at: [0, -6, 4], toward: [0, 1, -0.3], mirror: true },
     { play: "snorkel-spout", on: ["idle"], bone: "head", at: [-20.4, 33, -13], toward: [0, 1, 0] },
@@ -34,6 +41,8 @@ export default defineMech({
     { play: "sand-slam", on: "hit", toward: [0, 1, 0] },
   ],
   parts: [
+    // The ring on which the turret turns. As a robot it is in his chest.
+    { name: "neck", bone: "head", shape: "cyl", color: "tread", r: 10, h: 8, sides: 20, pos: [0, -2, 0] },
     {
       name: "dome",
       bone: "head",
