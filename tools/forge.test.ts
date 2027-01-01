@@ -1,5 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import {
   Box3,
@@ -249,12 +249,18 @@ test("a module exports with its muzzles", async () => {
 });
 
 test("`new` writes files that check clean, for every slot and size", async () => {
+  // In a copy of the project: the other tests read its folders at the same time, and a design that comes and goes breaks them.
+  const copy = mkdtempSync(`${tmpdir()}/forge-new-`);
   const run = (...a: string[]) => {
-    const r = Bun.spawnSync(["bun", ...a], { cwd: ROOT });
+    const r = Bun.spawnSync(["bun", ...a], { cwd: copy });
     return { ok: r.success, text: r.stdout.toString() + r.stderr.toString() };
   };
   const made: string[] = [];
   try {
+    const left = ["node_modules", ".git", "out", "dist", "docs", "website"];
+    for (const f of readdirSync(ROOT)) if (!left.includes(f)) cpSync(ROOT + f, `${copy}/${f}`, { recursive: true });
+    symlinkSync(realpathSync(`${ROOT}node_modules`), `${copy}/node_modules`, "dir");
+    const { load } = (await import(`${copy}/tools/lib.ts`)) as typeof import("./lib.ts");
     const types = [...new Set(slotNames.map((s) => s.split(".")[0]!))];
     expect(types.sort()).toEqual(Object.keys(SLOT_TYPES).sort());
     for (const t of types.flatMap((k) => (k === "hand" ? HOLD_NAMES : [k])))
@@ -272,7 +278,7 @@ test("`new` writes files that check clean, for every slot and size", async () =>
     expect(run("tools/new.ts", "mech", "kestrel").ok).toBe(false);
     expect(run("check", "--no-pretty", ...made).ok).toBe(true);
   } finally {
-    for (const f of made) rmSync(ROOT + f, { force: true });
+    rmSync(copy, { recursive: true, force: true });
   }
 }, 60000);
 
