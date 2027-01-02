@@ -104,7 +104,7 @@ export function hurtsOf(a: Assembly, name: string, clip: Clip, bundle: Played | 
   return out.map((h, set) => (h.do === "shot" ? { ...h, share } : { ...h, share, set }));
 }
 /** All that happens in a move, sorted by time: what plays, what hurts, and when he is free again. */
-function eventsOf(a: Assembly, name: string, clip: Clip, bundle: Played | null): MoveEvent[] {
+export function eventsOf(a: Assembly, name: string, clip: Clip, bundle: Played | null = bundleOf(a)): MoveEvent[] {
   const hurts = hurtsOf(a, name, clip, bundle),
     // Who goes on at `free` must not lose the last of his bombs.
     free = clip.free && Math.max(clip.free, ...hurts.map((h) => h.at));

@@ -1,11 +1,11 @@
 // What a robot or a creature can do in the arena: his forms, how he stands and goes in each, and what each of his moves does to others.
 // Nothing here draws, so a test can ask it (tools/arena.test.ts).
-import type { HurtEvent } from "../fx/events.ts";
+import type { HurtEvent, MoveEvent } from "../fx/events.ts";
 import { gatherOf } from "../fx/format.ts";
 import { bundleOf } from "../src/effects.ts";
 import type { Assembly } from "../src/build.ts";
 import { formOf } from "../src/clips.ts";
-import { ROUND, type Strike, hurtsOf, strikeOf } from "../src/facts.ts";
+import { ROUND, type Strike, eventsOf, strikeOf } from "../src/facts.ts";
 import { type Clip, clipsOf } from "../src/moves.ts";
 
 /** "" is his own body. Else the name of a form: "tank", "ship", "suitcase". */
@@ -39,16 +39,14 @@ export function fighterOf(a: Assembly) {
       return undefined;
     },
     skill = a.mech?.skill,
-    hurts = new Map<string, HurtEvent[]>(),
-    /** Who is hurt by it, when and where: what a game reads from his file, without the bullets. Worked out once, when somebody asks. */
-    hurtsIn = (clip: string): HurtEvent[] => {
-      if (!hurts.has(clip))
-        hurts.set(
-          clip,
-          hurtsOf(a, clip, clips[clip]!, bundle).filter((h) => h.do === "hurt"),
-        );
-      return hurts.get(clip)!;
+    all = new Map<string, MoveEvent[]>(),
+    /** All that happens in it: what a game reads from his file. Worked out once, when somebody asks. */
+    events = (clip: string): MoveEvent[] => {
+      if (!all.has(clip)) all.set(clip, eventsOf(a, clip, clips[clip]!, bundle));
+      return all.get(clip)!;
     },
+    /** Who is hurt by it, when and where. Without the bullets. */
+    hurtsIn = (clip: string): HurtEvent[] => events(clip).filter((h) => h.do === "hurt"),
     way = (clip: string): Way =>
       clip === skill?.move ? "skill" : beam(clip) ? "beam" : clips[clip]!.shots?.length ? "shots" : clips[clip]!.strikes ? "blow" : undefined,
     /** All he can do in a form, but for standing, going and the change itself. */
@@ -63,6 +61,9 @@ export function fighterOf(a: Assembly) {
     beam,
     way,
     skill,
+    events,
+    /** From here on he may do something else. */
+    free: (clip: string): number | undefined => events(clip).find((e) => e.do === "free")?.at,
     hurts: hurtsIn,
     moves,
     /** Does it bring effects of his own? */

@@ -8,10 +8,12 @@ import { turn } from "./core.ts";
 import type { HurtEvent, Listener, MoveEvent, ShotEvent } from "./events.ts";
 import type { Vec3 } from "./format.ts";
 
-/** Somebody on the floor. `radius`: how thick he is. */
+/** Somebody on the floor. `pos`: his middle. `radius`: how thick he is. */
 export interface Foe {
   pos: Vec3;
   radius: number;
+  /** How far he goes up and down from his middle, if he is no ball: a ray at his head hits him too. */
+  tall?: number;
 }
 export interface Attacker {
   pos: Vec3;
@@ -50,8 +52,10 @@ export function touches(h: HurtEvent, age: number, me: Attacker, foe: Foe): bool
       const { pos, rot, reach = 30 } = me.muzzle,
         way = turn(rot, [0, 0, 1]),
         to = foe.pos.map((v, i) => v - pos[i]!),
-        ahead = to.reduce((n, v, i) => n + v * way[i]!, 0);
-      return ahead > 0 && ahead < reach + foe.radius && Math.hypot(...to.map((v, i) => v - way[i]! * ahead)) < foe.radius;
+        ahead = to.reduce((n, v, i) => n + v * way[i]!, 0),
+        [dx, dy, dz] = to.map((v, i) => v - way[i]! * ahead) as [number, number, number],
+        up = Math.max(0, Math.abs(dy) - Math.max(0, (foe.tall ?? 0) - foe.radius)); // a pill: two balls, and all between them
+      return ahead > 0 && ahead < reach + foe.radius && Math.hypot(dx, up, dz) < foe.radius;
     }
   }
 }
