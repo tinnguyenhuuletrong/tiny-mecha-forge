@@ -13,6 +13,7 @@ export default defineModule({
   concept: "A fountain pen the size of a cannon, with its ink bottle for a magazine: whatever it signs is final.",
   fits: ["hand"],
   size: "M",
+  hp: 70,
   hold: "gun",
   muzzles: [[0, AXIS - 0.4, 37]],
   effects: [{ play: "ink-stroke", on: "shot", color: "ink" }],

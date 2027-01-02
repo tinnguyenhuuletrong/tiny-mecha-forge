@@ -6,6 +6,7 @@ export default defineModule({
   concept: "A weevil: the long snout is the barrel, its elbowed feelers are the sights, the round belly behind the hand is the boiler that spits.",
   fits: ["hand", "ship-gun", "tank-gun"],
   size: "M",
+  hp: 70,
   hold: "gun",
   second: { at: [0, -1.5, 16], along: "y" },
   muzzles: [[0, 6, 37]],

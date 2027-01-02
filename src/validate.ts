@@ -1491,14 +1491,14 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
   // The barrel of a gun runs along the forearm, so a long stock goes up past the elbow and into the shoulder. No armour can
   // move out of that way: try how short the back of the weapon must be.
   for (const gear of new Set(found.flatMap(({ a }) => (a.hold && a.gear ? [a.gear] : [])))) {
-    const its = found.filter((c) => c.a.hold && c.a.gear === gear && c.b && GROUP(c.b.bone) === `shoulder${GROUP(c.a.bone)!.slice(-1)}`),
-      chunk = its[0] && strap(its[0].a.slot);
-    if (!chunk) continue;
-    const held = solids.filter((s) => s.slot === its[0]!.a.slot),
+    const its = found.filter((c) => c.a.hold && c.a.gear === gear && c.b && GROUP(c.b.bone) === `shoulder${GROUP(c.a.bone)!.slice(-1)}`);
+    if (!its.length) continue;
+    const held = solids.filter((s) => s.hold && s.gear === gear), // in both hands, if he has two: it is one file
+      at = (s: Measured) => strap(s.slot)!.at!,
       own = pairs.filter(([a, b]) => held.includes(a) && its.some((c) => same([a, b], c))),
-      back = Math.min(...held.map((s) => boxOf(s.pts.map((p) => p.clone().applyMatrix4(chunk.at!.clone().invert()))).min.z));
+      back = Math.min(...held.map((s) => boxOf(s.pts.map((p) => p.clone().applyMatrix4(at(s).clone().invert()))).min.z));
     for (let z = Math.ceil(back); z <= SHORTEST; z++) {
-      const short = new Map(held.map((s) => [s, cutBack(s, chunk.at!, z)]));
+      const short = new Map(held.map((s) => [s, cutBack(s, at(s), z)]));
       if (!frames.every((f) => own.every(([a, b]) => !depthAt(f, short.get(a)!, b, LIMITS.clip - 0.3)))) continue;
       its[0]!.fix = `Let nothing of it reach further back than z = ${z} in modules/${gear}.ts (now ${Math.round(back)}), because there it goes up along the arm`;
       its[0]!.more = its.length - 1;

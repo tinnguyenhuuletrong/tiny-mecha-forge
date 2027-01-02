@@ -31,6 +31,7 @@ export default defineModule({
   concept: "A rifle grown like an insect: a ringed abdomen to lean on, one long straight tongue to strike with.",
   fits: ["hand"],
   size: "M",
+  hp: 70,
   hold: "gun",
   second: { at: [0, -1, 16] },
   muzzles: [[0, 5.5, 38]],

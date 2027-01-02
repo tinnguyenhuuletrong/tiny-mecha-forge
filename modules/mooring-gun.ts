@@ -59,6 +59,7 @@ export default defineModule({
   concept: "A striped mooring pole resting in a carved oar crutch, with a harbour lamp for a sight. It tells you where to stop.",
   fits: ["hand", "ship-gun", "tank-gun"],
   size: "M",
+  hp: 70,
   hold: "gun",
   second: { at: [0, -1.4, 17], along: "y" },
   muzzles: [[0, AXIS, 38]],

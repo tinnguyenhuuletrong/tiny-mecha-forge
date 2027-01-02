@@ -590,7 +590,7 @@ export default defineMech({
     },
     { name: "pauldronfur", bone: "shoulder.L", shape: "free", color: "fur", pos: [9.2, 0, -1.5], mesh: free(hem(-4, 17, 19, 7.4, 11, 0.5)) },
     { name: "shoulderblossom", bone: "shoulder.L", shape: "free", color: "gold", pos: [9.2, 0, -1.5], mesh: free(inlay(dome, lobes, 0.9)) },
-    { name: "shoulderheart", bone: "shoulder.L", shape: "ball", color: "son", size: [6, 4, 6], pos: [9.2, 10.6, 0] },
+    { name: "shoulderheart", bone: "shoulder.L", shape: "ball", color: "son", size: [6, 4, 6], pos: [9.2, 10.6, -1.5] },
     {
       name: "gauntlet",
       bone: "foreArm.L",

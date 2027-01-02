@@ -25,6 +25,7 @@ export default defineModule({
     "A fountain pen as long as an arm. It signs its name through a wall: a bottle of ink below, a gold nib in front, a pocket clip for a sight.",
   fits: ["hand"],
   size: "M",
+  hp: 70,
   hold: "gun",
   second: { at: [0, -1, 15.5], along: "y" },
   muzzles: [[0, 4.4, 34.6]],
