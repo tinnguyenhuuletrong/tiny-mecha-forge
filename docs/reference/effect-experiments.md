@@ -25,7 +25,6 @@ These are the wilder effects. They are **not** part of the plain [effect format]
 | `eight-arms`       | gates open in the floor, and arms of ink come out                                | target, gate              |
 | `golden-horn`      | a horn as high as a house breaks out beside each one                             | target                    |
 | `red-line`         | five lines of ink run out of him, and burn                                       | run                       |
-| `last-word`        | nibs write a ring round him, turn, and find them                                 | seek                      |
 | `barrier`          | cells of light wake up where a shot lands, and a wave runs round the ball        | shield, bend              |
 | `fountain`         | a ring of sparks goes up and rains down on his shoulders                         | sim                       |
 | `singularity`      | a hole bends the picture round itself, and a disc of light falls into it         | sim, bend                 |

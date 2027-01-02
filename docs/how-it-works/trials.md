@@ -25,12 +25,12 @@ Three AI models, from small to large, got the same job: a picture for inspiratio
 
 ## The results
 
-| Model                  | Made                                                 | Time    | Tool calls | Look-and-fix rounds | Armour parts | Checks |
-| ---------------------- | ---------------------------------------------------- | ------- | ---------- | ------------------- | ------------ | ------ |
-| Medium                 | [Tamamushi](../reference/gallery.md), a jewel beetle | 3.3 min | 33         | 5                   | 72           | clean  |
-| Large                  | [Cadenza](../reference/gallery.md), a cello player   | 5.8 min | 38         | 4                   | 76           | clean  |
-| Small, first time      | a bell tower                                         | 3.5 min | 38         | 3                   | 28           | clean  |
-| Small, after the fixes | [Carillon](../reference/gallery.md), a temple bell   | 4.8 min | 43         | 3                   | 48           | clean  |
+| Model                  | Made                                               | Time    | Tool calls | Look-and-fix rounds | Armour parts | Checks |
+| ---------------------- | -------------------------------------------------- | ------- | ---------- | ------------------- | ------------ | ------ |
+| Medium                 | Tamamushi, a jewel beetle                          | 3.3 min | 33         | 5                   | 72           | clean  |
+| Large                  | [Cadenza](../reference/gallery.md), a cello player | 5.8 min | 38         | 4                   | 76           | clean  |
+| Small, first time      | a bell tower                                       | 3.5 min | 38         | 3                   | 28           | clean  |
+| Small, after the fixes | [Carillon](../reference/gallery.md), a temple bell | 4.8 min | 43         | 3                   | 48           | clean  |
 
 _Armour parts: solids on the mech itself, one side counted, without gun and shield._
 

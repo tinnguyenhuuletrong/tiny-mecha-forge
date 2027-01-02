@@ -6,7 +6,7 @@ import { validate } from "../src/validate.ts";
 import { library } from "./lib.ts";
 
 /** Small robots: a case takes a few seconds. */
-const MECHS = ["kestrel", "carillon", "tamamushi", "rampart", "fathom", "sekhem", "testudo", "caboose", "dynast", "barcarole", "cadenza"];
+const MECHS = ["kestrel", "carillon", "rampart", "fathom", "sekhem", "testudo", "caboose", "dynast", "barcarole", "cadenza"];
 const [seed = 1, cases = 40, from = 0] = process.argv.slice(2).map(Number),
   /** `bun run advice 1 only 7,18,22` runs these cases again, after a change to the checker. With `show`: only what the checker says. */
   only = ["only", "show"].includes(process.argv[3]!) ? process.argv[4]!.split(",").map(Number) : Array.from({ length: cases }, (_, i) => from + i);
