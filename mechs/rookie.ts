@@ -138,7 +138,7 @@ export default defineMech({
     { name: "fender", bone: "shoulder.L", shape: "box", color: "armor", size: [17, 15, 23], taper: [0.86, 0.9], chamfer: 2.4, pos: [9.5, 0, 0] },
     { name: "fenderband", bone: "shoulder.L", shape: "box", color: "brass", size: [17.8, 3, 23.8], chamfer: 1, pos: [9.5, -5, 0] },
     // On each shoulder a plate of the side, framed by the armour.
-    { name: "badge", bone: "shoulder.L", shape: "box", color: "paint", size: [5, 11, 15], taper: [0.8, 0.86], chamfer: 0, pos: [17, 0.4, 0] },
+    { name: "badge", bone: "shoulder.L", shape: "box", color: "paint", size: [5, 11, 15], taper: [0.8, 0.86], chamfer: 0, pos: [15.8, 0.4, 0] },
     { name: "epaulet", bone: "shoulder.L", shape: "box", color: "paint", size: [9.6, 3, 14], chamfer: 0, pos: [9.5, 7.2, 0] },
     { name: "gauntlet", bone: "foreArm.L", shape: "box", color: "armor", size: [13, 13, 14], taper: [0.86, 0.86], chamfer: 2, pos: [0, -6.4, 0] },
 
