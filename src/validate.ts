@@ -721,7 +721,8 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       `The inner head shows through the helmet near [${x}, ${y}, ${z}]: there is no room to hide it, not even at 60% of its size. Make the solids of the head thicker there, or put a dark solid behind the face.`,
     );
   }
-  for (const check of CHECKS) check(built, { warn, hint: (t) => hints.push(t), seen: visible, feet: ["foot.L", "foot.R"], worn: !!loadout.base });
+  for (const check of CHECKS)
+    check(built, { warn, hint: (t) => hints.push(t), seen: visible, feet: ["foot.L", "foot.R"], motion, worn: !!loadout.base });
 
   for (const s of own) {
     const far = Math.max(Math.abs(s.rest.min.x), Math.abs(s.rest.max.x), Math.abs(s.rest.min.z), Math.abs(s.rest.max.z));

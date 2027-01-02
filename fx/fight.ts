@@ -23,7 +23,7 @@ export interface Attacker {
   targets?: readonly Vec3[];
 }
 /** An enemy is not a point: so many degrees beside the blade he is still hit. */
-const BESIDE = 20;
+export const BESIDE = 20;
 /** Does it touch him? Ask for each one who is not hit by this `set` yet. `age`: seconds since its `at`. */
 export function touches(h: HurtEvent, age: number, me: Attacker, foe: Foe): boolean {
   const [x, z] = [foe.pos[0] - me.pos[0], foe.pos[2] - me.pos[2]],

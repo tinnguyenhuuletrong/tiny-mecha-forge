@@ -71,8 +71,8 @@ export default defineCreature(MONSTER, {
       mirror: true,
       color: "brass",
     },
-    { name: "sticker", bone: "chest", shape: "cyl", axis: "z", r: 4.6, h: 1.2, sides: 18, pos: [0, 3.6, 13.9], rot: [6, 0, 0], color: "paper" },
-    { name: "stickersun", bone: "chest", shape: "cyl", axis: "z", r: 2.4, h: 0.9, sides: 14, pos: [0, 3.6, 14.6], rot: [6, 0, 0], color: "velvet" },
+    { name: "sticker", bone: "chest", shape: "cyl", axis: "z", r: 4.6, h: 1.2, sides: 18, pos: [0, 3.6, 14.8], rot: [6, 0, 0], color: "paper" },
+    { name: "stickersun", bone: "chest", shape: "cyl", axis: "z", r: 2.4, h: 0.9, sides: 14, pos: [0, 3.6, 15.3], rot: [6, 0, 0], color: "velvet" },
     // Small bags that ride on its back: the row of spines. Each is smaller than the one before it.
     { name: "backcase", bone: "neck", shape: "box", size: [18, 11, 9], chamfer: 2, pos: [0, 0.4, -17], rot: [-24, 0, 0], color: "velvet" },
     { name: "backstrap", bone: "neck", shape: "box", size: [3.4, 12, 10], chamfer: 2, pos: [0, 0.4, -17], rot: [-24, 0, 0], color: "paper" },

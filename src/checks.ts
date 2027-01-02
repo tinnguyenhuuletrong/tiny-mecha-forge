@@ -3,6 +3,9 @@
 import * as THREE from "three";
 import { ConvexHull } from "three/examples/jsm/math/ConvexHull.js";
 import { type Assembly, type Placed, expand, solidGeometry } from "./build.ts";
+import { BESIDE } from "../fx/fight.ts";
+import { strikeOf } from "./facts.ts";
+import { clipsOf } from "./moves.ts";
 import { LIMITS } from "./limits.ts";
 import {
   type Box,
@@ -15,6 +18,7 @@ import {
   axesOf,
   boxOf,
   bvhOf,
+  facets,
   gapOf,
   piecesOf,
   plainId,
@@ -37,6 +41,7 @@ export interface Result {
 }
 /** A design as it was built, and who listens to what the checks say. */
 export interface Built {
+  of: Assembly;
   /** With the frame and the gear, but without what only a form shows. */
   solids: Measured[];
   /** What shows only in a form, such as the wings of a ship. */
@@ -49,7 +54,7 @@ export interface Built {
 }
 /** Measures every solid. `err` hears of each one that cannot be built. */
 export function builtOf(a: Assembly, joint: Built["joint"], err: Say): Built {
-  const b: Built = { solids: [], extras: [], triangles: 0, area: {}, joint };
+  const b: Built = { of: a, solids: [], extras: [], triangles: 0, area: {}, joint };
   for (const s of expand(a))
     try {
       const r = pointsOf(s),
@@ -69,6 +74,8 @@ export interface Judge {
   /** Can a person see this spot in any of its moves? */
   seen: Seen;
   feet: readonly string[];
+  /** Look at its moves too. */
+  motion: boolean;
   /** It wears finished parts of others, so nobody can mend a part here. */
   worn?: boolean;
 }
@@ -146,8 +153,20 @@ const oneColour: Check = ({ area }, { warn }) => {
     share = Math.round((much / total) * 100);
   if (share > 80) warn(`"${color}" covers ${share}% of the armour: it will read as one lump. Aim near 60 / 25 / 10 / 5.`);
 };
+/** A game asks the numbers of a blow whom it hits. They are measured, so a strange weapon or a new move can miss the one enemy there is. */
+const aims: Check = ({ of }, { warn, motion }) => {
+  for (const [name, clip] of motion ? Object.entries(clipsOf(of)) : []) {
+    const arc = strikeOf(of, clip)?.arc;
+    if (!arc || (arc[0] < BESIDE && arc[1] > -BESIDE)) continue;
+    const side = arc[0] > 0 ? "left" : "right",
+      [least, most] = arc.map(Math.abs).sort((a, b) => a - b);
+    warn(
+      `"${name}" misses an enemy right in front: while it hurts, what strikes passes only from ${least}° to ${most}° to the ${side}. Look at it with strip:${name}: at ${clip.hit} s what strikes must point ahead. Turn it there${of.mech ? ", or give him another weapon" : ""}.`,
+    );
+  }
+};
 /** A new check for every body is one function, and its name here. */
-export const CHECKS: readonly Check[] = [joined, budget, oneColour, buriedParts, wrongPoints];
+export const CHECKS: readonly Check[] = [joined, budget, oneColour, buriedParts, wrongPoints, aims];
 
 /** The pieces of a solid with the ways its faces look: all that is needed to find a gap between two of them. */
 const faced = new WeakMap<Placed, { pts: V[]; ways: V[]; tops: number[]; box: Box }[]>();
@@ -365,7 +384,9 @@ export function seams(solids: Shaped[], known: Set<Placed>, warn: Say) {
   }
 }
 
-/** The solids on one bone that hardly show, and how much of each does. A note says it is meant, and an inlay is sunk on purpose. */
+const PLAIN = 30; // u² of skin that the eye finds
+/** The solids on one bone that hardly show, and how much of each does. A note says it is meant, and an inlay is sunk on purpose.
+ * A strap round a case is mostly inside it as well, but what comes out is plain to see. */
 export function buried(here: Measured[]): { s: Measured; open: number }[] {
   const skins = here.map((s) => ({ tris: solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)]), box: boxOf(s.pts) }));
   return here.flatMap((s, i) => {
@@ -374,7 +395,8 @@ export function buried(here: Measured[]): { s: Measured; open: number }[] {
       s,
       skins.filter((_, k) => k !== i),
     );
-    return open < (s.part.shape === "free" ? 0.04 : 0.12) ? [{ s, open }] : [];
+    if (open >= (s.part.shape === "free" ? 0.04 : 0.12)) return [];
+    return s.part.shape !== "free" && open * facets(s).reduce((sum, f) => sum + f.size, 0) > PLAIN ? [] : [{ s, open }];
   });
 }
 /** A free shape in the middle of the body that is the same on both sides but for one place: that place and its mirror image, as its mesh has them. */

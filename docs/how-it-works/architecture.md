@@ -31,6 +31,9 @@ The folder `src/`, file by file:
 | `src/body.ts`        | A body is data put together: its joints, how a pose becomes angles, its moves, which bones may rub, and how it stands  |
 | `src/both.ts`        | Two hands on one weapon                                                                                                |
 | `src/build.ts`       | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                           |
+| `src/checks.ts`      | The checks that are true of every body, a robot or a creature                                                          |
+| `src/clash-ways.ts`  | An agent does what a message says                                                                                      |
+| `src/clash.ts`       | Which parts cut into each other, and in which move                                                                     |
 | `src/clips.ts`       | The moves every mech shares                                                                                            |
 | `src/effects.ts`     | Which effect plays when, and where: the cues of a robot or a creature, and the file a game reads them from             |
 | `src/facts.ts`       | What a game must know about a move: how far a blow reaches, and how wide, measured on this robot with this weapon      |

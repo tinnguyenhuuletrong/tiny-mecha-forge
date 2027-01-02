@@ -206,9 +206,9 @@ A gun whose ray gathers light first fires that much later in `ship-fire` and the
 
 | Robot    | Weapon                                 | `slash`            | `sweep`            | `thrust`           | `chop`             |
 | -------- | -------------------------------------- | ------------------ | ------------------ | ------------------ | ------------------ |
-| Caboose  | `spanner`, in one hand                 | 1.6 m, 3° to 49°   | 1.6 m, -90° to 1°  | 2.0 m, -11° to -1° | 1.7 m, -20° to 0°  |
-| Lantern  | `sweep-oar`, a pole, both hands        | 1.7 m, -24° to 78° | 1.6 m, -47° to 19° | 2.0 m, -14° to -2° | 1.7 m, -23° to -4° |
-| Sastruga | `lead-runner`, a long hilt, both hands | 2.0 m, -17° to 45° | 2.0 m, -59° to 14° | 2.3 m, 2° to 7°    | 2.0 m, 4° to 11°   |
+| Caboose  | `spanner`, in one hand                 | 1.6 m, -30° to 64° | 1.6 m, -90° to 2°  | 2.0 m, -18° to 0°  | 1.7 m, -33° to 0°  |
+| Lantern  | `sweep-oar`, a pole, both hands        | 1.7 m, -27° to 87° | 1.6 m, -50° to 19° | 2.0 m, -15° to -2° | 1.7 m, -26° to -4° |
+| Sastruga | `lead-runner`, a long hilt, both hands | 2.0 m, -28° to 46° | 2.0 m, -60° to 14° | 2.3 m, 2° to 9°    | 2.0 m, 4° to 13°   |
 
 <!-- /reach -->
 

@@ -242,7 +242,7 @@ export function inspectCreature(
     seenIn = Object.values(moves).flatMap((m) => Array.from({ length: 5 }, (_, i) => turned(m, (m.time * i) / (m.loop ? 5 : 4)))),
     visible = eyesOn(solids, seenIn as Partial<Record<Bone, Matrix4>>[]);
 
-  for (const check of CHECKS) check(built, { warn, hint: (t) => void hints.push(t), seen: visible, feet: body.feet });
+  for (const check of CHECKS) check(built, { warn, hint: (t) => void hints.push(t), seen: visible, feet: body.feet, motion });
 
   if (motion) {
     const stage = (list: Measured[]) => bodyStage(body, moves, list);
