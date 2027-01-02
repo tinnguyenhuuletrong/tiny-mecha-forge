@@ -196,7 +196,7 @@ export const FILMS: Record<string, Film> = {
       ...show("field-marshal", "sweep", "thrust", "chop"),
       ...show("lantern", "chop"),
       ...show("kestrel", "shoot", "burst", "dodge-left", "dodge-right"),
-      ...show("stoop-kestrel", "launch"),
+      ...show("siege-kestrel", "launch"),
       ...show("regatta-lantern", "ship-boost", "ship-fire", "ship-fire-side"),
       ...show("testudo", "tank-fire", "tank-fire-top", "tank-ram", "tank-hit"),
     ],

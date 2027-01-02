@@ -523,19 +523,23 @@ test("a shield that left the arm and a weapon that hides the eyes are told", () 
   expect(said(lib.modules["sweep-oar"]!).some((w) => w.includes("of the eyes"))).toBe(false);
 });
 test("a module that meets many things gets one line: where to put its hardpoint", async () => {
-  const { mounts: _, ...bare } = structuredClone(await load("loadouts", "stormstoop-kestrel")) as Loadout,
-    lines = (l: Loadout) => validate(mech("kestrel"), { loadout: l, library: lib }).warnings.filter((w) => w.includes("cuts")),
-    [line, ...rest] = lines(bare as Loadout),
+  const bare = (await load("loadouts", "windhover")) as Loadout,
+    lines = (pos: Vec3) =>
+      validate(mech("kestrel"), {
+        loadout: { ...bare, mounts: { ...bare.mounts, shoulder: { ...(bare.mounts!.shoulder as object), pos } } },
+        library: lib,
+      }).warnings.filter((w) => w.includes("cuts")),
+    [line, ...rest] = lines([8, 0, 8]),
     pos = /shoulder: \{ pos: \[(.*?)\].*more clashes/.exec(line!)![1]!.split(",").map(Number) as unknown as Vec3;
   expect(rest).toEqual([]);
-  expect(lines({ ...(bare as Loadout), mounts: { shoulder: { pos } } })).toEqual([]);
+  expect(lines(pos)).toEqual([]);
 });
 test("a module that is a little too big is still tested in motion", () => {
-  const m = structuredClone(lib.modules["talon-scythe"]!);
+  const m = structuredClone(lib.modules["stoop"]!);
   (m.parts as unknown[]).push({ name: "far", shape: "box", color: Object.keys(m.palette)[0], size: [26, 8, 30], pos: [0, 0, -14] });
   const r = validate(mech("kestrel"), {
-    loadout: { base: "kestrel", slots: { "hand.R": "talon-scythe" } },
-    library: { ...lib, modules: { ...lib.modules, "talon-scythe": m } },
+    loadout: { base: "kestrel", slots: { "hand.R": "stoop" } },
+    library: { ...lib, modules: { ...lib.modules, stoop: m } },
   });
   expect(r.errors.some((e) => e.includes("Too big"))).toBe(true);
   expect(r.warnings.some((w) => w.includes("cuts"))).toBe(true);
