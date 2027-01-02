@@ -142,7 +142,7 @@ Makers, all from `forge.ts`. Each returns a three.js geometry, so they mix with 
 
 `range(n, (i, t) => ...)` is handy for sections: `i` counts 0, 1, 2..., `t` runs 0 to 1. For a closed ring of 12 points use `i / 12`, not `t`, or the first and last point fall together.
 
-A skin closes its own ends. A helper that a mech and a module share goes into a file in `parts/`; `parts/stoop.ts` gives one falcon head to five modules. For a stripe on a thin `sheet`, cut the formula into strips side by side: two sheets on top of each other weave through one another.
+A skin closes its own ends. A helper that a mech and a module share goes into a file in `parts/`; `parts/hood.ts` gives one falcon claw to three modules. For a stripe on a thin `sheet`, cut the formula into strips side by side: two sheets on top of each other weave through one another.
 
 ### Seams: how a part sits on its body
 
