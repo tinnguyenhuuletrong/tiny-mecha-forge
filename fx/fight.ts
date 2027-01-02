@@ -30,12 +30,21 @@ export const BESIDE = 20;
 const HAIR = 0.05;
 /** How far a ray goes until it meets him. Infinity: it passes him. He is a pill: as thick as his `radius`, as high as he is `tall`. */
 export function meets(pos: readonly number[], way: Vec3, foe: Foe): number {
-  const to = foe.pos.map((v, i) => v - pos[i]!) as unknown as Vec3,
-    off = ([x, y, z]: readonly number[]) => Math.hypot(x!, Math.max(0, Math.abs(y!) - Math.max(0, (foe.tall ?? 0) - foe.radius)), z!);
-  if (off(to) < foe.radius) return 0; // the gun is in him already
-  const ahead = to.reduce((n, v, i) => n + v * way[i]!, 0),
-    beside = off(to.map((v, i) => v - way[i]! * ahead));
-  return ahead > 0 && beside < foe.radius ? ahead - Math.sqrt(foe.radius ** 2 - beside ** 2) : Infinity;
+  const [x, y, z] = foe.pos.map((v, i) => v - pos[i]!) as unknown as Vec3,
+    [dx, dy, dz] = way,
+    fat = foe.radius ** 2,
+    half = Math.max(0, (foe.tall ?? 0) - foe.radius); // his straight part. Left out: he is a ball
+  if (Math.hypot(x, Math.max(0, Math.abs(y) - half), z) < foe.radius) return 0; // the gun is in him already
+  const ball = (up: number) => {
+      const ahead = x * dx + (y + up) * dy + z * dz,
+        in2 = fat - (x * x + (y + up) ** 2 + z * z - ahead * ahead);
+      return ahead > 0 && in2 > 0 ? ahead - Math.sqrt(in2) : Infinity;
+    },
+    level = dx * dx + dz * dz,
+    near = (x * dx + z * dz) / level,
+    in2 = fat - (x * x + z * z - near * near * level),
+    side = near > 0 && in2 > 0 ? near - Math.sqrt(in2 / level) : Infinity;
+  return Math.min(ball(half), ball(-half), Math.abs(side * dy - y) <= half ? side : Infinity);
 }
 /** Does it touch him? Ask for each one who is not hit by this `set` yet. `age`: seconds since its `at`. */
 export function touches(h: HurtEvent, age: number, me: Attacker, foe: Foe): boolean {

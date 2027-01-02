@@ -32,7 +32,7 @@ The folder `src/`, file by file:
 | `src/both.ts`        | Two hands on one weapon                                                                                                |
 | `src/build.ts`       | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                           |
 | `src/checks.ts`      | The checks that are true of every body, a robot or a creature                                                          |
-| `src/clash-ways.ts`  | An agent does what a message says                                                                                      |
+| `src/clash-ways.ts`  | The ways out of a clash, each one tried before it is told                                                              |
 | `src/clash.ts`       | Which parts cut into each other, and in which move                                                                     |
 | `src/clips.ts`       | The moves every mech shares                                                                                            |
 | `src/effects.ts`     | Which effect plays when, and where: the cues of a robot or a creature, and the file a game reads them from             |

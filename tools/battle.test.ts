@@ -120,22 +120,37 @@ test("who stops a ray is hurt by it, however he stands", () => {
   }
 });
 test("a wall stops a ray: the shot that breaks it does not hurt who stands behind it", () => {
-  const { w, me, foe, plays } = meet("ironhex", 2.4),
-    move = me.f.moves("").find((n) => me.f.way(n) === "beam")!,
-    pillar = w.yard.blocks.find((b) => b.stuff === "stone" && b.solid.half[1] > 0.5)!,
-    [x, , z] = pillar.solid.pos;
-  me.pos.set(x - 1.2, 0, z);
-  foe.home.set(x + 1.2, 0, z);
-  for (let shots = 1; pillar.down === undefined; shots++) {
-    expect(shots).toBeLessThan(5);
-    foe.pos.copy(foe.home);
+  const broke: string[] = [];
+  for (const [name, move, far] of [
+    ["ironhex", "palm", 0.75],
+    ["ironhex", "palm-both", 0.75],
+    ["lantern", "chop", 1.6], // his blade must not get there
+  ] as const) {
+    const { w, me, foe, plays } = meet(name, 2.4),
+      pillar = w.yard.blocks.find((b) => b.stuff === "stone" && b.solid.half[1] > 0.5)!,
+      [x, , z] = pillar.solid.pos;
+    me.pos.set(x, 0, z - 1.2);
+    foe.home.set(x, 0, z + far);
+    for (let shots = 1; pillar.down === undefined && shots < 5; shots++) {
+      foe.pos.copy(foe.home);
+      shoot(w, me, { move }, from(foe));
+      plays(me.f.clips[move]!.time);
+      expect(lost(foe), `${name} ${move}, shot ${shots}`).toBe(0);
+    }
+    if (pillar.down !== undefined) broke.push(move);
     shoot(w, me, { move }, from(foe));
     plays(me.f.clips[move]!.time);
-    expect(lost(foe), `shot ${shots}`).toBe(0);
+    expect(lost(foe), `${name} ${move}`).toBeGreaterThan(0);
+    expect(foe.pos.distanceTo(foe.home)).toBeLessThan(0.1); // nothing pushed him out of the way
   }
-  shoot(w, me, { move }, from(foe));
-  plays(me.f.clips[move]!.time);
-  expect(lost(foe)).toBe(2);
+  expect(broke).toEqual(["palm", "palm-both", "chop"]);
+});
+test("a ray at his head or his feet stops at him, and one over his head does not", () => {
+  const { w, me, foe } = meet("kestrel", 2),
+    top = foe.boxes[""]!.mid[1] + foe.boxes[""]!.half[1],
+    meets = (y: number) => w.hits(me, [me.pos.x, y, me.pos.z], [1, 0, 0]).who;
+  expect(top).toBeGreaterThan(1);
+  expect([top - 0.15, 0.3, top + 0.1].map((y) => meets(y)?.name)).toEqual([foe.name, foe.name, undefined]);
 });
 test("a great move costs three blows, and breaks what stands in its way", () => {
   const { w, me, foe, plays } = meet("sastruga", 2),
@@ -175,4 +190,13 @@ test("a new round with the same two begins fresh: what was on its way is gone", 
   shoot(w, me, { tool: "blast" }, from(me)); // his own blast spares him
   plays(0.5);
   expect(lost(me)).toBe(0);
+});
+test("what always burns on him burns in a new round too", () => {
+  const { w, me, foe, plays } = meet("caboose", 2);
+  plays(0.2);
+  const steam = () => w.player.playing.length;
+  expect(steam()).toBeGreaterThan(0);
+  round(w, [me, foe], [10, 11]);
+  plays(0.2);
+  expect(steam()).toBeGreaterThan(0);
 });

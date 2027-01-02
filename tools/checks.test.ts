@@ -95,7 +95,7 @@ test("a robot too: a box that is nearly all inside another is told", () => {
     { name: "case", bone: "chest", shape: "box", color, size: [20, 20, 20], pos: [0, 4, 0] },
     { name: "peg", bone: "chest", shape: "box", color, size: [7, 7, 20], pos: [0, 4, -1.2] },
   );
-  expect(validate(mech as never, { motion: false }).warnings.join("\n")).toMatch(/"peg" is 9\d% inside other solids/);
+  expect(validate(mech as never, { library: lib, motion: false }).warnings.join("\n")).toMatch(/"peg" is 9\d% inside other solids/);
 });
 test("a clash of one shield is found, also when the other one cuts deeper", () => {
   const a = assemble(
