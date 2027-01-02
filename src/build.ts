@@ -61,7 +61,8 @@ export interface Assembly {
   name: string;
   title: string;
   concept: string;
-  mech: Mech;
+  /** A creature has none. Only what a robot alone has asks for it: sockets, slots, forms. */
+  mech?: Mech;
   /** Who plays the effects of the body, if it is no robot: its paint, and its cues. */
   creature?: Pick<Mech, "palette" | "theme"> & { effects?: readonly (Cue & { bone?: string })[]; size?: number };
   chunks: Chunk[];
@@ -635,6 +636,7 @@ export const pieceTag = ({ slot, kind, from, hp, carries }: Chunk) => ({
 });
 /** Empty nodes an engine can parent things to: socket_<slot> for every hardpoint, muzzle_<slot>_<n> for every barrel fitted. */
 export function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) {
+  if (!assembly.mech) return; // nothing of a creature can be swapped
   const armour = assembly.chunks.filter((c) => c.kind !== "module").flatMap(solidsOf);
   for (const slot of slotNames) {
     const { bone } = SLOTS[slot],

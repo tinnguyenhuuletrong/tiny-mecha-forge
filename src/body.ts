@@ -10,7 +10,7 @@ import { cueFaults } from "./effects.ts";
 import { LIMITS } from "./limits.ts";
 import { type Hinge, swinging } from "./loose.ts";
 import { type Lump, lumpsOf, massOf } from "./mass.ts";
-import { type Measured, axesOf, boxOf, meet, overlap, plainId, pointsOf } from "./measure.ts";
+import type { Measured } from "./measure.ts";
 import { formOf } from "./clips.ts";
 import { type FreeForms, formMoves } from "./free-form.ts";
 import { checkForm, faultsOf } from "./mould.ts";
@@ -20,7 +20,9 @@ import { type Sample, worldMatrices } from "./modes.ts";
 import type { Joint, Rig, Turned } from "./rig.ts";
 import { U } from "./skeleton.ts";
 import type { Bone, Cue, Library, Paint, Solid } from "./types.ts";
-import { LOOKS, type Result, eyesOn, flicker, floating, hanging, seams } from "./validate.ts";
+import { CHECKS, type Result, builtOf, eyesOn } from "./checks.ts";
+import { type Stage, momentsOf, pairsOf, place, tell } from "./clash.ts";
+import { BODY, clashesOf } from "./clash-ways.ts";
 
 /** One move of a body, drawn in the body's own pose language. */
 export interface BodyMove<P> extends Pick<Clip, "group" | "what" | "time" | "loop" | "speed" | "hit" | "danger" | "free"> {
@@ -125,7 +127,6 @@ export function assembleCreature(c: Creature, body: AnyBody, effects: Library["e
     name: c.name,
     title: c.title,
     concept: c.concept,
-    mech: undefined as never, // only what a robot alone has asks for it: sockets, slots, forms
     chunks,
     creature: c,
     effects,
@@ -167,7 +168,15 @@ function movesOf(body: AnyBody, a: Assembly): Record<string, Clip> {
 /** World matrix of each joint of a body, in u. */
 export const worldOf = (body: AnyBody, t: Turned) =>
   worldMatrices(t as Turned & Sample, body.joints as unknown as Parameters<typeof worldMatrices>[1]) as Record<string, Matrix4>;
-/** The checks that are true of every body. What is true of bipeds only stays in validate.ts. */
+/** Its moves, the pairs its body names, and the floor. */
+const bodyStage = (body: AnyBody, moves: Record<string, Clip>, solids: Measured[]): Stage => ({
+  frames: momentsOf(moves, (m, time) => ({ m: worldOf(body, m.sample(time) as unknown as Turned) })),
+  still: worldOf(body, { q: Object.fromEntries(body.joints.map((j) => [j.name, new Quaternion()])), at: {} }),
+  pairs: pairsOf(solids, body.rub.group, body.rub.pairs),
+  under: (s) => (body.feet.includes(s.bone) ? null : body.feet.length ? LIMITS.clip : 0),
+  feet: body.feet,
+});
+/** What is true of every body is in checks.ts. Here is what only a creature has: how it stands, and that it does not fall over. */
 export function inspectCreature(
   c: Creature,
   body: AnyBody,
@@ -178,9 +187,7 @@ export function inspectCreature(
     hints: string[] = [],
     warn = (m: string) => void warnings.push(m),
     rest = Object.fromEntries(body.joints.map((j) => [j.name, new Vector3(...j.world)])),
-    a = assembleCreature(c, body),
-    solids: Measured[] = [],
-    area: Record<string, number> = {};
+    a = assembleCreature(c, body);
   // A part on a bone that no region has is not in the build at all, so ask the design itself.
   const dressed = regionsOf(body).flatMap(([, { bones }]) => bones);
   for (const p of c.parts)
@@ -200,17 +207,12 @@ export function inspectCreature(
       ),
     );
   if (errors.length) return { errors, warnings, report: null };
-  let triangles = 0;
-  for (const s of expand(a)) {
-    try {
-      const r = pointsOf(s);
-      triangles += r.triangles;
-      if (!s.frame) for (const [k, v] of Object.entries(r.area)) area[k] = (area[k] ?? 0) + v;
-      solids.push({ ...s, pts: r.pts, rest: boxOf(r.pts).translate(rest[s.bone]!) });
-    } catch (e) {
-      errors.push(`"${s.id}": ${(e as Error).message}.`);
-    }
-  }
+  const built = builtOf(
+      a,
+      (bone) => rest[bone]!,
+      (t) => void errors.push(t),
+    ),
+    { solids, triangles } = built;
   if (!errors.length) errors.push(...cueFaults(c.effects, null, effects, { moves: a.moves!(), bones: Object.keys(rest) }));
   if (errors.length) return { errors, warnings, report: null };
   for (const { play, bone, at } of placesOf<Omit<Cue, "color"> & { bone?: string }>(c.effects)) {
@@ -240,83 +242,29 @@ export function inspectCreature(
     seenIn = Object.values(moves).flatMap((m) => Array.from({ length: 5 }, (_, i) => turned(m, (m.time * i) / (m.loop ? 5 : 4)))),
     visible = eyesOn(solids, seenIn as Partial<Record<Bone, Matrix4>>[]);
 
-  // Nothing hangs in the air, no part is a loose sticker, no two colours lie in one plane: the same tests as for a robot.
-  for (const bone of new Set(own.map((s) => s.bone))) {
-    const here = solids.filter((s) => s.bone === bone),
-      seeds = here.filter((s) => s.frame);
-    if (!seeds.length) {
-      const first = [...here].sort((p, q) => p.rest.distanceToPoint(rest[bone]!) - q.rest.distanceToPoint(rest[bone]!))[0]!;
-      seeds.push(first);
-      if (first.rest.distanceToPoint(rest[bone]!) > 7)
-        warn(`"${first.id}" starts ${first.rest.distanceToPoint(rest[bone]!).toFixed(1)}u from its joint (${bone}). Reach for the joint.`);
-    }
-    const loose = floating(here, seeds, (s) => s.rest);
-    seams(here, new Set(loose.flatMap((l) => l.all)), warn);
-    flicker(here, visible, (t) => warnings.includes(t) || warn(t), body.feet);
-    for (const l of loose) if (!l.solid.mirrored) warn(`On ${bone}, ${hanging(l)}`);
-  }
+  for (const check of CHECKS) check(built, { warn, hint: (t) => void hints.push(t), seen: visible, feet: body.feet });
 
-  // Clashes in motion: the pairs the body names, and the floor.
-  const groups: Record<string, Measured[]> = {};
-  for (const s of own) {
-    const g = body.rub.group(s.bone);
-    if (g) (groups[g] ??= []).push(s);
+  if (motion) {
+    const stage = (list: Measured[]) => bodyStage(body, moves, list);
+    tell(clashesOf(solids, a, false, stage, BODY), a, false, warn);
+    // What it stands on may touch the floor, and not go through it.
+    const low = momentsOf(moves, (m, time, clip) => ({ M: turned(m, time), time, clip }))
+      .flatMap(({ clip, time, M }) =>
+        own.filter((s) => body.feet.includes(s.bone)).map((s) => ({ clip, time, s, y: place(s, M[s.bone]!).box.min.y })),
+      )
+      .reduce((p, q) => (q.y < p.y ? q : p), { y: 0 } as { y: number; clip?: string; time?: number; s?: Measured });
+    if (low.y < -1)
+      warn(
+        `In "${low.clip}" at ${low.time!.toFixed(2)}s, "${low.s!.id}" on ${low.s!.bone} goes ${(-low.y).toFixed(1)}u under the floor. Make the foot shorter at the toe or the heel, ahead of its joint or behind it.`,
+      );
   }
-  const pairs = body.rub.pairs.flatMap(([p, q]) => (groups[p] ?? []).flatMap((x) => (groups[q] ?? []).map((y) => [x, y] as const))),
-    place = (s: Measured, M: Matrix4) => {
-      const pts = s.pts.map((p) => p.clone().applyMatrix4(M));
-      return { pts, box: boxOf(pts), axes: axesOf(M) };
-    },
-    still = worldOf(body, { q: Object.fromEntries(body.joints.map((j) => [j.name, new Quaternion()])), at: {} }),
-    worst = new Map<string, { clip: string; time: number; depth: number; a: Measured; b?: Measured }>(),
-    grounded = new Set<string>(body.feet),
-    note = (clip: string, time: number, depth: number, x: Measured, y?: Measured) => {
-      const k = `${plainId(x)}|${y ? plainId(y) : ""}`;
-      if (depth > (worst.get(k)?.depth ?? 0)) worst.set(k, { clip, time, depth, a: x, b: y });
-    };
-  let low = { y: Infinity, text: "" };
-  for (const [clip, m] of motion ? Object.entries(moves) : []) {
-    const steps = Math.round(m.time * LOOKS);
-    for (let i = 0; i <= steps; i++) {
-      const time = (m.time * i) / steps,
-        M = turned(m, time),
-        live = new Map<Measured, ReturnType<typeof place>>(),
-        get = (s: Measured) => live.get(s) ?? live.set(s, place(s, M[s.bone]!)).get(s)!;
-      for (const [x, y] of pairs) {
-        const [X, Y] = [get(x), get(y)];
-        if (!X.box.intersectsBox(Y.box)) continue;
-        const { depth } = overlap(X, Y);
-        if (depth <= LIMITS.clip) continue;
-        const before = overlap(place(x, still[x.bone]!), place(y, still[y.bone]!)).depth;
-        if (depth - before > LIMITS.clip * 0.7 && meet(x, X, M[x.bone]!, y, Y, M[y.bone]!)) note(clip, time, depth, x, y);
-      }
-      for (const s of own) {
-        const y = get(s).box.min.y;
-        if (grounded.has(s.bone)) {
-          if (y < low.y) low = { y, text: `In "${clip}" at ${time.toFixed(2)}s, "${s.id}" on ${s.bone}` };
-        } else if (y < (body.feet.length ? -LIMITS.clip : 0)) note(clip, time, -y, s);
-      }
-    }
-  }
-  const found = [...worst.values()].sort((p, q) => q.depth - p.depth);
-  for (const f of found.slice(0, 8))
-    warn(
-      `In "${f.clip}" at ${f.time.toFixed(2)}s, "${f.a.id}" cuts ${f.depth.toFixed(1)}u into ${
-        f.b
-          ? `"${f.b.id}". Make one of them about ${Math.ceil(f.depth - LIMITS.clip + 0.5)}u smaller there.`
-          : `the floor. Lift it, or make it shorter, by ${Math.ceil(f.depth - (body.feet.length ? LIMITS.clip : 0) + 0.5)}u.`
-      }`,
-    );
-  if (found.length > 8) warn(`...and ${found.length - 8} more pairs clash in motion.`);
-  if (body.feet.length && low.y < -1)
-    warn(`${low.text} goes ${(-low.y).toFixed(1)}u under the floor. Make the foot shorter at the toe or the heel, ahead of its joint or behind it.`);
 
   // It does not fall over: the middle of its mass, seen from above, is between its feet.
   const lumps = a.body(),
     mass = massOf(lumps),
     middle = lumps.reduce((v, l) => v.addScaledVector(l.middle.clone().add(rest[l.bone]!), l.mass), new Vector3()).divideScalar(mass);
   if (body.feet.length) {
-    const ground = own.filter((s) => grounded.has(s.bone)).reduce((b, s) => b.union(s.rest), new Box3());
+    const ground = own.filter((s) => body.feet.includes(s.bone)).reduce((b, s) => b.union(s.rest), new Box3());
     for (const k of ["x", "z"] as const)
       if (middle[k] < ground.min[k] || middle[k] > ground.max[k])
         warn(
@@ -331,13 +279,6 @@ export function inspectCreature(
     ]),
   );
 
-  // The same budgets, and the same eye for one lump of colour.
-  if (triangles > LIMITS.triangles) warn(`${triangles} triangles; the budget is ${LIMITS.triangles}.`);
-  if (solids.length > LIMITS.solids) warn(`${solids.length} solids; the budget is ${LIMITS.solids}.`);
-  const total = Object.values(area).reduce((p, q) => p + q, 0),
-    top = Object.entries(area).sort((p, q) => q[1] - p[1])[0];
-  if (top && top[1] / total > 0.8)
-    warn(`"${top[0]}" covers ${Math.round((top[1] / total) * 100)}% of the armour: it will read as one lump. Aim near 60 / 25 / 10 / 5.`);
   const bare = [...new Set(body.frame.map((p) => p.bone as string))].filter((b) => !b.endsWith(".R") && !own.some((s) => s.bone === b));
   if (bare.length) hints.push(`Bare frame shows at: ${bare.join(", ")}. If that is meant, fine.`);
 

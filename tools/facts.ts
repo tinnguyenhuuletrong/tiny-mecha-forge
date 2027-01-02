@@ -11,7 +11,7 @@ import { SHAPES } from "../src/shapes.ts";
 import { BONES, HOLD_NAMES, isFormBone } from "../src/skeleton.ts";
 import { REGIONS, SIZES, SLOT_TYPES, roomOf } from "../src/slots.ts";
 import { LIMITS } from "../src/limits.ts";
-import { LOOKS } from "../src/validate.ts";
+import { LOOKS } from "../src/clash.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
 import { BODIES } from "../bodies/index.ts";
 import { KINDS, ROOT, names } from "./lib.ts";
