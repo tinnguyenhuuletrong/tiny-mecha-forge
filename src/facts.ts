@@ -34,7 +34,8 @@ export function strikeOf(a: Assembly, clip: Clip): Strike | null {
       .filter((p) => p.z > 0) // the other end of a pole, or of a tank, hurts nobody
       .map(({ x, z }) => ({ far: clip.group === "tank" ? z : Math.hypot(x, z), way: (Math.atan2(x, z) * 180) / Math.PI })),
     reach = ahead.reduce((n, p) => Math.max(n, p.far), 0),
-    ways = ahead.filter((p) => p.far > reach * 0.85).map((p) => Math.round(p.way));
+    // At the edge of its way a blade reaches less, up to a quarter. On purpose the fan is as long there: a game is kind to who strikes.
+    ways = ahead.filter((p) => p.far > reach * 0.75).map((p) => Math.round(p.way));
   return {
     reach: +(reach * rigOf(a).u).toFixed(2),
     arc: [ways.reduce((x, y) => Math.min(x, y), 90), ways.reduce((x, y) => Math.max(x, y), -90)],
@@ -103,7 +104,7 @@ export function hurtsOf(a: Assembly, name: string, clip: Clip, bundle: Played | 
   return out.map((h, set) => (h.do === "shot" ? { ...h, share } : { ...h, share, set }));
 }
 /** All that happens in a move, sorted by time: what plays, what hurts, and when he is free again. */
-function eventsOf(a: Assembly, name: string, clip: Clip, bundle: Played | null): MoveEvent[] {
+export function eventsOf(a: Assembly, name: string, clip: Clip, bundle: Played | null = bundleOf(a)): MoveEvent[] {
   const hurts = hurtsOf(a, name, clip, bundle),
     // Who goes on at `free` must not lose the last of his bombs.
     free = clip.free && Math.max(clip.free, ...hurts.map((h) => h.at));

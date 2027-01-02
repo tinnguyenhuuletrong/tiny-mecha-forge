@@ -8,6 +8,7 @@ import { type Camera, Queue, STAGES, cook } from "../fx/frame.ts";
 import { QUALITY, type Quality, STEPS, type Step, plan, traffic } from "../fx/plan.ts";
 import { onProcessor } from "../fx/processor.ts";
 import { type FxEvent, type MoveEvent, type Move, Events } from "../fx/events.ts";
+import { meets } from "../fx/fight.ts";
 import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
@@ -763,4 +764,24 @@ test("a lower quality leaves work out, and what stays is the same", () => {
     less += high.seeds[i]!.size - s.size;
   });
   expect(less).toBeGreaterThan(50);
+});
+
+test("where a ray meets somebody is on his skin, from all sides and heights", () => {
+  for (const tall of [undefined, 0.3, 1]) {
+    const foe = { pos: [0, 1, 0] as [number, number, number], radius: 0.4, tall },
+      half = Math.max(0, (tall ?? 0) - 0.4),
+      out = (p: number[]) => Math.hypot(p[0]!, Math.max(0, Math.abs(p[1]! - 1) - half), p[2]!) - 0.4;
+    for (let i = 0; i < 400; i++) {
+      const [turn, rise] = [i * 2.4, Math.sin(i * 1.7)], // all round, up and down
+        from = [3 * Math.cos(turn) * Math.cos(rise), 1 + 3 * Math.sin(rise), 3 * Math.sin(turn) * Math.cos(rise)],
+        aim = [Math.sin(i) * 0.5, 1 + Math.sin(i * 3.1) * 1.3, Math.cos(i * 1.3) * 0.5].map((v, k) => v - from[k]!),
+        way = aim.map((v) => v / Math.hypot(...aim)) as [number, number, number],
+        at = (t: number) => from.map((v, k) => v + way[k]! * t),
+        walk = Array.from({ length: 600 }, (_, n) => n / 100).find((t) => out(at(t)) < 0),
+        t = meets(from, way, foe);
+      if (t < Infinity) expect(Math.abs(out(at(t)))).toBeLessThan(1e-6);
+      // Small steps along the ray say the same. A ray that only brushes him may slip between two steps.
+      if (walk !== undefined) expect(Math.abs(t - walk)).toBeLessThan(0.011);
+    }
+  }
 });

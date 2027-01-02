@@ -4,7 +4,8 @@ import { BODIES } from "../bodies/index.ts";
 import { type AnyBody, type Creature, assembleCreature, inspectCreature } from "../src/body.ts";
 import { type Assembly, assemble } from "../src/build.ts";
 import type { Library, Loadout, Mech, Module, Recipe } from "../src/types.ts";
-import { type Result, validate, validateModule } from "../src/validate.ts";
+import type { Result } from "../src/checks.ts";
+import { validate, validateModule } from "../src/validate.ts";
 
 export const ROOT = `${resolve(import.meta.dir, "..")}/`;
 /** The folders with designs: robots, creatures on other bodies, refits, modules. */

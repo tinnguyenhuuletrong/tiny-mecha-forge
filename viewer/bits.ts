@@ -1,7 +1,7 @@
 // Pieces that broke off: they fly, spin and roll, and the effect of the break rides on them.
 import * as THREE from "three";
 import { type Play, type Pose, aimed } from "../fx/core.ts";
-import { Events } from "../fx/events.ts";
+import { Events, type Listener, type MoveEvent } from "../fx/events.ts";
 import type { Skin, Skinned } from "../fx/extra/skin.ts";
 import type { Effect } from "../fx/format.ts";
 import { Show } from "../fx/show.ts";
@@ -41,9 +41,12 @@ export function showOf<P extends { play(effect: Effect, pose: Pose): Play; step(
   clips: Record<string, Clip>,
   player: P,
   node: (name: string) => Pose | undefined,
+  /** Who else wants to know, and what: a fight hears of the blows too. */
+  others: readonly Listener[] = [],
+  eventsOf: (clip: string) => readonly MoveEvent[] = (n) => fxEvents(cues, n),
 ) {
   const show = new Show(effects, player, node, told(cues)),
-    events = new Events(Object.fromEntries(Object.entries(clips).map(([n, c]) => [n, { loop: !!c.loop, events: fxEvents(cues, n) }])), show);
+    events = new Events(Object.fromEntries(Object.entries(clips).map(([n, c]) => [n, { loop: !!c.loop, events: eventsOf(n) }])), show, ...others);
   return {
     player,
     tell: show.tell.bind(show),

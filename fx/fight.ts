@@ -8,10 +8,12 @@ import { turn } from "./core.ts";
 import type { HurtEvent, Listener, MoveEvent, ShotEvent } from "./events.ts";
 import type { Vec3 } from "./format.ts";
 
-/** Somebody on the floor. `radius`: how thick he is. */
+/** Somebody on the floor. `pos`: his middle. `radius`: how thick he is. */
 export interface Foe {
   pos: Vec3;
   radius: number;
+  /** How far he goes up and down from his middle, if he is no ball: a ray at his head hits him too. */
+  tall?: number;
 }
 export interface Attacker {
   pos: Vec3;
@@ -23,7 +25,27 @@ export interface Attacker {
   targets?: readonly Vec3[];
 }
 /** An enemy is not a point: so many degrees beside the blade he is still hit. */
-const BESIDE = 20;
+export const BESIDE = 20;
+/** Who stops the ray himself is hit by it: there its `reach` is just where he begins. */
+const HAIR = 0.05;
+/** How far a ray goes until it meets him. Infinity: it passes him. He is a pill: as thick as his `radius`, as high as he is `tall`. */
+export function meets(pos: readonly number[], way: Vec3, foe: Foe): number {
+  const [x, y, z] = foe.pos.map((v, i) => v - pos[i]!) as unknown as Vec3,
+    [dx, dy, dz] = way,
+    fat = foe.radius ** 2,
+    half = Math.max(0, (foe.tall ?? 0) - foe.radius); // his straight part. Left out: he is a ball
+  if (Math.hypot(x, Math.max(0, Math.abs(y) - half), z) < foe.radius) return 0; // the gun is in him already
+  const ball = (up: number) => {
+      const ahead = x * dx + (y + up) * dy + z * dz,
+        in2 = fat - (x * x + (y + up) ** 2 + z * z - ahead * ahead);
+      return ahead > 0 && in2 > 0 ? ahead - Math.sqrt(in2) : Infinity;
+    },
+    level = dx * dx + dz * dz,
+    near = (x * dx + z * dz) / level,
+    in2 = fat - (x * x + z * z - near * near * level),
+    side = near > 0 && in2 > 0 ? near - Math.sqrt(in2 / level) : Infinity;
+  return Math.min(ball(half), ball(-half), Math.abs(side * dy - y) <= half ? side : Infinity);
+}
 /** Does it touch him? Ask for each one who is not hit by this `set` yet. `age`: seconds since its `at`. */
 export function touches(h: HurtEvent, age: number, me: Attacker, foe: Foe): boolean {
   const [x, z] = [foe.pos[0] - me.pos[0], foe.pos[2] - me.pos[2]],
@@ -47,11 +69,8 @@ export function touches(h: HurtEvent, age: number, me: Attacker, foe: Foe): bool
     }
     case "ray": {
       if (!me.muzzle) return false; // somebody shot it off
-      const { pos, rot, reach = 30 } = me.muzzle,
-        way = turn(rot, [0, 0, 1]),
-        to = foe.pos.map((v, i) => v - pos[i]!),
-        ahead = to.reduce((n, v, i) => n + v * way[i]!, 0);
-      return ahead > 0 && ahead < reach + foe.radius && Math.hypot(...to.map((v, i) => v - way[i]! * ahead)) < foe.radius;
+      const { pos, rot, reach = 30 } = me.muzzle;
+      return meets(pos, turn(rot, [0, 0, 1]), foe) < reach + HAIR;
     }
   }
 }

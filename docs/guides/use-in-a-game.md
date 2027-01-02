@@ -159,7 +159,7 @@ Your engine gives three small functions:
 | `hurt(enemy, damage)`  | your damage, your numbers, your sound                                                       |
 | `bullet(from, damage)` | a gun fires: start your bullet there. It hurts when it lands                                |
 
-With a fourth one, `reach(from)`, you say how far a ray gets before a wall stops it. An enemy is `{ pos, radius }`: `pos` is the middle of his body.
+With a fourth one, `reach(from)`, you say how far a ray gets before a wall stops it. An enemy is `{ pos, radius }`: `pos` is the middle of his body. Add `tall`, half his height, and a ray at his head hits him too.
 
 A sound, a shake of the camera, your own rule? Add a listener: `new Events(moves, show, fight, { start: (e) => ... })`. It gets every event, in the order of the clock.
 

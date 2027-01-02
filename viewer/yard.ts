@@ -4,7 +4,7 @@
 //   chunk    a piece of a block. It stands, it flies, it lies there, and later it flies home
 //   solids   what stands now, as few boxes as it can: for robots, rays and sparks
 //
-// No picture here: screens.ts draws the chunks, and arena.ts says what hits them.
+// No picture here: screens.ts draws the chunks, and harm.ts says what hits them.
 import * as THREE from "three";
 import { type Solid, pack, strike } from "../fx/extra/solids.ts";
 import type { Vec3 } from "../fx/format.ts";

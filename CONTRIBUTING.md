@@ -163,14 +163,15 @@ In a page, a film is a path and a GIF is a full address, because the README on G
 - A new GIF shows in the README only after the merge, when the website is out.
 - You want to see the films on your computer? `bun run films` gets them. The website does it by itself, here and on GitHub.
 
-## Four common jobs
+## Five common jobs
 
-| Job                  | Write it in                                                                                                  | See it                              | Prove it                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- | --------------------------------------------- |
-| a new check          | `validate()` in `src/validate.ts`: one `warn()` that says what to do                                         | `bun run inspect <name>`            | a bad design in `tools/forge.test.ts`         |
-| a new move           | one entry in `CLIPS` in `src/clips.ts`: a group, a sentence, a time, a few poses                             | `bun run shot kestrel strip:<move>` | `bun test tools/moves.test.ts`                |
-| a new body           | a file in `bodies/`, see [A new body](docs/guides/make-a-creature.md#a-new-body)                             | `bun run shot <creature> motion`    | `bun test tools/body.test.ts`                 |
-| a new physics effect | a function that takes a move and gives a move, like `swinging()` in `src/loose.ts`, and its line in `LAYERS` | `bun run shot kestrel strip:run`    | a test file of its own: `tools/loose.test.ts` |
+| Job                      | Write it in                                                                                                       | See it                              | Prove it                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------- |
+| a new check              | a small function in `CHECKS` in `src/checks.ts`, for robots and creatures. Only robots have it? `src/validate.ts` | `bun run inspect <name>`            | a bad design in `tools/forge.test.ts`         |
+| a new way out of a clash | a function that tries, and its name in `ROBOT` or `BODY` in `src/clash-ways.ts`                                   | `bun run inspect <name>`            | `bun run advice`: followed, is it true?       |
+| a new move               | one entry in `CLIPS` in `src/clips.ts`: a group, a sentence, a time, a few poses                                  | `bun run shot kestrel strip:<move>` | `bun test tools/moves.test.ts`                |
+| a new body               | a file in `bodies/`, see [A new body](docs/guides/make-a-creature.md#a-new-body)                                  | `bun run shot <creature> motion`    | `bun test tools/body.test.ts`                 |
+| a new physics effect     | a function that takes a move and gives a move, like `swinging()` in `src/loose.ts`, and its line in `LAYERS`      | `bun run shot kestrel strip:run`    | a test file of its own: `tools/loose.test.ts` |
 
 `LAYERS` in `src/moves.ts` is the one list of what physics adds to a drawn move, one after the other:
 
