@@ -350,8 +350,9 @@ export async function formModel(
   return { object, triangles };
 }
 /**
- * The robot with all his forms, for a game that only moves stiff parts: each bone carries its own mesh, nothing is skinned.
- * With it go the moves that show the change: `idle`, and of each form `to-<form>`, `<form>` and `from-<form>`. `every`: all his moves.
+ * All of it, for a game that only moves stiff parts: each bone carries its own mesh, nothing is skinned.
+ * A robot brings the moves that show the change: `idle`, and of each form `to-<form>`, `<form>` and `from-<form>`. `every`: all his moves.
+ * A creature always brings all of its moves.
  */
 export async function stiffModel(
   assembly: Assembly,
@@ -361,39 +362,60 @@ export async function stiffModel(
   await MeshoptSimplifier.ready;
   const paints: FullPaint[] = [],
     color = painter(paints),
+    { rig } = assembly,
+    { joints, u } = rigOf(assembly),
+    world = Object.fromEntries(joints.map((j) => [j.name, j.world])) as Record<Bone, readonly [number, number, number]>,
+    moves = gameClips(assembly),
     solids = new Map<Bone, Painted[][]>();
-  for (const s of expand(assembly)) solids.set(s.bone, [...(solids.get(s.bone) ?? []), color(s)]);
+  /** The bone that carries a part. A foot that never turns against its shin is one piece with it. */
+  const carrier = (bone: Bone): Bone => {
+    const { parent } = joints.find((j) => j.name === bone)!;
+    return rig && parent && parent !== "root" && moves.every((c) => isStill(c, runtimeName(bone))) ? carrier(parent as Bone) : bone;
+  };
+  for (const s of expand(assembly)) {
+    const on = carrier(s.bone),
+      [a, b] = [world[s.bone], world[on]];
+    solids.set(on, [...(solids.get(on) ?? []), color(s, new THREE.Matrix4().makeTranslation(a[0] - b[0], a[1] - b[1], a[2] - b[2]))]);
+  }
   const bits: Bit[] = [];
   for (const [bone, own] of solids) bits.push({ bone, slot: "crest", ...(await union(own)) });
-  const { map, root } = bonesOf(rigOf({})),
+  const { map, root } = bonesOf(rigOf(assembly)),
     object = new THREE.Group(),
-    whole = joined(bits, true),
+    whole = joined(bits, true, rig),
     index = fewer(whole, { most, share: 1, off: 4 });
   object.name = assembly.name;
   object.add(root);
   for (const bone of solids.keys()) {
-    const own = index.filter((_, i) => whole.bone[index[i - (i % 3)]!] === boneIndex[bone]);
+    const number = joints.findIndex((j) => j.name === bone),
+      own = index.filter((_, i) => whole.bone[index[i - (i % 3)]!] === number);
     if (!own.length) continue;
-    const mesh = flat(`${runtimeName(bone)}_mesh`, whole, own, paints),
-      [x, y, z] = BONE[bone].world;
-    mesh.geometry.translate(-x * U, -y * U, -z * U);
+    const mesh = flat(`${runtimeName(bone)}_mesh`, whole, own, paints, u),
+      [x, y, z] = world[bone];
+    mesh.geometry.translate(-x * u, -y * u, -z * u);
     map[bone].add(mesh);
   }
   addEffects(assembly, map);
+  const triangles = index.length / 3;
+  if (rig) return { object, clips: moves, triangles }; // another body has no forms and no sockets
   hideForms(map);
   addSockets(assembly, map);
   const shown = ["idle", ...Object.keys(assembly.modes ?? {}).flatMap((f) => [`to-${f}`, f, `from-${f}`])];
-  return { object, clips: gameClips(assembly).filter((c) => every || shown.includes(c.name)), triangles: index.length / 3 };
+  return { object, clips: moves.filter((c) => every || shown.includes(c.name)), triangles };
 }
+/** A bone keeps its rest in a clip: no turn, no shift. */
+const isStill = ({ tracks }: THREE.AnimationClip, bone: string) =>
+  tracks.every(
+    ({ name, values }) => !name.startsWith(`${bone}.`) || (name.endsWith(".quaternion") && values.every((v, i) => Math.abs(v - +(i % 4 === 3)) < 1e-5)),
+  );
 /** Hard edges, and one material for each paint. */
-function flat(name: string, w: Whole, index: Uint32Array, paints: FullPaint[]): THREE.Mesh {
+function flat(name: string, w: Whole, index: Uint32Array, paints: FullPaint[], u = U): THREE.Mesh {
   const used = paints.map((_, p) => p).filter((p) => index.some((v, i) => i % 3 === 0 && w.paint[v] === p)),
     g = new THREE.BufferGeometry(),
     at: number[] = [];
   for (const [m, p] of used.entries()) {
     const start = at.length / 3;
     for (let i = 0; i < index.length; i += 3)
-      if (w.paint[index[i]!] === p) for (const v of index.subarray(i, i + 3)) at.push(...[0, 1, 2].map((k) => w.at[v * 3 + k]! * U));
+      if (w.paint[index[i]!] === p) for (const v of index.subarray(i, i + 3)) at.push(...[0, 1, 2].map((k) => w.at[v * 3 + k]! * u));
     g.addGroup(start, at.length / 3 - start, m);
   }
   g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));

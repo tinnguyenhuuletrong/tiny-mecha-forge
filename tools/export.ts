@@ -5,6 +5,7 @@
 // bun run export <name> --form tank   for a game without the robot: one form, no bones, at most 1800 triangles (--most 1200: fewer).
 // bun run export <name> --form all    for a game that moves stiff parts: a mesh on each bone, no skin, and the moves from form to form.
 // bun run export <name> --form all --moves   the same with all his moves, also those with which he shoots.
+//                             A creature too: bun run export broodheart --form all --most 1500. It brings all its moves.
 //                             Effects: <name>.fx.json and <name>.fxpack next to it, if he has any. See docs/reference/effect.md
 // bun run export <name> ... --plain   effects without the word "extra", for an engine that does not know it, such as Treadline.
 //                             What happens when is in the GLB, on each animation. See docs/guides/use-in-a-game.md
@@ -79,7 +80,7 @@ if (import.meta.main) {
         process.exitCode = 1;
         continue;
       }
-      if (form === "all" && f.kind === "mech") {
+      if (form === "all" && f.kind !== "module") {
         const a = assembled(f, lib),
           { object, clips, triangles } = await stiffModel(a, most, args.includes("--moves"));
         await write(`out/${n}/${n}-all.glb`, await writeGlb(object, clips, undefined, said(bundleOf(a))));
