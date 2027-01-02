@@ -259,8 +259,8 @@ export interface Part {
   motion: typeof motion;
   /** Its numbers are so large that there is room for so many plays at once and no more. Then the oldest particles go. */
   plays?: number;
-  /** The last word on a birth: another place, its own numbers in the record, or null: it is not born. `since`: seconds from the start of its play. */
-  born?(at: Pose, seed: number, since: number): { pose: Pose; carried?: Vec3; stamp?: number } | null;
+  /** The last word on a birth: another place, its own numbers in the record, or null: it is not born. `since`: seconds from the start of its play. `n`: the how many-th of its layer. */
+  born?(at: Pose, seed: number, since: number, n: number): { pose: Pose; carried?: Vec3; stamp?: number } | null;
 }
 export type Parts = (layer: Layer, effect: Effect) => Part | undefined;
 
@@ -467,7 +467,7 @@ export class Player {
       { count } = b.spawn;
     if (this.share < 1 && b.room > MANY * b.plays && b.of.look !== "ribbon" && lot(seed, 15) >= this.share) return before;
     const round = b.packed[42] ? (n % count) / Math.max(1, count) : lot(seed, 6),
-      mine = b.part?.born?.(pose, seed, birth - start);
+      mine = b.part?.born?.(pose, seed, birth - start, n);
     if (mine === null) return before;
     if (mine) ({ pose, carried = carried } = mine);
     const own = b.add(birth, seed, pose, carried, slot, round, mine?.stamp ?? before);
@@ -476,7 +476,7 @@ export class Player {
       if (child.layer.spawn.onDeathOf !== b.layer.name) return;
       const life = b.life(seed),
         { pos, vel } = (b.part?.motion ?? motion)(b.packed, seed, life, pose, carried, round);
-      for (let n = 0; n < child.layer.spawn.count!; n++) this.bear(batches, j, birth + life, start, hash((seed + Math.imul(n + 1, 104729)) >>> 0), { ...pose, pos }, vel, slot, n); // prettier-ignore
+      for (let n = 0; n < child.spawn.count; n++) this.bear(batches, j, birth + life, start, hash((seed + Math.imul(n + 1, 104729)) >>> 0), { ...pose, pos }, vel, slot, n); // prettier-ignore
     });
     return own;
   }

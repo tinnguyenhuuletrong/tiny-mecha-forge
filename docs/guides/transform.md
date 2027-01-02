@@ -3,7 +3,7 @@ title: Turn a robot into a ship or a tank
 description: Five beats, taken from how film animators do it. You design one of them.
 ---
 
-![Lantern becomes a boat, Testudo becomes a tank](../assets/transform.gif)
+![Lantern becomes a boat, Testudo becomes a tank](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/transform.gif)
 
 ## Watch it
 
@@ -15,7 +15,7 @@ description: Five beats, taken from how film animators do it. You design one of 
 
 <video src="../../ship.mp4" poster="../../ship.jpg" width="100%" controls autoplay loop muted playsinline></video>
 
-They do not play here? Open [the tank](../assets/tank.mp4) and [the ship](../assets/ship.mp4).
+They do not play here? Open [the tank](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/tank.mp4) and [the ship](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/ship.mp4).
 
 ## Five beats
 
@@ -86,21 +86,21 @@ A form has its own slots, like the hand is a slot for a sword. A robot can chang
 
 **Ship**
 
-| Slot                               |          | What goes there                                   | Try one of these                                                    |                                                                     |                                                                  |
-| ---------------------------------- | -------- | ------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `ship-gun`                         | **must** | gun 1, under the nose                             | ![Bánh tét cannon](../assets/gallery/banh-tet.jpg)<br/>`banh-tet`   | ![Duster prop](../assets/gallery/duster-prop.jpg)<br/>`duster-prop` | ![Nose gun](../assets/gallery/nose-gun.jpg)<br/>`nose-gun`       |
-| `ship-side-gun`<br/>left and right | extra    | guns 2 and 3, under each side                     | ![Băng pháo](../assets/gallery/bang-phao.jpg)<br/>`bang-phao`       | ![Sidecar](../assets/gallery/sidecar.jpg)<br/>`sidecar`             |                                                                  |
-| `ship-wing`<br/>left and right     | extra    | wings, sails, fins                                | ![Duster wing](../assets/gallery/duster-wing.jpg)<br/>`duster-wing` | ![Fan wing](../assets/gallery/fan-wing.jpg)<br/>`fan-wing`          | ![Quạt lì xì](../assets/gallery/quat-li-xi.jpg)<br/>`quat-li-xi` |
-| `ship-engine`                      | extra    | a booster above the legs, at the back of the deck | ![Ink jet](../assets/gallery/ink-jet.jpg)<br/>`ink-jet`             | ![Pháo hoa](../assets/gallery/phao-hoa.jpg)<br/>`phao-hoa`          | ![Samovar](../assets/gallery/samovar.jpg)<br/>`samovar`          |
+| Slot                               |          | What goes there                                   | Try one of these                                                    |                                                                     |                                                            |
+| ---------------------------------- | -------- | ------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `ship-gun`                         | **must** | gun 1, under the nose                             | ![Bánh tét cannon](../assets/gallery/banh-tet.jpg)<br/>`banh-tet`   | ![Duster prop](../assets/gallery/duster-prop.jpg)<br/>`duster-prop` | ![Hex prow](../assets/gallery/hex-prow.jpg)<br/>`hex-prow` |
+| `ship-side-gun`<br/>left and right | extra    | guns 2 and 3, under each side                     | ![Băng pháo](../assets/gallery/bang-phao.jpg)<br/>`bang-phao`       | ![Hex pod](../assets/gallery/hex-pod.jpg)<br/>`hex-pod`             | ![Sidecar](../assets/gallery/sidecar.jpg)<br/>`sidecar`    |
+| `ship-wing`<br/>left and right     | extra    | wings, sails, fins                                | ![Duster wing](../assets/gallery/duster-wing.jpg)<br/>`duster-wing` | ![Fan wing](../assets/gallery/fan-wing.jpg)<br/>`fan-wing`          | ![Hex wing](../assets/gallery/hex-wing.jpg)<br/>`hex-wing` |
+| `ship-engine`                      | extra    | a booster above the legs, at the back of the deck | ![Hex drive](../assets/gallery/hex-drive.jpg)<br/>`hex-drive`       | ![Ink jet](../assets/gallery/ink-jet.jpg)<br/>`ink-jet`             | ![Pháo hoa](../assets/gallery/phao-hoa.jpg)<br/>`phao-hoa` |
 
 **Tank**
 
-| Slot                            |          | What goes there                                | Try one of these                                                    |                                                                     |                                                                     |
-| ------------------------------- | -------- | ---------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `tank-gun`                      | **must** | the cannon, on the deck in front of the turret | ![Ống lói](../assets/gallery/ong-loi.jpg)<br/>`ong-loi`             | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`       | ![Striped gun](../assets/gallery/striped-gun.jpg)<br/>`striped-gun` |
-| `tank-wheel`<br/>left and right | **must** | tracks or wheels, on both sides                | ![Doughnuts](../assets/gallery/doughnuts.jpg)<br/>`doughnuts`       | ![Field tyres](../assets/gallery/field-tyre.jpg)<br/>`field-tyre`   | ![Plain track](../assets/gallery/plain-track.jpg)<br/>`plain-track` |
-| `tank-top-gun`                  | extra    | a small gun, a lamp or a hatch on the turret   | ![Cây quất](../assets/gallery/cay-quat.jpg)<br/>`cay-quat`          | ![Pepper mill](../assets/gallery/pepper-mill.jpg)<br/>`pepper-mill` | ![Siphon gun](../assets/gallery/siphon-gun.jpg)<br/>`siphon-gun`    |
-| `tank-plate`                    | extra    | a front plate, a plow, a bumper                | ![Dozer share](../assets/gallery/dozer-share.jpg)<br/>`dozer-share` | ![Mâm ngũ quả](../assets/gallery/mam-ngu-qua.jpg)<br/>`mam-ngu-qua` | ![Snow shovel](../assets/gallery/snow-shovel.jpg)<br/>`snow-shovel` |
+| Slot                            |          | What goes there                              | Try one of these                                                    |                                                                           |                                                                         |
+| ------------------------------- | -------- | -------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `tank-gun`                      | **must** | the cannon, at the front of the turret       | ![Ống lói](../assets/gallery/ong-loi.jpg)<br/>`ong-loi`             | ![Drainpipe](../assets/gallery/drainpipe.jpg)<br/>`drainpipe`             | ![Zero Horizon twin laser](../assets/gallery/horizon.jpg)<br/>`horizon` |
+| `tank-wheel`<br/>left and right | **must** | tracks or wheels, on both sides              | ![Doughnuts](../assets/gallery/doughnuts.jpg)<br/>`doughnuts`       | ![Eclipse track](../assets/gallery/eclipse-track.jpg)<br/>`eclipse-track` | ![Field tyres](../assets/gallery/field-tyre.jpg)<br/>`field-tyre`       |
+| `tank-top-gun`                  | extra    | a small gun, a lamp or a hatch on the turret | ![Cây quất](../assets/gallery/cay-quat.jpg)<br/>`cay-quat`          | ![Pepper mill](../assets/gallery/pepper-mill.jpg)<br/>`pepper-mill`       | ![Siphon gun](../assets/gallery/siphon-gun.jpg)<br/>`siphon-gun`        |
+| `tank-plate`                    | extra    | a front plate, a plow, a bumper              | ![Dozer share](../assets/gallery/dozer-share.jpg)<br/>`dozer-share` | ![Mâm ngũ quả](../assets/gallery/mam-ngu-qua.jpg)<br/>`mam-ngu-qua`       | ![Snow shovel](../assets/gallery/snow-shovel.jpg)<br/>`snow-shovel`     |
 
 <!-- /slots -->
 
@@ -141,7 +141,7 @@ slots: {
 
 **Tako**, an octopus with every slot but the side guns. A small model made him and all his parts. [How that went](../how-it-works/trials.md#an-octopus-for-both-shapes):
 
-![Tako, the octopus, becomes a ship and then a tank](../assets/tako.gif)
+![Tako, the octopus, becomes a ship and then a tank](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/tako.gif)
 
 ```ts
 modes: { ship: { nose: "head" }, tank: {} },   // his file also moves a few bones by hand
@@ -161,7 +161,7 @@ slots: {
 
 <video src="../../giao-thua.mp4" poster="../../giao-thua.jpg" width="100%" controls autoplay loop muted playsinline></video>
 
-It does not play here? Open [the film](../assets/giao-thua.mp4).
+It does not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/giao-thua.mp4).
 
 One part can fit many slots. The gun says so in its own file: `fits: ["hand", "ship-gun", "tank-gun"]`.
 

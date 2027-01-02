@@ -1,28 +1,33 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { INSTANCE, type Play, type Pose, Player, RECORD, TICKS, aimed, before, edge, pack } from "../fx/core.ts";
 import { toBin } from "../fx/bin.ts";
-import { type Bundle, type Effect, type Vec3, check } from "../fx/format.ts";
+import { type Bundle, type Effect, type Vec3, check, gatherOf } from "../fx/format.ts";
 import { type Camera, Queue, STAGES, cook } from "../fx/frame.ts";
 import { QUALITY, type Quality, STEPS, type Step, plan, traffic } from "../fx/plan.ts";
 import { onProcessor } from "../fx/processor.ts";
+import { type FxEvent, type MoveEvent, type Move, Events } from "../fx/events.ts";
+import { meets } from "../fx/fight.ts";
 import { Show } from "../fx/show.ts";
 import { openPage } from "../fx/demo/page.ts";
 import { WasmPlayer, readNames } from "../fx/wasm.ts";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature, inspectCreature } from "../src/body.ts";
 import { assemble, buildMech, placesOf } from "../src/build.ts";
-import { bundleOf, bundleOfModule, cueFaults, dress, silent, toShow, validateEffect } from "../src/effects.ts";
+import { bundleOf, bundleOfModule, cueFaults, dress, gaps, plainGuns, told, toShow, validateEffect } from "../src/effects.ts";
 import { middleOf } from "../src/mass.ts";
+import { worldMatrices } from "../src/modes.ts";
 import { clipsOf } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
-import type { Cue, Mech, Module, Recipe, SlotName } from "../src/types.ts";
+import { SLOTS } from "../src/slots.ts";
+import type { Cue, Loadout, Mech, Module, Recipe, SlotName } from "../src/types.ts";
 import { placeIn } from "../viewer/bits.ts";
 import { poseOf } from "../viewer/particles.ts";
 import { hasBrowser, openPage as openStudio } from "./browser.ts";
 import { ROOT, library, load, names } from "./lib.ts";
 
+setDefaultTimeout(60_000); // some tests go through every design, and slow machines need the time
 const lib = await library(),
   /** Those of the forge. A new effect of somebody is checked by `inspect`, and cannot break these tests. */
   OURS = ["clang", "dust", "explosion", "firework", "ink", "ink-trail", "jet", "muzzle", "power-up", "scrap", "sparkler", "streak"],
@@ -30,7 +35,7 @@ const lib = await library(),
   wasm = readFileSync(`${ROOT}fx/fx.wasm`),
   /** An emitter that flies, turns and is big: so births between two pictures are tested too. */
   moving = (t: number): Pose => ({ ...aimed([Math.sin(t * 3) * 0.4, 1, t * 0.5], [Math.sin(t), 0.6, Math.cos(t)]), scale: 1.5 }),
-  bundle = (...cues: Bundle["cues"]): Bundle => ({ fx: 1, effects, cues });
+  bundle = (): Bundle => ({ fx: 1, effects });
 
 test("every effect is right, and no name is used twice", async () => {
   const faults = await Promise.all(
@@ -152,7 +157,7 @@ test("a ribbon has all it needs on the graphics chip, and never goes over to ano
 });
 test("a ribbon goes from each birth to the one before it in the same play, in every quality", async () => {
   const sheet = tiny({}, { spawn: { rate: 100 }, life: 0.2, size: 0.4, draw: { as: "ribbon" } }),
-    file = toBin({ fx: 1, effects: [sheet], cues: [] });
+    file = toBin({ fx: 1, effects: [sheet] });
   for (const p of [new Player(2), await WasmPlayer.create(wasm, file, 2)]) {
     p.share = 0.5;
     const plays = [0, 10].map((x) => p.play(sheet, { pos: [x, 0, 0], rot: [0, 0, 0, 1] }));
@@ -202,7 +207,7 @@ test("even: the rays of a sun have the same gap, also those of a child", () => {
 test("a flame that moves with its engine stays there, however many shots are fired", async () => {
   const flame = tiny({ loop: true, duration: 1 }, { space: "local", spawn: { rate: 20 } }),
     flash = tiny({ duration: 0.05 }, { space: "local", life: 0.1 }),
-    file = toBin({ fx: 1, effects: [{ ...flame, name: "flame" }, { ...flash, name: "flash" }], cues: [] }); // prettier-ignore
+    file = toBin({ fx: 1, effects: [{ ...flame, name: "flame" }, { ...flash, name: "flash" }] }); // prettier-ignore
   for (const p of [new Player(2), await WasmPlayer.create(wasm, file, 2)]) {
     p.play({ ...flame, name: "flame" }, { pos: [5, 0, 0], rot: [0, 0, 0, 1] });
     for (let i = 0; i < 40; i++) {
@@ -370,11 +375,7 @@ test("a robot's file says when and where, as text and packed", () => {
     at: clipsOf(assemble(lib.mechs.tako!, {}, lib)).shoot!.shots![0]!.at,
   });
   expect(tako.cues.filter((c) => c.play === "ink-trail").every((c) => c.clip!.startsWith("ship"))).toBe(true); // the robot has no engine
-  const back = readNames(toBin(tako));
-  expect(back.effects.map((e) => e.name)).toEqual(tako.effects.map((e) => e.name));
-  expect(back.cues.map((c) => ({ ...c, at: c.at?.toFixed(4), until: c.until?.toFixed(4), size: c.size?.toFixed(4) }))).toEqual(
-    tako.cues.map((c) => ({ ...c, at: c.at?.toFixed(4), until: c.until?.toFixed(4), size: c.size?.toFixed(4) })) as never,
-  );
+  expect(readNames(toBin(tako)).map((e) => e.name)).toEqual(tako.effects.map((e) => e.name));
   // A blade's streak has the colour of the blade, not of the robot.
   const saber = bundleOfModule(lib.modules["ember-saber"]!, lib.effects!)!;
   expect(saber.effects.map((e) => e.name)).toEqual(["clang", "streak-ff6a3c"]);
@@ -384,7 +385,7 @@ test("a piece that breaks off has the effect of the mech, or everybody's, and th
   const cues = (effects?: Mech["effects"]) => bundleOf(assemble({ ...lib.mechs.testudo!, effects }, {}, lib))!.cues.filter((c) => c.on === "break");
   expect(cues()).toEqual([{ play: "scrap", on: "break" }]);
   expect(cues([{ play: "ink", on: "break" }])).toEqual([{ play: "ink", on: "break" }]);
-  const show = new Show({ effects, cues: cues() }, new Player(1), () => undefined),
+  const show = new Show(effects, new Player(1), () => undefined, told(cues())),
     [play] = show.tell("break", moving(0), "head"),
     fire = show.player.batches.find((b) => b.layer.name === "fire")!;
   play!.pose = { ...moving(0), pos: [0, 0, 9] };
@@ -392,10 +393,11 @@ test("a piece that breaks off has the effect of the mech, or everybody's, and th
   const { data, count } = show.player.instances(fire);
   expect(Math.max(...Array.from({ length: count }, (_, i) => data[i * INSTANCE + 2]!))).toBeGreaterThan(8);
 });
-test("a gun that fires and shows nothing is named", () => {
+test("a gun without an effect of its own gets the plain flash, and is named", () => {
   const says = (effects: Module["effects"]) => {
     const a = assemble(lib.mechs.kestrel!, {}, { ...lib, modules: { ...lib.modules, thermal: { ...lib.modules.thermal!, effects } } });
-    return silent(a, bundleOf(a)!);
+    expect(bundleOf(a)!.cues.some((c) => c.on === "shot" && c.clip === "shoot" && c.at === clipsOf(a).shoot!.shots![0]!.at)).toBe(true);
+    return plainGuns(a);
   };
   expect(says([{ play: "muzzle", on: "shot" }])).toEqual([]);
   expect(says([])).toEqual(["thermal (shoot, burst)"]);
@@ -414,7 +416,7 @@ test("a moment in a move is the second at which it happens", () => {
     [falls, stops] = clipsOf(a).slash!.danger!,
     swings = bundleOf(
       assemble({ ...lib.mechs.perigee!, effects: [] }, {}, { ...lib, modules: { ...lib.modules, "moon-pestle": pestle } }),
-    )!.cues.filter((c) => c.clip);
+    )!.cues.filter((c) => c.clip && c.on !== "shot");
   expect(swings.map((c) => [c.from, c.clip, c.at, c.until])).toEqual([["fx_hand_R_0", "slash", expect.closeTo(falls - 1 / FPS, 2), stops]]);
 });
 test("a creature has effects too: in its own moves, at its own bones, and as big as it is", async () => {
@@ -479,48 +481,212 @@ test("a mirrored piece has a place, and a folded one has none", () => {
   };
   expect([at(-1, 1, 1)?.pos, at(0.001, 0.001, 0.001)]).toEqual([[0, 0, 0], undefined]);
 });
+/** What a list of events says to who listens, as words: one clock of the move for each step. */
+function said(events: MoveEvent[], loop: boolean, steps: [move: string, time: number][]) {
+  const out: string[] = [],
+    e = new Events(
+      { a: { loop, events }, b: { loop: false, events: [] } },
+      {
+        begin: (m) => out.push(m),
+        start: (x) => out.push(`${x.do} ${x.at}`),
+        stop: (x, cut) => out.push(`${cut ? "cut" : "end"} ${x.at}`),
+      },
+    );
+  for (const [move, time] of steps) e.step(move, time);
+  return out.join(", ");
+}
+const mark = (at: number): MoveEvent => ({ at, do: "free" }),
+  flame = (at: number, until: number): FxEvent => ({ at, until, do: "fx", play: "flame", from: "nozzle" });
+test("the clock says each event once, also when a picture is slow", () => {
+  expect(said([mark(0), mark(0.1), mark(0.2)], false, [["a", 0], ["a", 0.1], ["a", 0.1], ["a", 0.15], ["a", 0.5]])).toBe("a, free 0, free 0.1, free 0.2"); // prettier-ignore
+  expect(said([mark(0.1), mark(0.2)], false, [["a", 0], ["a", 9]])).toBe("a, free 0.1, free 0.2"); // prettier-ignore
+  expect(said([flame(0.1, 0.2)], false, [["a", 0], ["a", 9]])).toBe("a, fx 0.1, end 0.1"); // prettier-ignore
+});
+test("a round that ends still says what it owes, and a flame burns on into the next", () => {
+  const steps: [string, number][] = [["a", 0], ["a", 0.4], ["a", 0.1], ["a", 0.45]]; // prettier-ignore
+  expect(said([mark(0), mark(0.49)], true, steps)).toBe("a, free 0, free 0.49, a, free 0");
+  expect(said([flame(0, 0.5)], true, steps)).toBe("a, fx 0, a");
+  // What hurts begins again: it may hit each one again.
+  const ray: MoveEvent = { at: 0, until: 0.5, do: "hurt", how: "ray", from: "gun", share: 1, set: 0 };
+  expect(said([ray], true, steps)).toBe("a, hurt 0, end 0, a, hurt 0");
+});
+test("a move that is broken off says nothing more", () => {
+  const events = [flame(0, 0.5), mark(0.3)];
+  expect(said(events, false, [["a", 0.1], ["b", 0], ["b", 1]])).toBe("a, fx 0, cut 0, b"); // prettier-ignore
+  // He starts the same blow again before it lands: the first one never lands.
+  expect(said(events, false, [["a", 0.1], ["a", 0], ["a", 0.3]])).toBe("a, fx 0, cut 0, a, fx 0, free 0.3"); // prettier-ignore
+});
+/** A Show that follows a clock, as in a game. */
+function shows(moves: Record<string, Pick<Move, "loop" | "events">>, play: (e: { name: string }, pose: Pose) => Play, node: () => Pose | undefined) {
+  const names = [...new Set(Object.values(moves).flatMap((m) => (m.events ?? []).flatMap((e) => (e.do === "fx" ? [e.play] : []))))],
+    show = new Show(
+      names.map((name) => ({ name })),
+      { play, step: () => {} },
+      node,
+    ),
+    events = new Events(moves, show);
+  return (dt: number, move: string, time: number) => (events.step(move, time), show.step(dt));
+}
 test("a show plays a shot once in each round of the move, and stops what goes on", () => {
   const started: string[] = [],
-    stopped: string[] = [],
-    show = new Show(
+    stopped: string[] = [];
+  let there = true;
+  const step = shows(
       {
-        effects: [{ name: "flash" }, { name: "flame" }],
-        cues: [
-          { play: "flash", on: "shot", clip: "shoot", at: 0.2, from: "muzzle" },
-          { play: "flame", on: "move", clip: "run", at: 0, until: 9, from: "nozzle" },
-        ],
+        shoot: { loop: true, events: [{ do: "fx", play: "flash", at: 0.499, from: "muzzle", gather: 0 }] },
+        run: { loop: true, events: [{ do: "fx", play: "flame", at: 0, until: 0.4, from: "nozzle" }] },
       },
-      { play: (e: { name: string }, pose) => (started.push(e.name), { pose, stop: () => void stopped.push(e.name) }), step: () => {} },
-      () => aimed([0, 0, 0], [0, 0, 1]),
+      (e, pose) => (started.push(e.name), { pose, stop: () => void stopped.push(e.name) }),
+      () => (there ? aimed([0, 0, 0], [0, 0, 1]) : undefined),
     ),
-    run = (clip: string, seconds: number, long: number) => {
-      for (let i = 0; i < seconds * 60; i++) show.step(1 / 60, clip, (i / 60) % long);
+    run = (move: string, seconds: number, long: number) => {
+      for (let i = 0; i < seconds * 60; i++) step(1 / 60, move, (i / 60) % long);
     };
-  run("shoot", 1.5, 0.5);
-  expect(started).toEqual(["flash", "flash", "flash"]);
-  // Pictures do not fall on the end of a round. What comes in its last moment is played all the same.
-  show.bundle.cues[0]!.at = 0.499;
-  for (let i = 1; i < 100; i++) show.step(1 / 60, "shoot", (i / 60) % 0.5);
-  expect(started.splice(3).length).toBe(4); // with the one that the last round still owed
+  run("shoot", 1.6, 0.5); // pictures do not fall on the end of a round. What comes in its last moment is played all the same
+  expect(started.splice(0)).toEqual(["flash", "flash", "flash"]);
   run("run", 1, 0.4);
-  expect(started.slice(3)).toEqual(["flame"]);
-  run("idle", 0.1, 1);
+  expect([started, stopped]).toEqual([["flame"], []]);
+  // His engine is shot off, and comes back.
+  there = false;
+  step(1 / 60, "run", 0.3);
   expect(stopped).toEqual(["flame"]);
+  there = true;
+  step(1 / 60, "run", 0.3);
+  expect(started).toEqual(["flame", "flame"]);
+  run("idle", 0.1, 1);
+  expect(stopped).toEqual(["flame", "flame"]);
 });
-test("what plays once goes with its node, but a shot stays where it was fired", () => {
+test("what plays once goes with its node, and a shot keeps the way it was fired", () => {
   let now = aimed([0, 0, 0], [0, 0, 1]);
   const first = now,
     plays: Play[] = [],
-    cue = { play: "water", clip: "shoot", at: 0, from: "nozzle" },
-    show = new Show(
-      { effects: [{ name: "water" }], cues: [{ ...cue, on: "shot" }, { ...cue, on: "move" }] }, // prettier-ignore
-      { play: (_, pose) => (plays.push({ pose, stop: () => {} }), plays.at(-1)!), step: () => {} },
+    water: FxEvent = { do: "fx", play: "water", at: 0, from: "nozzle" },
+    step = shows(
+      { shoot: { loop: false, events: [{ ...water, gather: 0 }, water] } },
+      (_, pose) => (plays.push({ pose, stop: () => {} }), plays.at(-1)!),
       () => now,
     );
-  show.step(0.1, "shoot", 0);
+  step(0.1, "shoot", 0);
   now = aimed([0, 1, 0], [0, 1, 0]);
-  show.step(0.1, "shoot", 0.1);
-  expect(plays.map((p) => p.pose.pos)).toEqual([first.pos, now.pos]);
+  step(0.1, "shoot", 0.1);
+  expect(plays.map((p) => p.pose.pos)).toEqual([now.pos, now.pos]);
+  expect(plays.map((p) => p.pose.rot)).toEqual([first.rot, now.rot]);
+  // He goes on with the next move: the ray still burns at his hand.
+  now = aimed([0, 2, 0], [0, 1, 0]);
+  step(0.1, "run", 0);
+  expect(plays.map((p) => p.pose.pos[1])).toEqual([2, 1]);
+});
+test("a shot that gathers turns with its gun until it fires", () => {
+  let now = aimed([0, 0, 0], [0, 1, 0]);
+  const plays: Play[] = [],
+    step = shows(
+      { shoot: { loop: false, events: [{ do: "fx", play: "lance", at: 0, gather: 0.25, from: "nozzle" }] } },
+      (_, pose) => (plays.push({ pose, stop: () => {} }), plays.at(-1)!),
+      () => now,
+    ),
+    rot = (way: readonly [number, number, number], t: number) => {
+      now = aimed([0, 0, 0], way);
+      step(0.1, "shoot", t);
+      return plays[0]!.pose.rot;
+    };
+  rot([0, 1, 0], 0);
+  expect(rot([0, 0.5, 1], 0.1)).toEqual(now.rot);
+  rot([0, 0.2, 1], 0.2);
+  const fired = rot([0, 0, 1], 0.3);
+  rot([0, 0, 1], 0.4);
+  expect(rot([0, 1, 1], 0.5)).toEqual(fired);
+});
+test("the ray, the shot and the kick of the gun are one moment, in each design", () => {
+  for (const mech of Object.values(lib.mechs)) {
+    const a = assemble(mech, {}, lib),
+      bundle = bundleOf(a);
+    if (!bundle) continue;
+    for (const [clip, c] of Object.entries(clipsOf(a)))
+      for (const from of new Set(c.shots?.map((s) => s.from))) {
+        const times = c.shots!.filter((s) => s.from === from).map((s) => s.at),
+          who = `${mech.name} ${clip} ${from}`;
+        for (const play of new Set(bundle.cues.map((q) => q.play))) {
+          const cues = bundle.cues.filter((q) => q.play === play && q.on === "shot" && q.clip === clip && q.from === from),
+            gather = gatherOf(bundle.effects.find((e) => e.name === play)!);
+          if (!cues.length) continue;
+          expect(
+            cues.map((q) => +(q.at! + gather).toFixed(3)),
+            who,
+          ).toEqual(times.map((t) => +t.toFixed(3)));
+          if (c.group !== "ship" && c.group !== "tank") continue;
+          // The gun of a form holds still until its first shot.
+          const bone = SLOTS[from.replace(/^muzzle_|_\d+$/g, "").replace(/_([LR])$/, ".$1") as SlotName].bone,
+            place = (t: number) => new THREE.Vector3().setFromMatrixPosition(worldMatrices(c.sample(t))[bone]);
+          const first = c.shots![0]!.at;
+          for (const t of [0, first / 2]) expect(place(t).distanceTo(place(first - 1 / FPS)), who).toBeLessThan(1);
+        }
+      }
+  }
+  const { cues } = bundleOf(assemble(lib.mechs.ironhex!, {}, lib))!,
+    lance = cues.find((c) => c.clip === "ship-fire" && c.on === "shot")!;
+  expect([lance.at, lance.gather]).toEqual([0, 0.24]);
+});
+test("who fires shows it at once, and only then the gun kicks, in each design and each refit", async () => {
+  const refits = await Promise.all(names("loadouts").map((n) => load<Loadout>("loadouts", n))),
+    all = [
+      ...Object.values(lib.mechs).map((m) => [m.name, assemble(m, {}, lib)] as const),
+      ...refits.map((l) => [l.name, assemble(lib.mechs[l.base]!, l, lib)] as const),
+    ],
+    first = new Map<string, number>(),
+    /** How many things are in the picture one frame after the birth. */
+    seen = (e: Effect) => {
+      if (!first.has(e.name)) {
+        const p = new Player(1);
+        p.play(e, { pos: [0, 1, 0], rot: [0, 0, 0, 1] });
+        p.step(gatherOf(e) + 1 / FPS);
+        first.set(e.name, p.batches.reduce((n, b) => n + (b.layer.draw.as === "light" ? 0 : p.instances(b).count), 0)); // prettier-ignore
+      }
+      return first.get(e.name)!;
+    },
+    faults: string[] = [];
+  let shots = 0;
+  for (const [name, a] of all) {
+    const { cues = [], effects = [] } = bundleOf(a) ?? {};
+    for (const [clip, c] of Object.entries(clipsOf(a)))
+      for (const { at, from } of c.shots ?? []) {
+        shots++;
+        const own = cues.filter((q) => q.on === "shot" && q.clip === clip && q.from === from && Math.abs(q.at! + (q.gather ?? 0) - at) < 0.002);
+        if (!own.some((q) => seen(effects.find((e) => e.name === q.play)!)))
+          faults.push(`${name} ${clip}: ${from} kicks at ${at} s, and nothing comes out`);
+        const bone = SLOTS[from.replace(/^muzzle_|_\d+$/g, "").replace(/_([LR])$/, ".$1") as SlotName].bone,
+          turned = (t: number) => new THREE.Quaternion().setFromRotationMatrix(worldMatrices(c.sample(Math.min(t, c.time)))[bone]),
+          frames = [0, 1, 2, 3].map((n) => THREE.MathUtils.radToDeg(turned(at + n / FPS).angleTo(turned(at + (n + 1) / FPS))));
+        if (frames[0]! > 3) faults.push(`${name} ${clip}: ${from} kicks in the frame of its shot`);
+        if (Math.max(...frames) > 16)
+          faults.push(`${name} ${clip}: ${from} jumps ${Math.round(Math.max(...frames))} degrees in one frame after its shot`);
+      }
+  }
+  expect(faults).toEqual([]);
+  expect(shots).toBeGreaterThan(100);
+});
+test("what gathers and is gone before the shot is named", () => {
+  const said = (long: number) => {
+    const gather = lib.effects!["hex-gather"]!,
+      layers = gather.layers.map((l) => ({ ...l, life: Math.min(long, 0.2), spawn: { ...l.spawn, ...(l.spawn.rate && { long: long - 0.2 }) } })),
+      a = assemble(lib.mechs.ironhex!, {}, { ...lib, effects: { ...lib.effects, "hex-gather": { ...gather, duration: long, layers } } });
+    return gaps(a, bundleOf(a)!).join();
+  };
+  expect(said(0.3)).toMatch(/hex-gather is over at 0\.\d+ s in "palm-both", and that hits at 0.7 s/);
+  expect(said(0.7)).toBe("");
+});
+test("an effect that comes after the kick is named", () => {
+  const recipe = lib.effects!["hex-lance"]!,
+    late = { ...recipe, name: "late", layers: recipe.layers.map((l) => ({ ...l, extra: undefined })).filter((l) => l.name !== "charge") } as Recipe,
+    slow = {
+      ...recipe,
+      name: "slow",
+      layers: recipe.layers.map((l) => (l.name === "beam" ? { ...l, spawn: { ...l.spawn, at: 0.5 } } : l)),
+    } as Recipe,
+    says = (play: string) =>
+      cueFaults([{ play, on: "shot" }], { hold: "gun", fits: ["hand"], muzzles: [[0, 0, 0]], palette: {} }, { ...lib.effects, late, slow }).join();
+  expect(says("late")).toMatch(/comes 0.24 s after the shot/);
+  expect(says("slow")).toMatch(/waits 0.5 s, and "(shoot|burst)" fires at 0.26/);
+  expect(says("hex-lance")).toBe("");
 });
 test("the plan: no step for nothing, one pass for neighbours, the depth only if somebody reads it", () => {
   const all = Object.keys(STEPS) as Step[],
@@ -598,4 +764,24 @@ test("a lower quality leaves work out, and what stays is the same", () => {
     less += high.seeds[i]!.size - s.size;
   });
   expect(less).toBeGreaterThan(50);
+});
+
+test("where a ray meets somebody is on his skin, from all sides and heights", () => {
+  for (const tall of [undefined, 0.3, 1]) {
+    const foe = { pos: [0, 1, 0] as [number, number, number], radius: 0.4, tall },
+      half = Math.max(0, (tall ?? 0) - 0.4),
+      out = (p: number[]) => Math.hypot(p[0]!, Math.max(0, Math.abs(p[1]! - 1) - half), p[2]!) - 0.4;
+    for (let i = 0; i < 400; i++) {
+      const [turn, rise] = [i * 2.4, Math.sin(i * 1.7)], // all round, up and down
+        from = [3 * Math.cos(turn) * Math.cos(rise), 1 + 3 * Math.sin(rise), 3 * Math.sin(turn) * Math.cos(rise)],
+        aim = [Math.sin(i) * 0.5, 1 + Math.sin(i * 3.1) * 1.3, Math.cos(i * 1.3) * 0.5].map((v, k) => v - from[k]!),
+        way = aim.map((v) => v / Math.hypot(...aim)) as [number, number, number],
+        at = (t: number) => from.map((v, k) => v + way[k]! * t),
+        walk = Array.from({ length: 600 }, (_, n) => n / 100).find((t) => out(at(t)) < 0),
+        t = meets(from, way, foe);
+      if (t < Infinity) expect(Math.abs(out(at(t)))).toBeLessThan(1e-6);
+      // Small steps along the ray say the same. A ray that only brushes him may slip between two steps.
+      if (walk !== undefined) expect(Math.abs(t - walk)).toBeLessThan(0.011);
+    }
+  }
 });

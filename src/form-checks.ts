@@ -22,10 +22,11 @@ import {
   shown,
   sunk,
 } from "./measure.ts";
-import { modeAt, modeBones, worldMatrices } from "./modes.ts";
+import { type Formed, modeAt, modeBones, turretOf, worldMatrices } from "./modes.ts";
 import { modeClips, sample } from "./moves.ts";
 import { floats } from "./shapes.ts";
 import { BONE, isFormBone } from "./skeleton.ts";
+import { SLOT_TYPES } from "./slots.ts";
 import type { ArmourBone, Bone, Fold, FormName, Mode, Vec3 } from "./types.ts";
 
 type Nest = { a: Measured; b: Measured; depth: number; more: number };
@@ -75,7 +76,7 @@ function apartBy(form: FormName, mode: Mode, solids: Measured[], limbs: Map<stri
   return null;
 }
 /** Does the folded mech read as the other thing? */
-export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: Lump[], warn: Say, look: Say) {
+export function checkMode(form: FormName, mode: Formed, solids: Measured[], body: Lump[], warn: Say) {
   const m = worldMatrices(modeAt(form, mode)),
     say: Say = (t) => warn(`Mode "${form}": ${t}`);
   const put = solids
@@ -224,7 +225,7 @@ export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: 
         `${name} is ${Math.round((1 - open) * 100)}% inside the body, so it hardly shows. Make it bigger or taller, or slide it along the hull to a place with less armour: mounts: { "${slot}": { pos: [...] } }.`,
       );
   }
-  if (form === "tank") checkTurn(put, m, (t) => look(`Mode "tank": ${t}`));
+  if (form === "tank") checkTurn(put, mode, m, say);
   checkChange(form, mode, solids, body, say);
   // Where the big parts are now, so that shapes on different bones can be made to meet without sums by hand.
   const at: Record<string, string> = {};
@@ -236,21 +237,22 @@ export function checkMode(form: FormName, mode: Mode, solids: Measured[], body: 
   return { size: z.toArray().map(Math.round), nose: want ?? lead, at };
 }
 
-/** The head, the pack and all that hangs from them. */
-const inTurret = (bone: Bone | null): boolean => !!bone && (bone === "head" || bone === "back" || inTurret(BONE[bone].parent));
 /**
  * A game turns the turret all the way round, and no clip shows that. So this one does not turn it: at each distance from the
  * neck, the lowest point of the turret must be above the highest point of the hull. At the neck itself the two must touch.
  */
-function checkTurn(put: { s: Measured }[], m: Record<Bone, THREE.Matrix4>, say: Say) {
-  const NECK = 12, // nearer than this the two are joined
+function checkTurn(put: { s: Measured }[], mode: Formed, m: Record<Bone, THREE.Matrix4>, say: Say) {
+  const roots = [...new Set<Bone>(["tank-gun", ...turretOf(mode)])],
+    /** The gun, the head or the pack, if it hangs from one. */
+    rootOf = (bone: Bone | null): Bone | null => (!bone || roots.includes(bone) ? bone : rootOf(BONE[bone].parent)),
+    NECK = 12, // nearer than this the two are joined
     RING = 2,
-    neck = new THREE.Vector3().setFromMatrixPosition(m.head),
-    turret = new Map<number, { y: number; s: Measured }>(),
-    hull = new Map<number, { y: number; s: Measured }>();
+    neck = new THREE.Vector3().setFromMatrixPosition(m.head).add(new THREE.Vector3(...(mode.pivot ?? [0, 0, 0]))),
+    hull = new Map<number, { y: number; s: Measured }>(),
+    turret = new Map(roots.map((r) => [r, new Map<number, { y: number; s: Measured }>()]));
   for (const { s } of put) {
-    const mine = inTurret(s.bone),
-      to = mine ? turret : hull;
+    const mine = rootOf(s.bone),
+      to = mine ? turret.get(mine)! : hull;
     for (const { geometry } of solidGeometry(s)) {
       const t = floats(geometry.applyMatrix4(m[s.bone]));
       for (let i = 0; i < t.length; i += 9) {
@@ -271,21 +273,41 @@ function checkTurn(put: { s: Measured }[], m: Record<Bone, THREE.Matrix4>, say: 
       }
     }
   }
-  const hits = new Map<Bone, { by: number; low: Measured; high: Measured }>();
+  const hits = new Map<Bone, { by: number; low: Measured; high: Measured }>(),
+    lift = new Map<Bone, number>();
   let air = Infinity;
-  for (const [ring, { y, s }] of hull) {
-    const over = turret.get(ring),
-      by = over ? y - over.y : 0;
-    if (ring * RING < NECK) {
-      if (over) air = Math.min(air, -by);
-      continue;
+  for (const [root, under] of turret)
+    for (const [ring, { y, s }] of hull) {
+      const over = under.get(ring),
+        by = over ? y - over.y : 0;
+      if (ring * RING < NECK) {
+        if (over) air = Math.min(air, -by);
+        continue;
+      }
+      if (by <= LIMITS.turn) continue;
+      lift.set(root, Math.max(Math.ceil(by), lift.get(root) ?? 0));
+      if (by > (hits.get(s.bone)?.by ?? 0)) hits.set(s.bone, { by, low: over!.s, high: s });
     }
-    if (by > LIMITS.turn && by > (hits.get(s.bone)?.by ?? 0)) hits.set(s.bone, { by, low: over!.s, high: s });
-  }
-  for (const [bone, { by, low, high }] of [...hits].sort((p, q) => q[1].by - p[1].by).slice(0, 3))
+  const worst = [...hits].sort((p, q) => q[1].by - p[1].by);
+  if (worst.length) {
+    const bones = modeBones("tank", mode),
+      up = new THREE.Vector3(0, 1, 0).transformDirection(m.chest.clone().invert()),
+      gun = lift.get("tank-gun"),
+      place = put.find(({ s }) => s.slot === "tank-gun")?.s.chunk.mount || undefined,
+      [x, y, z] = place?.pos ?? SLOT_TYPES["tank-gun"].line,
+      lifted = [...lift]
+        .filter(([b]) => b !== "tank-gun")
+        .map(([b, by]) => `${b}: { pos: [${bones[b]?.pos.map((v, i) => +(v + up.getComponent(i) * by).toFixed(1)).join(", ")}] }`);
     say(
-      `the turret cannot turn all the way round: "${plainId(high)}" on ${bone} stands ${by.toFixed(1)}u higher than the underside of "${plainId(low)}". Lay ${bone} lower, or lift the head and the pack.`,
+      `the turret cannot turn all the way round: ${worst
+        .slice(0, 4)
+        .map(([bone, { by, low, high }]) => `"${plainId(high)}" on ${bone} stands ${by.toFixed(1)}u higher than the underside of "${plainId(low)}"`)
+        .join(", ")}. Lay those bones lower, and lift the turret by what is left. By lifting alone it would be ${[
+        ...(lifted.length ? [`bones: { ${lifted.join(", ")} }`] : []),
+        ...(gun ? [`mounts: { "tank-gun": { pos: [${x}, ${+(y + gun).toFixed(1)}, ${z}] } }, where y is how far it stands off the armour`] : []),
+      ].join(" and ")}.`,
     );
+  }
   if (air > LIMITS.loose && air < Infinity)
     say(
       `the turret floats: there are ${air.toFixed(1)}u of air between it and the hull. Give the head a round neck that goes down into the hull, less than ${NECK}u from its middle, or lower the head.`,

@@ -2,9 +2,7 @@
 import * as THREE from "three";
 import { BODIES } from "../bodies/index.ts";
 import { Player } from "../fx/core.ts";
-import type { Effect } from "../fx/format.ts";
 import { extra } from "../fx/extra/core.ts";
-import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
@@ -14,7 +12,7 @@ import { BONES } from "../src/skeleton.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { FormName, Library, Loadout, SlotType } from "../src/types.ts";
-import { placeIn } from "./bits.ts";
+import { type Bit, fall, knock, placeIn, showOf, type Shows } from "./bits.ts";
 import { GRASS, wallOf } from "./colors.ts";
 import { type Story, TITLE, cardTime, drawCards } from "./cards.ts";
 import { type Chat, TET, chatTime, drawChat } from "./chat.ts";
@@ -135,7 +133,7 @@ const ARMOUR: Slot[] = ["pauldron.R", "head", "sleeve.L", "pack", "leg.R", "ches
 export const FILMS: Record<string, Film> = {
   "one-skeleton": {
     tall: 3,
-    beats: ["kestrel", "rampart", "tamamushi", "fathom", "cadenza", "caboose", "carillon", "mantle", "lantern"].map((who) => ({
+    beats: ["kestrel", "rampart", "dynast", "fathom", "cadenza", "caboose", "carillon", "mantle", "lantern"].map((who) => ({
       who,
       clip: "run",
       time: 0.7,
@@ -198,7 +196,7 @@ export const FILMS: Record<string, Film> = {
       ...show("field-marshal", "sweep", "thrust", "chop"),
       ...show("lantern", "chop"),
       ...show("kestrel", "shoot", "burst", "dodge-left", "dodge-right"),
-      ...show("stoop-kestrel", "launch"),
+      ...show("siege-kestrel", "launch"),
       ...show("regatta-lantern", "ship-boost", "ship-fire", "ship-fire-side"),
       ...show("testudo", "tank-fire", "tank-fire-top", "tank-ram", "tank-hit"),
     ],
@@ -226,7 +224,7 @@ export const FILMS: Record<string, Film> = {
     beats: [
       { who: "harbour-guard", clip: "slash", time: 0 },
       { who: "lantern", clip: "chop", time: 0 },
-      { who: "tamamushi-marksman", clip: "shoot", time: 0 },
+      { who: "bassoon-cadenza", clip: "shoot", time: 0 },
       { who: "field-marshal", clip: "chop", time: 0 },
       { who: "pepper-stoker", clip: "burst", time: 0 },
     ],
@@ -388,22 +386,17 @@ interface Actor {
   mech: BuiltMech;
   assembly: Assembly;
   clips: Record<string, Clip>;
-  show: Show<Effect, Player>;
+  show: Shows<Player>;
   particles: Particles;
   burn?: Burn;
   twin?: Actor;
-}
-interface Loose {
-  mesh: THREE.Mesh;
-  v: THREE.Vector3;
-  spin: THREE.Vector3;
 }
 const paper = document.createElement("canvas"),
   pen = paper.getContext("2d")!;
 let film: Film,
   pictures: Record<string, ImageBitmap> = {},
   actors: Record<string, Actor> = {},
-  loose: Loose[] = [],
+  loose: Bit[] = [],
   last = -1,
   on: Actor | null = null,
   /** Where the camera looks now: how much it sees and how high. */
@@ -444,7 +437,7 @@ window.openFilm = async ({ name, library, creatures, loadouts, W, H, files }) =>
       mech,
       assembly: a,
       clips: clipsOf(a),
-      show: new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24, extra), placeIn(mech, a)),
+      show: showOf(bundleOf(a) ?? undefined, clipsOf(a), new Player(24, extra), placeIn(mech, a)),
       particles: new Particles(),
       burn: burnOf(mech, bundleOf(a)?.effects ?? []),
     };
@@ -467,19 +460,6 @@ window.openFilm = async ({ name, library, creatures, loadouts, W, H, files }) =>
 function pose({ mech, clips, assembly }: Actor, clip: string, time: number) {
   const c = clips[clip]!;
   stand(mech, sample(c, c.loop ? time % c.time : Math.min(time, c.time)), assembly);
-}
-function fly(dt: number) {
-  for (const l of loose) {
-    l.v.y -= 7 * dt;
-    l.mesh.position.addScaledVector(l.v, dt);
-    const w = l.spin.length();
-    if (w > 0.01) l.mesh.rotateOnWorldAxis(l.spin.clone().normalize(), w * dt);
-    if (l.mesh.position.y < 0.1) {
-      l.mesh.position.y = 0.1;
-      l.v.set(l.v.x * 0.5, Math.abs(l.v.y) > 0.6 ? -l.v.y * 0.3 : 0, l.v.z * 0.5);
-      l.spin.multiplyScalar(0.4);
-    }
-  }
 }
 
 /** What plays in this picture: the cues of the move, and the hit of a blow that lands. */
@@ -523,17 +503,12 @@ window.drawFrame = (i, skip) => {
   if (b.grow) for (const [at, s] of b.grow) (t >= at ? a.mech.attach : a.mech.detach)(s);
   if (b.grow && t > Math.max(...b.grow.map(([at]) => at)) + 0.33) for (const s of Object.keys(a.mech.pieces) as Slot[]) a.mech.attach(s); // the add-ons come last
   for (const [at, s] of b.knock ?? [])
-    if (t >= at && t < at + 1 / FPS)
-      for (const mesh of a.mech.detach(s)) {
-        const away = mesh.position.clone().setY(0).normalize();
-        loose.push({
-          mesh,
-          v: away.multiplyScalar(0.9 + rnd()).add(new THREE.Vector3(0, 1.6 + rnd(), 0.4)),
-          spin: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(9),
-        });
-        stage.scene.add(mesh);
-      }
-  fly(1 / FPS);
+    if (t >= at && t < at + 1 / FPS) {
+      const bits = knock(a.mech, s, a.show, rnd);
+      loose.push(...bits);
+      stage.scene.add(...bits.map((l) => l.mesh));
+    }
+  fall(loose, 1 / FPS);
   // The camera glides from one beat to the next, but not to another place: that is a cut.
   const up = shot.up ?? 0.16,
     want = [shot.tall, shot.look ?? 1.12] as const;

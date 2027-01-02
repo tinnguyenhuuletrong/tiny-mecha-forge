@@ -47,6 +47,7 @@ export default defineModule({
   size: "M",
   hold: "gun",
   muzzles: [[0, 5, 37]],
+  effects: [{ play: "low-note", on: "shot", color: "lip" }],
   palette: { shell: "#e9c9a6", lip: "#e2766a", dark: { color: "#24272e", finish: "matte" }, trim: { color: "#b08a3e", finish: "metal" } },
   parts: [
     { name: "grip", shape: "box", color: "dark", size: [2.8, 8, 3.6], pos: [0, -0.5, 0] },

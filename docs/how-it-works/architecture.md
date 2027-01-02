@@ -31,9 +31,12 @@ The folder `src/`, file by file:
 | `src/body.ts`        | A body is data put together: its joints, how a pose becomes angles, its moves, which bones may rub, and how it stands  |
 | `src/both.ts`        | Two hands on one weapon                                                                                                |
 | `src/build.ts`       | Blueprint -> solid parts on bones -> one skinned mesh on the shared skeleton                                           |
+| `src/checks.ts`      | The checks that are true of every body, a robot or a creature                                                          |
+| `src/clash-ways.ts`  | The ways out of a clash, each one tried before it is told                                                              |
+| `src/clash.ts`       | Which parts cut into each other, and in which move                                                                     |
 | `src/clips.ts`       | The moves every mech shares                                                                                            |
 | `src/effects.ts`     | Which effect plays when, and where: the cues of a robot or a creature, and the file a game reads them from             |
-| `src/facts.ts`       | What a game AI must know about a blow: how far it reaches, and how wide                                                |
+| `src/facts.ts`       | What a game must know about a move: how far a blow reaches, and how wide, measured on this robot with this weapon      |
 | `src/flight.ts`      | The change from robot to form and back                                                                                 |
 | `src/forge.ts`       | The authoring API                                                                                                      |
 | `src/form-checks.ts` | The checks of a form: does the folded robot read as a ship or a tank, and does every part get there without harm?      |
@@ -69,6 +72,23 @@ The folder `src/`, file by file:
 `effects/` has the recipes of fire and smoke, and `fx/` plays them: it does not know robots, so a game can copy that folder alone ([the spec](../reference/effect-engine.md)).
 
 And around it: `tools/` has one small file for each `bun run` command (`bun run help` lists them) and the tests (`*.test.ts`), `viewer/` has the hangar page, the picture page and the film page.
+
+## The checker
+
+```text
+   a robot                                 a creature
+   src/validate.ts                         src/body.ts
+   slots, shields, a big head              its feet, does it fall over
+         \                                    /
+          +---------> src/checks.ts <--------+       one list: CHECKS. Each check is a small function
+          +---------> src/clash.ts  <--------+       what cuts into what, in which move
+                           |
+                           v
+                   src/clash-ways.ts                 ways out, one small function each: ROBOT, BODY
+                   tried first, then told
+```
+
+So a new check works for robots and creatures at once, and a new way out of a clash is one function and its name in a list.
 
 ## No weights to paint
 

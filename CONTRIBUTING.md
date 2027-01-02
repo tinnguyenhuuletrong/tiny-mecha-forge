@@ -124,7 +124,7 @@ It checks what your change can break, and says what that is. So a new robot take
 ```text
    you add a design         -->  only that design
    you change a design      -->  that one, all that wear it, and the tests
-   you change src/          -->  the 26 core designs, and the tests
+   you change src/          -->  the 24 core designs, and the tests
    every night, on GitHub   -->  all of them, the refits too
 ```
 
@@ -144,14 +144,34 @@ All tests take minutes. One alone takes seconds:
 bun test tools/forge.test.ts -t "mistakes are explained"
 ```
 
-## Four common jobs
+## Change a film or a GIF
 
-| Job                  | Write it in                                                                                                  | See it                              | Prove it                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- | --------------------------------------------- |
-| a new check          | `validate()` in `src/validate.ts`: one `warn()` that says what to do                                         | `bun run inspect <name>`            | a bad design in `tools/forge.test.ts`         |
-| a new move           | one entry in `CLIPS` in `src/clips.ts`: a group, a sentence, a time, a few poses                             | `bun run shot kestrel strip:<move>` | `bun test tools/moves.test.ts`                |
-| a new body           | a file in `bodies/`, see [A new body](docs/guides/make-a-creature.md#a-new-body)                             | `bun run shot <creature> motion`    | `bun test tools/body.test.ts`                 |
-| a new physics effect | a function that takes a move and gives a move, like `swinging()` in `src/loose.ts`, and its line in `LAYERS` | `bun run shot kestrel strip:run`    | a test file of its own: `tools/loose.test.ts` |
+The films and GIFs of the docs are not in git, so a clone stays small. They live in a GitHub Release, and `docs/films.json` says which version belongs to a commit. Pictures (`.jpg`) stay in git.
+
+1. Make it: `bun run film <name>`, or put your own file into `docs/assets/`.
+2. Send it: `bun run films put`. This needs `gh`, logged in, and the right to write to this repository. You do not have that? Drop the file into the text of your pull request, and a maintainer sends it.
+3. Commit `docs/films.json` with the page.
+
+In a page, a film is a path and a GIF is a full address, because the README on GitHub shows it too:
+
+```html
+<video src="../../<name>.mp4" poster="../../<name>.jpg" width="100%" controls muted playsinline></video>
+<img src="https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/<name>.gif" alt="What happens in it" width="100%" />
+```
+
+- **Did you change an old film? Do not forget step 2.** Git does not see the film, so nothing turns red, and the website keeps the old one. `bun run films` tells you which films are new on your computer.
+- A new GIF shows in the README only after the merge, when the website is out.
+- You want to see the films on your computer? `bun run films` gets them. The website does it by itself, here and on GitHub.
+
+## Five common jobs
+
+| Job                      | Write it in                                                                                                       | See it                              | Prove it                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------- |
+| a new check              | a small function in `CHECKS` in `src/checks.ts`, for robots and creatures. Only robots have it? `src/validate.ts` | `bun run inspect <name>`            | a bad design in `tools/forge.test.ts`         |
+| a new way out of a clash | a function that tries, and its name in `ROBOT` or `BODY` in `src/clash-ways.ts`                                   | `bun run inspect <name>`            | `bun run advice`: followed, is it true?       |
+| a new move               | one entry in `CLIPS` in `src/clips.ts`: a group, a sentence, a time, a few poses                                  | `bun run shot kestrel strip:<move>` | `bun test tools/moves.test.ts`                |
+| a new body               | a file in `bodies/`, see [A new body](docs/guides/make-a-creature.md#a-new-body)                                  | `bun run shot <creature> motion`    | `bun test tools/body.test.ts`                 |
+| a new physics effect     | a function that takes a move and gives a move, like `swinging()` in `src/loose.ts`, and its line in `LAYERS`      | `bun run shot kestrel strip:run`    | a test file of its own: `tools/loose.test.ts` |
 
 `LAYERS` in `src/moves.ts` is the one list of what physics adds to a drawn move, one after the other:
 

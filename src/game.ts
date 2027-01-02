@@ -21,17 +21,17 @@ import {
   tagModule,
 } from "./build.ts";
 import { toBin } from "../fx/bin.ts";
-import type { Bundle } from "../fx/format.ts";
+import { type Bundle, bare } from "../fx/format.ts";
 import { bundleOf, bundleOfModule } from "./effects.ts";
 import { gameClips } from "./facts.ts";
 import { paletteWidth, writeGlb } from "./pack.ts";
-import { modeAt, worldMatrices } from "./modes.ts";
+import { modeAt, turretOf, worldMatrices } from "./modes.ts";
 import { BONES, BONE, HIDDEN, U, hideForms, runtimeName } from "./skeleton.ts";
 import { type Rig, bonesOf, rigOf } from "./rig.ts";
 import { floats } from "./shapes.ts";
 import { type Painted, union } from "./union.ts";
 import { SLOTS } from "./slots.ts";
-import type { Bone, FormName, Library, Module } from "./types.ts";
+import type { Bone, FormName, Library, Mode, Module } from "./types.ts";
 
 export type Style = "one" | "parts";
 /** For each level: at most this many triangles (or this share of them), and never further than `off` u from the true shape. */
@@ -236,18 +236,28 @@ export interface GameFiles extends GameModel {
   /** His effects, twice: as text, and packed. Empty: he has none. */
   effects: { name: string; data: ArrayBuffer }[];
 }
+[];
+/** What they look like. When each one plays is in the model. */
 export const effectFiles = (fx: Bundle | null, name: string): GameFiles["effects"] =>
   fx
     ? [
-        { name: `${name}.fx.json`, data: new TextEncoder().encode(JSON.stringify(fx)).buffer },
+        { name: `${name}.fx.json`, data: new TextEncoder().encode(JSON.stringify({ fx: 1, effects: fx.effects } satisfies Bundle)).buffer },
         { name: `${name}.fxpack`, data: toBin(fx).buffer },
       ]
     : [];
 /** The finished files, and what went into them. The moves are in the first one: the bones are the same in all three. */
-export async function gameFiles(subject: Assembly | Module, style: Style, name: string, effects: Library["effects"] = {}): Promise<GameFiles> {
+export async function gameFiles(
+  subject: Assembly | Module,
+  style: Style,
+  name: string,
+  effects: Library["effects"] = {},
+  /** Without extras, for an engine that has no fx/extra. */
+  isPlain = false,
+): Promise<GameFiles> {
   const model = await gameModel(subject, style),
     clips = "fits" in subject ? [] : gameClips(subject).map((c) => c.optimize()),
-    fx = "fits" in subject ? bundleOfModule(subject, effects) : bundleOf(subject),
+    full = "fits" in subject ? bundleOfModule(subject, effects) : bundleOf(subject),
+    fx = full && isPlain ? bare(full) : full,
     files: GameFiles["files"] = [];
   for (const [i, { object }] of model.levels.entries())
     files.push({ name: `${name}${i ? `-lod${i}` : ""}.glb`, data: await writeGlb(object, i ? [] : clips, model.paints, i ? null : fx) });
@@ -264,15 +274,16 @@ export const summary = ({ drawn, loose, levels, files, effects }: GameFiles): st
 ];
 
 /** What turns by itself in a form: the turret with its guns. The rest is the hull. */
-const pieceOf = (form: FormName, bone: Bone): string => {
+const pieceOf = (form: FormName, mode: Mode, bone: Bone): string => {
   if (form !== "tank") return "body";
+  if (mode.turret === "gun") return turretOf(mode).includes(bone) ? "turret" : "hull";
   if (bone in SLOTS && SLOTS[bone as keyof typeof SLOTS].type === "tank-gun") return "gun";
-  return bone === "head" || bone === "back" ? "turret" : "hull";
+  return turretOf(mode).includes(bone) ? "turret" : "hull";
 };
 /**
  * One form without bones, for a game that has no robot: `body` of a ship, or `hull`, `turret` and `gun` of a tank.
- * What touches is welded, so nothing is left inside. Zero of a tank is on the ground under the neck,
- * where its turret turns. A ship leans about its middle, so there it is the middle.
+ * What touches is welded, so nothing is left inside. Zero of a tank is on the ground under the middle of its turret:
+ * the neck, or the foot of the gun if only that turns, and then the gun is the turret. A ship leans about its middle, so there it is the middle.
  */
 export async function formModel(
   assembly: Assembly,
@@ -284,14 +295,15 @@ export async function formModel(
   await MeshoptSimplifier.ready;
   const world = worldMatrices(modeAt(form, mode)),
     neck = world.head.elements,
-    zero = new THREE.Matrix4().makeTranslation(-neck[12]!, 0, -neck[14]!),
+    [x, , z] = mode.pivot ?? [0, 0, 0],
+    zero = new THREE.Matrix4().makeTranslation(-neck[12]! - x, 0, -neck[14]! - z),
     paints: FullPaint[] = [],
     color = painter(paints),
     pieces = new Map<string, Painted[][]>();
   for (const s of expand(assembly)) {
     const at = world[s.bone];
     if (at.getMaxScaleOnAxis() < HIDDEN * 2) continue; // put away in this form
-    const piece = pieceOf(form, s.bone);
+    const piece = pieceOf(form, mode, s.bone);
     pieces.set(piece, [...(pieces.get(piece) ?? []), color(s, zero.clone().multiply(at))]);
   }
   const wholes: [string, Whole][] = [];
@@ -307,19 +319,44 @@ export async function formModel(
     triangles[piece] = index.length / 3;
     object.add(flat(piece, whole, index, paints));
   }
+  // The empty points for shots and effects, each on the part that carries it.
+  const { map, root } = bonesOf(rigOf({}));
+  addEffects(assembly, map);
+  addSockets(assembly, map);
+  root.updateMatrixWorld(true);
+  const nodes = Object.entries(map).flatMap(([name, bone]) => {
+    const own: THREE.Object3D[] = [],
+      look = (o: THREE.Object3D) => void (/^(muzzle|fx)_/.test(o.name) ? own.push(o) : o instanceof THREE.Bone || o.children.forEach(look));
+    bone.children.forEach(look);
+    return own.map((o) => ({ o, bone: name as Bone }));
+  });
+  for (const { o, bone } of nodes) {
+    if (world[bone].getMaxScaleOnAxis() < HIDDEN * 2) continue;
+    const on = map[bone].matrixWorld.clone().invert().multiply(o.matrixWorld),
+      node = new THREE.Object3D();
+    on.setPosition(new THREE.Vector3().setFromMatrixPosition(on).divideScalar(U)); // as the solids: in u
+    zero.clone().multiply(world[bone]).multiply(on).decompose(node.position, node.quaternion, node.scale);
+    node.position.multiplyScalar(U);
+    node.name = o.name;
+    (object.getObjectByName(pieceOf(form, mode, bone)) ?? object).add(node);
+  }
   if (form === "ship") {
     const middle = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
-    for (const o of object.children) (o as THREE.Mesh).geometry.translate(0, -middle.y, -middle.z);
+    for (const o of object.children as THREE.Mesh[]) {
+      o.geometry?.translate(0, -middle.y, -middle.z);
+      for (const node of o.geometry ? o.children : [o]) node.position.add(new THREE.Vector3(0, -middle.y, -middle.z));
+    }
   }
   return { object, triangles };
 }
 /**
  * The robot with all his forms, for a game that only moves stiff parts: each bone carries its own mesh, nothing is skinned.
- * With it go the moves that show the change: `idle`, and of each form `to-<form>`, `<form>` and `from-<form>`.
+ * With it go the moves that show the change: `idle`, and of each form `to-<form>`, `<form>` and `from-<form>`. `every`: all his moves.
  */
 export async function stiffModel(
   assembly: Assembly,
   most: number,
+  every = false,
 ): Promise<{ object: THREE.Group; clips: THREE.AnimationClip[]; triangles: number }> {
   await MeshoptSimplifier.ready;
   const paints: FullPaint[] = [],
@@ -342,9 +379,11 @@ export async function stiffModel(
     mesh.geometry.translate(-x * U, -y * U, -z * U);
     map[bone].add(mesh);
   }
+  addEffects(assembly, map);
   hideForms(map);
+  addSockets(assembly, map);
   const shown = ["idle", ...Object.keys(assembly.modes ?? {}).flatMap((f) => [`to-${f}`, f, `from-${f}`])];
-  return { object, clips: gameClips(assembly).filter((c) => shown.includes(c.name)), triangles: index.length / 3 };
+  return { object, clips: gameClips(assembly).filter((c) => every || shown.includes(c.name)), triangles: index.length / 3 };
 }
 /** Hard edges, and one material for each paint. */
 function flat(name: string, w: Whole, index: Uint32Array, paints: FullPaint[]): THREE.Mesh {

@@ -75,9 +75,14 @@ export const HOLDS: Record<Hold | "shield", { at: Vec3; L: Vec3; R: Vec3 }> = {
   blade: { L: [0, 0, 0], R: [0, 0, 0], at: [0, 0, 0] },
   // The same, and the arm keeps the forearm level (see `staffArm` in modes.ts).
   staff: { L: [0, 0, 0], R: [0, 0, 0], at: [0, 0, 0] },
+  // On the palm: +Z is the way the palm looks, which is back when the arm hangs, and +Y is where the fingers point.
+  palm: { L: [180, 0, 0], R: [180, 0, 0], at: [0, 0, 0] },
   // Strapped to the outside of the forearm, face outward and somewhat forward, so that it shows from the front.
   shield: { L: [0, 60, 0], R: [0, -60, 0], at: [0, 0, 0] },
 };
+
+/** The ways to hold a thing in a hand. */
+export const HOLD_NAMES = (Object.keys(HOLDS) as (keyof typeof HOLDS)[]).filter((h) => h !== "shield");
 
 /** Sole corners used to keep feet on the ground (relative to the foot joint). */
 export const SOLE = { y: -BONE["foot.L"].world[1], toe: 15, heel: -9 };

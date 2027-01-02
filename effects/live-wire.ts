@@ -1,0 +1,77 @@
+import { defineEffect } from "../src/forge.ts";
+
+export default defineEffect({
+  name: "live-wire",
+  title: "Live wire",
+  concept:
+    "What a ray of the deep sea hunts with: a charge that jumps from his hand to the first, from him to the next, and dances over all of them.",
+  duration: 0.8,
+  layers: [
+    {
+      name: "arcs",
+      spawn: { rate: 60, long: 0.7 },
+      life: [0.06, 0.16],
+      size: [0.02, 0.05],
+      color: ["#c9ffe6", "#4dffb0"],
+      glow: 5,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0.2],
+      ],
+      draw: { as: "trail", long: 0.1, blend: "add" },
+      extra: { from: "target", draw: { as: "bolt", long: 3.5 }, only: true },
+    },
+    {
+      name: "veins",
+      spawn: { rate: 90, long: 0.7 },
+      life: [0.05, 0.1],
+      size: [0.006, 0.014],
+      color: ["#ffffff", "#9dffd6"],
+      glow: 4,
+      draw: { as: "trail", long: 0.1, blend: "add" },
+      extra: { from: "target", draw: { as: "bolt", long: 3.5 }, only: true },
+    },
+    {
+      name: "sparks",
+      spawn: { rate: 170, long: 0.7 },
+      life: [0.25, 0.6],
+      from: { shape: "sphere", radius: 0.35 },
+      speed: [0.8, 3],
+      move: { gravity: 6, drag: 1.4, floor: 0.02 },
+      size: [0.005, 0.012],
+      color: ["#ffffff", "#4dffb0"],
+      glow: 5,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      draw: { as: "trail", long: 0.06, blend: "add" },
+      extra: { from: "target" },
+    },
+    {
+      name: "halo",
+      spawn: { rate: 16, long: 0.7 },
+      life: 0.14,
+      size: [0.45, 0.75],
+      color: "#36e89c",
+      alpha: 0.5,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      glow: 1.5,
+      draw: { as: "sprite", look: "soft", blend: "add" },
+      extra: { from: "target" },
+    },
+    {
+      name: "glare",
+      spawn: { rate: 12, long: 0.7 },
+      life: 0.1,
+      size: 3,
+      color: "#54ffb4",
+      glow: 2.4,
+      draw: { as: "light" },
+      extra: { from: "target" },
+    },
+  ],
+});

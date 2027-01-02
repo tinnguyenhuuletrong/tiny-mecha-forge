@@ -30,6 +30,8 @@ export default defineMech({
       },
     },
   },
+  skill: { move: "call", title: "Live wire" },
+  effects: [{ play: "live-wire", on: ["call@hit"], bone: "foreArm.L", at: [0, -22, 0], toward: [0, -1, 0] }],
   parts: [
     {
       name: "helm",

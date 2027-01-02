@@ -84,6 +84,16 @@ fn standing(pos: vec3f, normal: vec3f, paint: vec3f, group: f32) -> Figure {
   } }
   return vec4f(glow / sum, 1.0);
 }
+/** 0: the curve of a film. Else this much brighter, and colours stay what they are until they are almost white: "neutral" of Khronos. */
+override exposure = 0.0;
+fn neutral(light: vec3f) -> vec3f {
+  let x = min(light.r, min(light.g, light.b));
+  let c = light - select(0.04, x - 6.25 * x * x, x < 0.08);
+  let peak = max(c.r, max(c.g, c.b));
+  if (peak < 0.76) { return c; }
+  let most = 1.0 - 0.0576 / (peak - 0.52);
+  return mix(c * most / peak, vec3f(most), 1.0 - 1.0 / (0.15 * (peak - most) + 1.0));
+}
 @fragment fn finish(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let here = at.xy / vec2f(textureDimensions(picture));
   let way = s.wide.y * textureSampleLevel(bent, smooth_, here, 0.0).xy; // hot air and shocks: look beside it
@@ -93,6 +103,10 @@ fn standing(pos: vec3f, normal: vec3f, paint: vec3f, group: f32) -> Figure {
   c.r = textureSampleLevel(picture, smooth_, here + way * 0.86, 0.0).r;
   c.b = textureSampleLevel(picture, smooth_, here + way * 1.14, 0.0).b;
   c += textureSampleLevel(small, smooth_, uv, 0.0).rgb * 0.35 * s.bloom;
+  if (exposure > 0.0) {
+    let n = saturate(neutral(c * exposure));
+    return vec4f(select(1.055 * pow(n, vec3f(1.0 / 2.4)) - 0.055, n * 12.92, n <= vec3f(0.0031308)), 1.0);
+  }
   let m = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
   return vec4f(pow(saturate(m), vec3f(1.0 / 2.2)), 1.0);
 }

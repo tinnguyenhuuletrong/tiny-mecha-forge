@@ -6,9 +6,7 @@ import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule } from "../src/build.ts";
 import { Player } from "../fx/core.ts";
-import type { Effect } from "../fx/format.ts";
 import { extra } from "../fx/extra/core.ts";
-import { Show } from "../fx/show.ts";
 import { CLIPS, GROUPS, formOf } from "../src/clips.ts";
 import { bundleOf } from "../src/effects.ts";
 import { strikeOf } from "../src/facts.ts";
@@ -19,7 +17,7 @@ import { REGIONS, SIZES, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, s
 import { inkLines, makeStage } from "../src/stage.ts";
 import type { Library, Loadout, Mech, RegionName, SlotName } from "../src/types.ts";
 import { validate } from "../src/validate.ts";
-import { type Bit, fall, knock, placeIn } from "./bits.ts";
+import { type Bit, fall, knock, placeIn, showOf, type Shows } from "./bits.ts";
 import { wallOf } from "./colors.ts";
 import { Particles } from "./particles.ts";
 import { type Burn, burnOf } from "./skin.ts";
@@ -56,7 +54,7 @@ interface State {
 }
 interface Shown {
   /** What plays his effects, and what draws them. */
-  show: Show<Effect, Player>;
+  show: Shows<Player>;
   particles: Particles;
   burn?: Burn;
   mech: BuiltMech;
@@ -177,17 +175,19 @@ function show(aim = true) {
   mech.object.rotation.y = 0.12;
   stage.scene.add(mech.object);
   const particles = new Particles(),
-    show = new Show(bundleOf(a) ?? { effects: [], cues: [] }, new Player(24, extra), placeIn(mech, a));
+    bundle = bundleOf(a) ?? undefined,
+    clips = clipsOf(a),
+    show = showOf(bundle, clips, new Player(24, extra), placeIn(mech, a));
   stage.scene.add(particles.group);
   shown = {
     show,
     particles,
-    burn: burnOf(mech, show.bundle.effects),
+    burn: burnOf(mech, bundle?.effects ?? []),
     mech,
     armed: "",
     assembly: a,
     mixer: new THREE.AnimationMixer(mech.object),
-    clips: clipsOf(a),
+    clips,
     acts: Object.fromEntries(makeClips(a).map((c) => [c.name, c])),
   };
   const g = wall(state.pick);
@@ -707,7 +707,7 @@ function armourOf(m: string, region: RegionName): THREE.Object3D {
 function moves(s: Shown) {
   const all = Object.entries(s.clips),
     has = new Set<string>(all.map(([, c]) => c.group)),
-    kinds = creature() ? [...has] : [...GROUPS, ...[...has].filter((g) => formOf({ group: g }))];
+    kinds = creature() ? [...has] : [...GROUPS.filter((g) => g !== "Skill" || has.has(g)), ...[...has].filter((g) => formOf({ group: g }))];
   if (!kinds.includes(state.group)) state.group = kinds[0]!;
   $("movekinds").replaceChildren(
     ...kinds.map((g) =>
@@ -722,15 +722,16 @@ function moves(s: Shown) {
   const row: HTMLElement[] = all
     .filter(([, c]) => c.group === state.group)
     .map(([name]) => {
-      const b = button(nice(name.replace(`${state.group}-`, "")), null, () => {
-        state.play = true;
-        act(name);
-      });
+      const own = s.assembly.mech?.skill,
+        b = button(own?.move === name ? own.title : nice(name.replace(`${state.group}-`, "")), null, () => {
+          state.play = true;
+          act(name);
+        });
       b.dataset.c = name;
       return b;
     });
   // What he would need for the others.
-  const missing = Object.entries(creature() ? {} : CLIPS).filter(([name, c]) => c.group === state.group && !s.clips[name]);
+  const missing = Object.entries(creature() ? {} : CLIPS).filter(([name, c]) => c.group === state.group && c.needs && !s.clips[name]);
   for (const need of new Set(missing.map(([, c]) => c.needs![0]!)))
     row.push(el("span", { className: "needs", textContent: `With a ${need}: ${missing.filter(([, c]) => c.needs![0] === need).map(([name]) => nice(name).toLowerCase()).join(", ")}` })); // prettier-ignore
   $("clips").replaceChildren(...row);

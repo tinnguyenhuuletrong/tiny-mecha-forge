@@ -4,7 +4,6 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BODIES } from "../bodies/index.ts";
 import { INSTANCE, Player, aimed } from "../fx/core.ts";
 import { extra } from "../fx/extra/core.ts";
-import { Show } from "../fx/show.ts";
 import { type Creature, assembleCreature } from "../src/body.ts";
 import { type Assembly, type BuiltMech, assemble, buildMech, buildModule, solidGeometry } from "../src/build.ts";
 import { bundleOf, dress } from "../src/effects.ts";
@@ -14,7 +13,7 @@ import { formOf } from "../src/clips.ts";
 import { mouldOf } from "../src/mould.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { inkLines, makeStage } from "../src/stage.ts";
-import { type Bit, fall, knock, placeIn } from "./bits.ts";
+import { type Bit, fall, knock, placeIn, showOf } from "./bits.ts";
 import { GRASS } from "./colors.ts";
 import { burnOf, skinOf } from "./skin.ts";
 import { rounds, stand } from "./stand.ts";
@@ -23,7 +22,7 @@ import { U, isFormBone, runtimeName } from "../src/skeleton.ts";
 import { SLOTS, SLOT_TYPES, slotNames } from "../src/slots.ts";
 import type { Bone, Library, Loadout, Mech, Module, Recipe, SlotName } from "../src/types.ts";
 import { Particles } from "./particles.ts";
-import type { Vec3 } from "../fx/format.ts";
+import type { Effect, Vec3 } from "../fx/format.ts";
 import { type Solid, ray as shot } from "../fx/extra/solids.ts";
 
 export interface Shot {
@@ -74,9 +73,11 @@ export interface Scene {
   blow?: { at: number; slot: string };
   /** The node it plays at. If it points to the back, so do we look from there. */
   from?: string;
-  /** Seen from behind, as in most games, or from above and on grass, as in a strategy game. */
-  /** From where. `wide`: from the usual side, twice as far away. */
-  side?: "back" | "front" | "rts" | "wide";
+  /**
+   * From where. `back`: as in most games. `rts`: from above and on grass, as in a strategy game. `wide`: from the usual side, twice as far away.
+   * `far`: from above, with all that a great move reaches. `plain`: the same, as an engine without the extras shows it.
+   */
+  side?: "back" | "front" | "rts" | "wide" | "far" | "plain";
   /** Only the effect. `half` is how much to show, in metres. `body`: he stands there too, and it plays at `at`, for him at 0 0 0 if you say nothing. `wall`: one stands beside it. */
   alone?: { recipe: Recipe; half: number; body?: boolean; at?: readonly number[]; to?: readonly number[]; wall?: boolean };
   label: string;
@@ -304,6 +305,17 @@ window.sheet = ({ creature, mech: bp, loadout, module, library }, shots, { cols,
   stage.scene.remove(full.object, plain.object);
   return { W, H };
 };
+/** Whom he means, for effects that fly at somebody: three posts stand there. */
+const POSTS = [[-0.75, 0.55, 2], [0.75, 0.55, 2.3], [0, 0.55, 2.9]] as const, // prettier-ignore
+  aims = (e: Effect) => e.layers.some((l) => l.extra?.seek || l.extra?.from === "target"),
+  posts = new THREE.Group().add(
+    ...POSTS.map(([x, y, z]) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.1, 8), new THREE.MeshStandardMaterial({ color: "#7d8894", roughness: 0.9 }));
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      return m;
+    }),
+  );
 /** Effects at exact moments: each row is played from its start, 60 steps a second. */
 /** Where a hit lands that no weapon of his makes: in front of him. */
 const HIT = [0, 1.1, 1.5] as const;
@@ -318,7 +330,7 @@ window.scenes = (subject, rows, cell) => {
     a = (bp || creature) && designOf(subject),
     mech = a && buildMech(a),
     clips = a ? clipsOf(a) : {},
-    bundle = (a && bundleOf(a)) ?? { fx: 1 as const, effects: [], cues: [] };
+    bundle = (a && bundleOf(a)) ?? { effects: [], cues: [] };
   if (mech) inkLines(mech);
   const burn = mech && burnOf(mech, [...bundle.effects, ...rows.flatMap((r) => r.alone?.recipe ?? [])]);
   r.setPixelRatio(1);
@@ -328,6 +340,15 @@ window.scenes = (subject, rows, cell) => {
     stage.setGround(row.side === "rts" ? GRASS : "#3a4552");
     const alone = row.alone && dress(row.alone.recipe, bp),
       clip = row.clip && clips[row.clip];
+    const place = mech && placeIn(mech, a!),
+      meant = bundle.effects.filter(aims).map((e) => e.name),
+      aimed3 = alone ? aims(alone) : !!row.clip && bundle.cues.some((c) => c.clip === row.clip && meant.includes(c.play)),
+      seen = (n: string) => {
+        const at = place!(n);
+        return at && aimed3 ? { ...at, targets: POSTS } : at;
+      };
+    if (aimed3) stage.scene.add(posts);
+    else posts.removeFromParent();
     const body = mech && (!alone || row.alone!.body) ? mech : null; // some effects are nothing without a body
     if (body) stage.scene.add(body.object);
     const runs = !!body && !!alone?.loop && alone.layers.some((l) => l.extra?.sim?.air) && clips.run; // else nothing moves the air
@@ -357,6 +378,7 @@ window.scenes = (subject, rows, cell) => {
                   ? aimed([0, 0, 0], [-1, 0, 0]).rot
                   : ([-Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const), // a blow comes from the front, all else goes up
           skin: body && skinOf(body),
+          ...(aimed3 && { targets: POSTS }),
           ...(row.alone!.wall && as("beam") && { reach: shot([WALL], row.alone!.at as unknown as Vec3, ray)?.reach }),
         }
       : null;
@@ -378,7 +400,7 @@ window.scenes = (subject, rows, cell) => {
       sweep();
       pose(0);
       const cues = row.hit && !row.blow ? bundle.cues.filter((c) => c.on === row.hit) : bundle.cues,
-        show = new Show({ ...bundle, cues }, new Player(24, extra), mech ? placeIn(mech, a) : () => undefined);
+        show = showOf({ ...bundle, cues }, clips, new Player(24, row.side === "plain" ? undefined : extra), (n) => mech && seen(n));
       if (alone) show.player.play(alone, from!, 1);
       if (row.hit && !row.blow) show.tell(row.hit, { pos: HIT, rot: [0, 1, 0, 0] });
       let now = 0,
@@ -417,12 +439,13 @@ window.scenes = (subject, rows, cell) => {
     const [x, y, z] = burns && row.blow ? tip(row.blow.slot) : HIT,
       wall: Solid | undefined = row.alone?.wall ? WALL : burns ? { pos: [x, Math.max(0.7, y), z + 0.1], half: [0.6, 0.7, 0.1] } : undefined;
     const node = row.from && mech?.object.getObjectByName(row.from),
+      above = row.side === "far" || row.side === "plain",
       behind = row.side && row.side !== "wide" ? row.side === "back" : burns || (!!node && node.getWorldDirection(new THREE.Vector3()).z < -0.2),
       [yaw, up] = alone
         ? [-0.5, 0.2]
         : row.side === "front"
           ? [-0.12, 0.12]
-          : row.side === "rts"
+          : row.side === "rts" || above
             ? [-0.56, (VIEWS.rts[1] * Math.PI) / 180]
             : behind
               ? [burns ? -1.95 : -2.3, 0.22]
@@ -430,13 +453,16 @@ window.scenes = (subject, rows, cell) => {
       eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)),
       at = new THREE.Vector3(row.alone?.wall ? 0.6 : 0, (row.alone?.half ?? 0) * 0.8, 0);
     let half = row.alone?.half ?? 0;
-    if (mech && !alone) {
+    if (above) {
+      half = 3.4;
+      at.set(0, 0.4, 2.1);
+    } else if (mech && !alone) {
       // He is in the picture, and so is what plays: up to 2.4 m on each side of the middle. A shot may fly out of it.
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
-        above = new THREE.Vector3().crossVectors(eye, right),
+        top = new THREE.Vector3().crossVectors(eye, right),
         him = new THREE.Box2(),
         all = new THREE.Box2(),
-        flat = (v: THREE.Vector3) => new THREE.Vector2(v.dot(right), v.dot(above));
+        flat = (v: THREE.Vector3) => new THREE.Vector2(v.dot(right), v.dot(top));
       run((player) => {
         const box = new THREE.Box3().setFromObject(mech.object, true);
         for (let k = 0; k < 8; k++)
@@ -456,7 +482,7 @@ window.scenes = (subject, rows, cell) => {
       const size = all.getSize(new THREE.Vector2());
       half = Math.min(2.4 * (creature?.size ?? 1), Math.max(1.5, Math.max(size.x, size.y) * 0.52)) * (row.side === "wide" ? 2 : 1);
       const mid = all.getCenter(new THREE.Vector2()).clamp(him.max.clone().subScalar(half), him.min.clone().addScalar(half));
-      at.copy(right).multiplyScalar(mid.x).addScaledVector(above, mid.y);
+      at.copy(right).multiplyScalar(mid.x).addScaledVector(top, mid.y);
     }
     const particles = new Particles();
     stage.scene.add(particles.group);

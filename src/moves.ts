@@ -4,6 +4,7 @@ import { kindOf } from "./both.ts";
 import { CLIPS, type Need, type SharedClip, formOf } from "./clips.ts";
 import { fromForm, toForm } from "./flight.ts";
 import { type Looseness, swinging } from "./loose.ts";
+import type { Move } from "../fx/events.ts";
 import type { Lump } from "./mass.ts";
 import { type Doing, type Holds, type Modes, type Sample, bothOf, modeAt, posed, sizeOf, smooth } from "./modes.ts";
 import { FPS, mirrored } from "./pose.ts";
@@ -19,6 +20,10 @@ export type Guns = Partial<Record<SlotName, number>>;
 export interface Mover {
   holds?: Holds;
   guns?: Guns;
+  /** How long the gun in a slot gathers before its ray goes. In a form it holds still so long, and then it fires and kicks. */
+  gathers?: Partial<Record<SlotName, number>>;
+  /** Which of the great moves is his. */
+  skill?: string;
   modes?: Modes;
   /** What each bone carries, on the robot or in a form. The moves of a form take their time and their force from it, and loose plates swing by it. */
   body?: (form?: FormName) => Lump[];
@@ -35,7 +40,7 @@ export interface Shot {
   from: string;
 }
 /** A move of one robot: what CLIPS or a form says, and what follows from what he carries. */
-export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shots" | "sideways"> {
+export interface Clip extends Omit<SharedClip, "group" | "pose" | "both" | "shots" | "sideways" | "pair"> {
   /** A kind of move, or the form it belongs to: a creature gives its forms names of its own. */
   group: SharedClip["group"] | FormName | (string & {});
   shots?: Shot[];
@@ -116,7 +121,7 @@ export const FORM_CLIPS: Record<FormName, Record<string, FormClip>> = {
       speed: 60,
       doing: (t) => ({ bob: Math.abs(wave(t / 0.8)) * 0.9, bank: wave(t / 0.8) * 1.2 }),
     },
-    "tank-turn": { what: "The turret looks left and right.", time: 2.4, doing: (t) => ({ aim: 45 * wave(t / 2.4) }) },
+    "tank-turn": { what: "The turret turns all the way round.", time: 2.4, doing: (t) => ({ aim: 360 * smooth(t / 2.4) }) },
     "tank-fire": {
       what: "The cannon, once. The hull rocks on its wheels.",
       time: 1.5,
@@ -155,7 +160,7 @@ const once = <T>(make: () => T) => {
   return () => (made ??= make());
 };
 /** What a form can do: to-<form>, <form> (a loop), its own moves, from-<form>. A gun that is not there has no move. */
-export function modeClips({ modes, holds = {}, guns, body }: Mover): Record<string, Clip> {
+export function modeClips({ modes, holds = {}, guns, gathers = {}, body }: Mover): Record<string, Clip> {
   const out: Record<string, Clip> = {};
   for (const [form, mode] of Object.entries(modes ?? {}) as [FormName, Mode][]) {
     if (!body) throw new Error(`A robot that becomes a ${form} needs a "body": its moves take their time from its mass.`);
@@ -165,11 +170,16 @@ export function modeClips({ modes, holds = {}, guns, body }: Mover): Record<stri
         return { group: form, what, time, fold: [leap, land], sample };
       };
     out[`to-${form}`] = changing(toForm, `The robot becomes a ${form}.`);
-    for (const [name, { fire, ...clip }] of Object.entries(FORM_CLIPS[form])) {
+    for (const [name, { fire: times, ...drawn }] of Object.entries(FORM_CLIPS[form])) {
+      const slots = Object.entries(times ?? {}) as [SlotName, readonly number[]][],
+        wait = Math.max(0, ...slots.map(([slot, at]) => (gathers[slot] ?? 0) - (at[0] as number))),
+        later = (t: number) => +(t + wait).toFixed(3),
+        fire = times && (Object.fromEntries(slots.map(([slot, at]) => [slot, at.map(later)])) as Fire),
+        clip = wait ? { ...drawn, time: later(drawn.time), ...(drawn.free && { free: later(drawn.free) }) } : drawn;
       const shots = fire && guns && shotsOf(fire, guns);
       if (shots && !shots.length) continue;
       const hit = clip.hit ?? shots?.[0]?.at,
-        doing = once(() => ("doing" in clip ? clip.doing : recoilOf(form, mode, holds, mass, fire!, clip.time)));
+        doing = once(() => ("doing" in drawn ? drawn.doing : recoilOf(form, mode, holds, mass, fire!, clip.time)));
       out[name] = {
         ...clip,
         group: form,
@@ -197,19 +207,22 @@ export const suits = ({ needs }: Pick<SharedClip, "needs">, hold: Need) => !need
 /** Everything it can play: the shared moves that fit what it carries, and what its forms add. */
 export function clipsOf(mover: Mover = {}): Record<string, Clip> {
   if (mover.moves) return mover.moves();
-  const { holds = {}, guns, body } = mover,
+  const { holds = {}, guns, body, skill: own } = mover,
     both = bothOf(holds),
     launchers = (Object.keys(guns ?? {}) as SlotName[]).filter((slot) => SLOTS[slot].type !== "hand" && !SLOT_TYPES[SLOTS[slot].type].form),
     out: Record<string, Clip> = {};
-  for (const [name, { both: own, sideways, ...shared }] of Object.entries(CLIPS)) {
+  for (const [name, { both: heavy, sideways, pair, ...shared }] of Object.entries(CLIPS)) {
+    if (guns && shared.group === "Skill" && name !== own) continue;
     // The hand that does it: the right one, if what it holds will do.
     const { needs } = shared,
-      hand = needs && (["hand.R", "hand.L"] as const).find((slot) => holds[slot] && suits(shared, holds[slot].hold)),
+      able = needs ? (["hand.R", "hand.L"] as const).filter((slot) => holds[slot] && suits(shared, holds[slot].hold)) : [],
+      hands = able.slice(0, pair ? 2 : 1),
+      hand = hands.length === (pair ? 2 : 1) ? hands[0] : undefined,
       launch = !!launchers.length && needs?.includes("launcher");
     if (guns && needs && !hand && !launch) continue;
-    const { pose, shots: times, ...clip } = { ...shared, ...(both && own?.[kindOf(both)]) }, // two hands have their own clock
-      flip = sideways ? both?.main === "L" : !both && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
-      shots = times && guns && shotsOf(Object.fromEntries((hand ? [hand] : launchers).map((slot) => [slot, times])), guns),
+    const { pose, shots: times, ...clip } = { ...shared, ...(both && heavy?.[kindOf(both)]) }, // two hands have their own clock
+      flip = sideways ? both?.main === "L" : !both && !pair && hand === "hand.L", // a weapon in both hands is turned round by solveBoth
+      shots = times && guns && shotsOf(Object.fromEntries((hand ? hands : launchers).map((slot) => [slot, times])), guns),
       hit = clip.hit ?? times?.[0];
     const move: Clip = {
       ...clip,
@@ -261,16 +274,17 @@ export function makeClips(mover: Mover = {}): AnimationClip[] {
     ];
     const clip = new AnimationClip(name, c.time, tracks).optimize();
     clip.userData = {
+      time: +c.time.toFixed(3),
       loop: !!c.loop,
       ...(c.speed && { speed: +(c.speed * u).toFixed(3) }),
-      ...(c.hit && { hit: c.hit }),
-      ...(c.danger && { danger: c.danger }),
-      ...(c.shots && { shots: c.shots }),
-      ...(c.free && { free: c.free }),
       ...(c.needs && { needs: c.needs }),
       ...(formOf(c) && { form: formOf(c) }),
       ...(c.fold && { fold: c.fold.map((t) => +t.toFixed(3)) }),
-    };
+      // What a move says without a robot. gameClips() of facts.ts knows more.
+      ...((c.hit || c.free) && {
+        events: [...(c.hit ? [{ at: c.hit, do: "hit" } as const] : []), ...(c.free ? [{ at: c.free, do: "free" } as const] : [])],
+      }),
+    } satisfies Move;
     return clip;
   });
 }

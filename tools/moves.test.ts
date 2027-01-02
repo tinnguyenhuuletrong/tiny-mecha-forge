@@ -4,12 +4,13 @@ import { AnimationMixer, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type Assembly, assemble, buildMech, expand, solidGeometry } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
+import { movesOf } from "../fx/events.ts";
 import { strikeOf } from "../src/facts.ts";
 import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import { floats } from "../src/shapes.ts";
 import type { Bone, Loadout } from "../src/types.ts";
-import { worldMatrices } from "../src/validate.ts";
+import { validate, worldMatrices } from "../src/validate.ts";
 import { glb } from "./export.ts";
 import { assembled, find, library } from "./lib.ts";
 
@@ -48,6 +49,31 @@ test("a robot has the moves that fit what he carries, and no others", () => {
   expect(attacks(kestrel({ "hand.R": "papercut" }))).not.toContain("shoot"); // its muzzle is for the ship
   expect(attacks(kestrel({}))).toEqual([]);
   expect(Object.keys(clipsOf()).sort()).toEqual(Object.keys(CLIPS).sort()); // any robot: the shared file has them all
+});
+test("a great move belongs to one", () => {
+  const great = (n: string) => Object.entries(clipsOf(robots.find((r) => r.name === n)!)).flatMap(([c, { group }]) => (group === "Skill" ? [c] : [])); // prettier-ignore
+  expect(great("sastruga")).toEqual(["stomp"]);
+  expect(great("kestrel")).toEqual(["open"]);
+  const plain = { ...lib.mechs.sastruga!, name: "x", effects: [] };
+  expect(validate(plain, { library: lib }).errors.join()).toContain('nothing is seen in "stomp"');
+  expect(validate({ ...plain, skill: { move: "dance" as "stomp", title: "" } }, { library: lib }).errors.join()).toMatch(
+    /Use stomp, call, whirl, open/,
+  );
+});
+test("an open hand shoots: the palm looks straight ahead as long as the ray burns, and two palms shoot together", () => {
+  const one = kestrel({ "hand.L": "hex-palm" }),
+    both = kestrel({ hand: "hex-palm" });
+  expect(attacks(one)).toEqual(["palm"]);
+  expect(clipsOf(one).palm!.shots!.map((s) => s.from)).toEqual(["muzzle_hand_L_0"]);
+  expect(attacks(both)).toEqual(["palm", "palm-both"]);
+  expect(
+    clipsOf(both)
+      ["palm-both"]!.shots!.map((s) => s.from)
+      .sort(),
+  ).toEqual(["muzzle_hand_L_0", "muzzle_hand_R_0"]);
+  for (const name of attacks(both))
+    for (const { at, from } of clipsOf(both)[name]!.shots!)
+      for (const way of barrel(both, name, [at, at + 0.2, at + 0.44], from)) expect(way.z, `${name} ${from}`).toBeGreaterThan(0.99);
 });
 test("a gun is level and points ahead when it fires, in either hand, in both, and on a ship or a tank", () => {
   const left = kestrel({ "hand.L": "thermal" });
@@ -139,28 +165,27 @@ test("what a ship or a tank does starts and ends on its own pose, and its wheels
 test("the file tells a game all of it", async () => {
   const a = robots.find((r) => r.name === "regatta-lantern")!,
     { scene, animations } = await new GLTFLoader().parseAsync(await glb(buildMech(a).object, a), "");
-  let facts: Record<
-    string,
-    { form?: string; hit?: number; free?: number; reach?: number; arc?: number[]; danger?: number[]; shots?: { from: string }[] }
-  > = {};
-  scene.traverse((o) => {
-    if (o.userData.clips) facts = o.userData.clips;
-  });
-  expect(Object.keys(facts).sort()).toEqual(animations.map((c) => c.name).sort());
-  expect(facts.thrust).toMatchObject({ hit: 0.633, free: 1.033, danger: [0.6, 0.9] });
-  expect(facts.thrust!.reach).toBeGreaterThan(1);
-  expect(facts.thrust!.arc).toHaveLength(2);
-  expect(facts["ship-fire-side"]!.shots!.map((s) => s.from)).toEqual([
+  const moves = movesOf(animations),
+    shots = (move: string) => moves[move]!.events!.flatMap((e) => (e.do === "shot" ? e.from : []));
+  expect(moves.thrust!.events).toMatchObject([{ do: "hurt", how: "fan", at: 0.633, share: 1 }, { do: "free", at: 1.033 }]); // prettier-ignore
+  const [thrust] = moves.thrust!.events as unknown as [{ reach: number; arc: number[] }];
+  expect(thrust.reach).toBeGreaterThan(1);
+  expect(thrust.arc).toHaveLength(2);
+  expect(shots("ship-fire-side")).toEqual([
     "muzzle_ship-side-gun_L_0",
     "muzzle_ship-side-gun_R_0",
     "muzzle_ship-side-gun_L_1",
     "muzzle_ship-side-gun_R_1",
   ]);
-  for (const { from } of Object.values(facts).flatMap((f) => f.shots ?? [])) expect(scene.getObjectByName(from), from).toBeDefined();
+  for (const from of Object.keys(moves).flatMap((m) => (moves[m]!.events ?? []).flatMap((e) => ("from" in e ? e.from : [])))) expect(scene.getObjectByName(from), from).toBeDefined(); // prettier-ignore
   // The recipe of docs/guides/use-in-a-game.md
   const choices = (metres: number, form?: string) =>
-    Object.keys(facts).filter((n) => facts[n]!.form === form && (facts[n]!.shots || facts[n]!.reach! > metres));
-  expect(choices(1.8)).toEqual(["thrust"]);
-  expect(choices(1)).toEqual(["slash", "sweep", "thrust", "chop"]);
+    Object.keys(moves).filter(
+      (n) =>
+        moves[n]!.form === form &&
+        moves[n]!.events?.some((e) => e.do === "shot" || (e.do === "hurt" && (e.how === "ray" || (e.how === "fan" && e.reach > metres)))),
+    );
+  expect(choices(1.8)).toEqual(["thrust", "chop", "whirl"]); // two of them with the light of his lamp
+  expect(choices(1)).toEqual(["slash", "sweep", "thrust", "chop", "whirl"]);
   expect(choices(20, "ship")).toEqual(["ship-fire", "ship-fire-side"]);
 });

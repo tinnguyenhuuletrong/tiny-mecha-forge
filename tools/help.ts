@@ -46,6 +46,7 @@ export const COMMANDS: Record<string, { why: string; list: Command[] }> = {
       ["bun run docs", "the pages and pictures that come from the code"],
       ["bun run fx", "fx/fx.wasm, the effect player for games (needs Swift)"],
       ["bun run film [name]", "the short films (needs ffmpeg)"],
+      ["bun run films [put]", "gets the films of the docs, which are not in git. `put` sends new ones"],
       ["bun run log <agent.jsonl>", "what an agent did: time, time it waited for tools, tokens, and which messages came back"],
       ["bun run advice [seed] [cases]", "is the advice true? Breaks good robots, does what `inspect` says, and counts"],
     ],
@@ -61,7 +62,10 @@ export const SHEETS: Command[] = [
   ["head", "the head from four sides"],
   ["motion", "every move he has, at its key moment"],
   ["strip:<move>", "eight moments of one move, such as strip:thrust"],
-  ["fx", "his effects, each on him, in a move that plays it. fx:shoot shows one move, fx@rts looks from above"],
+  [
+    "fx",
+    "his effects, each on him, in a move that plays it. fx:shoot shows one move. Behind it @front, @back, @wide, @rts, or for a great move @far and @plain",
+  ],
   ["mode", "half-way, and the ship or the tank from all sides. Of a creature: its thing, with the mould over it"],
   ["break", "the armour comes off, piece by piece"],
   ["sockets", "where add-ons plug in on a mech"],
@@ -80,7 +84,7 @@ ${SHEETS.map(([s, what]) => `    ${s.padEnd(wide)}${what}`).join("\n")}
     on:<mech> paints a module in a mech's colours; without:<slot> leaves a slot empty
     an effect: on:<mech> beside him, at:<x>,<y>,<z> there, wall beside a wall: does it bounce? to:1,0,0 shoots it at the wall
 
-  slots:  gun blade staff (all three go in the hand) ${robot.join(" ")}
+  slots:  gun blade staff palm (all four go in the hand) ${robot.join(" ")}
           ${["ship", "tank"].map((f) => `for a ${f}: ${slots.filter((t) => SLOT_TYPES[t].form === f).join(" ")}`).join("   ")}
   shapes: ${Object.keys(SHAPES)
     .filter((x) => x !== "free")

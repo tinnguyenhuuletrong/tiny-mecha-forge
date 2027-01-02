@@ -1,5 +1,5 @@
 // What the checks measure with: the points of a solid, where it is in a pose, and how deep two of them are in each other.
-// No check lives here, and nothing here speaks. validate.ts and form-checks.ts both stand on it.
+// No check lives here, and nothing here speaks. checks.ts, clash.ts and form-checks.ts stand on it.
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import { ConvexHull } from "three/examples/jsm/math/ConvexHull.js";
@@ -52,7 +52,7 @@ function corners(pts: V[]): V[] {
       e = e.next;
     } while (e !== f.edge);
   }
-  return [...out];
+  return out.size > 4 ? [...out] : few; // of a flat thing the hull keeps four points, wherever its rim is
 }
 export interface Shaped extends Placed {
   pts: V[];

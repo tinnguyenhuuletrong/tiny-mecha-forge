@@ -114,31 +114,16 @@ The pictures are a few lines in the shader. So an effect needs no image file, an
 
 ## The file for a game
 
-`bun run export` writes one **bundle** for each robot:
+`bun run export` writes one file for each robot: what his effects look like.
 
 ```json
 {
   "fx": 1,
-  "effects": [{ "fx": 1, "name": "ink", "duration": 0.08, "layers": [] }],
-  "cues": [
-    { "play": "ink", "on": "shot", "clip": "shoot", "at": 0.267, "from": "muzzle_hand_R_0" },
-    { "play": "ink-trail", "on": "always", "clip": "ship", "at": 0, "until": 2.4, "from": "fx_ship-engine_0" },
-    { "play": "clang", "on": "hit", "slot": "hand.R" }
-  ]
+  "effects": [{ "fx": 1, "name": "ink", "duration": 0.08, "layers": [] }]
 }
 ```
 
-| Word    | Meaning                                                                                                                |
-| ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `play`  | the name of the effect                                                                                                 |
-| `clip`  | the move, the same name as in the GLB                                                                                  |
-| `at`    | seconds in that move. The effect starts here                                                                           |
-| `until` | and is stopped here, or when the move ends. Without it, it ends by itself                                              |
-| `from`  | the node of the model. Its `+z` is the way                                                                             |
-| `slot`  | `hit`, `break`: which weapon or piece it belongs to. The game knows when and where. `+z` points out of what was struck |
-| `size`  | times bigger                                                                                                           |
-
-`on: "always"` without a `clip` starts with the game and never stops.
+When does each one play, and where? That belongs to the move, so it stands on the animations of the GLB: [the events](../guides/use-in-a-game.md#the-events).
 
 ## Limits
 

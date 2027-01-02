@@ -1,0 +1,35 @@
+import { defineModule } from "../src/forge.ts";
+export default defineModule({
+  name: "horizon",
+  title: "Zero Horizon twin laser",
+  concept: "Twin pulsed laser emitters with exposed focusing rings and cyan optical cores.",
+  fits: ["tank-gun", "ship-gun"],
+  size: "L",
+  muzzles: [
+    [-6, 6, 54],
+    [6, 6, 54],
+  ],
+  effects: [{ play: "eclipse-pulse", on: "shot" }],
+  palette: { blue: "@main", white: "@second", gold: "@accent", dark: "#162137", steel: "#556985", light: { color: "#00e5ff", finish: "glow" } },
+  parts: [
+    { name: "saddle", shape: "box", size: [21, 13, 20], chamfer: 2, color: "blue", pos: [0, 5, 0] },
+    { name: "lock", shape: "box", size: [7, 4, 14], chamfer: 1, color: "white", pos: [0, 11, 0] },
+    { name: "emitter", shape: "cyl", axis: "z", r: 3.5, h: 47, sides: 12, color: "steel", pos: [6, 6, 28], mirror: true },
+    {
+      name: "focusing-coil",
+      shape: "cyl",
+      axis: "z",
+      r: 4.35,
+      h: 2,
+      sides: 12,
+      color: "gold",
+      pos: [6, 6, 17],
+      mirror: true,
+      copies: { n: 4, step: [0, 0, 6] },
+    },
+    { name: "waveguide", shape: "box", size: [1.6, 1.4, 32], color: "light", pos: [6, 9.4, 27], mirror: true },
+    { name: "aperture-housing", shape: "cyl", axis: "z", r: 4.8, r2: 3.9, h: 10, sides: 12, color: "blue", pos: [6, 6, 47.5], mirror: true },
+    { name: "bezel", shape: "cyl", axis: "z", r: 3.7, h: 2, sides: 12, color: "steel", pos: [6, 6, 52.3], mirror: true },
+    { name: "lens", shape: "cyl", axis: "z", r: 2.8, h: 1.5, sides: 16, color: "light", pos: [6, 6, 53.4], mirror: true },
+  ],
+});

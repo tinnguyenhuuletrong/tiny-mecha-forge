@@ -7,7 +7,8 @@ import { type Looseness, plateOf } from "./loose.ts";
 import { type Lump, lumpsOf } from "./mass.ts";
 import { type Rig, bonesOf, rigOf } from "./rig.ts";
 import { type Held, type Holds, type Modes, modeAt, worldMatrices } from "./modes.ts";
-import type { Clip, Guns } from "./moves.ts";
+import type { Clip, Guns, Mover } from "./moves.ts";
+import { gatherOf } from "../fx/format.ts";
 import { inside, pullOnto, skinOf } from "./seam.ts";
 import { HP, REGIONS, REGION_OF, SLOTS, SLOT_TYPES, mountOf, regionNames, regionUnder, slotNames, slotsOf, spread } from "./slots.ts";
 import { FRAME } from "./frame.ts";
@@ -60,13 +61,18 @@ export interface Assembly {
   name: string;
   title: string;
   concept: string;
-  mech: Mech;
+  /** A creature has none. Only what a robot alone has asks for it: sockets, slots, forms. */
+  mech?: Mech;
   /** Who plays the effects of the body, if it is no robot: its paint, and its cues. */
   creature?: Pick<Mech, "palette" | "theme"> & { effects?: readonly (Cue & { bone?: string })[]; size?: number };
   chunks: Chunk[];
   holds: Holds;
   /** How many barrels the gun in each slot has. A gun that a ship uses and a hand holds as a sword is no gun in the hand. */
   guns: Guns;
+  /** How long each gun gathers before its ray goes. */
+  gathers?: Mover["gathers"];
+  /** His great move. */
+  skill?: string;
   /** The forms it can take: those its design has, if every slot that such a form needs is filled. */
   modes?: Modes;
   /** What each bone carries, on the robot or in a form. Worked out once, when a move needs it. */
@@ -192,7 +198,16 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
     chunks,
     holds,
     guns,
-    ...(able.length && { modes: Object.fromEntries(able) }),
+    gathers: Object.fromEntries(
+      chunks.flatMap(({ slot, module: m }) => {
+        const all = (m?.effects ?? []).flatMap((c) => (c.on === "shot" && library.effects?.[c.play] ? [gatherOf(library.effects[c.play]!)] : []));
+        return all.some(Boolean) ? [[slot, Math.max(...all)]] : [];
+      }),
+    ),
+    skill: mech.skill?.move,
+    ...(able.length && {
+      modes: Object.fromEntries(able.map(([form, mode]) => [form, mode.turret === "gun" ? { ...mode, pivot: footOf(chunks) } : mode])),
+    }),
     effects: library.effects ?? {},
     body: perForm((form) => lumpsOf(expand(assembly), form)),
     loose: Object.fromEntries(
@@ -206,12 +221,15 @@ export function assemble(mech: Mech, loadout: Partial<Loadout> = {}, library: Li
   };
   return assembly;
 }
+/** Where the main gun of a tank stands, seen from the head. */
+const footOf = (chunks: Chunk[]): Vec3 => (chunks.find((c) => c.slot === "tank-gun")?.mount || undefined)?.pos ?? SLOT_TYPES["tank-gun"].line;
 const perForm = <T>(make: (form?: FormName) => T) => {
   const made: Partial<Record<FormName | "robot", T>> = {};
   return (form?: FormName) => (made[form ?? "robot"] ??= make(form));
 };
 /** Where the shots of a chunk start. */
-const muzzlesOf = ({ slot, module: m }: Chunk) => (SLOTS[slot as SlotName]?.type === "hand" && m?.hold !== "gun" ? [] : (m?.muzzles ?? []));
+const muzzlesOf = ({ slot, module: m }: Chunk) =>
+  SLOTS[slot as SlotName]?.type === "hand" && m?.hold !== "gun" && m?.hold !== "palm" ? [] : (m?.muzzles ?? []);
 const modeOf = (mech: Mech, slot: SlotName) => {
   const { form } = SLOT_TYPES[SLOTS[slot].type];
   return form && mech.modes?.[form];
@@ -412,7 +430,9 @@ export function seat(
   if (!own?.pos || t.form) {
     const [out, ax, az] = t.ground ? [way(1, 0, 0), way(0, 1, 0), way(0, 0, 1)] : [way(0, 1, 0), way(1, 0, 0), way(0, 0, 1)],
       tris: number[][] = [];
-    if (t.form) line.addScaledVector(out, -line.dot(out)); // only the armour says how far out
+    // The armour says how far out a part of a form sits. What its mount says in that direction is added to it.
+    const off = t.form ? line.dot(out) : 0;
+    if (t.form) line.addScaledVector(out, -line.dot(out));
     if (t.ground) line.y = t.ground;
     if (t.form && mode) {
       const { hull, world } = lying(t.form, mode, solids),
@@ -458,6 +478,7 @@ export function seat(
     // The hull may hang high between the wheels: feel further up, as high as the wheel goes.
     if (t.ground) for (const top = t.box[module?.size ?? "M"][1][1]; !hits.length && line.y + 2 < top; hits = feel()) line.y += 2;
     if (hits.length) line.addScaledVector(out, Math.min(...hits) - 0.8);
+    line.addScaledVector(out, off);
     if (t.ground) line.y = 0;
   }
   const m = matrix([line.x, line.y, line.z], rot);
@@ -615,6 +636,7 @@ export const pieceTag = ({ slot, kind, from, hp, carries }: Chunk) => ({
 });
 /** Empty nodes an engine can parent things to: socket_<slot> for every hardpoint, muzzle_<slot>_<n> for every barrel fitted. */
 export function addSockets(assembly: Assembly, bones: Record<Bone, THREE.Bone>) {
+  if (!assembly.mech) return; // nothing of a creature can be swapped
   const armour = assembly.chunks.filter((c) => c.kind !== "module").flatMap(solidsOf);
   for (const slot of slotNames) {
     const { bone } = SLOTS[slot],

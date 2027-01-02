@@ -6,13 +6,13 @@ const AXIS = 6.4; // height of the barrel over the grip
 
 // Forcola: the carved walnut crutch a gondola's oar turns in. Drawn from the side (z, y), then thinned towards both ends.
 const outline = new Shape();
-outline.moveTo(-23, 4.5);
+outline.moveTo(-13, 4.5);
 outline.splineThru(
   [
-    [-21, 7.6],
-    [-15, 7.4],
-    [-9, 5],
-    [-5, 8.4],
+    [-12, 7.6],
+    [-8.6, 7.4],
+    [-5.4, 5],
+    [-3, 8.4],
     [2, 9],
     [9, 7],
     [14, 6],
@@ -22,12 +22,12 @@ outline.splineThru(
     [7, -2.6],
     [4.4, -1.6],
     [2.6, 1.6],
-    [-3, 1.2],
-    [-8, -0.6],
-    [-14, -1],
-    [-18, -5.6],
-    [-22.6, -4.8],
-    [-23, 4.5],
+    [-1.6, 1.2],
+    [-4.6, -0.6],
+    [-8, -1],
+    [-10, -5.6],
+    [-12.8, -4.8],
+    [-13, 4.5],
   ].map(([x, y]) => new Vector2(x, y)),
 );
 const forcola = warp(
@@ -58,10 +58,12 @@ export default defineModule({
   title: "Mooring gun",
   concept: "A striped mooring pole resting in a carved oar crutch, with a harbour lamp for a sight. It tells you where to stop.",
   fits: ["hand", "ship-gun", "tank-gun"],
-  size: "L",
+  size: "M",
+  hp: 70,
   hold: "gun",
   second: { at: [0, -1.4, 17], along: "y" },
   muzzles: [[0, AXIS, 38]],
+  effects: [{ play: "harbour-light", on: "shot" }],
   palette: {
     lacquer: "@main",
     stripe: "@second",
@@ -75,7 +77,7 @@ export default defineModule({
   parts: [
     { name: "grip", shape: "box", color: "dark", size: [2.8, 8, 3.6], pos: [0, -0.8, 0] },
     { name: "forcola", shape: "free", color: "walnut", mesh: free(forcola) },
-    { name: "buttplate", shape: "box", color: "gilt", size: [4.4, 13.5, 1.6], chamfer: 0.6, pos: [0, 0.6, -23], rot: [0, 0, 0] },
+    { name: "buttplate", shape: "box", color: "gilt", size: [4.4, 13.5, 1.6], chamfer: 0.6, pos: [0, 0.6, -13] },
     {
       name: "breech",
       shape: "loft",

@@ -417,8 +417,8 @@ export default defineMech({
       shape: "loft",
       color: "varnish",
       corner: 0.3,
-      pos: [3, 3.4, 0],
-      rot: [0, 0, -50],
+      pos: [3, 2, 0],
+      rot: [0, 0, -64],
       rings: [
         { y: 0, w: 6, d: 15 },
         { y: 8, w: 6.4, d: 21 },
@@ -432,8 +432,8 @@ export default defineMech({
       shape: "loft",
       color: "brass",
       corner: 0.3,
-      pos: [3, 3.4, 0],
-      rot: [0, 0, -50],
+      pos: [3, 2, 0],
+      rot: [0, 0, -64],
       rings: [
         { y: 13.6, w: 5.8, d: 18.2 },
         { y: 15.4, w: 5.2, d: 16.8 },

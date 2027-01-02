@@ -77,6 +77,7 @@ For people who change the forge.
 | `bun run docs`                  | the pages and pictures that come from the code                                          |
 | `bun run fx`                    | fx/fx.wasm, the effect player for games (needs Swift)                                   |
 | `bun run film [name]`           | the short films (needs ffmpeg)                                                          |
+| `bun run films [put]`           | gets the films of the docs, which are not in git. `put` sends new ones                  |
 | `bun run log <agent.jsonl>`     | what an agent did: time, time it waited for tools, tokens, and which messages came back |
 | `bun run advice [seed] [cases]` | is the advice true? Breaks good robots, does what `inspect` says, and counts            |
 
@@ -106,23 +107,23 @@ bun run shot kestrel motion break
 
 <!-- sheets: written by `bun run docs` from tools/help.ts. Do not edit. -->
 
-| Sheet                  | What it shows                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------------- |
-| `review`               | shape, face, back, and your round before. The default for a mech and a creature                     |
-| `hero`                 | one big picture, to show to people                                                                  |
-| `turn`                 | all sides. The default for a module                                                                 |
-| `clay`                 | all sides without paint: judge the shapes                                                           |
-| `silhouette`           | black on white: can you still tell what it is?                                                      |
-| `rts`                  | small, from above, on grass, each form, in colour and in black: for a strategy game. Of a mech      |
-| `head`                 | the head from four sides                                                                            |
-| `motion`               | every move he has, at its key moment                                                                |
-| `strip:<move>`         | eight moments of one move, such as strip:thrust                                                     |
-| `fx`                   | his effects, each on him, in a move that plays it. fx:shoot shows one move, fx@rts looks from above |
-| `mode`                 | half-way, and the ship or the tank from all sides. Of a creature: its thing, with the mould over it |
-| `break`                | the armour comes off, piece by piece                                                                |
-| `sockets`              | where add-ons plug in on a mech                                                                     |
-| `close:<bone or slot>` | one place from near. In a form: close:head@tank                                                     |
-| `game`                 | the game files, loaded back, at each level of detail                                                |
+| Sheet                  | What it shows                                                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `review`               | shape, face, back, and your round before. The default for a mech and a creature                                                                       |
+| `hero`                 | one big picture, to show to people                                                                                                                    |
+| `turn`                 | all sides. The default for a module                                                                                                                   |
+| `clay`                 | all sides without paint: judge the shapes                                                                                                             |
+| `silhouette`           | black on white: can you still tell what it is?                                                                                                        |
+| `rts`                  | small, from above, on grass, each form, in colour and in black: for a strategy game. Of a mech                                                        |
+| `head`                 | the head from four sides                                                                                                                              |
+| `motion`               | every move he has, at its key moment                                                                                                                  |
+| `strip:<move>`         | eight moments of one move, such as strip:thrust                                                                                                       |
+| `fx`                   | his effects, each on him, in a move that plays it. fx:shoot shows one move. Behind it @front, @back, @wide, @rts, or for a great move @far and @plain |
+| `mode`                 | half-way, and the ship or the tank from all sides. Of a creature: its thing, with the mould over it                                                   |
+| `break`                | the armour comes off, piece by piece                                                                                                                  |
+| `sockets`              | where add-ons plug in on a mech                                                                                                                       |
+| `close:<bone or slot>` | one place from near. In a form: close:head@tank                                                                                                       |
+| `game`                 | the game files, loaded back, at each level of detail                                                                                                  |
 
 <!-- /sheets -->
 

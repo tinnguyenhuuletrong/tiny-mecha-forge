@@ -37,6 +37,7 @@ You draw the module on its own. The **plug** is at 0, 0, 0.
 - A **gun** goes up to z = 38. Longer, and it cuts the floor when the arm hangs down.
 - A **blade** goes up to z = 62. Its sharp side looks down (`-y`).
 - A **staff** goes up to z = 82 (size L) and always stands upright: a pole, a banner, a lantern.
+- A **palm** is a glove: no handle, and the shot comes out of the open hand. `+y` is where the fingers point.
 - Something must be at the plug: a handle in the fist, or a foot in the armour.
 
 ## Colours
@@ -53,7 +54,7 @@ One line gives a gun its flash: `effects: [{ play: "muzzle", on: "shot" }]`. A b
 
 ## Two hands
 
-![Oar, scythe, rifle, greatsword, gatling: all in two hands](../assets/two-hands.gif)
+![Scythe, oar, bassoon gun, greatsword, gatling: all in two hands](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/two-hands.gif)
 
 Add one line. It says where the second fist closes:
 
@@ -73,7 +74,7 @@ You do **not** draw a pose. The moves say where the weapon goes, and the compute
    [1] = main hand            [2] = second hand, 7 to 20u away
 ```
 
-The other hand must be empty, and that arm must have no shield. If not, the robot holds the weapon in one hand. Nothing breaks. `bun run inspect <mech>` tells you: `"hands": "both"`, or `"one: arm.L carries elytron"`.
+The other hand must be empty, and that arm must have no shield. If not, the robot holds the weapon in one hand. Nothing breaks. `bun run inspect <mech>` tells you: `"hands": "both"`, or `"one: arm.L carries wingcase"`.
 
 ## Shields
 

@@ -1,5 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import {
   Box3,
@@ -19,14 +19,15 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { movesOf } from "../fx/events.ts";
 import { assemble, buildMech, buildModule, expand, seat, solidGeometry } from "../src/build.ts";
 import { aim, cut, faces, free, glb, hull, inlay, put, skin } from "../src/forge.ts";
 import { bothOf } from "../src/modes.ts";
 import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { leaks } from "../src/leaks.ts";
-import { BONES, SOLE, runtimeName } from "../src/skeleton.ts";
+import { BONES, HOLD_NAMES, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
-import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.ts";
+import type { Bone, Loadout, Mech, MeshPiece, Module, SlotName, Vec3 } from "../src/types.ts";
 import { validate, validateModule, worldMatrices } from "../src/validate.ts";
 import template from "../templates/mech.ts";
 import { glb as exported } from "./export.ts";
@@ -231,10 +232,10 @@ test("the GLB opens again with pieces, sockets, bones and clips", async () => {
     all = nodes(g.scene),
     called = (n: string) => all.some((o) => o.name === n);
   expect(g.animations.map((c) => c.name).sort()).toEqual(Object.keys(clipsOf(a)).sort());
-  const info = all.find((o) => o.userData.clips)!.userData.clips;
-  expect(info.walk.speed).toBeGreaterThan(0);
-  expect(info.slash.hit).toBeGreaterThan(0);
-  expect(info.idle.loop).toBe(true);
+  const info = movesOf(g.animations);
+  expect(info.walk!.speed).toBeGreaterThan(0);
+  expect(info.slash!.events!.find((e) => e.do === "hurt")!.at).toBeGreaterThan(0);
+  expect(info.idle!.loop).toBe(true);
   for (const b of BONES) expect(called(runtimeName(b.name)), b.name).toBe(true);
   expect(called("socket_hand_R")).toBe(true);
   expect(called("piece_head")).toBe(true);
@@ -249,15 +250,21 @@ test("a module exports with its muzzles", async () => {
 });
 
 test("`new` writes files that check clean, for every slot and size", async () => {
+  // In a copy of the project: the other tests read its folders at the same time, and a design that comes and goes breaks them.
+  const copy = mkdtempSync(`${tmpdir()}/forge-new-`);
   const run = (...a: string[]) => {
-    const r = Bun.spawnSync(["bun", ...a], { cwd: ROOT });
+    const r = Bun.spawnSync(["bun", ...a], { cwd: copy });
     return { ok: r.success, text: r.stdout.toString() + r.stderr.toString() };
   };
   const made: string[] = [];
   try {
+    const left = ["node_modules", ".git", "out", "dist", "docs", "website"];
+    for (const f of readdirSync(ROOT)) if (!left.includes(f)) cpSync(ROOT + f, `${copy}/${f}`, { recursive: true });
+    symlinkSync(realpathSync(`${ROOT}node_modules`), `${copy}/node_modules`, "dir");
+    const { load } = (await import(`${copy}/tools/lib.ts`)) as typeof import("./lib.ts");
     const types = [...new Set(slotNames.map((s) => s.split(".")[0]!))];
     expect(types.sort()).toEqual(Object.keys(SLOT_TYPES).sort());
-    for (const t of types.flatMap((k) => (k === "hand" ? ["gun", "blade", "staff"] : [k])))
+    for (const t of types.flatMap((k) => (k === "hand" ? HOLD_NAMES : [k])))
       for (const s of SIZES) {
         const n = `zz-${t}-${s.toLowerCase()}`;
         made.push(`modules/${n}.ts`);
@@ -272,7 +279,7 @@ test("`new` writes files that check clean, for every slot and size", async () =>
     expect(run("tools/new.ts", "mech", "kestrel").ok).toBe(false);
     expect(run("check", "--no-pretty", ...made).ok).toBe(true);
   } finally {
-    for (const f of made) rmSync(ROOT + f, { force: true });
+    rmSync(copy, { recursive: true, force: true });
   }
 }, 60000);
 
@@ -388,18 +395,32 @@ test("when the second fist has to move, the other clashes wait for it", () => {
   expect(lines.filter((w) => w.includes("The second fist moves already, for a line above")).length).toBe(lines.length - 1);
   expect(lines.length).toBeGreaterThan(1);
 });
-test("a weapon that cuts into the shoulder of its own arm is told", () => {
-  const m = starter(),
-    says = (z: number) => {
-      const board = block({ name: "board", fits: ["hand"], size: "L", hold: "blade" });
-      board.parts = [
-        { name: "bar", shape: "cyl", color: "main", r: 1.5, h: 50, axis: "z", pos: [0, 0, 20] },
-        { name: "wide", shape: "box", color: "main", size: [4, 30, 16], pos: [0, 4, z] },
-      ];
-      return validate({ ...m, slots: { "hand.R": "board" } }, { library: { ...lib, modules: { ...lib.modules, board } } }).hints!.join("\n");
+test("a weapon that cuts into the shoulder of its own arm is a fault, and the length that is told clears it", () => {
+  const box = (back: number): Module["parts"] => [
+      { name: "barrel", shape: "box", color: "main", size: [6, 6, 30 - back], pos: [0, 6, (30 + back) / 2] },
+    ],
+    // Pushed flat, a round butt is a disc: all of its rim counts.
+    round = (back: number): Module["parts"] => [
+      { name: "barrel", shape: "box", color: "main", size: [3, 3, 30 - back], pos: [0, 6, (30 + back) / 2] },
+      { name: "butt", shape: "cyl", color: "main", r: 8, h: 2, axis: "z", sides: 48, pos: [0, 6, back + 1] },
+    ],
+    says = (name: string, slots: SlotName[], parts: Module["parts"]) => {
+      const rifle = block({ name: "rifle", fits: ["hand"], size: "L", hold: "gun" });
+      rifle.parts = [{ name: "grip", shape: "box", color: "main", size: [3, 8, 4] }, ...parts];
+      return validate(
+        { ...mech(name), slots: Object.fromEntries(slots.map((s) => [s, "rifle"])) },
+        { library: { ...lib, modules: { ...lib.modules, rifle } } },
+      ).warnings.filter((w) => /"rifle\/\w+'*" cuts [^"]+"[^"]*'?"/.test(w) && !w.includes("the floor"));
     };
-  expect(says(12)).toMatch(/"board\/wide" cuts [\d.]+u into "\w+'"/);
-  expect(says(44)).not.toContain("board/wide");
+  for (const [name, slots, parts] of [
+    ["rookie", ["hand.R"], box],
+    ["kestrel", ["hand.R", "hand.L"], box],
+    ["cadenza", ["hand.L"], round],
+  ] as [string, SlotName[], typeof box][]) {
+    const z = says(name, slots, parts(-24)).flatMap((w) => /further back than z = (-\d+) in modules\/rifle.ts/.exec(w)?.[1] ?? [])[0];
+    expect(z, name).toBeDefined();
+    expect(says(name, slots, parts(+z!)), name).toEqual([]);
+  }
 });
 test("skin() closes the end of a bent plate along its outline", () => {
   const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),
@@ -502,19 +523,23 @@ test("a shield that left the arm and a weapon that hides the eyes are told", () 
   expect(said(lib.modules["sweep-oar"]!).some((w) => w.includes("of the eyes"))).toBe(false);
 });
 test("a module that meets many things gets one line: where to put its hardpoint", async () => {
-  const { mounts: _, ...bare } = structuredClone(await load("loadouts", "stormstoop-kestrel")) as Loadout,
-    lines = (l: Loadout) => validate(mech("kestrel"), { loadout: l, library: lib }).warnings.filter((w) => w.includes("cuts")),
-    [line, ...rest] = lines(bare as Loadout),
+  const bare = (await load("loadouts", "windhover")) as Loadout,
+    lines = (pos: Vec3) =>
+      validate(mech("kestrel"), {
+        loadout: { ...bare, mounts: { ...bare.mounts, shoulder: { ...(bare.mounts!.shoulder as object), pos } } },
+        library: lib,
+      }).warnings.filter((w) => w.includes("cuts")),
+    [line, ...rest] = lines([8, 0, 8]),
     pos = /shoulder: \{ pos: \[(.*?)\].*more clashes/.exec(line!)![1]!.split(",").map(Number) as unknown as Vec3;
   expect(rest).toEqual([]);
-  expect(lines({ ...(bare as Loadout), mounts: { shoulder: { pos } } })).toEqual([]);
+  expect(lines(pos)).toEqual([]);
 });
 test("a module that is a little too big is still tested in motion", () => {
-  const m = structuredClone(lib.modules["talon-scythe"]!);
+  const m = structuredClone(lib.modules["stoop"]!);
   (m.parts as unknown[]).push({ name: "far", shape: "box", color: Object.keys(m.palette)[0], size: [26, 8, 30], pos: [0, 0, -14] });
   const r = validate(mech("kestrel"), {
-    loadout: { base: "kestrel", slots: { "hand.R": "talon-scythe" } },
-    library: { ...lib, modules: { ...lib.modules, "talon-scythe": m } },
+    loadout: { base: "kestrel", slots: { "hand.R": "stoop" } },
+    library: { ...lib, modules: { ...lib.modules, stoop: m } },
   });
   expect(r.errors.some((e) => e.includes("Too big"))).toBe(true);
   expect(r.warnings.some((w) => w.includes("cuts"))).toBe(true);

@@ -48,10 +48,10 @@ export default defineModule({
       axis: "z",
       sides: 20,
       profile: [
-        [0, -22],
-        [3.4, -21.4],
-        [5.6, -19],
-        [6.2, -16],
+        [0, -14.9],
+        [3.4, -14.3],
+        [5.6, -12],
+        [6.2, -9],
         [6.2, 0],
         [5, 3.4],
         [2.4, 5.4],
@@ -59,7 +59,7 @@ export default defineModule({
       ],
       pos: [0, 11.7, 0],
     },
-    { name: "bottleband", shape: "ring", color: "steel", r: 6, thick: 1.4, axis: "z", pos: [0, 11.7, -14], copies: { n: 2, step: [0, 0, 11.5] } },
+    { name: "bottleband", shape: "ring", color: "steel", r: 6, thick: 1.4, axis: "z", pos: [0, 11.7, -8.5], copies: { n: 2, step: [0, 0, 7] } },
     { name: "valve", shape: "box", color: "steel", size: [3.4, 4, 5], chamfer: 0.8, pos: [0, 11.7, 6.4] },
     {
       name: "feed",

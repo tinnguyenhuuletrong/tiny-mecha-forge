@@ -36,12 +36,12 @@ const skirtFrontPath: Vec3[] = [
   [-4, -12, 8],
 ];
 const skirtSidePath: Vec3[] = [
-  [0, 2, 0],
-  [3, -5, 0],
-  [6, -10, 1],
-  [7, -14, 4],
-  [5, -17, 6],
-  [2, -16, 7],
+  [0, 2, -1],
+  [3, -5, -1],
+  [6, -10, 0],
+  [7, -14, 3],
+  [5, -17, 5],
+  [2, -16, 6],
 ];
 const footPath: Vec3[] = [
   [0, -1, -6],
@@ -66,7 +66,11 @@ export default defineMech({
     eye: { color: "#ffe27a", finish: "glow" },
   },
   omitFrame: ["neck"],
-  effects: [{ play: "dust", on: "land", size: 1.5 }],
+  skill: { move: "stomp", title: "Eight arms" },
+  effects: [
+    { play: "dust", on: "land", size: 1.5 },
+    { play: "eight-arms", on: ["stomp@hit"], bone: "root", at: [0, 1, 75], toward: [0, 1, 0] },
+  ],
   slots: {
     "hand.R": "ink-cannon",
     "ship-gun": "ink-cannon",
@@ -77,6 +81,7 @@ export default defineMech({
     "tank-top-gun": "siphon-gun",
     "tank-plate": "tentacle-plow",
   },
+  mounts: { "tank-gun": { pos: [0, 9, 24] } },
   modes: {
     ship: {
       nose: "head",
@@ -85,9 +90,18 @@ export default defineMech({
         "skirtS.L": { when: 0.06 },
       },
     },
-    tank: {},
+    tank: {
+      bones: {
+        hips: { pos: [0, -20, 2] },
+        head: { pos: [0, 3, 22] },
+        back: { via: { pos: [0, 8, 0] } },
+        "skirtF.L": { pos: [0, 0, -5] },
+      },
+    },
   },
   parts: [
+    // The ring on which the turret turns. As a robot it is in his chest.
+    { name: "neck", bone: "head", shape: "cyl", color: "deep", r: 9, h: 16, sides: 20, pos: [0, -5, 0] },
     {
       name: "mantle",
       bone: "head",
@@ -132,9 +146,9 @@ export default defineMech({
       color: "mantle",
       path: [
         [0, -1, 12],
-        [0, -6, 16],
-        [0, -10, 17],
-        [0, -13, 13],
+        [0, -4, 17],
+        [0, -6, 20],
+        [0, -7, 24],
       ],
       r: [4, 3, 2.4],
     },

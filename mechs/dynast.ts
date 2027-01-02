@@ -108,6 +108,8 @@ export default defineMech({
   slots: { "hand.R": "longtongue", "arm.L": "wingcase" },
   mounts: { "arm.L": { pos: [-3, -2, 9], rot: [0, -28, 0] } },
   loose: { shoulder: 0.3 },
+  skill: { move: "open", title: "Golden horn" },
+  effects: [{ play: "golden-horn", on: ["open@hit"], bone: "root", at: [0, 1, 80], toward: [0, 1, 0] }],
   parts: [
     // ---- head ----
     { name: "helmet", bone: "head", shape: "free", color: "shell", mesh: free(dome) },

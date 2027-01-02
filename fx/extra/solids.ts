@@ -21,6 +21,8 @@ export function nearest(solids: readonly Solid[], to: Vec3): Float32Array {
   all.forEach((s, i) => out.set([...s.pos, s.turn ?? 0, ...s.half, 0], i * 8));
   return out;
 }
+/** All of them, for `strike`: as many as you like. */
+export const pack = (solids: readonly Solid[]) => new Float32Array(solids.flatMap((s) => [...s.pos, s.turn ?? 0, ...s.half, 0]));
 export interface Struck {
   /** Share of the way, 0 to 1. */
   t: number;
@@ -95,6 +97,6 @@ export function bump(balls: Float32Array, a: Vec3, b: Vec3, body = 0): Struck | 
 export function ray(solids: readonly Solid[], from: Vec3, way: Vec3, most = 100): { reach: number; pos: Vec3; out: Vec3 } | undefined {
   const long = Math.hypot(...way),
     end = from.map((v, i) => v + (way[i]! / long) * most) as unknown as Vec3,
-    hit = strike(new Float32Array(solids.flatMap((s) => [...s.pos, s.turn ?? 0, ...s.half, 0])), from, end);
+    hit = strike(pack(solids), from, end);
   return hit && { reach: hit.t * most, pos: hit.pos, out: hit.out };
 }

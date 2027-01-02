@@ -8,7 +8,6 @@ import { FPS } from "../src/pose.ts";
 import { BONES } from "../src/skeleton.ts";
 import type { Bone, Mech } from "../src/types.ts";
 import { validate } from "../src/validate.ts";
-import heir from "../loadouts/giants-heir.ts";
 import { library } from "./lib.ts";
 
 const lib = await library(),
@@ -92,7 +91,7 @@ test("a plate stays behind: he goes forward and the rear skirt swings back, he d
   expect(r!.y).toBeCloseTo(l!.y, 2);
 });
 test("a plate that carries a gun is bolted on, and a wrong `loose` is an error that says what is allowed", () => {
-  expect(assemble(lib.mechs.kestrel!, heir, lib).loose).toMatchObject({ "shoulder.L": 0, "shoulder.R": 0 });
+  expect(assemble(lib.mechs.kestrel!, { slots: { shoulder: "rocket-pod" } }, lib).loose).toMatchObject({ "shoulder.L": 0, "shoulder.R": 0 });
   const said = (loose: object) => validate({ ...lib.mechs.rampart!, loose } as Mech, { library: lib }).errors.join();
   expect(said({ tail: 1 })).toContain("tail");
   expect(said({ wing: 3 })).toContain("wing");

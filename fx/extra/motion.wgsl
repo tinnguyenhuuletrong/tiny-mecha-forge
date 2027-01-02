@@ -6,16 +6,18 @@ fn flow(p: vec3f) -> vec3f {
 }
 fn carriedBy(seed: u32, t: f32, home: Pose, carried: vec3f, round: f32) -> Motion {
   let own = select(t, lifeOf(seed) - t, layer.back > 0.0);
-  var m = plainMotion(seed, own, home, carried, round);
+  var m = plainMotion(seed, own, home, select(carried, vec3f(0.0), layer.seek > 0.0), round);
   if (layer.swirl > 0.0) {
     let k = PI * 2.0 / layer.wide;
     m.pos += layer.swirl * home.scale * (1.0 - exp(-4.0 * own)) * flow((m.pos - vec3f(0.0, layer.drift * own, 0.0)) * k);
   }
+  let near = own / lifeOf(seed);
+  if (layer.seek > 0.0) { m.pos = mix(m.pos, home.pos + carried, near * near); }
   return m;
 }
 fn motion(seed: u32, t: f32, home: Pose, carried: vec3f, round: f32) -> Motion {
   var m = carriedBy(seed, t, home, carried, round);
-  if (layer.swirl > 0.0) { m.vel = (carriedBy(seed, t + 1.0 / 64.0, home, carried, round).pos - m.pos) * 64.0; } // measured
+  if (layer.swirl > 0.0 || layer.seek > 0.0) { m.vel = (carriedBy(seed, t + 1.0 / 64.0, home, carried, round).pos - m.pos) * 64.0; } // measured
   else if (layer.back > 0.0) { m.vel = -m.vel; }
   return m;
 }

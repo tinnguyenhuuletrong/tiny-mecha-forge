@@ -61,7 +61,9 @@ export default defineMech({
   slots: { "hand.R": "firebranch", "arm.L": "double-bit" },
   mounts: { "arm.L": { pos: [0, -4, 4], rot: [28, -34, 0] } },
   loose: { wing: 0.6 },
+  skill: { move: "call", title: "Geyser" },
   effects: [
+    { play: "geyser", on: ["call"], bone: "root", at: [0, 1, 80], toward: [0, 1, 0] },
     { play: "ember-breath", on: "always", bone: "head", at: [0, 30, -4], toward: [0, 1, 0] },
     { play: "bell-toll", on: ["run", "boost"], bone: "head", at: [20.8, 4, 2], toward: [1, 0, 0] },
     { play: "steam-burst", on: "hit" },
@@ -511,7 +513,7 @@ export default defineMech({
       bone: "wing.L",
       shape: "free",
       color: "steel",
-      pos: [5, -10, -7],
+      pos: [5, -10, -9],
       rot: aim([0.62, 1, -0.12], [0, 0, 1]),
       mesh: free([{ geometry: steps.rails }, { geometry: steps.rungs, color: "signal" }, { geometry: hook }]),
     },

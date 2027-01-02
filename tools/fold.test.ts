@@ -3,7 +3,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { Vector3 } from "three";
 import { assemble, expand } from "../src/build.ts";
 import { CLIPS } from "../src/clips.ts";
-import { modeAt, posed } from "../src/modes.ts";
+import { modeAt, posed, turnTurret } from "../src/modes.ts";
 import { clipsOf, sample } from "../src/moves.ts";
 import { READY } from "../src/pose.ts";
 import { BONES, isFormBone } from "../src/skeleton.ts";
@@ -37,7 +37,7 @@ test("a transform starts and ends exactly on the clips either side of it", () =>
 });
 
 test("what he carries hides before anything folds, and the parts of the form come out after it", () => {
-  for (const slots of [{}, { "hand.R": "stoop-scythe", arm: "none" }, { "hand.R": "snout-rifle", "hand.L": "ember-saber", "arm.L": "gong-shield" }]) {
+  for (const slots of [{}, { "hand.R": "stoop", arm: "none" }, { "hand.R": "stylograph", "hand.L": "ember-saber", "arm.L": "gong-shield" }]) {
     const c = clipsOf(assemble(mech("mantle"), { slots }, lib))["to-ship"]!,
       size = (t: number, b: Bone) => sample(c, t).size![b]!.length();
     for (const b of ["grip.L", "grip.R", "shield.L", "shield.R"] as Bone[]) {
@@ -141,15 +141,35 @@ test("a tank stands on its wheels, and its parts sit on the body and show", () =
 
 test("a turret can turn all the way round when nothing on the hull is higher than its underside", () => {
   const rookie = mech("rookie"),
-    says = (m: Mech) => validate(m, { motion: false, library: lib }).hints!.filter((h) => h.includes("all the way round"));
+    says = (m: Mech) => validate(m, { motion: false, library: lib }).warnings.filter((h) => h.includes("all the way round"));
   expect(says(rookie)).toEqual([]);
   const mast = { name: "mast", bone: "hips", shape: "box", color: "dark", size: [3, 3, 30], pos: [0, 0, 20] } as const;
   expect(says({ ...rookie, parts: [...rookie.parts, mast] }).join()).toContain('"mast" on hips stands');
+  // The numbers it tells are the cure: the gun, the head and the pack go up, and it is silent.
+  const testudo = mech("testudo"),
+    low = { ...testudo, mounts: { ...testudo.mounts, "tank-gun": { pos: [0, 0, 20] } } } as Mech,
+    told = /"tank-gun": \{ pos: \[(.*?)\]/.exec(says(low).join())![1]!.split(",").map(Number) as unknown as Vec3;
+  expect(says({ ...low, mounts: { ...low.mounts, "tank-gun": { pos: told } } })).toEqual([]);
+});
+
+test("a machine with a cab turns only its gun, about the foot of the gun", () => {
+  const plow = assemble(mech("iron-plow"), {}, lib),
+    tank = plow.modes!.tank!,
+    still = modeAt("tank", tank),
+    [a, b] = [worldMatrices(still), worldMatrices(turnTurret(still, tank, 180))],
+    at = (m: typeof a, p: Vector3) => p.clone().applyMatrix4(m["tank-gun"]),
+    foot = new Vector3(0, 0, 44);
+  expect(at(b, foot).distanceTo(at(a, foot))).toBeLessThan(1e-6);
+  expect(at(b, new Vector3(0, 10, 54)).distanceTo(at(a, new Vector3(0, 10, 34)))).toBeLessThan(1e-6); // level, and to the back
+  expect(b.head.equals(a.head)).toBe(true);
+  expect(validate({ ...mech("iron-plow"), modes: { ship: { turret: "gun" } } } as Mech, { motion: false, library: lib }).errors.join()).toContain(
+    "only a tank has one",
+  );
 });
 
 test("a turret must rest on its hull: without the neck there is air under it", () => {
   const rookie = mech("rookie"),
-    says = (m: Mech) => validate(m, { motion: false, library: lib }).hints!.filter((h) => h.includes("the turret floats"));
+    says = (m: Mech) => validate(m, { motion: false, library: lib }).warnings.filter((h) => h.includes("the turret floats"));
   expect(says(rookie)).toEqual([]);
   expect(says({ ...rookie, parts: rookie.parts.filter((p) => p.name !== "neck") })).toHaveLength(1);
 });

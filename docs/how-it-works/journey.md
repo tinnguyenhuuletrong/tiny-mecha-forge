@@ -5,7 +5,7 @@ description: The real log of an agent that made Tocsin, a fire captain. What it 
 
 <video src="../../journey.mp4" poster="../../journey.jpg" width="100%" controls muted playsinline></video>
 
-78 seconds, no sound. It does not play here? Open [the film](../assets/journey.mp4).
+78 seconds, no sound. It does not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/journey.mp4).
 
 This is a real log, from our seventh round of tests. The agent never saw the project before. It got a photo of a toy robot and one sentence:
 

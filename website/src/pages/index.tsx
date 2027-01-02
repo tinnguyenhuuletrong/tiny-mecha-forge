@@ -139,8 +139,8 @@ export default function Home(): ReactNode {
             <h2>Effects that know where they are</h2>
             <p>
               Sparks bounce off walls. Smoke goes round a robot. A laser stops at what it hits, and burns it. Your agent writes such an effect in one
-              file, and the export takes it along with the robot. On WebGPU a hundred thousand sparks fly, and an older phone plays a simpler version
-              of the same file.
+              file, and the export takes it along with the robot. Be any of our robots, change into a tank or a ship, and break the others to pieces.
+              On WebGPU a hundred thousand sparks fly, and an older phone plays a simpler version of the same file.
             </p>
             <div className={styles.buttons}>
               <a className="button button--primary button--lg" href={arena}>
@@ -186,7 +186,7 @@ export default function Home(): ReactNode {
         <Feature
           title="Big weapons take two hands"
           film="two-hands"
-          label="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands"
+          label="A scythe, an oar, a gun made from a bassoon, a greatsword and a gatling gun, each held in two hands"
           to="/docs/guides/make-a-weapon"
           link="Make a weapon"
         >

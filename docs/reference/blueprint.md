@@ -142,7 +142,7 @@ Makers, all from `forge.ts`. Each returns a three.js geometry, so they mix with 
 
 `range(n, (i, t) => ...)` is handy for sections: `i` counts 0, 1, 2..., `t` runs 0 to 1. For a closed ring of 12 points use `i / 12`, not `t`, or the first and last point fall together.
 
-A skin closes its own ends. A helper that a mech and a module share goes into a file in `parts/`; `parts/stoop.ts` gives one falcon head to five modules. For a stripe on a thin `sheet`, cut the formula into strips side by side: two sheets on top of each other weave through one another.
+A skin closes its own ends. A helper that a mech and a module share goes into a file in `parts/`; `parts/hood.ts` gives one falcon claw to three modules. For a stripe on a thin `sheet`, cut the formula into strips side by side: two sheets on top of each other weave through one another.
 
 ### Seams: how a part sits on its body
 
@@ -194,6 +194,19 @@ Armour is cut into regions by bone. Each comes off in one piece, takes its hardp
 
 `loose: { shoulder: 0, wing: 0.5 }` says how far his plates swing when he moves: 0 is bolted on, 1 is normal. Leave it out until `inspect` or your eyes ask for it. [Which plates swing](../guides/moves.md#loose-armour).
 
+## His great move
+
+`skill: { move: "stomp", title: "White-out" }` gives him one move that nobody else has. `move` is how his body does it, and there are four. `title` is what people call it. All the rest comes from his [effects](../guides/make-an-effect.md#a-great-move) on that move: what you see, who is hurt, and when.
+
+| `move`  | His body                                           | Good for                                                 |
+| ------- | -------------------------------------------------- | -------------------------------------------------------- |
+| `stomp` | leaps, and comes down with all his weight          | what breaks out of the floor, a wave, a ring             |
+| `call`  | one arm goes up and calls, then comes down on them | what falls from the sky, what flies at them, gates       |
+| `whirl` | turns twice on the spot, arms out                  | a ray that goes all round, a storm, a ring of blades     |
+| `open`  | curls up, then his chest opens                     | a ray out of him, a roar, his own shape that flies ahead |
+
+Each has one moment, `@hit`, when it breaks loose. Examples: `sastruga`, `mantle`, `aerogram`, `kestrel`.
+
 ## Slots: where modules plug in
 
 A module is drawn once in its own space with its plug at the origin. The mount turns it, the right side is mirrored, and on armour it feels for the surface and settles on it, so one module fits every mech.
@@ -237,7 +250,7 @@ export default defineModule({
   concept: "What everyday thing is it made from, and what does it do?",
   fits: ["hand"], // one or more slots; it must suit the directions of each
   size: "M",
-  hold: "gun", // hand only: "gun", "blade" or "staff"
+  hold: "gun", // hand only: "gun", "blade", "staff" or "palm"
   muzzles: [[0, 5.5, 38.2]], // where shots leave, along +z. Every gun needs one. Becomes muzzle_<slot>_<n> in the GLB
   effects: [{ play: "muzzle", on: "shot" }], // effects/muzzle.ts at each shot. More: docs/guides/make-an-effect.md
   palette: { body: "@main", trim: "@accent", dark: { color: "#24272e", finish: "matte" } },
@@ -249,8 +262,9 @@ export default defineModule({
 - Parts take no `bone`. `mirror` works; there is no `.L`.
 - "Held" means a chain of touching solids back to the plug (on a mech: back to the bone's frame). A cap on a loose pipe floats as long as the pipe does.
 - Something must sit at the plug: a handle through the fist, a foot sunk into the armour.
-- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38 minus 0.6 of the muzzle's radius (a mouth 9u in radius ends at z = 32), because the barrel points at the floor when the arm hangs. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
+- `gun`: barrel along the forearm, handle at the origin, body near y = +5, up to z = 38 minus 0.6 of the muzzle's radius (a mouth 9u in radius ends at z = 32), because the barrel points at the floor when the arm hangs. Keep the stock short, to about z = -12: behind the fist it goes up along the arm, and a long one cuts into the shoulder. `blade`: across the fist, forward when the arm hangs, upright when raised; the edge faces -Y. It may use the whole room, to z = 62.
 - `staff`: like a blade, but it **stays upright** in every clip: a pole, a banner, a lantern, an umbrella. It leans 16° away from the face, tips forward in a strike, and may go up to 20u higher than a blade (z = 82 in size L). The end below the fist stops at z = -24, near the floor. Things that hang from the tip hang to -Z. -Y is the front, and in the right hand -X is away from the head. Example: `cay-neu`. Never draw a long pole as armour on `hand.R`: it swings with the arm and goes into the floor.
+- `palm`: worn on the open hand. He lifts the arm, the wrist bends back, and it shoots a ray **out of the palm**: +z is the way the palm looks, +y is where the fingers point, the origin is the wrist. Draw a glove round the fist (x -4 to 4, y 0 to 8, z -4 to 4), fingers above it, and the eye of the ray in front. One gives the move `palm`, and one in each hand `palm-both` too. The ray is an effect with a `beam`, and the move holds still for 0.45 s of it. Example: `hex-palm`, on `ironhex`.
 - In a fold, whatever the hands and arms carry hides by itself. A hand weapon can also be the gun of a ship or a tank: `fits: ["hand", "tank-gun"]`.
 
 ### Weapons for two hands
@@ -323,4 +337,4 @@ The robot plays only what fits his gear: [who gets which, and the whole list](..
 
 `bun run export <name>` writes the full model, good for Blender. For a game use `--one` or `--parts`: see [Use it in a game](../guides/use-in-a-game.md).
 
-Every piece is skinned to the same 43 joints: 32 of the robot, and 11 that carry the parts of a ship or a tank. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The top node's extras hold `clips.<name>`: `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), and for a fight `hit`, `danger`, `reach`, `arc`, `shots`, `free`, `needs` ([what they mean](../guides/moves.md#what-a-game-is-told)). In a robot that transforms, some bones also have scale tracks: that is how a sword hides and a cannon comes out. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.
+Every piece is skinned to the same 43 joints: 32 of the robot, and 11 that carry the parts of a ship or a tank. `piece_<region or slot>` is one mesh each: hide it to break it off, and spawn the same mesh as debris. `socket_<slot>` and `muzzle_<slot>_<n>` are empty nodes to parent things to. The extras of each animation hold `loop`, `speed` in m/s (move this fast in `walk` and `run` and the feet do not slide), `needs`, and what happens when: [the events](../guides/use-in-a-game.md#the-events). In a robot that transforms, some bones also have scale tracks: that is how a sword hides and a cannon comes out. Models are about 2m tall and face +Z. `bun run export <module>` writes a module alone, plug at the origin, for pick-ups and shops.

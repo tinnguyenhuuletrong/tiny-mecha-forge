@@ -1,0 +1,103 @@
+import { defineEffect } from "../src/forge.ts";
+
+// Three ways over the floor: spikes of ice break out of it one after the other, and the cold stays a moment behind them.
+const LONG = 4.2;
+export default defineEffect({
+  name: "white-out",
+  title: "White-out",
+  concept: "His runner hits the ice, and the ice answers: a row of blue spikes breaks out of the floor and runs at them, in a cloud of snow.",
+  duration: 0.6,
+  layers: [
+    {
+      name: "spikes",
+      spawn: { rate: 75, long: 0.5 },
+      life: [0.95, 1.15],
+      from: { shape: "cone", angle: 24 },
+      speed: 0.02,
+      size: [0.42, 0.95],
+      sizeOverLife: [
+        [0, 0],
+        [0.07, 1.12],
+        [0.12, 1],
+        [0.78, 0.96],
+        [1, 0],
+      ],
+      color: ["#dff8ff", "#58c4ee"],
+      glow: 0.9,
+      draw: { as: "mesh", mesh: "shard", face: "velocity" },
+      extra: { run: { long: LONG, wide: 0.75 }, over: 0.02 },
+    },
+    {
+      name: "heart", // the light in the ice
+      spawn: { rate: 40, long: 0.5 },
+      life: [0.3, 0.5],
+      from: { shape: "cone", angle: 16 },
+      speed: 0.02,
+      size: [0.36, 0.75],
+      sizeOverLife: [
+        [0, 0],
+        [0.2, 1],
+        [1, 0],
+      ],
+      color: "#7fe9ff",
+      glow: 2.6,
+      draw: { as: "mesh", mesh: "shard", face: "velocity" },
+      extra: { run: { long: LONG, wide: 0.4 }, over: 0.02, only: true },
+    },
+    {
+      name: "snow",
+      spawn: { rate: 34, long: 0.5 },
+      life: [0.7, 1.3],
+      from: { shape: "cone", angle: 70 },
+      speed: [0.5, 1.5],
+      move: { drag: 2.4, gravity: 0.5, floor: 0.05 },
+      size: [0.22, 0.42],
+      sizeOverLife: [
+        [0, 0.4],
+        [1, 1.3],
+      ],
+      color: ["#f4fbff", "#c4dbe8"],
+      alpha: 0.55,
+      alphaOverLife: [
+        [0, 0],
+        [0.15, 1],
+        [1, 0],
+      ],
+      draw: { as: "sprite", look: "smoke", soft: 0.25 },
+      extra: { run: { long: LONG, wide: 0.8 }, over: 0.1 },
+    },
+    {
+      name: "chips",
+      spawn: { rate: 150, long: 0.5 },
+      life: [0.5, 0.9],
+      from: { shape: "cone", angle: 40 },
+      speed: [1.6, 4.5],
+      move: { gravity: 9.8, drag: 0.6, floor: 0.02 },
+      size: [0.02, 0.05],
+      sizeOverLife: [
+        [0, 1],
+        [0.8, 1],
+        [1, 0],
+      ],
+      color: ["#ffffff", "#8fdcf7"],
+      angle: [0, 360],
+      spin: [-700, 700],
+      draw: { as: "mesh", mesh: "shard" },
+      extra: { run: { long: LONG, wide: 0.5 }, over: 0.05 },
+    },
+    {
+      name: "cold",
+      spawn: { rate: 8, long: 0.5 },
+      life: 0.5,
+      size: 2,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
+      color: "#6fdcff",
+      glow: 1.6,
+      draw: { as: "light" },
+      extra: { run: { long: LONG }, over: 0.5 },
+    },
+  ],
+});

@@ -8,10 +8,10 @@ import { STAFF_LEAN } from "../src/modes.ts";
 import { FORM_CLIPS } from "../src/moves.ts";
 import { FPS } from "../src/pose.ts";
 import { SHAPES } from "../src/shapes.ts";
-import { BONES, isFormBone } from "../src/skeleton.ts";
+import { BONES, HOLD_NAMES, isFormBone } from "../src/skeleton.ts";
 import { REGIONS, SIZES, SLOT_TYPES, roomOf } from "../src/slots.ts";
 import { LIMITS } from "../src/limits.ts";
-import { LOOKS } from "../src/validate.ts";
+import { LOOKS } from "../src/clash.ts";
 import { COMMANDS, SHEETS } from "./help.ts";
 import { BODIES } from "../bodies/index.ts";
 import { KINDS, ROOT, names } from "./lib.ts";
@@ -145,6 +145,7 @@ const heading = (h: string) => h.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "")
 export function lint(text: (file: string) => string = read): string[] {
   const faults: string[] = [],
     scripts = Object.keys(JSON.parse(read("package.json")).scripts),
+    films = Object.keys(JSON.parse(read("docs/films.json"))),
     code = ["src", "tools", "bodies", ...KINDS, "effects", "fx", "parts", "viewer", "templates", ".github"].flatMap((d) => under(d, /\.(ts|html|yml|wgsl|glsl|swift|h)$/)).map(read).join("\n") + read("package.json"), // prettier-ignore
     moves = [
       ...Object.keys(CLIPS),
@@ -179,13 +180,7 @@ export function lint(text: (file: string) => string = read): string[] {
           faults.push(`${at}: "${a}" is no design and no sheet of bun run shot.`);
       for (const a of a_move(args)) if (!moves.includes(a)) faults.push(`${at}: there is no move "${a}".`);
       if (["inspect", "export"].includes(script)) for (const a of args) if (!designs.includes(a)) faults.push(`${at}: there is no design "${a}".`);
-      if (
-        script === "new" &&
-        all[0] === "module" &&
-        /^\w/.test(all[2] ?? "<") &&
-        !(all[2]! in SLOT_TYPES) &&
-        !["gun", "blade", "staff"].includes(all[2]!)
-      )
+      if (script === "new" && all[0] === "module" && /^\w/.test(all[2] ?? "<") && !(all[2]! in SLOT_TYPES) && !HOLD_NAMES.some((h) => h === all[2]))
         faults.push(`${at}: "${all[2]}" is no slot. The slots: ${Object.keys(SLOT_TYPES).join(", ")}.`);
     },
     a_move = (args: string[]) => args.filter((a) => /^strip:\w/.test(a)).map((a) => a.slice(6)),
@@ -211,6 +206,8 @@ export function lint(text: (file: string) => string = read): string[] {
           if (!known(w, file) && !w.split(/[./]/).every((x) => known(x)))
             faults.push(`${at}: \`${w}\` is not in the code. Was it renamed? Write the new name, or add it to EXAMPLES in tools/facts.ts.`);
       }
+      for (const [film] of line.matchAll(/[\w-]+\.(?:mp4|gif)\b/g))
+        if (!films.includes(film)) faults.push(`${at}: there is no film "${film}" in docs/films.json. Is it new? bun run films put`);
       for (const m of line.matchAll(/\]\(([^)\s]+)\)/g)) {
         const [path, anchor] = m[1]!.split("#"),
           to = path ? resolve(dirname(ROOT + file), path).slice(ROOT.length) : file;
@@ -243,6 +240,7 @@ export const all = [BoxGeometry, SphereGeometry, aim, cut, defineEffect, defineL
 const palette = { main: "#111111", second: "#222222", accent: "#333333", teal: "#1c7c86", cream: "#efe7d6", gold: "#d4af37", trim: "#444444", body: "#555555", dark: "#000000" };`;
 /** What the game has already, in the examples of the page for engines. */
 const ENGINE = `import { WasmPlayer, readNames } from "../../fx/wasm.ts";
+import { Events, movesOf } from "../../fx/events.ts";
 import { Show } from "../../fx/show.ts";
 import { type Camera, PIPELINES, Queue, cook } from "../../fx/frame.ts";
 import { QUALITY } from "../../fx/plan.ts";
@@ -253,14 +251,25 @@ import { poseOf } from "../../viewer/particles.ts";
 import { Player } from "../../fx/core.ts";
 import { extra } from "../../fx/extra/core.ts";
 import { EXTRA_CODE, EXTRA_PIPELINES, withExtra } from "../../fx/extra/gpu.ts";
-import type { AnimationAction, Object3D } from "three";
-declare const device: GPUDevice, encoder: GPUCommandEncoder, camera: Camera, player: Player, robot: Object3D, action: AnimationAction, dt: number;
+import type { AnimationAction, AnimationClip, Object3D } from "three";
+declare const device: GPUDevice, encoder: GPUCommandEncoder, camera: Camera, player: Player, robot: Object3D, animations: AnimationClip[], action: AnimationAction, dt: number;
 declare const opaquePass: GPURenderPassEncoder, laterPass: GPURenderPassEncoder, depthView: GPUTextureView, canvas: HTMLCanvasElement;
 declare const myToonShader: string, yourLights: { add(light: object): void };`;
+/** What a game has before the lines of docs/guides/use-in-a-game.md. */
+const GAME = `import type { Player, Pose } from "../../fx/core.ts";
+import type { AnimationClip } from "three";
+import { Events, movesOf } from "../../fx/events.ts";
+import { Fight, type Foe, type Game } from "../../fx/fight.ts";
+import type { Effect, Vec3 } from "../../fx/format.ts";
+import { Show } from "../../fx/show.ts";
+declare const effects: Effect[], player: Player, animations: AnimationClip[], enemies: Foe[], me: { pos: Vec3; yaw: number }, dt: number, time: number;
+declare function node(name: string): Pose | undefined;
+declare const hurt: Game<Foe>["hurt"], bullet: Game<Foe>["bullet"];`;
 /** A piece of a design becomes a whole file: parts go into a mech or a module, keys into an object of that type. */
 function example(at: string, text: string): string {
   if (/THREE\.|\.scene\b/.test(text)) return ""; // the game's side, not ours
   if (/new Queue\(/.test(text)) return `// ${at}\n${ENGINE}\nexport async function example() {\n${text}\n}\n`;
+  if (/new Fight\(/.test(text)) return `// ${at}\n${GAME}\nexport function example() {\n${text}\n}\n`;
   const body = text.replace(/^import .*$/gm, ""),
     first = (body.match(/^const .*$/gm) ?? []).join("\n"),
     rest = body.replace(/^const .*$/gm, "");

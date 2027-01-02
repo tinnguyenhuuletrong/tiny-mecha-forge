@@ -3,57 +3,26 @@
 //   validate(mech, {loadout, library, motion})   a mech as worn, with its modules and modes
 //   validateModule(module)                       an add-on by itself: does it fit the slots it claims?
 import * as THREE from "three";
-import { ConvexHull } from "three/examples/jsm/math/ConvexHull.js";
 import { type Kind, SHAPES, floats } from "./shapes.ts";
 import type { Bone, FormName, Library, Loadout, Mech, MeshPiece, Mode, Module, Paint, Part, RegionName, SlotName, SlotType, Vec3 } from "./types.ts";
-import { BONES, BONE, isFormBone } from "./skeleton.ts";
-import {
-  type Assembly,
-  FINISHES,
-  type Placed,
-  assemble,
-  expand,
-  isSkull,
-  paletteOf,
-  seat as seatOf,
-  solidGeometry,
-  placesOf,
-  solidsOf,
-} from "./build.ts";
+import { BONES, BONE, HOLD_NAMES, isFormBone } from "./skeleton.ts";
+import { type Assembly, FINISHES, type Placed, assemble, expand, isSkull, paletteOf, solidGeometry, placesOf, solidsOf } from "./build.ts";
 import { SPAN, type Second } from "./both.ts";
-import {
-  apart,
-  axesOf,
-  type Box,
-  boxOf,
-  bvhOf,
-  facets,
-  gapOf,
-  GROUP,
-  type Measured,
-  measured,
-  meet,
-  overlap,
-  PAIRS,
-  piecesOf,
-  plainId,
-  pointsOf,
-  type Posed,
-  type Say,
-  type Shaped,
-  shown,
-  type V,
-} from "./measure.ts";
+import { type Box, boxOf, bvhOf, facets, type Measured, measured, plainId, pointsOf, type Say, type Shaped, type V } from "./measure.ts";
+import { CHECKS, type Result, builtOf, eyesOn, flicker, floating, hanging, seams, strapped } from "./checks.ts";
+import { LOOKS, robotStage, search, tell } from "./clash.ts";
+import { ROBOT, clashesOf } from "./clash-ways.ts";
 import { checkMode } from "./form-checks.ts";
+import { CLIPS } from "./clips.ts";
 import { LIMITS } from "./limits.ts";
-import { FORMS, type Holds, type Sample, bothOf, posed, worldMatrices } from "./modes.ts";
-import { LOOSE, plateOf } from "./loose.ts";
+import { FORMS, type Holds, bothOf, posed, worldMatrices } from "./modes.ts";
+import { LOOSE } from "./loose.ts";
 import { type Mover, clipsOf, sample, suits } from "./moves.ts";
 export { worldMatrices } from "./modes.ts";
 import { cueFaults } from "./effects.ts";
 import { FRAME } from "./frame.ts";
 import { LEAK, leaks } from "./leaks.ts";
-import { inside, seat, skinOf } from "./seam.ts";
+import { inside, skinOf } from "./seam.ts";
 import { READY } from "./pose.ts";
 import {
   isGun,
@@ -72,16 +41,24 @@ import {
 } from "./slots.ts";
 
 const COMMON = new Set(["name", "note", "bone", "shape", "color", "pos", "rot", "mirror", "side", "copies", "weld"]);
-const TOP = new Set(["name", "title", "concept", "palette", "omitFrame", "theme", "slots", "mounts", "modes", "loose", "hp", "effects", "parts"]);
+const TOP = new Set([
+  "name",
+  "title",
+  "concept",
+  "palette",
+  "omitFrame",
+  "theme",
+  "slots",
+  "mounts",
+  "modes",
+  "loose",
+  "hp",
+  "skill",
+  "effects",
+  "parts",
+]);
 const MODULE = new Set(["name", "title", "concept", "fits", "size", "hold", "second", "hp", "muzzles", "effects", "palette", "parts"]);
 
-export interface Result {
-  errors: string[];
-  warnings: string[];
-  /** Not faults: things worth another look. */
-  hints?: string[];
-  report: Record<string, unknown> | null;
-}
 // The files were typed, but an LLM may hand us anything, so shapes of values are checked again here.
 // biome-ignore lint: unknown input
 type Any = any;
@@ -217,13 +194,25 @@ function mechSchema(bp: Mech, err: Say) {
   for (const [k, v] of Object.entries(bp.loose ?? {}))
     if (!(k in LOOSE)) err(`loose: there is no plate "${k}".${near(k, new Set(Object.keys(LOOSE)))}`);
     else if (!isNum(v) || v < 0 || v > 1.5) err(`loose.${k} must be a number from 0 (bolted on) to 1.5; 1 is normal.`);
+  if (bp.skill) {
+    const { move, title } = bp.skill,
+      able = Object.keys(CLIPS).filter((n) => CLIPS[n]!.group === "Skill");
+    if (!able.includes(move)) err(`skill.move: there is no great move "${move}". Use ${able.join(", ")}.`);
+    else if (!bp.effects?.some((c) => Array.isArray(c.on) && c.on.some((n: string) => n.split("@")[0] === move)))
+      err(`skill: nothing is seen in "${move}". Give him an effect there: effects: [{ play: "...", on: ["${move}@hit"] }].`);
+    if (!title) err(`skill.title: write what people call it, such as "White-out".`);
+  }
   const bones: string[] = BONES.map((b) => b.name).filter((b) => !b.startsWith("grip") && !isFormBone(b)); // these hide and come out by themselves
   for (const [name, m] of Object.entries(bp.modes ?? {})) {
     if (!(name in FORMS)) {
       err(`modes: there is no form "${name}". Use ${Object.keys(FORMS).join(" or ")}.`);
       continue;
     }
-    for (const k of Object.keys(m)) if (!["nose", "bones"].includes(k)) err(`modes.${name}: unknown key "${k}". Use nose, bones.`);
+    for (const k of Object.keys(m)) if (!["nose", "bones", "turret"].includes(k)) err(`modes.${name}: unknown key "${k}". Use nose, bones, turret.`);
+    if (m.turret !== undefined && (m.turret !== "gun" || name !== "tank"))
+      err(
+        `modes.${name}.turret: only a tank has one, and the only word is "gun": then just the main gun turns. Leave it out, and the head turns with the pack.`,
+      );
     for (const [b, d] of Object.entries(m.bones ?? {})) {
       const id = `modes.${name}.${b}`;
       if (!bones.includes(b)) {
@@ -275,94 +264,6 @@ function fitSchema(bp: Mech, loadout: Partial<Loadout>, library: Library, err: S
   }
 }
 
-/** The pieces of a solid with the ways its faces look: all that is needed to find a gap between two of them. */
-const faced = new WeakMap<Placed, { pts: V[]; ways: V[]; tops: number[]; box: Box }[]>();
-function facesOf(s: Shaped) {
-  let out = faced.get(s);
-  if (!out) {
-    out = piecesOf(s).map((pts) => {
-      const ways = new Map<string, V>();
-      if (pts.length > 3)
-        for (const { normal: n } of new ConvexHull().setFromPoints(pts).faces) ways.set(`${n.x.toFixed(2)},${n.y.toFixed(2)},${n.z.toFixed(2)}`, n);
-      const list = [...ways.values()];
-      // How far it reaches along each of its own faces: asked for every neighbour, so found once.
-      return { pts, ways: list, tops: list.map((n) => Math.max(...pts.map((v) => v.dot(n)))), box: boxOf(pts) };
-    });
-    faced.set(s, out);
-  }
-  return out;
-}
-/** The air between two solids on one bone, by their real shapes. Never more than there is. */
-function airBetween(a: Shaped, b: Shaped): number {
-  let least = Infinity;
-  for (const p of facesOf(a))
-    for (const q of facesOf(b)) {
-      let gap = gapOf(p.box, q.box);
-      for (const [one, two] of [
-        [p, q],
-        [q, p],
-      ] as const)
-        for (const [i, n] of one.ways.entries()) {
-          if (gap >= least) break;
-          gap = Math.max(gap, Math.min(...two.pts.map((v) => v.dot(n))) - one.tops[i]!);
-        }
-      least = Math.min(least, gap);
-      if (least < 0.5) return least;
-    }
-  return least;
-}
-const touch = (a: Shaped, b: Shaped, box: Box, other: Box) => box.clone().expandByScalar(0.3).intersectsBox(other) && airBetween(a, b) < 0.6;
-/** Groups of solids that no chain of touching solids ties to `seeds`. One line per group: its nearest solid, and what hangs on it. */
-export function floating<T extends Shaped>(solids: T[], seeds: T[], box: (s: T) => Box): { solid: T; gap: number; from: T; all: T[] }[] {
-  const grow = (from: T[]) => {
-    const seen = new Set(from);
-    for (const o of seen) for (const s of solids) if (!seen.has(s) && touch(o, s, box(o), box(s))) seen.add(s); // a Set also walks what is added on the way
-    return seen;
-  };
-  const held = grow(seeds),
-    left = new Set(solids.filter((s) => !held.has(s))),
-    out: { solid: T; gap: number; from: T; all: T[] }[] = [];
-  for (const first of left) {
-    const all = [...grow([first])];
-    for (const s of all) left.delete(s);
-    const best = all
-      .flatMap((s) =>
-        [...held]
-          .sort((p, q) => gapOf(box(p), box(s)) - gapOf(box(q), box(s)))
-          .slice(0, 8)
-          .map((o) => ({ solid: s, gap: airBetween(o, s), from: o, all })),
-      )
-      .sort((p, q) => p.gap - q.gap)[0]!;
-    out.push(best);
-  }
-  return out;
-}
-/** The shortest straight way that makes `solid` touch `from`. Tried, so it is true. */
-function wayTo(solid: Shaped, gap: number, from: Shaped): Vec3 | null {
-  for (let far = Math.ceil(gap); far <= gap + 6; far++)
-    for (const axis of [1, 2, 0])
-      for (const sign of [-1, 1]) {
-        const way: Vec3 = [0, 1, 2].map((i) => (i === axis ? sign * far : 0)) as unknown as Vec3,
-          by = new THREE.Vector3(...way),
-          moved = { ...solid, matrix: new THREE.Matrix4().makeTranslation(by).multiply(solid.matrix), pts: solid.pts.map((p) => p.clone().add(by)) };
-        if (touch(from, moved, boxOf(from.pts), boxOf(moved.pts))) return way;
-      }
-  return null;
-}
-/** "x floats 3.0u from y": what to do about it. */
-export const hanging = ({ solid, gap, from, all }: { solid: Shaped; gap: number; from: Shaped; all: Shaped[] }) => {
-  const way = wayTo(solid, gap, from),
-    own = plainId(solid),
-    names = [...new Set(all.map(plainId))],
-    rest = names.filter((n) => n !== own),
-    // What it carries comes with it, or that would float next.
-    moves = names.length > 3 ? `"${own}" and of all that it carries` : `"${names.join('" and "')}"`;
-  return `"${solid.id}" floats ${gap.toFixed(1)}u from "${from.id}", the nearest solid that is held${rest.length ? `, and carries "${rest.join('", "')}"` : ""}. ${way ? `Add [${way.join(", ")}] to the "pos" of ${moves}: tried, and it touches` : `Move it ${(gap + 1).toFixed(0)}u closer`}. Or make ${from.frame ? `it deep enough to reach "${from.id}", which is the inner frame` : `"${from.id}" long enough to reach it`}.`;
-};
-/**
- * Seams between solids of one bone. A part can touch in one point and still stand off its body like a loose sticker:
- * it passes the floating test, and from the side a person sees through behind it.
- */
 /** How much of the skin of each shield is inside other parts, in the pose the mech stands in. The arm that carries it does not count. */
 function standing(assembly: Assembly, only?: SlotName): Map<SlotName, { share: number; by: Map<string, number> }> {
   const m = worldMatrices(posed(READY, assembly.holds)),
@@ -433,18 +334,7 @@ function masked(assembly: Assembly): { share: number; by: string } | null {
   }
   return worst;
 }
-/** Does the shield still touch the arm that carries it? `by` moves a solid, in its bone's space, on the way. */
-function strapped(solids: { s: Placed; pts: V[]; by?: V | null }[], slot: string): boolean {
-  const m = worldMatrices(posed(READY)),
-    side = slot.slice(-1),
-    put = ({ s, pts, by }: (typeof solids)[number]): Posed => {
-      const at = pts.map((p) => (by ? p.clone().add(by) : p.clone()).applyMatrix4(m[s.bone]));
-      return { pts: at, box: boxOf(at), axes: axesOf(m[s.bone]) };
-    },
-    own = solids.filter(({ s }) => s.slot === slot).map(put),
-    limb = solids.filter(({ s }) => s.slot === `sleeve.${side}` || (s.frame && (s.bone === `foreArm.${side}` || s.bone === `hand.${side}`))).map(put);
-  return own.some((a) => limb.some((b) => gapOf(a.box, b.box) < 1.5 && apart(a, b) < 1.5));
-}
+const PLACES = 14; // each one takes a look at every move
 /** Tries straps for a shield, nearest first, until one stands free and starts nothing else. */
 function unstick(bp: Mech, loadout: Partial<Loadout>, library: Library, slot: SlotName): string {
   const { pos = [0, 0, 0], ...rest } = assemble(bp, loadout, library).chunks.find((c) => c.slot === slot)!.mount || {},
@@ -458,7 +348,7 @@ function unstick(bp: Mech, loadout: Partial<Loadout>, library: Library, slot: Sl
         : [{ ...bp, mounts: { ...bp.mounts, ...mounts } }, loadout],
       now = assemble(mech, refit, library);
     if ((standing(now, slot).get(slot)?.share ?? 0) > LIMITS.stuck * 0.75) continue;
-    if (++tries > 4) break;
+    if (++tries > PLACES) break;
     const solids = expand(now).map(measured);
     if (
       !strapped(
@@ -467,35 +357,10 @@ function unstick(bp: Mech, loadout: Partial<Loadout>, library: Library, slot: Sl
       )
     )
       continue;
-    if (clashIn(solids, now, !!loadout.base).some((c) => c.a.slot === slot || c.b?.slot === slot)) continue;
+    if (search(solids, robotStage(solids, now)).found((s) => s.slot === slot).length) continue;
     return `Set mounts: { "${slot}": { pos: [${at.join(", ")}]${rest.rot ? `, rot: [${rest.rot.join(", ")}]` : ""} } }: tried, and it stands free and stays clear in every clip.`;
   }
   return "";
-}
-/** Where people look from: all round, level and from above. */
-const EYES = [0, 45, 90, 135, 180, 225, 270, 315].flatMap((yaw) =>
-  [3, 35].map((up) => new THREE.Vector3().setFromSphericalCoords(1, ((90 - up) * Math.PI) / 180, (yaw * Math.PI) / 180)),
-);
-/** Can a person see this spot, on a face that looks along `n`, in any of these poses? Both in the space of the bone. */
-export type Seen = (bone: Bone, at: V, n: V) => boolean;
-export function eyesOn(solids: Shaped[], poses: Partial<Record<Bone, THREE.Matrix4>>[]): Seen {
-  const on = Map.groupBy(solids, (s) => s.bone),
-    back = poses.map((m) => new Map([...on.keys()].map((b) => [b, m[b]!.clone().invert()]))),
-    // A ray that misses the box of a solid misses the solid: most do, and need no look at its triangles.
-    room = new Map(solids.map((s) => [s, boxOf(s.pts).expandByScalar(1e-3)]));
-  return (bone, at, n) =>
-    poses.some((m, i) => {
-      const from = at.clone().addScaledVector(n, 0.1).applyMatrix4(m[bone]!),
-        way = n.clone().transformDirection(m[bone]!);
-      return EYES.some(
-        (eye) =>
-          way.dot(eye) > 0.15 &&
-          ![...on].some(([b, list]) => {
-            const ray = new THREE.Ray(from.clone(), eye.clone()).applyMatrix4(back[i]!.get(b)!);
-            return list.some((s) => ray.intersectsBox(room.get(s)!) && bvhOf(s).raycastFirst(ray, THREE.DoubleSide));
-          }),
-      );
-    });
 }
 /** The poses a mech is seen in: a few moments of each of its clips. */
 const moments = (mover: Mover, n = 5) =>
@@ -562,75 +427,6 @@ function throughShoulder(solids: Measured[], robot: Assembly, refit: boolean, wa
       );
     }
 }
-const SAME = 0.03; // u between two faces that the hangar's camera cannot tell apart from its furthest place
-/**
- * Two colours in one plane: the screen shows a bit of each and it flickers. Told only where it can be seen,
- * in any move: a sleeve ends in front of the camera when the arm bends, and a sole shows when the robot kneels or flies.
- */
-export function flicker(solids: Shaped[], seen: Seen, warn: Say, feet: readonly string[] = ["foot.L", "foot.R"]) {
-  type Face = { s: Shaped; color: string; tri: [V, V, V]; n: V; at: number };
-  const faces: Face[] = [],
-    skins = new Map<Shaped, ReturnType<typeof skinOf>>();
-  for (const s of solids) {
-    const pieces = solidGeometry(s).map(({ geometry, color }) => ({ color: `${s.gear ?? s.chunk.from}/${color}`, at: floats(geometry) }));
-    skins.set(s, skinOf(pieces.flatMap((p) => p.at)));
-    for (const { color, at } of pieces)
-      for (let i = 0; i < at.length; i += 9) {
-        const tri = [0, 3, 6].map((k) => new THREE.Vector3(at[i + k], at[i + k + 1], at[i + k + 2])) as [V, V, V],
-          n = tri[1].clone().sub(tri[0]).cross(tri[2].clone().sub(tri[0]));
-        if (n.length() < 0.4) continue;
-        n.normalize();
-        faces.push({ s, color, tri, n, at: n.dot(tri[0]) });
-      }
-  }
-  faces.sort((a, b) => a.at - b.at);
-  const found = new Map<string, { a: Shaped; b: Shaped; n: V; area: number }>();
-  for (const [i, a] of faces.entries())
-    for (let j = i + 1; j < faces.length && faces[j]!.at - a.at < SAME; j++) {
-      const b = faces[j]!;
-      if (a.s === b.s || a.color === b.color || (a.s.frame && b.s.frame) || a.n.dot(b.n) < 0.9998) continue;
-      const both = shared(a.tri, b.tri, a.n);
-      if (both.length < 3) continue;
-      const middle = both.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(both.length),
-        area = both.slice(2).reduce((sum, p, k) => sum + both[k + 1]!.clone().sub(both[0]!).cross(p.clone().sub(both[0]!)).length() / 2, 0);
-      if (area < 0.02) continue;
-      const spots = [middle, ...both.map((p) => p.clone().lerp(middle, 0.3))],
-        open = spots.filter((p) => !solids.some((o) => inside(p.clone().addScaledVector(a.n, 0.1), skins.get(o)!)) && seen(a.s.bone, p, a.n));
-      const [one, two] = a.s.frame || (!b.s.frame && solids.indexOf(a.s) > solids.indexOf(b.s)) ? [b.s, a.s] : [a.s, b.s],
-        key = `${plainId(one)}|${plainId(two)}|${a.n.toArray().map(Math.round)}`,
-        sum = found.get(key) ?? { a: one, b: two, n: a.n.clone(), area: 0 };
-      sum.area += (area * open.length) / spots.length;
-      found.set(key, sum);
-    }
-  for (const { a, b, n, area } of found.values()) {
-    if (area < 4) continue; // smaller is a few dots
-    if (a.mirrored) n.x *= -1; // said for the side that is written down
-    const k = [n.x, n.y, n.z].reduce((best, v, i, all) => (Math.abs(v) > Math.abs(all[best]!) ? i : best), 0),
-      [one, two] = [`"${plainId(a)}"`, b.frame ? `the frame's "${plainId(b)}"` : `"${plainId(b)}"`];
-    warn(
-      `${one} and ${two} have a face in the same plane, so it will flicker. ${
-        feet.includes(a.bone) && n.y < -0.9
-          ? `It is the sole, which shows when the foot is lifted: raise the bottom of the one that must not show 0.3u, and leave the other on the floor.`
-          : `Move or grow ${one} 0.3u toward ${n.getComponent(k) > 0 ? "+" : "-"}${"xyz"[k]}.`
-      }`,
-    );
-  }
-}
-/** What two triangles in one plane share. */
-function shared(a: V[], b: [V, V, V], n: V): V[] {
-  let poly = a;
-  for (let i = 0; i < 3 && poly.length > 2; i++) {
-    const p = b[i]!,
-      in_ = n.clone().cross(b[(i + 1) % 3]!.clone().sub(p)),
-      side = poly.map((q) => q.clone().sub(p).dot(in_));
-    poly = poly.flatMap((q, j) => {
-      const k = (j + 1) % poly.length,
-        [s, t] = [side[j]!, side[k]!];
-      return [...(s >= 0 ? [q] : []), ...(s >= 0 !== t >= 0 ? [q.clone().lerp(poly[k]!, s / (s - t))] : [])];
-    });
-  }
-  return poly;
-}
 /** The least width of a solid, whichever way it leans: a feather is thin even when its box is not. */
 function thinnest(pts: V[]): number {
   const across = (way: V) => {
@@ -656,51 +452,6 @@ function thinnest(pts: V[]): number {
       again = least < old - 1e-4;
     }
   return least;
-}
-export function seams(solids: Shaped[], known: Set<Placed>, warn: Say) {
-  const skins = new Map(solids.map((s) => [s, skinOf(solidGeometry(s).flatMap(({ geometry }) => floats(geometry)))]));
-  for (const s of solids) {
-    if (s.frame || s.gear || s.mirrored || s.part.note || known.has(s)) continue; // a note says it is meant
-    const others = solids.filter((o) => o !== s && o.bone === s.bone),
-      { held, air, gap, on } = seat(
-        skins.get(s)!.tris,
-        others.map((o) => skins.get(o)!),
-      ),
-      [least, most] = s.part.shape === "free" ? [0.12, 0.15] : [0.12, 0.3];
-    if (held > least! || air < most!) continue;
-    const body = others.find((o) => skins.get(o) === on);
-    warn(
-      `"${s.id}" hardly touches "${body?.id}": there is up to ${gap.toFixed(1)}u of air behind it. ${
-        s.part.weld || !body || body.frame || body.part === s.part
-          ? "Sink it 1-3u in until its whole back is inside."
-          : `Add weld: "${body.part.name}" to pull its back onto it, or sink it in.`
-      }`,
-    );
-  }
-}
-
-/** The solids on one bone that hardly show, and how much of each does. A note says it is meant, and an inlay is sunk on purpose. */
-function buried(here: Measured[]): { s: Measured; open: number }[] {
-  const skins = here.map((s) => ({ tris: solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)]), box: boxOf(s.pts) }));
-  return here.flatMap((s, i) => {
-    if (s.frame || s.mirrored || s.part.note) return [];
-    const open = shown(
-      s,
-      skins.filter((_, k) => k !== i),
-    );
-    return open < (s.part.shape === "free" ? 0.04 : 0.12) ? [{ s, open }] : [];
-  });
-}
-/** A free shape in the middle of the body that is the same on both sides but for one place: that place and its mirror image, as its mesh has them. */
-function lopsided(s: Measured): [string, string] | null {
-  if (s.part.shape !== "free" || s.part.weld || s.gear || s.part.note || /\.[LR]$/.test(s.bone)) return null;
-  const skin = bvhOf(s),
-    flip = (p: V) => p.clone().multiply(new THREE.Vector3(-1, 1, 1)),
-    off = s.pts.map((p) => ({ p, d: skin.closestPointToPoint(flip(p))!.distance })),
-    worst = off.reduce((a, b) => (b.d > a.d ? b : a)),
-    drawn = s.matrix.clone().invert(),
-    say = (p: V) => `[${p.clone().applyMatrix4(drawn).toArray().map(Math.round).join(", ")}]`;
-  return worst.d > 1.5 && off.filter((o) => o.d < 0.3).length > off.length * 0.8 ? [say(worst.p), say(flip(worst.p))] : null;
 }
 /** Is there a bar to hold where the second fist closes, is it thin enough, and do both arms reach in every clip? */
 function checkSecond(m: Module, { at, along = "z" }: Second, solids: { id: string; box: Box }[], warn: Say) {
@@ -793,11 +544,15 @@ export function validateModule(m: Module, effects?: Library["effects"]): Result 
         if (!(f in SLOT_TYPES)) err(`fits: there is no slot type "${f}".${near(f, Object.keys(SLOT_TYPES))}`);
     if (!SIZES.includes(m.size)) err('"size" must be "S", "M" or "L".');
     if (m.fits?.includes("hand")) {
-      if (!["gun", "blade", "staff"].includes(m.hold ?? ""))
-        err('A hand module needs "hold": "gun" (barrel along the forearm), "blade" (across the fist) or "staff" (across the fist, always upright).');
+      if (!HOLD_NAMES.some((h) => h === m.hold))
+        err(
+          'A hand module needs "hold": "gun" (barrel along the forearm), "blade" (across the fist), "staff" (across the fist, always upright) or "palm" (worn on the open hand, it shoots out of the palm).',
+        );
       if (m.fits.some((f) => !inHand(f)))
         err('A hand module fits "hand", and the two main guns, "ship-gun" and "tank-gun". The space of the other slots is turned differently.');
     }
+    if (m.hold === "palm" && (m.fits.length > 1 || m.second))
+      err('A "palm" is worn on a hand, so it fits only "hand", and has no "second". For two, fill both hands.');
     if (m.fits?.includes("arm") && m.fits.length > 1) err('An arm module fits only "arm": its space is turned differently from the others.');
     if (m.fits?.includes("drone") && m.fits.length > 1) err('A drone module fits only "drone": it has no plug.');
     if (m.second !== undefined) {
@@ -888,6 +643,7 @@ export interface Options {
 export function validate(bp: Mech, { motion = true, loadout = {}, library = { mechs: {}, modules: {} } }: Options = {}): Result {
   const errors: string[] = [],
     warnings: string[] = [],
+    hints: string[] = [],
     err: Say = (m) => errors.push(m),
     warn: Say = (m) => warnings.push(m);
   mechSchema(bp, err);
@@ -895,10 +651,6 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   for (const f of cueFaults(bp?.effects, null, library.effects)) err(f);
   if (errors.length) return { errors, warnings, report: null };
 
-  const solids: Measured[] = [],
-    extras: Measured[] = []; // the parts of a form: hidden on the robot
-  let triangles = 0;
-  const area: Record<string, number> = {};
   const assembly = assemble(bp, loadout, library);
   let blind = false; // something cannot be built, so nothing can be measured. A part that is only too big can.
   for (const [from, module] of new Map(assembly.chunks.flatMap((c) => (c.module ? [[c.from, c.module] as const] : [])))) {
@@ -907,17 +659,15 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     for (const e of r.errors) err(`modules/${from}.ts: ${e}`);
     for (const w of r.warnings) warn(`modules/${from}.ts: ${w}`);
   }
-  for (const s of expand(assembly)) {
-    try {
-      const r = pointsOf(s);
-      if (!isFormBone(s.bone)) triangles += r.triangles; // those of a form show only when what he carries does not
-      if (!s.frame && !s.gear) for (const [k, v] of Object.entries(r.area)) area[k] = (area[k] ?? 0) + v;
-      (isFormBone(s.bone) ? extras : solids).push({ ...s, pts: r.pts, rest: boxOf(r.pts).translate(new THREE.Vector3(...BONE[s.bone].world)) });
-    } catch (e) {
-      blind = true;
-      err(`"${s.id}": ${(e as Error).message}.`);
-    }
-  }
+  const built = builtOf(
+      assembly,
+      (bone) => new THREE.Vector3(...BONE[bone].world),
+      (t) => {
+        blind = true;
+        err(t);
+      },
+    ),
+    { solids, extras, triangles } = built;
   if (blind) return { errors, warnings, report: null };
 
   const own = solids.filter((s) => !s.frame),
@@ -972,78 +722,24 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       `The inner head shows through the helmet near [${x}, ${y}, ${z}]: there is no room to hide it, not even at 60% of its size. Make the solids of the head thicker there, or put a dark solid behind the face.`,
     );
   }
-  // Nothing may hang in the air: walk from the frame through touching boxes on the same bone.
-  for (const bone of new Set(own.map((s) => s.bone))) {
-    const here = solids.filter((s) => s.bone === bone && !s.gear),
-      seen = new Set(here.filter((s) => s.frame));
-    if (!seen.size) {
-      // no frame piece here, so start from the solid nearest the joint
-      const j = new THREE.Vector3(...BONE[bone].world);
-      const first = [...here].sort((a, b) => a.rest.distanceToPoint(j) - b.rest.distanceToPoint(j))[0];
-      if (first) {
-        seen.add(first);
-        const d = first.rest.distanceToPoint(j);
-        const held = () =>
-          solids.some((o) => o.bone !== bone && !o.gear && gapOf(o.rest, first.rest) < 1.5 && airBetween(o as Shaped, first as Shaped) < 1.5);
-        if (d > 7 && !held())
-          warn(
-            `"${first.id}" starts ${d.toFixed(1)}u from its joint (${bone}) and touches nothing else, so it will look detached. Reach for the joint.`,
-          );
-      }
-    }
-    const loose = floating(
-      here.filter((s) => !s.gear),
-      [...seen],
-      (s) => s.rest,
-    );
-    if (loadout.base) continue; // a loadout only wears finished parts
-    seams(here, new Set(loose.flatMap((l) => l.all)), warn);
-    flicker(
-      here.filter((s) => !s.gear),
-      visible,
-      (t) => warnings.includes(t) || warn(t), // left and right are one fault
-    );
-    for (const l of loose) if (!l.solid.mirrored) warn(`On ${bone}, ${hanging(l)}`);
-  }
+  for (const check of CHECKS)
+    check(built, { warn, hint: (t) => hints.push(t), seen: visible, feet: ["foot.L", "foot.R"], motion, worn: !!loadout.base });
 
   for (const s of own) {
     const far = Math.max(Math.abs(s.rest.min.x), Math.abs(s.rest.max.x), Math.abs(s.rest.min.z), Math.abs(s.rest.max.z));
     if (far > LIMITS.reach && !s.gear)
       warn(`"${s.id}" reaches ${far.toFixed(0)}u from the middle; past ${LIMITS.reach}u it will not fit the camera or a game's hitbox.`);
   }
-  const budget = loadout.base ? LIMITS.refit : LIMITS.triangles;
-  if (triangles > budget) {
-    const sum = (key: (s: Measured) => string) => {
-      const count: Record<string, number> = {};
-      for (const s of solids) count[key(s)] = (count[key(s)] ?? 0) + solidGeometry(s).reduce((n, { geometry }) => n + floats(geometry).length / 9, 0);
-      return Object.entries(count)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 4)
-        .map(([id, n]) => `"${id}" ${n}`)
-        .join(", ");
-    };
-    warn(
-      `${triangles} triangles, with frame and gear; the budget is ${budget}. Most are in ${sum((s) => (s.frame ? "frame" : (s.gear ?? s.slot.replace(/\.R$/, ".L"))))}. The heaviest parts: ${sum(plainId)}. Use fewer "sides" or segments, first where the part is small.`,
-    );
-  }
-  if (solids.length > LIMITS.solids) warn(`${solids.length} solids; the budget is ${LIMITS.solids}.`);
   const missing = (["head", "chest", "shoulder.L", "foreArm.L", "upperLeg.L", "lowerLeg.L", "foot.L", "skirtF.L", "back"] as Bone[]).filter(
     (b) => !body.some((s) => s.bone === b) && spread<RegionName, string>(loadout.regions, REGIONS)[REGION_OF[b]!] !== "none",
   );
   if (missing.length) warn(`Bare frame shows at: ${missing.join(", ")}.`);
-  const total = Object.values(area).reduce((a, b) => a + b, 0),
-    mixOf = Object.entries(area)
-      .map(([k, v]): [string, number] => [k, Math.round((v / total) * 100)])
-      .sort((a, b) => b[1] - a[1]);
-  if (mixOf[0] && mixOf[0][1] > 80)
-    warn(`"${mixOf[0][0]}" covers ${mixOf[0][1]}% of the armour: it will read as one lump. Aim near 60 / 25 / 10 / 5.`);
-
   if (motion)
     for (const [slot, cut] of standing(assembly)) {
       if (cut.share < LIMITS.stuck) continue;
       const by = [...cut.by].sort((a, b) => b[1] - a[1])[0]![0];
       warn(
-        `As it stands, ${Math.round(cut.share * 100)}% of "${assembly.chunks.find((c) => c.slot === slot)!.from}" is inside other parts, most of it in "${by}", so it looks cut off. ${unstick(bp, loadout, library, slot) || `No place within reach of its strap clears it: make "${by}" or the shield smaller where they meet, or give the shield a longer strap and move it out.`}`,
+        `As it stands, ${Math.round(cut.share * 100)}% of "${assembly.chunks.find((c) => c.slot === slot)!.from}" is inside other parts, most of it in "${by}", so it looks cut off. ${unstick(bp, loadout, library, slot) || `None of the ${PLACES} nearest places on its strap clears it: make "${by}" or the shield smaller where they meet, or give the shield a longer strap and move it out.`}`,
       );
     }
 
@@ -1069,39 +765,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
     }
 
   if (motion) throughShoulder(solids, assembly, !!loadout.base, warn);
-  const clashes = motion ? clashIn(solids, assembly, !!loadout.base) : [];
-  const owner = (s: Measured) => assembly.chunks.find((k) => k.slot === s.slot)!.from;
-  const hints: string[] = [],
-    // A thing in the hand that meets its own shoulder is mostly behind the arm: worth a look, and not always a fault.
-    behind = clashes.filter(ownShoulder),
-    open = clashes.length - behind.length;
-  for (const c of spoken(clashes)) {
-    const say: Say = ownShoulder(c) ? (line) => hints.push(line) : warn;
-    const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,
-      big = Math.ceil(c.depth - LIMITS.clip + 0.5);
-    const yours = [c.a, c.b].flatMap((s, i): [Measured, 0 | 1][] => (s && (s.gear || !loadout.base) ? [[s, i as 0 | 1]] : []));
-    if (!c.b) say(`${at} the floor. ${c.calm ? `${capital(c.calm)}, or make` : "Make"} it ${big}u shorter.`);
-    else
-      say(
-        `${at} "${c.b.id}". ${
-          c.fix
-            ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.${c.left ? ` Do it first: ${c.left} more may need another change after it.` : ""}${c.calm ? ` Or ${c.calm}: tried too.` : ""}`
-            : c.calm
-              ? `${capital(c.calm)}: tried, and it clears this pair in every clip.`
-              : c.after
-                ? `${capital(c.after)} ${c.after.includes(" and ") ? "move" : "moves"} already, for a line above. Do that first, then look again.`
-                : yours.length
-                  ? `No small move helps: make ${yours.map(([s, i]) => `"${plainId(s)}" near [${c.spots![i].join(", ")}]`).join(" or ")} about ${big}u smaller.`
-                  : bothOf(assembly.holds)
-                    ? `Neither is part of a module. The weapon leads both arms, so move its "second" a little along the bar.`
-                    : owner(c.a) === owner(c.b)
-                      ? `Both are armour of ${owner(c.a)}, and a refit cannot move it: mend it in mechs/${owner(c.a)}.ts, or take the armour of another mech for one of them.`
-                      : `Neither is part of a module. Take the armour of another mech for one of them.`
-        }`,
-      );
-  }
-  if (open > 8) warn(`...and ${open - 8} more pairs clash in motion.`);
-  if (behind.length > 3) hints.push(`...and ${behind.length - 3} more pairs of a weapon and the shoulder that carries it.`);
+  if (motion) tell(clashesOf(solids, assembly, !!loadout.base, robotStage, ROBOT), assembly, !!loadout.base, warn);
 
   const modes: Record<string, unknown> = {};
   for (const [form, mode] of Object.entries(bp.modes ?? {}) as [FormName, Mode][]) {
@@ -1115,27 +779,13 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         `Mode "${form}" is off: slot "${where}" is empty (${SLOT_TYPES[type].what}). ${fit.length ? `Fill it with ${fit.slice(0, 6).join(", ")}, or draw one: ` : "Draw one: "}bun run new module <name> ${type} M.`,
       );
     }
-    modes[form] = checkMode(form, mode, [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))], assembly.body(form), warn, (t) =>
-      hints.push(t),
+    modes[form] = checkMode(
+      form,
+      assembly.modes?.[form] ?? mode,
+      [...solids, ...extras.filter((s) => s.bone.startsWith(`${form}-`))],
+      assembly.body(form),
+      warn,
     );
-  }
-
-  if (!loadout.base) {
-    for (const here of Map.groupBy(
-      solids.filter((x) => !x.gear),
-      (s) => s.bone,
-    ).values())
-      for (const { s, open } of buried(here))
-        warn(
-          `"${s.id}" is ${Math.round((1 - open) * 100)}% inside other solids, so it hardly shows. Move it 1-3u out of them or delete it; if it is meant, say why in its "note".`,
-        );
-    for (const s of own) {
-      const at = lopsided(s);
-      if (at)
-        hints.push(
-          `"${s.id}" is the same left and right, but in one place: its mesh near ${at.join(" is not like ")}. If one of the two is a wrong point, mend it; if it is meant, say so in its "note".`,
-        );
-    }
   }
 
   const size = all.getSize(new THREE.Vector3()),
@@ -1164,379 +814,4 @@ function handsOf({ chunks, holds }: Assembly): { hands?: string } {
   const other = weapon.slot.endsWith("L") ? "R" : "L",
     busy = chunks.find((c) => c.module && (c.slot === `hand.${other}` || c.slot === `arm.${other}`));
   return { hands: `one: ${busy?.slot} carries ${busy?.from}` };
-}
-
-// --- clash test -----------------------------------------------------------------------------------
-const HOVER = new Set(["jump", "dodge-left", "dodge-right"]); // the shared clips that leave the floor on purpose, apart from modes
-
-/** Two solids that meet in some shared clip, and the smallest move that really ends it. */
-interface Clash {
-  clip: string;
-  time: number;
-  a: Measured;
-  b: Measured | null; // null is the floor
-  depth: number;
-  fix?: string;
-  /** Or let the plate swing less. */
-  calm?: string;
-  /** How many other clashes of that module the same change ends, and how many it leaves. */
-  more?: number;
-  left?: number;
-  /** Where they meet, in the numbers the two parts are written in. */
-  spots?: [Vec3, Vec3];
-  /** No move was found, and one of the two moves already for a line above. */
-  after?: string;
-}
-const ownShoulder = ({ a, b }: Clash) => !!a.hold && !!b && GROUP(b.bone) === `shoulder${GROUP(a.bone)!.slice(-1)}`;
-/** The ones that are told, each with a way out. The rest are only counted. */
-const spoken = (list: Clash[]) => [...list.filter((c) => !ownShoulder(c)).slice(0, 8), ...list.filter(ownShoulder).slice(0, 3)];
-const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-/** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
-/** How often a second `inspect` looks for a clash in a move. */
-export const LOOKS = 20;
-/** Samples every shared clip this robot has. A refit may move its modules, but not the armour: that belongs to another file. Modes are judged by checkMode. */
-function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = false): Clash[] {
-  const { holds, chunks, loose } = robot;
-  const worst = new Map<string, Clash>(),
-    groups: Record<string, Measured[]> = {};
-  for (const s of solids) {
-    const g = GROUP(s.bone);
-    if (g && !s.frame) (groups[g] ??= []).push(s);
-  }
-  const note = (c: Clash) => {
-    const k = [c.a, c.b].map((s) => s && plainId(s)).join("|"); // one line per thing in the way, not one per copy
-    if (c.depth > (worst.get(k)?.depth ?? 0)) worst.set(k, c);
-  };
-  const place = (s: Measured, M: THREE.Matrix4): Posed => {
-    const pts = s.pts.map((p) => p.clone().applyMatrix4(M));
-    return { pts, box: boxOf(pts), axes: axesOf(M) };
-  };
-  // What already overlaps at rest is built that way (a strap in a gauntlet, a collar under a chin).
-  const atRest = new Map<string, number>(),
-    M0 = worldMatrices({ q: Object.fromEntries(BONES.map((b) => [b.name, new THREE.Quaternion()])) as Sample["q"], at: {} }),
-    restDepth = (a: Measured, b: Measured): number => {
-      const k = a.id + "|" + b.id;
-      if (!atRest.has(k)) atRest.set(k, overlap(place(a, M0[a.bone]), place(b, M0[b.bone])).depth);
-      return atRest.get(k)!;
-    };
-  const frames = Object.entries(clipsOf({ ...robot, modes: undefined })).flatMap(([clip, c]) => {
-    const steps = Math.round(c.time * LOOKS);
-    return Array.from({ length: steps + 1 }, (_, i) => {
-      const time = (c.time * i) / steps;
-      return {
-        clip,
-        time,
-        hovers: HOVER.has(clip) && time >= c.time * 0.25 && time <= c.time * 0.75,
-        m: worldMatrices(sample(c, time)),
-        live: new Map<Measured, Posed>(),
-      };
-    });
-  });
-  type Frame = (typeof frames)[number];
-  const get = (f: Frame, s: Measured): Posed => {
-    let w = f.live.get(s);
-    if (!w) f.live.set(s, (w = place(s, f.m[s.bone])));
-    return w;
-  };
-  /** The same solid, moved by `d` in the space of its bone. */
-  const shifted = (P: Posed, M: THREE.Matrix4, d?: V | null): Posed => {
-    if (!d) return P;
-    const w = d.clone().transformDirection(M).multiplyScalar(d.length());
-    return { pts: P.pts.map((p) => p.clone().add(w)), box: P.box.clone().translate(w), axes: P.axes };
-  };
-  /** How deep a pair meets in a frame when `by` moves some of the solids; 0 if it is let pass. */
-  const depthAt = (f: Frame, a: Measured, b: Measured, pass: number, by?: (s: Measured) => V | null): number => {
-    const [A, B] = [a, b].map((s) => {
-      const d = by?.(s),
-        P = get(f, s);
-      if (!d) return { P, M: f.m[s.bone] };
-      return { P: shifted(P, f.m[s.bone], d), M: f.m[s.bone].clone().multiply(new THREE.Matrix4().makeTranslation(d)) };
-    }) as [{ P: Posed; M: THREE.Matrix4 }, { P: Posed; M: THREE.Matrix4 }];
-    if (!A.P.box.intersectsBox(B.P.box)) return 0;
-    const { depth } = overlap(A.P, B.P);
-    if (depth <= pass) return 0;
-    // What moves has moved at rest too.
-    const [ma, mb] = [a, b].map((s) => by?.(s)),
-      rest = ma || mb ? overlap(shifted(place(a, M0[a.bone]), M0[a.bone], ma), shifted(place(b, M0[b.bone]), M0[b.bone], mb)).depth : restDepth(a, b);
-    return depth - rest <= pass * 0.7 || !meet(a, A.P, A.M, b, B.P, B.M) ? 0 : depth;
-  };
-  const pairs = PAIRS.flatMap(([ga, gb]) => (groups[ga] ?? []).flatMap((a) => (groups[gb] ?? []).map((b): [Measured, Measured] => [a, b])));
-  // An arm may go into its own shoulder: they share a joint. What the hand holds may not.
-  for (const side of ["L", "R"])
-    for (const a of groups["arm" + side] ?? []) if (a.hold) for (const b of groups["shoulder" + side] ?? []) pairs.push([a, b]);
-  for (const f of frames) {
-    for (const [a, b] of pairs) {
-      const depth = depthAt(f, a, b, LIMITS.clip);
-      if (depth) note({ clip: f.clip, time: f.time, a, b, depth });
-    }
-    if (!f.hovers)
-      for (const s of solids)
-        if (!s.frame && !/Leg|foot|skirt|hips/.test(s.bone)) {
-          const y = get(f, s).box.min.y;
-          if (y < -4) note({ clip: f.clip, time: f.time, a: s, b: null, depth: -y });
-        }
-  }
-  const found = [...worst.values()].sort((a, b) => b.depth - a.depth);
-  if (probe) return found;
-  const meeting = ({ clip, time, a }: Clash, b: Measured): [Vec3, Vec3] => {
-    const { m } = frames.find((f) => f.clip === clip && f.time === time)!,
-      bits = (s: Measured) => piecesOf(s).map((q) => boxOf(q.map((v) => v.clone().applyMatrix4(m[s.bone])))),
-      other = bits(b),
-      room = new THREE.Box3();
-    for (const x of bits(a)) for (const y of other) if (x.intersectsBox(y)) room.union(x.clone().intersect(y));
-    return [a, b].map((s) => {
-      const at = room.getCenter(new THREE.Vector3()).applyMatrix4(m[s.bone].clone().invert());
-      if (s.gear)
-        at.applyMatrix4(
-          chunks
-            .find((c) => c.slot === s.slot)!
-            .at!.clone()
-            .invert(),
-        );
-      return [s.mirrored ? -at.x : at.x, at.y, at.z].map(Math.round);
-    }) as unknown as [Vec3, Vec3];
-  };
-
-  // An agent does what a message says, so try it first: the smallest move that ends this clash and starts no other.
-  const strap = (slot: string) => chunks.find((c) => c.slot === slot);
-  /** Do the solids on the bone of `s` still hang on something when some have moved? What floated before is told elsewhere. */
-  const stillHeld = (s: Measured, by: (o: Measured) => V | null) => {
-    const frame = solids.filter((o) => o.bone === s.bone && o.frame),
-      here = solids.filter((o) => o.bone === s.bone && o.slot === s.slot && !o.frame),
-      loose = (list: Measured[]) =>
-        floating([...frame, ...list], frame.length ? frame : list.slice(0, 1), (o) => boxOf(o.pts)).flatMap((f) => f.all.map((o) => o.id)),
-      before = loose(here),
-      moved = here.map((o) => {
-        const d = by(o);
-        return d ? { ...o, matrix: new THREE.Matrix4().makeTranslation(d).multiply(o.matrix), pts: o.pts.map((p) => p.clone().add(d)) } : o;
-      });
-    return loose(moved).every((id) => before.includes(id) && !here.some((o) => o.id === id && by(o)));
-  };
-  /** What a person can move: a part by its "pos" (copies and the mirrored one follow), a shield by its mount. Never a thing in a hand. */
-  const lever = (s: Measured) => {
-    const shield = s.gear && SLOTS[s.slot as SlotName]?.type === "arm";
-    if (s.hold || (refit && !s.gear) || (s.part.copies?.orbit && !shield)) return null;
-    const held = shield ? new THREE.Matrix4().extractRotation(seatOf({ slot: s.slot as SlotName })) : null,
-      // Free parts put in the same place, such as a cloth and its inlay, are one thing: they go together.
-      kin = (o: Measured) =>
-        o.part === s.part ||
-        (!!s.part.pos &&
-          o.bone === s.bone &&
-          [o, s].every((x) => x.part.shape === "free" && !x.part.weld) &&
-          [o, s].map((x) => JSON.stringify([x.part.pos, x.part.rot])).every((x, _, all) => x === all[0])),
-      names = [...new Set(solids.filter((o) => o.gear === s.gear && !o.frame && kin(o)).map((o) => o.part.name))],
-      moves = (o: Measured) => (shield ? o.slot === s.slot : o.gear === s.gear && names.includes(o.part.name)),
-      // A module's parts are written in the module's own directions, and a pair sits mirrored on the two sides.
-      turned = (o: Measured, v: V) => (o.gear && !shield ? v.applyMatrix4(new THREE.Matrix4().extractRotation(strap(o.slot)!.at!)) : v);
-    return {
-      what: shield ? `the mount of "${s.slot}"` : `${names.map((n) => `"${n}"`).join(" and ")}${s.gear ? ` of ${s.gear}` : ""}`,
-      moves,
-      by: (v: Vec3) => (o: Measured) =>
-        !moves(o) ? null : held ? new THREE.Vector3(...v).applyMatrix4(held) : turned(o, new THREE.Vector3(o.mirrored ? -v[0] : v[0], v[1], v[2])),
-      holds: (v: Vec3) =>
-        shield
-          ? strapped(
-              solids.map((o) => ({ s: o, pts: o.pts, by: moves(o) ? new THREE.Vector3(...v).applyMatrix4(held!) : null })),
-              s.slot,
-            )
-          : (!v[1] || !s.bone.startsWith("foot")) && // the sole stays on the ground
-            stillHeld(s, (o) => (moves(o) ? turned(o, new THREE.Vector3(o.mirrored ? -v[0] : v[0], v[1], v[2])) : null)),
-      say: (v: Vec3) => {
-        if (!shield)
-          return `Add [${v.join(", ")}] to the "pos" of ${names.map((n) => `"${n}"`).join(" and ")}${s.gear ? ` in modules/${s.gear}.ts` : ""}`;
-        const mount = strap(s.slot)?.mount || undefined,
-          p = (mount?.pos ?? [0, 0, 0]).map((n, i) => +(n + v[i]!).toFixed(1));
-        return `Set mounts: { "${s.slot}": { pos: [${p.join(", ")}]${mount?.rot ? `, rot: [${mount.rot.join(", ")}]` : ""} } }`;
-      },
-    };
-  };
-  /** Or the whole module, by its hardpoint, both sides at once. It must keep hold of the armour under it. */
-  const rail = (s: Measured) => {
-    const type = SLOTS[s.slot as SlotName]?.type,
-      at = strap(s.slot)?.at,
-      mount = strap(s.slot)?.mount || undefined;
-    if (!s.gear || s.hold || !type || type === "arm" || type === "drone" || !at) return null;
-    const moves = (o: Measured) => o.gear === s.gear && SLOTS[o.slot as SlotName]?.type === type,
-      by = (v: Vec3) => (o: Measured) => (moves(o) ? new THREE.Vector3(o.slot.endsWith(".R") ? -v[0] : v[0], v[1], v[2]) : null),
-      mine = solids.filter((o) => o.slot === s.slot),
-      home = solids.filter((o) => !o.gear && o.bone === s.bone),
-      p = new THREE.Vector3().setFromMatrixPosition(at);
-    if (s.slot.endsWith(".R")) p.x *= -1;
-    const held = (v: Vec3) =>
-        mine.some((o) => {
-          const d = by(v)(o)!,
-            { box, axes, pts } = place(o, M0[o.bone]),
-            moved = { pts: pts.map((q) => q.clone().add(d)), box: box.clone().translate(d), axes };
-          return home.some((h) => overlap(moved, place(h, M0[h.bone])).depth > 0.3);
-        }),
-      adrift = !held([0, 0, 0]);
-    return {
-      what: `the mount of "${s.gear}"`,
-      moves,
-      by,
-      holds: (v: Vec3) => (adrift || held(v)) && (!v[0] || !!SLOTS[s.slot as SlotName].side), // a pack stays in the middle
-      say: (v: Vec3) => {
-        const pos = p.toArray().map((n, i) => +(n + v[i]!).toFixed(1));
-        return `Set mounts: { ${type}: { pos: [${pos.join(", ")}]${mount?.rot ? `, rot: [${mount.rot.join(", ")}]` : ""} } }, which moves the whole "${s.gear}"`;
-      },
-    };
-  };
-  /** Does a move of armour push a part into the others, so that it hardly shows? What was hidden before is told elsewhere. */
-  const was = new Map<Bone, Set<string>>(),
-    hides = (by: (o: Measured) => V | null) =>
-      [...new Set(solids.filter((o) => !o.gear && !o.frame && by(o)).map((o) => o.bone))].some((bone) => {
-        const here = solids.filter((o) => o.bone === bone && !o.gear);
-        if (!was.has(bone)) was.set(bone, new Set(buried(here).map(({ s }) => s.id)));
-        const now = here.map((o) => {
-          const d = by(o);
-          return d ? { ...o, matrix: new THREE.Matrix4().makeTranslation(d).multiply(o.matrix), pts: o.pts.map((q) => q.clone().add(d)) } : o;
-        });
-        return buried(now).some(({ s }) => !was.get(bone)!.has(s.id));
-      });
-  const along = (sizes: number[]) =>
-      sizes.flatMap((n) => [0, 1, 2].flatMap((k) => [n, -n].map((d) => [0, 1, 2].map((i) => (i === k ? d : 0)) as unknown as Vec3))),
-    steps = along([1, 1.5, 2, 3, 4]),
-    slides = [
-      ...along([1, 2, 3, 4, 6, 8]),
-      ...[-4, 4].flatMap((a) =>
-        [-4, 4].flatMap((b): Vec3[] => [
-          [a, b, 0],
-          [a, 0, b],
-          [0, a, b],
-        ]),
-      ),
-    ];
-  const same = (p: [Measured, Measured | null], c: Clash) => plainId(p[0]) === plainId(c.a) && (p[1] && plainId(p[1])) === (c.b && plainId(c.b));
-  // A weapon in both hands leads the arms. If it cuts an arm, the other fist may sit in the wrong place on the bar.
-  const led = Object.entries(holds).find(([, h]) => h.second),
-    cutsArm = (c: Clash) => !!c.b && [c.a, c.b].some((s) => s.hold) && [c.a, c.b].some((s) => /^(foreArm|hand|upperArm)/.test(s.bone));
-  if (led && found.some(cutsArm)) {
-    const [slot, h] = led,
-      [x, y, z] = h.second!.at;
-    for (const d of [-1.5, 1.5, -3, 3]) {
-      const at: Vec3 = [x, y, +(z + d).toFixed(1)];
-      if (Math.abs(at[2]) < 7 || Math.abs(at[2]) > 20) continue;
-      const left = clashIn(solids, { ...robot, holds: { ...holds, [slot]: { ...h, second: { ...h.second!, at } } } }, refit, true);
-      if (left.some(cutsArm) || left.length >= found.length) continue;
-      const mine = found.filter(cutsArm);
-      Object.assign(mine[0]!, { fix: `Set second: { at: [${at.join(", ")}] } in modules/${strap(slot)!.from}.ts`, more: mine.length - 1 });
-      // The arms move, so the other lines wait for the next look.
-      return [mine[0]!, ...found.filter((c) => !cutsArm(c)).map((c) => (c.b ? { ...c, after: "the second fist" } : c))];
-    }
-  }
-  // A module that meets things is in the wrong place, so first try to move all of it: the smallest move that ends most.
-  const settled = new Set<Clash>(),
-    moved = new Set<string>();
-  for (const gear of new Set(found.flatMap((c) => [c.a.gear, c.b?.gear]).filter((g) => g))) {
-    const its = found.filter((c) => c.b && !settled.has(c) && (c.a.gear === gear || c.b.gear === gear)),
-      first = its.flatMap((c) => [c.a, c.b!]).find((s) => s.gear === gear),
-      l = first && (rail(first) ?? (SLOTS[first.slot as SlotName]?.type === "arm" ? lever(first) : null));
-    if (!l) continue;
-    const mine = pairs.filter((p) => l.moves(p[0]) || l.moves(p[1])),
-      known = mine.filter((p) => found.some((o) => o.b && same(p, o))),
-      rest = mine.filter((p) => !known.includes(p));
-    let best = { v: null as Vec3 | null, ends: [] as Clash[] };
-    for (const v of slides) {
-      if (best.ends.length === its.length) break;
-      if (!l.holds(v)) continue;
-      const by = l.by(v),
-        free = (list: typeof pairs) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, by))),
-        ends = its.filter((c) => free(known.filter((p) => same(p, c))));
-      if (ends.length > best.ends.length && ends.length >= its.length / 2 && free(rest)) best = { v, ends };
-    }
-    if (!best.v) continue;
-    best.ends[0]!.fix = l.say(best.v);
-    best.ends[0]!.more = best.ends.length - 1;
-    best.ends[0]!.left = its.length - best.ends.length;
-    for (const c of its) settled.add(c);
-    moved.add(l.what);
-  }
-  // The same for a part of the armour that meets two things or more. A move for each pair is true for that pair alone:
-  // a person who makes them all adds them up, and the sum was never tried. Of two parts that can end as much, the one
-  // that moves less is told.
-  type Lever = NonNullable<ReturnType<typeof lever>>;
-  const jointly = (l: Lever) => {
-    const its = found.filter((c) => c.b && !settled.has(c) && (l.moves(c.a) || l.moves(c.b))),
-      mine = pairs.filter((p) => l.moves(p[0]) || l.moves(p[1])),
-      known = mine.filter((p) => found.some((o) => o.b && same(p, o))),
-      rest = mine.filter((p) => !known.includes(p));
-    let best = { l, its, v: null as Vec3 | null, ends: [] as Clash[] };
-    for (const v of its.length > 1 ? steps : []) {
-      if (best.ends.length === its.length) break;
-      if (!l.holds(v)) continue;
-      const by = l.by(v),
-        free = (list: typeof pairs) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, by))),
-        ends = its.filter((c) => free(known.filter((p) => same(p, c))));
-      if (ends.length > best.ends.length && ends.length > 1 && free(rest) && !hides(by)) best = { l, its, v, ends };
-    }
-    return best;
-  };
-  for (;;) {
-    const levers = new Map<string, Lever>();
-    for (const c of spoken(found))
-      for (const s of c.b && !settled.has(c) ? [c.a, c.b] : []) {
-        const l = s.gear || s.frame ? null : lever(s);
-        if (l && !moved.has(l.what)) levers.set(l.what, l);
-      }
-    const [best] = [...levers.values()]
-      .map(jointly)
-      .filter((o) => o.v)
-      .sort((p, q) => q.ends.length - p.ends.length || Math.hypot(...p.v!) - Math.hypot(...q.v!));
-    if (!best) break;
-    best.ends[0]!.fix = best.l.say(best.v!);
-    best.ends[0]!.more = best.ends.length - 1;
-    best.ends[0]!.left = best.its.length - best.ends.length;
-    for (const c of best.its) settled.add(c);
-    moved.add(best.l.what);
-  }
-  const told = found.filter((c) => c.fix || !settled.has(c));
-  for (const c of spoken(told)) {
-    if (!c.b || c.fix) continue;
-    // One move for one thing in one answer. A second one would be added to the first, and the two were tried apart.
-    const both = [c.a, c.b] as const,
-      mine = pairs.filter((p) => same(p, c)),
-      tries = [
-        ...steps.flatMap((v) => both.map(lever).flatMap((l) => (l ? [{ v, l }] : []))),
-        ...slides.flatMap((v) => both.map(rail).flatMap((l) => (l ? [{ v, l }] : []))),
-      ];
-    c.after = both.flatMap((s) => [lever(s), rail(s)]).find((l) => l && moved.has(l.what))?.what;
-    if (c.after) continue; // a move of the other one would be tried against a place that is given up
-    for (const { v, l } of tries) {
-      const by = l.by(v),
-        clear = (list: [Measured, Measured][], move = by) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, move)));
-      if (!clear(mine) || !l.holds(v)) continue;
-      // A welded part does not only move: its back stays on the body, so it gets longer or shorter. Look at the real one.
-      const real = new Map<Measured, Measured>();
-      const alone = (s: Measured) => !solids.some((o) => o.part.name === s.part.weld && o.gear === s.gear && by(o));
-      for (const s of mine.flat()) if (s.remade && by(s) && alone(s) && !real.has(s)) real.set(s, measured(s.remade(by(s)!)));
-      const made = new Set(real.values()),
-        now = (list: [Measured, Measured][]) => list.map(([a, b]): [Measured, Measured] => [real.get(a) ?? a, real.get(b) ?? b]),
-        move = (s: Measured) => (made.has(s) ? new THREE.Vector3() : by(s));
-      if (real.size && !clear(now(mine), move)) continue;
-      const others = pairs.filter((p) => !same(p, c) && (l.moves(p[0]) || l.moves(p[1])) && !found.some((o) => o.b && same(p, o)));
-      if (!clear(now(others), move) || hides(by)) continue;
-      c.fix = l.say(v);
-      moved.add(l.what);
-      break;
-    }
-  }
-  // A plate that swings less may end it too. Often one plate meets many things, so each try is kept.
-  const calmed = new Map<string, Clash[]>();
-  for (const c of spoken(told)) {
-    const plate = [c.a, c.b].find((s) => s && !s.gear && plateOf(s.bone) in LOOSE),
-      now = plate ? (loose[plate.bone] ?? 1) : 0;
-    if (!plate || !now) continue;
-    const name = plateOf(plate.bone);
-    for (const share of [0.6, 0.3, 0].map((x) => +(x * now).toFixed(2))) {
-      const key = `${name} ${share}`,
-        sides = Object.fromEntries(BONES.filter((b) => plateOf(b.name) === name && loose[b.name] !== 0).map((b) => [b.name, share])),
-        left = calmed.get(key) ?? clashIn(solids, { ...robot, loose: { ...loose, ...sides } }, refit, true);
-      calmed.set(key, left);
-      if (left.length >= found.length || left.some((o) => same([o.a, o.b], c))) continue;
-      c.calm = `set loose: { ${name}: ${share} } in mechs/${chunks.find((k) => k.slot === plate.slot)!.from}.ts, so that it swings less`;
-      break;
-    }
-  }
-  for (const c of spoken(told)) if (c.b && !c.fix && !c.calm) c.spots = meeting(c, c.b);
-  return told;
 }

@@ -8,35 +8,54 @@ export const BENDS = 1;
 // The sun's own highlight on gloss paint is so strong that a flat plate turns pure white when it faces the right way, and
 // then nobody can judge its colour. So it gets a ceiling. The soft reflections of the room stay as they are.
 const LIGHTS = "lights_physical_pars_fragment",
-  CEILING = "vec3( 0.22 )";
+  CEILING = 0.22;
+/** The light of the hangar. Each renderer that shows our designs takes it from here. */
+export const LIGHT = {
+  key: { color: "#fff3e2", strength: 2.6, from: [2.6, 5, 4] },
+  rim: { color: "#a9d4ff", strength: 1.8, from: [-4, 3, -4] },
+  fill: { sky: "#dfeaff", ground: "#54463c", strength: 0.55 },
+  /** How strong the room shows in the paint. */
+  room: 0.5,
+  /** The ceiling of a highlight. */
+  shine: CEILING,
+  exposure: 0.9,
+} as const;
+/** The panel lines. */
+export const INK = { color: "#14161c", opacity: 0.55 } as const;
+/** What the paint mirrors, blurred for each roughness. */
+export const roomOf = (renderer: THREE.WebGLRenderer) => new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 THREE.ShaderChunk[LIGHTS] = THREE.ShaderChunk[LIGHTS].replace(
   /(clearcoatSpecularDirect|reflectedLight\.directSpecular) \+= (\w+ \* BRDF_GGX\w*\([^;]+\));/g,
-  `$1 += min( $2, ${CEILING} );`,
+  `$1 += min( $2, vec3( ${CEILING} ) );`,
 );
 
 export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", preserve = false, clear = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: preserve, alpha: clear });
   renderer.toneMapping = THREE.NeutralToneMapping; // keeps a palette colour close to its hex; filmic curves turn red to orange
-  renderer.toneMappingExposure = 0.9;
+  renderer.toneMappingExposure = LIGHT.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   if (!clear) scene.background = new THREE.Color(ground);
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.5;
-  const key = new THREE.DirectionalLight("#fff3e2", 2.6);
-  key.position.set(2.6, 5, 4);
+  scene.environment = roomOf(renderer);
+  scene.environmentIntensity = LIGHT.room;
+  const key = new THREE.DirectionalLight(LIGHT.key.color, LIGHT.key.strength);
+  key.position.set(...LIGHT.key.from);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -2.6, right: 2.6, top: 3, bottom: -2, near: 0.5, far: 14 });
   key.shadow.normalBias = 0.012;
   key.shadow.radius = 4;
-  const rim = new THREE.DirectionalLight("#a9d4ff", 1.8);
-  rim.position.set(-4, 3, -4);
-  const fill = new THREE.HemisphereLight("#dfeaff", "#54463c", 0.55);
+  const rim = new THREE.DirectionalLight(LIGHT.rim.color, LIGHT.rim.strength);
+  rim.position.set(...LIGHT.rim.from);
+  const fill = new THREE.HemisphereLight(LIGHT.fill.sky, LIGHT.fill.ground, LIGHT.fill.strength);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(80, 48).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.38 }));
   floor.receiveShadow = true;
+  // The shadow is glass. This one lets nobody see what is under the floor: half of a spike of ice is down there.
+  const solid = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ colorWrite: false }));
+  solid.position.y = -0.004;
+  solid.renderOrder = -1;
+  floor.add(solid); // no floor, no ground to hide behind
   scene.add(key, rim, fill, floor);
   const setGround = (c: string) => {
     scene.background = new THREE.Color(c);
@@ -44,7 +63,7 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
   /** Shadows reach this far from the middle, in metres. No wider than needed: the same dots are spread over all of it. */
   const shade = (r: number) => {
     Object.assign(key.shadow.camera, { left: -r, right: r, top: Math.max(3, r), bottom: -Math.max(2, r), near: 0.5, far: 8 + r * 2.4 });
-    key.position.set(2.6, 5, 4).multiplyScalar(Math.max(1, r / 3));
+    key.position.set(...LIGHT.key.from).multiplyScalar(Math.max(1, r / 3));
     key.shadow.camera.updateProjectionMatrix();
   };
   // What is see-through mixes right only in linear light: mixed as screen colours, a soft gold glow turns lemon yellow. So the
@@ -161,27 +180,30 @@ export function makeStage(canvas: HTMLCanvasElement, { ground = "#34506b", prese
   return { renderer, scene, floor, key, setGround, shade, draw, show };
 }
 
+/** The hard edges of a piece, for each of its bones: two places for each line, where he was built. */
+export function edgesOf({ geometry }: THREE.Mesh): [bone: number, edges: THREE.BufferGeometry][] {
+  const pos = geometry.getAttribute("position"),
+    skin = geometry.getAttribute("skinIndex"),
+    by = new Map<number, number[]>();
+  for (let i = 0; i < pos.count; i += 3) {
+    const b = skin.getX(i);
+    if (!by.has(b)) by.set(b, []);
+    for (let k = 0; k < 3; k++) by.get(b)!.push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k));
+  }
+  return [...by].map(([b, list]) => {
+    const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
+    return [b, new THREE.EdgesGeometry(g, 34)];
+  });
+}
 /** Panel lines along every hard edge, riding on the bones. Each piece keeps its own, so they leave with it. */
-export function inkLines(mech: BuiltMech, color = "#14161c"): THREE.LineSegments[] {
-  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 }),
+export function inkLines(mech: BuiltMech, color: string = INK.color): THREE.LineSegments[] {
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: INK.opacity }),
     all: THREE.LineSegments[] = [];
   for (const piece of Object.values(mech.pieces)) {
-    const g0 = piece.mesh.geometry,
-      pos = g0.getAttribute("position"),
-      skin = g0.getAttribute("skinIndex"),
-      by = new Map<number, number[]>(),
-      lines: THREE.LineSegments[] = [];
+    const lines: THREE.LineSegments[] = [];
     piece.lines = lines;
-    for (let i = 0; i < pos.count; i += 3) {
-      const b = skin.getX(i);
-      if (!by.has(b)) by.set(b, []);
-      for (let k = 0; k < 3; k++) by.get(b)!.push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k));
-    }
-    for (const [b, list] of by) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
-      g.applyMatrix4(mech.skeleton.boneInverses[b]!);
-      const l = new THREE.LineSegments(new THREE.EdgesGeometry(g, 34), material);
+    for (const [b, edges] of edgesOf(piece.mesh)) {
+      const l = new THREE.LineSegments(edges.applyMatrix4(mech.skeleton.boneInverses[b]!), material);
       l.name = "ink";
       l.raycast = () => {};
       mech.skeleton.bones[b]!.add(l);

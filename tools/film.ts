@@ -102,7 +102,7 @@ function finish(name: string, frames: string, to: string) {
   if (GIFS.includes(name))
     run(...from, "-vf", "fps=15,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none", `${to}.gif`);
   run("-i", `${frames}/0000.jpg`, "-q:v", "4", `${to}.jpg`);
-  console.log(`docs/assets/${name}.mp4  ${readdirSync(frames).length} frames`);
+  console.log(`docs/assets/${name}.mp4  ${readdirSync(frames).length} frames. Is it good? Then: bun run films put`);
 }
 /** The arena of the website, with nobody at the wheel: he drives and shoots by himself, and always the same. */
 async function arena(frames: string) {

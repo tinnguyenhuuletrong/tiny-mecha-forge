@@ -40,7 +40,7 @@ Armour is cut into **ten regions**. Each one breaks off in one piece, and each c
 
 Under the armour is the dark **inner frame**. You see it at the joints, and when armour is gone.
 
-![Kestrel loses its armour, then comes back with parts of a castle](../assets/break-and-refit.gif)
+![Kestrel loses its armour, then comes back with parts of a castle](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/break-and-refit.gif)
 
 ## 3. Slot and size
 
