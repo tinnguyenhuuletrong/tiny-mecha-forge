@@ -15,7 +15,7 @@ export default defineModule({
     { name: "grip", shape: "box", color: "steel", size: [2.8, 7, 3.6], pos: [0, -0.5, 0] },
     { name: "bracket", shape: "box", color: "steel", size: [3, 4, 9], pos: [0, 3.4, 1] },
     { name: "foregrip", shape: "box", color: "steel", size: [2.8, 8, 3.4], pos: [0, -0.5, 16] },
-    { name: "pipe", shape: "cyl", color: "pipe", r: 5, h: 47.4, axis: "z", sides: 20, pos: [0, 8, 8.7] },
+    { name: "pipe", shape: "cyl", color: "pipe", r: 5, h: 45.3, axis: "z", sides: 20, pos: [0, 8, 9.75] },
     { name: "seam", shape: "ring", color: "steel", r: 5, thick: 1.4, pos: [0, 8, -8], copies: { n: 4, step: [0, 0, 11] } },
     {
       name: "mouth",

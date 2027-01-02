@@ -39,7 +39,7 @@ export default defineModule({
         [0, 0],
       ],
       depth: 3,
-      pos: [0, 5, -7],
+      pos: [0, 5, -3.9],
       rot: [0, 90, 0],
     },
     {

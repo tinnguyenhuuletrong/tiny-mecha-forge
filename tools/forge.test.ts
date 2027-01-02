@@ -395,18 +395,23 @@ test("when the second fist has to move, the other clashes wait for it", () => {
   expect(lines.filter((w) => w.includes("The second fist moves already, for a line above")).length).toBe(lines.length - 1);
   expect(lines.length).toBeGreaterThan(1);
 });
-test("a weapon that cuts into the shoulder of its own arm is told", () => {
+test("a weapon that cuts into the shoulder of its own arm is a fault, and the length that is told clears it", () => {
   const m = starter(),
-    says = (z: number) => {
-      const board = block({ name: "board", fits: ["hand"], size: "L", hold: "blade" });
-      board.parts = [
-        { name: "bar", shape: "cyl", color: "main", r: 1.5, h: 50, axis: "z", pos: [0, 0, 20] },
-        { name: "wide", shape: "box", color: "main", size: [4, 30, 16], pos: [0, 4, z] },
+    says = (back: number) => {
+      const rifle = block({ name: "rifle", fits: ["hand"], size: "L", hold: "gun" });
+      rifle.parts = [
+        { name: "grip", shape: "box", color: "main", size: [3, 8, 4] },
+        { name: "barrel", shape: "box", color: "main", size: [6, 6, 30 - back], pos: [0, 6, (30 + back) / 2] },
       ];
-      return validate({ ...m, slots: { "hand.R": "board" } }, { library: { ...lib, modules: { ...lib.modules, board } } }).hints!.join("\n");
-    };
-  expect(says(12)).toMatch(/"board\/wide" cuts [\d.]+u into "\w+'"/);
-  expect(says(44)).not.toContain("board/wide");
+      return validate({ ...m, slots: { "hand.R": "rifle" } }, { library: { ...lib, modules: { ...lib.modules, rifle } } }).warnings.filter((w) =>
+        w.includes('"rifle/barrel" cuts'),
+      );
+    },
+    [long] = says(-24),
+    z = /reach further back than z = (-\d+) in modules\/rifle.ts \(now -24\)/.exec(long ?? "")?.[1];
+  expect(long).toMatch(/into "\w+'"/);
+  expect(z).toBeDefined();
+  expect(says(+z!)).toEqual([]);
 });
 test("skin() closes the end of a bent plate along its outline", () => {
   const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),
