@@ -121,16 +121,16 @@ test("who stops a ray is hurt by it, however he stands", () => {
 });
 test("a wall stops a ray: the shot that breaks it does not hurt who stands behind it", () => {
   const broke: string[] = [];
-  for (const [name, move, far] of [
-    ["ironhex", "palm", 0.75],
-    ["ironhex", "palm-both", 0.75],
-    ["lantern", "chop", 1.6], // his blade must not get there
+  for (const [name, move] of [
+    ["ironhex", "palm"],
+    ["ironhex", "palm-both"],
+    ["lantern", "chop"],
   ] as const) {
     const { w, me, foe, plays } = meet(name, 2.4),
       pillar = w.yard.blocks.find((b) => b.stuff === "stone" && b.solid.half[1] > 0.5)!,
       [x, , z] = pillar.solid.pos;
-    me.pos.set(x, 0, z - 1.2);
-    foe.home.set(x, 0, z + far);
+    me.pos.set(x, 0, z - 2);
+    foe.home.set(x, 0, z + 0.8);
     for (let shots = 1; pillar.down === undefined && shots < 5; shots++) {
       foe.pos.copy(foe.home);
       shoot(w, me, { move }, from(foe));
