@@ -186,7 +186,7 @@ export default function Home(): ReactNode {
         <Feature
           title="Big weapons take two hands"
           film="two-hands"
-          label="An oar, a scythe, a rifle, a greatsword and a gatling gun, each held in two hands"
+          label="A scythe, an oar, a gun made from a bassoon, a greatsword and a gatling gun, each held in two hands"
           to="/docs/guides/make-a-weapon"
           link="Make a weapon"
         >

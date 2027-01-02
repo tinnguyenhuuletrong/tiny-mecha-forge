@@ -36,6 +36,10 @@ These are the wilder effects. They are **not** part of the plain [effect format]
 
 **[Try them in the arena](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena/index.html)**: your hero against a puppet, and you choose both. It is a place to test moves, so nothing has to cool down.
 
+<video src="../../arena.mp4" poster="../../arena.jpg" width="100%" controls autoplay loop muted playsinline></video>
+
+Four robots fight by themselves in this film. It does not play here? Open [the film](https://tinnguyenhuuletrong.github.io/tiny-mecha-forge/arena.mp4).
+
 ```text
    Q W E A S D     his moves in this form. Hold the key: its shape lies on the floor. Let go: he does it at the mouse
    R               his great move, from any form
