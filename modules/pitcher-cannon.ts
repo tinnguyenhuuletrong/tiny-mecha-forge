@@ -6,10 +6,10 @@ import type { Surf } from "../parts/flytrap.ts";
 
 // The trumpet's skin, bare: [height of the middle, z, radius]. The last few turn back in and hollow the mouth.
 const STEM: Vec3[] = [
-  [-3.4, -21, 0.7],
-  [0.4, -17, 1.8],
-  [3, -10, 2.9],
-  [4.2, -2, 3.7],
+  [11.4, -2.6, 0.7], // the end of the stalk rolls up, like a young fern
+  [9, -4.9, 1.4],
+  [5.6, -4.1, 2.6],
+  [4.2, 0, 3.7],
   [4.2, 6, 4.6],
   [4, 13, 5.6],
 ];

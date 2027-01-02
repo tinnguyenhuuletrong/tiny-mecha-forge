@@ -52,7 +52,7 @@ function corners(pts: V[]): V[] {
       e = e.next;
     } while (e !== f.edge);
   }
-  return [...out];
+  return out.size > 4 ? [...out] : few; // of a flat thing the hull keeps four points, wherever its rim is
 }
 export interface Shaped extends Placed {
   pts: V[];

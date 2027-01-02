@@ -5,7 +5,23 @@
 import * as THREE from "three";
 import { ConvexHull } from "three/examples/jsm/math/ConvexHull.js";
 import { type Kind, SHAPES, floats } from "./shapes.ts";
-import type { Bone, FormName, Library, Loadout, Mech, MeshPiece, Mode, Module, Paint, Part, RegionName, SlotName, SlotType, Vec3 } from "./types.ts";
+import type {
+  Bone,
+  FormName,
+  Library,
+  Loadout,
+  Mech,
+  MeshPiece,
+  Mode,
+  Module,
+  Paint,
+  Part,
+  RegionName,
+  SlotName,
+  SlotType,
+  Solid,
+  Vec3,
+} from "./types.ts";
 import { BONES, BONE, HOLD_NAMES, isFormBone } from "./skeleton.ts";
 import {
   type Assembly,
@@ -1103,18 +1119,14 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
   if (motion) throughShoulder(solids, assembly, !!loadout.base, warn);
   const clashes = motion ? clashIn(solids, assembly, !!loadout.base) : [];
   const owner = (s: Measured) => assembly.chunks.find((k) => k.slot === s.slot)!.from;
-  const hints: string[] = [],
-    // A thing in the hand that meets its own shoulder is mostly behind the arm: worth a look, and not always a fault.
-    behind = clashes.filter(ownShoulder),
-    open = clashes.length - behind.length;
-  for (const c of spoken(clashes)) {
-    const say: Say = ownShoulder(c) ? (line) => hints.push(line) : warn;
+  const hints: string[] = [];
+  for (const c of clashes.slice(0, TOLD)) {
     const at = `In "${c.clip}" at ${c.time.toFixed(2)}s, "${c.a.id}" cuts ${c.depth.toFixed(1)}u into`,
       big = Math.ceil(c.depth - LIMITS.clip + 0.5);
     const yours = [c.a, c.b].flatMap((s, i): [Measured, 0 | 1][] => (s && (s.gear || !loadout.base) ? [[s, i as 0 | 1]] : []));
-    if (!c.b) say(`${at} the floor. ${c.calm ? `${capital(c.calm)}, or make` : "Make"} it ${big}u shorter.`);
+    if (!c.b) warn(`${at} the floor. ${c.calm ? `${capital(c.calm)}, or make` : "Make"} it ${big}u shorter.`);
     else
-      say(
+      warn(
         `${at} "${c.b.id}". ${
           c.fix
             ? `${c.fix}: tried, and it clears ${c.more ? `this and ${c.more} more clashes of it` : "this pair"} in every clip.${c.left ? ` Do it first: ${c.left} more may need another change after it.` : ""}${c.calm ? ` Or ${c.calm}: tried too.` : ""}`
@@ -1132,8 +1144,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
         }`,
       );
   }
-  if (open > 8) warn(`...and ${open - 8} more pairs clash in motion.`);
-  if (behind.length > 3) hints.push(`...and ${behind.length - 3} more pairs of a weapon and the shoulder that carries it.`);
+  if (clashes.length > TOLD) warn(`...and ${clashes.length - TOLD} more pairs clash in motion.`);
 
   const modes: Record<string, unknown> = {};
   for (const [form, mode] of Object.entries(bp.modes ?? {}) as [FormName, Mode][]) {
@@ -1223,9 +1234,19 @@ interface Clash {
   /** No move was found, and one of the two moves already for a line above. */
   after?: string;
 }
-const ownShoulder = ({ a, b }: Clash) => !!a.hold && !!b && GROUP(b.bone) === `shoulder${GROUP(a.bone)!.slice(-1)}`;
-/** The ones that are told, each with a way out. The rest are only counted. */
-const spoken = (list: Clash[]) => [...list.filter((c) => !ownShoulder(c)).slice(0, 8), ...list.filter(ownShoulder).slice(0, 3)];
+/** So many are told, each with a way out. The rest are only counted. */
+const TOLD = 8;
+/** The handle needs this much behind the fist. */
+const SHORTEST = -6;
+/** The same solid with nothing behind `z` of its module: what was there is pushed flat against that plane. */
+function cutBack(s: Measured, at: THREE.Matrix4, z: number): Measured {
+  const back = at.clone().invert(),
+    mesh = solidGeometry(s).map(({ geometry, color }) => {
+      const flat = floats(geometry.applyMatrix4(back)).map((v, i) => (i % 3 === 2 ? Math.max(z, v) : v));
+      return { color, at: flat, tri: flat.slice(0, flat.length / 3).map((_, i) => i) };
+    });
+  return measured({ ...s, part: { name: s.part.name, color: s.part.color, shape: "free", mesh } as Solid, matrix: at });
+}
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** How often in a second a move is looked at. A heavy blade falls in a tenth of a second: 8 looks at a whole move missed clashes of 8u. */
 /** How often a second `inspect` looks for a clash in a move. */
@@ -1291,13 +1312,18 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
     if (!A.P.box.intersectsBox(B.P.box)) return 0;
     const { depth } = overlap(A.P, B.P);
     if (depth <= pass) return 0;
-    // What moves has moved at rest too.
+    // What moves has moved at rest too. What a hand holds is never built into the armour: when he stands with his arms straight down, nobody sees him.
     const [ma, mb] = [a, b].map((s) => by?.(s)),
-      rest = ma || mb ? overlap(shifted(place(a, M0[a.bone]), M0[a.bone], ma), shifted(place(b, M0[b.bone]), M0[b.bone], mb)).depth : restDepth(a, b);
+      rest =
+        a.hold || b.hold
+          ? 0
+          : ma || mb
+            ? overlap(shifted(place(a, M0[a.bone]), M0[a.bone], ma), shifted(place(b, M0[b.bone]), M0[b.bone], mb)).depth
+            : restDepth(a, b);
     return depth - rest <= pass * 0.7 || !meet(a, A.P, A.M, b, B.P, B.M) ? 0 : depth;
   };
   const pairs = PAIRS.flatMap(([ga, gb]) => (groups[ga] ?? []).flatMap((a) => (groups[gb] ?? []).map((b): [Measured, Measured] => [a, b])));
-  // An arm may go into its own shoulder: they share a joint. What the hand holds may not.
+  // An arm may go into its own shoulder: they share a joint. What the hand holds may not. A shield may: it covers the shoulder, so nobody sees them meet.
   for (const side of ["L", "R"])
     for (const a of groups["arm" + side] ?? []) if (a.hold) for (const b of groups["shoulder" + side] ?? []) pairs.push([a, b]);
   for (const f of frames) {
@@ -1460,9 +1486,27 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
       return [mine[0]!, ...found.filter((c) => !cutsArm(c)).map((c) => (c.b ? { ...c, after: "the second fist" } : c))];
     }
   }
-  // A module that meets things is in the wrong place, so first try to move all of it: the smallest move that ends most.
   const settled = new Set<Clash>(),
     moved = new Set<string>();
+  // The barrel of a gun runs along the forearm, so a long stock goes up past the elbow and into the shoulder. No armour can
+  // move out of that way: try how short the back of the weapon must be.
+  for (const gear of new Set(found.flatMap(({ a }) => (a.hold && a.gear ? [a.gear] : [])))) {
+    const its = found.filter((c) => c.a.hold && c.a.gear === gear && c.b && GROUP(c.b.bone) === `shoulder${GROUP(c.a.bone)!.slice(-1)}`);
+    if (!its.length) continue;
+    const held = solids.filter((s) => s.hold && s.gear === gear), // in both hands, if he has two: it is one file
+      at = (s: Measured) => strap(s.slot)!.at!,
+      own = pairs.filter(([a, b]) => held.includes(a) && its.some((c) => same([a, b], c))),
+      back = Math.min(...held.map((s) => boxOf(s.pts.map((p) => p.clone().applyMatrix4(at(s).clone().invert()))).min.z));
+    for (let z = Math.ceil(back); z <= SHORTEST; z++) {
+      const short = new Map(held.map((s) => [s, cutBack(s, at(s), z)]));
+      if (!frames.every((f) => own.every(([a, b]) => !depthAt(f, short.get(a)!, b, LIMITS.clip - 0.3)))) continue;
+      its[0]!.fix = `Let nothing of it reach further back than z = ${z} in modules/${gear}.ts (now ${Math.round(back)}), because there it goes up along the arm`;
+      its[0]!.more = its.length - 1;
+      for (const c of its) settled.add(c);
+      break;
+    }
+  }
+  // A module that meets things is in the wrong place, so first try to move all of it: the smallest move that ends most.
   for (const gear of new Set(found.flatMap((c) => [c.a.gear, c.b?.gear]).filter((g) => g))) {
     const its = found.filter((c) => c.b && !settled.has(c) && (c.a.gear === gear || c.b.gear === gear)),
       first = its.flatMap((c) => [c.a, c.b!]).find((s) => s.gear === gear),
@@ -1509,7 +1553,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
   };
   for (;;) {
     const levers = new Map<string, Lever>();
-    for (const c of spoken(found))
+    for (const c of found.slice(0, TOLD))
       for (const s of c.b && !settled.has(c) ? [c.a, c.b] : []) {
         const l = s.gear || s.frame ? null : lever(s);
         if (l && !moved.has(l.what)) levers.set(l.what, l);
@@ -1526,7 +1570,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
     moved.add(best.l.what);
   }
   const told = found.filter((c) => c.fix || !settled.has(c));
-  for (const c of spoken(told)) {
+  for (const c of told.slice(0, TOLD)) {
     if (!c.b || c.fix) continue;
     // One move for one thing in one answer. A second one would be added to the first, and the two were tried apart.
     const both = [c.a, c.b] as const,
@@ -1558,7 +1602,7 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
   }
   // A plate that swings less may end it too. Often one plate meets many things, so each try is kept.
   const calmed = new Map<string, Clash[]>();
-  for (const c of spoken(told)) {
+  for (const c of told.slice(0, TOLD)) {
     const plate = [c.a, c.b].find((s) => s && !s.gear && plateOf(s.bone) in LOOSE),
       now = plate ? (loose[plate.bone] ?? 1) : 0;
     if (!plate || !now) continue;
@@ -1573,6 +1617,6 @@ function clashIn(solids: Measured[], robot: Assembly, refit: boolean, probe = fa
       break;
     }
   }
-  for (const c of spoken(told)) if (c.b && !c.fix && !c.calm) c.spots = meeting(c, c.b);
+  for (const c of told.slice(0, TOLD)) if (c.b && !c.fix && !c.calm) c.spots = meeting(c, c.b);
   return told;
 }

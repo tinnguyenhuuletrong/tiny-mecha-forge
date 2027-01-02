@@ -27,7 +27,7 @@ import { clipsOf, makeClips, sample } from "../src/moves.ts";
 import { leaks } from "../src/leaks.ts";
 import { BONES, HOLD_NAMES, SOLE, runtimeName } from "../src/skeleton.ts";
 import { SIZES, SLOT_TYPES, slotNames } from "../src/slots.ts";
-import type { Bone, Loadout, Mech, MeshPiece, Module, Vec3 } from "../src/types.ts";
+import type { Bone, Loadout, Mech, MeshPiece, Module, SlotName, Vec3 } from "../src/types.ts";
 import { validate, validateModule, worldMatrices } from "../src/validate.ts";
 import template from "../templates/mech.ts";
 import { glb as exported } from "./export.ts";
@@ -395,18 +395,32 @@ test("when the second fist has to move, the other clashes wait for it", () => {
   expect(lines.filter((w) => w.includes("The second fist moves already, for a line above")).length).toBe(lines.length - 1);
   expect(lines.length).toBeGreaterThan(1);
 });
-test("a weapon that cuts into the shoulder of its own arm is told", () => {
-  const m = starter(),
-    says = (z: number) => {
-      const board = block({ name: "board", fits: ["hand"], size: "L", hold: "blade" });
-      board.parts = [
-        { name: "bar", shape: "cyl", color: "main", r: 1.5, h: 50, axis: "z", pos: [0, 0, 20] },
-        { name: "wide", shape: "box", color: "main", size: [4, 30, 16], pos: [0, 4, z] },
-      ];
-      return validate({ ...m, slots: { "hand.R": "board" } }, { library: { ...lib, modules: { ...lib.modules, board } } }).hints!.join("\n");
+test("a weapon that cuts into the shoulder of its own arm is a fault, and the length that is told clears it", () => {
+  const box = (back: number): Module["parts"] => [
+      { name: "barrel", shape: "box", color: "main", size: [6, 6, 30 - back], pos: [0, 6, (30 + back) / 2] },
+    ],
+    // Pushed flat, a round butt is a disc: all of its rim counts.
+    round = (back: number): Module["parts"] => [
+      { name: "barrel", shape: "box", color: "main", size: [3, 3, 30 - back], pos: [0, 6, (30 + back) / 2] },
+      { name: "butt", shape: "cyl", color: "main", r: 8, h: 2, axis: "z", sides: 48, pos: [0, 6, back + 1] },
+    ],
+    says = (name: string, slots: SlotName[], parts: Module["parts"]) => {
+      const rifle = block({ name: "rifle", fits: ["hand"], size: "L", hold: "gun" });
+      rifle.parts = [{ name: "grip", shape: "box", color: "main", size: [3, 8, 4] }, ...parts];
+      return validate(
+        { ...mech(name), slots: Object.fromEntries(slots.map((s) => [s, "rifle"])) },
+        { library: { ...lib, modules: { ...lib.modules, rifle } } },
+      ).warnings.filter((w) => /"rifle\/\w+'*" cuts [^"]+"[^"]*'?"/.test(w) && !w.includes("the floor"));
     };
-  expect(says(12)).toMatch(/"board\/wide" cuts [\d.]+u into "\w+'"/);
-  expect(says(44)).not.toContain("board/wide");
+  for (const [name, slots, parts] of [
+    ["rookie", ["hand.R"], box],
+    ["kestrel", ["hand.R", "hand.L"], box],
+    ["cadenza", ["hand.L"], round],
+  ] as [string, SlotName[], typeof box][]) {
+    const z = says(name, slots, parts(-24)).flatMap((w) => /further back than z = (-\d+) in modules\/rifle.ts/.exec(w)?.[1] ?? [])[0];
+    expect(z, name).toBeDefined();
+    expect(says(name, slots, parts(+z!)), name).toEqual([]);
+  }
 });
 test("skin() closes the end of a bent plate along its outline", () => {
   const row = (r: number, y: number) => Array.from({ length: 9 }, (_, i): Vec3 => [r * Math.sin(i * 0.26 - 1.04), y, r * Math.cos(i * 0.26 - 1.04)]),
