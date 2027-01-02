@@ -74,7 +74,7 @@ You do **not** draw a pose. The moves say where the weapon goes, and the compute
    [1] = main hand            [2] = second hand, 7 to 20u away
 ```
 
-The other hand must be empty, and that arm must have no shield. If not, the robot holds the weapon in one hand. Nothing breaks. `bun run inspect <mech>` tells you: `"hands": "both"`, or `"one: arm.L carries elytron"`.
+The other hand must be empty, and that arm must have no shield. If not, the robot holds the weapon in one hand. Nothing breaks. `bun run inspect <mech>` tells you: `"hands": "both"`, or `"one: arm.L carries wingcase"`.
 
 ## Shields
 

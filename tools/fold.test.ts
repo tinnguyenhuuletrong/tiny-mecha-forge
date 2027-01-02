@@ -37,7 +37,7 @@ test("a transform starts and ends exactly on the clips either side of it", () =>
 });
 
 test("what he carries hides before anything folds, and the parts of the form come out after it", () => {
-  for (const slots of [{}, { "hand.R": "stoop", arm: "none" }, { "hand.R": "snout-rifle", "hand.L": "ember-saber", "arm.L": "gong-shield" }]) {
+  for (const slots of [{}, { "hand.R": "stoop", arm: "none" }, { "hand.R": "stylograph", "hand.L": "ember-saber", "arm.L": "gong-shield" }]) {
     const c = clipsOf(assemble(mech("mantle"), { slots }, lib))["to-ship"]!,
       size = (t: number, b: Bone) => sample(c, t).size![b]!.length();
     for (const b of ["grip.L", "grip.R", "shield.L", "shield.R"] as Bone[]) {

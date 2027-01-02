@@ -133,7 +133,7 @@ const ARMOUR: Slot[] = ["pauldron.R", "head", "sleeve.L", "pack", "leg.R", "ches
 export const FILMS: Record<string, Film> = {
   "one-skeleton": {
     tall: 3,
-    beats: ["kestrel", "rampart", "tamamushi", "fathom", "cadenza", "caboose", "carillon", "mantle", "lantern"].map((who) => ({
+    beats: ["kestrel", "rampart", "dynast", "fathom", "cadenza", "caboose", "carillon", "mantle", "lantern"].map((who) => ({
       who,
       clip: "run",
       time: 0.7,
@@ -224,7 +224,7 @@ export const FILMS: Record<string, Film> = {
     beats: [
       { who: "harbour-guard", clip: "slash", time: 0 },
       { who: "lantern", clip: "chop", time: 0 },
-      { who: "tamamushi-marksman", clip: "shoot", time: 0 },
+      { who: "bassoon-cadenza", clip: "shoot", time: 0 },
       { who: "field-marshal", clip: "chop", time: 0 },
       { who: "pepper-stoker", clip: "burst", time: 0 },
     ],

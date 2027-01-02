@@ -8,8 +8,8 @@ import { KINDS, ROOT, names } from "./lib.ts";
 /** The robots we promise stay good: no change of the forge gets in before they are checked. A new robot is not in here by
  * itself: the owner of the project adds one that everybody should wait for. */
 export const CORE = [
-  "aerogram", "barcarole", "caboose", "cadenza", "carillon", "colophon", "dynast", "fathom", "fenwarden", "giao-thua", "kestrel", "lantern",
-  "mantle", "perigee", "rampart", "riposte", "rubric", "sastruga", "sekhem", "tako", "tamamushi", "testudo", "tocsin",
+  "aerogram", "barcarole", "caboose", "cadenza", "carillon", "dynast", "fathom", "fenwarden", "giao-thua", "kestrel", "lantern",
+  "mantle", "perigee", "rampart", "riposte", "rubric", "sastruga", "sekhem", "tako", "testudo", "tocsin",
   "emberlow", "seamswift", "portmanteau", // one creature for each body
 ]; // prettier-ignore
 
