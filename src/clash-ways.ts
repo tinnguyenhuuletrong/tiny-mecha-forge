@@ -1,4 +1,5 @@
-// An agent does what a message says. So each way out of a clash is tried first, and only what worked is told.
+// The ways out of a clash, each one tried before it is told.
+// An agent does what a message says, so only what worked is told.
 //
 //   found --> secondFist --> shorterBack --> moduleAway --> armourAway --> oneAway --> swingLess --> where they meet
 //             each way writes `fix` into the clashes that it ends, and leaves the others to the next one

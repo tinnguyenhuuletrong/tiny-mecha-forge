@@ -35,6 +35,8 @@ class Walls implements Listener {
     private readonly w: World,
     private readonly r: Robot,
     private readonly lands: (hit: Hit) => void,
+    /** Somebody was hit by it, so it does not get to the wall behind him. */
+    private readonly stopped: (e: HurtEvent) => boolean,
   ) {}
   begin() {
     this.live = [];
@@ -61,7 +63,7 @@ class Walls implements Listener {
     if (e.how === "target") for (const p of targets(r)) crash(w, new THREE.Vector3(p[0], 0, p[2]), 0.8, 2);
     else if (e.how === "round") crash(w, r.pos, e.reach, 2, 4);
     else if (e.how === "fan") {
-      const wall = ray(w.yard.solids, [x, 0.3, z], way(r.yaw), e.reach);
+      const wall = this.stopped(e) ? undefined : ray(w.yard.solids, [x, 0.3, z], way(r.yaw), e.reach);
       if (wall) this.lands(wall);
     } else if (e.how === "line") {
       const yaw = r.yaw + THREE.MathUtils.degToRad(e.turn),
@@ -70,7 +72,7 @@ class Walls implements Listener {
       crash(w, new THREE.Vector3(x + dx * far, 0, z + dz * far), e.wide / 2 + 0.1, 1);
     } else {
       const pose = muzzle(r, e.from),
-        hit = pose && w.hits(r, pose.pos, along(pose));
+        hit = pose && (r.ray ?? w.hits(r, pose.pos, along(pose)));
       if (!hit || hit.who) return;
       if (great(r)) crash(w, new THREE.Vector3(...hit.pos), 0.3, 0.5);
       else this.lands(hit);
@@ -79,6 +81,8 @@ class Walls implements Listener {
 }
 /** All that listens to his moves. */
 export function listen(w: World, r: Robot): Robot["moves"] {
+  /** The blow that hit somebody last, in this round of the move. */
+  let last: HurtEvent | undefined;
   /** He hit something: his own sparks for it, and what it does there. */
   const lands = (hit: Hit, much: number) => {
       moves.tell("hit", aimed(hit.pos, hit.out));
@@ -86,10 +90,11 @@ export function listen(w: World, r: Robot): Robot["moves"] {
     },
     fight = new Fight<Robot["body"]>({
       node: (name) => muzzle(r, name),
-      reach: (p) => w.hits(r, p.pos, along(p as Pose)).reach,
+      reach: (p) => (r.ray ? Math.hypot(...r.ray.pos.map((v, i) => v - p.pos[i]!)) : w.hits(r, p.pos, along(p as Pose)).reach),
       hurt({ who }, much, by) {
+        last = by;
         const pose = by.how === "ray" ? muzzle(r, by.from) : undefined,
-          met = pose && w.hits(r, pose.pos, along(pose)),
+          met = pose && (r.ray ?? w.hits(r, pose.pos, along(pose))),
           out = r.pos.clone().sub(who.pos).setY(0).normalize(),
           at = met?.who === who ? met : { pos: from(who).addScaledVector(out, 0.35).toArray(), out: out.toArray() };
         moves.tell("hit", aimed(at.pos, at.out));
@@ -103,10 +108,15 @@ export function listen(w: World, r: Robot): Robot["moves"] {
         lands(w.hits(r, start, side ? mine : there), much);
       },
     }),
-    walls = new Walls(w, r, (hit) => lands(hit, 0)),
+    walls = new Walls(
+      w,
+      r,
+      (hit) => lands(hit, 0),
+      (e) => last === e,
+    ),
     // A move that is only shown hurts nobody.
     means: Listener = {
-      begin: () => (fight.begin(), walls.begin()),
+      begin: () => ((last = undefined), fight.begin(), walls.begin()),
       start: (e) => r.act?.to && (fight.start(e), walls.start(e)),
       stop: (e, cut) => (fight.stop(e, cut), walls.stop(e, cut)),
     },

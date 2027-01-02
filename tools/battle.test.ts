@@ -48,7 +48,7 @@ test("each hand of Ironhex that burns hurts: two rays are one whole move", () =>
   plays(me.f.clips[move]!.time);
   expect(lost(foe)).toBe(2);
 });
-test("every move with a name for its way hurts the puppet in front, and a wall in its way", () => {
+test("every move with a name for its way hurts the puppet in front", () => {
   for (const name of ["sastruga", "fenwarden", "rookie", "lantern", "mantle"]) {
     const { w, me, foe, plays } = meet(name, 1.3);
     for (const move of me.f.moves("").filter(me.f.way)) {
@@ -96,4 +96,83 @@ test("a ray breaks a wall, a tool breaks who stands there, and he comes back who
   act(w, me, "chop", me.pos.clone().setX(crate.solid.pos[0]).setY(0.3));
   plays(1.6);
   expect(stands()).toBeLessThan(all);
+});
+
+test("who stops a ray is hurt by it, however he stands", () => {
+  for (const name of ["ironhex", "sekhem", "lantern"]) {
+    const { w, me, foe, plays } = meet(name, 1),
+      all = (form: string) => me.f.moves(form).filter((n) => me.f.way(n) === "beam");
+    for (const form of ["", "ship"].filter((f) => me.f.forms.includes(f)))
+      for (const move of all(form))
+        for (const far of [0.8, 1.5, 2.6])
+          for (const turn of [0, 45, 90]) {
+            [foe.hp, foe.end, me.form] = [10, undefined, form];
+            me.pos.copy(me.home);
+            foe.home = me.pos.clone().setX(me.pos.x + far);
+            foe.pos.copy(foe.home);
+            foe.yaw = (turn * Math.PI) / 180;
+            w.yard.mend();
+            shoot(w, me, { move }, from(foe));
+            plays(me.f.clips[move]!.time);
+            const ray = me.f.hurts(move).reduce((n, h) => n + (h.how === "ray" ? 2 * h.share : 0), 0);
+            expect(lost(foe), `${name} ${move} at ${far} m, turned ${turn}`).toBeGreaterThanOrEqual(ray - 0.01);
+          }
+  }
+});
+test("a wall stops a ray: the shot that breaks it does not hurt who stands behind it", () => {
+  const { w, me, foe, plays } = meet("ironhex", 2.4),
+    move = me.f.moves("").find((n) => me.f.way(n) === "beam")!,
+    pillar = w.yard.blocks.find((b) => b.stuff === "stone" && b.solid.half[1] > 0.5)!,
+    [x, , z] = pillar.solid.pos;
+  me.pos.set(x - 1.2, 0, z);
+  foe.home.set(x + 1.2, 0, z);
+  for (let shots = 1; pillar.down === undefined; shots++) {
+    expect(shots).toBeLessThan(5);
+    foe.pos.copy(foe.home);
+    shoot(w, me, { move }, from(foe));
+    plays(me.f.clips[move]!.time);
+    expect(lost(foe), `shot ${shots}`).toBe(0);
+  }
+  shoot(w, me, { move }, from(foe));
+  plays(me.f.clips[move]!.time);
+  expect(lost(foe)).toBe(2);
+});
+test("a great move costs three blows, and breaks what stands in its way", () => {
+  const { w, me, foe, plays } = meet("sastruga", 2),
+    { move } = me.f.skill!,
+    crate = w.yard.blocks.find((b) => b.stuff === "wood")!;
+  shoot(w, me, { move }, from(foe));
+  plays(me.f.clips[move]!.time);
+  expect(lost(foe)).toBe(3);
+  const [x, , z] = crate.solid.pos;
+  me.pos.set(x - 2, 0, z);
+  shoot(w, me, { move }, me.pos.clone().setX(x));
+  plays(me.f.clips[move]!.time);
+  expect(crate.down).toBeDefined();
+});
+test("a blow breaks a wall, but not the one behind who was hit", () => {
+  for (const there of [false, true]) {
+    const { w, me, foe, plays } = meet("sastruga", 1.1),
+      crate = w.yard.blocks.find((b) => b.stuff === "wood")!,
+      [x, , z] = crate.solid.pos;
+    me.pos.set(x - 1.7, 0, z);
+    foe.home.set(there ? x - 0.8 : 4.4, 0, there ? z : 2.6);
+    foe.pos.copy(foe.home);
+    shoot(w, me, { move: "slash" }, me.pos.clone().setX(x));
+    plays(1);
+    expect([lost(foe) > 0, crate.down !== undefined]).toEqual([there, !there]);
+  }
+});
+test("a new round with the same two begins fresh: what was on its way is gone", () => {
+  const { w, me, foe, plays } = meet("sekhem", 2.6),
+    hp = [me, foe];
+  shoot(w, me, { move: "chop" }, from(foe));
+  plays(0.9); // the ray burns
+  round(w, hp, [10, 11]);
+  foe.pos.copy(foe.home);
+  plays(2);
+  expect([lost(me), lost(foe)]).toEqual([0, 0]);
+  shoot(w, me, { tool: "blast" }, from(me)); // his own blast spares him
+  plays(0.5);
+  expect(lost(me)).toBe(0);
 });

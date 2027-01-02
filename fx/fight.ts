@@ -26,6 +26,17 @@ export interface Attacker {
 }
 /** An enemy is not a point: so many degrees beside the blade he is still hit. */
 export const BESIDE = 20;
+/** Who stops the ray himself is hit by it: there its `reach` is just where he begins. */
+const HAIR = 0.05;
+/** How far a ray goes until it meets him. Infinity: it passes him. He is a pill: as thick as his `radius`, as high as he is `tall`. */
+export function meets(pos: readonly number[], way: Vec3, foe: Foe): number {
+  const to = foe.pos.map((v, i) => v - pos[i]!) as unknown as Vec3,
+    off = ([x, y, z]: readonly number[]) => Math.hypot(x!, Math.max(0, Math.abs(y!) - Math.max(0, (foe.tall ?? 0) - foe.radius)), z!);
+  if (off(to) < foe.radius) return 0; // the gun is in him already
+  const ahead = to.reduce((n, v, i) => n + v * way[i]!, 0),
+    beside = off(to.map((v, i) => v - way[i]! * ahead));
+  return ahead > 0 && beside < foe.radius ? ahead - Math.sqrt(foe.radius ** 2 - beside ** 2) : Infinity;
+}
 /** Does it touch him? Ask for each one who is not hit by this `set` yet. `age`: seconds since its `at`. */
 export function touches(h: HurtEvent, age: number, me: Attacker, foe: Foe): boolean {
   const [x, z] = [foe.pos[0] - me.pos[0], foe.pos[2] - me.pos[2]],
@@ -49,13 +60,8 @@ export function touches(h: HurtEvent, age: number, me: Attacker, foe: Foe): bool
     }
     case "ray": {
       if (!me.muzzle) return false; // somebody shot it off
-      const { pos, rot, reach = 30 } = me.muzzle,
-        way = turn(rot, [0, 0, 1]),
-        to = foe.pos.map((v, i) => v - pos[i]!),
-        ahead = to.reduce((n, v, i) => n + v * way[i]!, 0),
-        [dx, dy, dz] = to.map((v, i) => v - way[i]! * ahead) as [number, number, number],
-        up = Math.max(0, Math.abs(dy) - Math.max(0, (foe.tall ?? 0) - foe.radius)); // a pill: two balls, and all between them
-      return ahead > 0 && ahead < reach + foe.radius && Math.hypot(dx, up, dz) < foe.radius;
+      const { pos, rot, reach = 30 } = me.muzzle;
+      return meets(pos, turn(rot, [0, 0, 1]), foe) < reach + HAIR;
     }
   }
 }

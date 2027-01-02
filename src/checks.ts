@@ -384,9 +384,12 @@ export function seams(solids: Shaped[], known: Set<Placed>, warn: Say) {
   }
 }
 
-const PLAIN = 30; // u² of skin that the eye finds
-/** The solids on one bone that hardly show, and how much of each does. A note says it is meant, and an inlay is sunk on purpose.
- * A strap round a case is mostly inside it as well, but what comes out is plain to see. */
+/** A strap round a case: thin, and its rim shows all round. Most of it is inside, and it is plain to see. */
+function strapLike(s: Measured, open: number) {
+  const [thick, wide] = s.rest.getSize(new THREE.Vector3()).toArray().sort((a, b) => a - b); // prettier-ignore
+  return s.part.shape !== "free" && thick! * 3 < wide! && open > 0.07 && open * facets(s).reduce((sum, f) => sum + f.size, 0) > 30;
+}
+/** The solids on one bone that hardly show, and how much of each does. A note says it is meant, and an inlay is sunk on purpose. */
 export function buried(here: Measured[]): { s: Measured; open: number }[] {
   const skins = here.map((s) => ({ tris: solidGeometry(s).flatMap(({ geometry }) => [...floats(geometry)]), box: boxOf(s.pts) }));
   return here.flatMap((s, i) => {
@@ -396,7 +399,7 @@ export function buried(here: Measured[]): { s: Measured; open: number }[] {
       skins.filter((_, k) => k !== i),
     );
     if (open >= (s.part.shape === "free" ? 0.04 : 0.12)) return [];
-    return s.part.shape !== "free" && open * facets(s).reduce((sum, f) => sum + f.size, 0) > PLAIN ? [] : [{ s, open }];
+    return strapLike(s, open) ? [] : [{ s, open }];
   });
 }
 /** A free shape in the middle of the body that is the same on both sides but for one place: that place and its mirror image, as its mesh has them. */

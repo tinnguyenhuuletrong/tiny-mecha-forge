@@ -72,7 +72,7 @@ export interface Robot extends Actor {
   aims: Robot[];
   /** Or only a place, if nobody is there. */
   spot?: Vec3;
-  /** Where his own ray ends now. */
+  /** Where a ray that he aims ends. He looks once: what breaks there or runs away does not make it longer. */
   ray?: Hit;
   rays: [Play, Effect][];
   /** What broke off: where it flies, and where the bones were then. */

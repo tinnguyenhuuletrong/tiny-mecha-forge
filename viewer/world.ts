@@ -17,6 +17,7 @@ import { extra } from "../fx/extra/core.ts";
 import type { Skinned } from "../fx/extra/skin.ts";
 import { ray } from "../fx/extra/solids.ts";
 import type { Effect, Vec3 } from "../fx/format.ts";
+import { meets } from "../fx/fight.ts";
 import type { Creature } from "../src/body.ts";
 import type { Library } from "../src/types.ts";
 import { type Form, SLIDE } from "./fighter.ts";
@@ -86,8 +87,11 @@ export class World {
       best = { reach, pos: [start[0] + to[0] * reach, 0.01, start[2] + to[2] * reach], out: UP };
     }
     for (const who of this.foes(from)) {
-      const hit = ray([{ pos: mid(who), half: who.boxes[who.form]!.half, turn: who.yaw }], start, to, 30);
-      if (hit && hit.reach < best.reach) best = { ...hit, who };
+      const reach = meets(start, to, who.body); // the same question as in the fight, so who stops a ray is hurt by it
+      if (reach >= best.reach) continue;
+      const pos = start.map((v, i) => v + to[i]! * reach) as unknown as Vec3;
+      const out = new THREE.Vector3(pos[0] - who.pos.x, 0, pos[2] - who.pos.z);
+      best = { reach, pos, out: out.lengthSq() ? out.normalize().toArray() : UP, who };
     }
     return best;
   }
