@@ -10,7 +10,7 @@ import { KINDS, ROOT, names } from "./lib.ts";
 export const CORE = [
   "aerogram", "barcarole", "caboose", "cadenza", "carillon", "dynast", "fathom", "fenwarden", "giao-thua", "kestrel", "lantern",
   "mantle", "perigee", "rampart", "riposte", "rubric", "sastruga", "sekhem", "tako", "testudo", "tocsin",
-  "emberlow", "seamswift", "portmanteau", // one creature for each body
+  "emberlow", "seamswift", "portmanteau", "broodheart", "clawstar", // one creature for each body
 ]; // prettier-ignore
 
 const FOLDERS = [...KINDS, "parts", "bodies", "effects"] as const;

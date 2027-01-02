@@ -90,6 +90,28 @@ bun run export rookie --form all --most 2600
 
 `out/rookie/rookie-all.glb` is the robot with every form in it. Each bone carries its own small mesh, so the game needs no skinning: it only moves, turns and scales parts. The moves are `idle`, and for each form `to-tank` (he changes), `tank` (he waits) and `from-tank`. What a form does not show has almost no size: do not draw it. With `--moves` you get all his moves, also `tank-fire` and `ship-fire`.
 
+A creature goes the same way, always with all its moves:
+
+```bash
+bun run export broodheart --form all --most 1500
+```
+
+What to do with such a file in an engine without skinning: for each bone keep its triangles, and for each move where the bone is, 20 times a second. The bosses of the tank game work like this:
+
+```text
+   broodheart-all.glb --+-- bones and moves  -->  the game moves stiff parts
+                        +-- extras           -->  which effect starts when, and where on the body
+
+   the game says          the file shows
+   shield down            unfold, then open     heart-bare, heart-embers
+   a hit                  flinch                heart-hit
+   beaten                 collapse              heart-burst
+```
+
+- **Show what counts by a move, not only by a colour.** A back that swings open is seen from far, also by somebody who does not see red.
+- **Tear it apart by bones.** Clawstar loses an arm with each hit: do not draw the bones of that arm any more, draw them alone for a moment as they fly away, and play the effect of `break` there.
+- **Two sizes of one body share their moves.** Fusemite has the bones of Broodheart, so the game keeps its mesh only.
+
 Without `--one` or `--parts`, `bun run export kestrel` writes the full model with named materials: the right one to open in Blender.
 
 `out/kestrel/kestrel.glb` works in Unity, Godot, Unreal, Blender and three.js. The robot is about 2 m tall and looks toward +Z.

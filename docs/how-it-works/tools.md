@@ -37,7 +37,7 @@ A start file that is right already.
 | Command                                      | What you get                                                  |
 | -------------------------------------------- | ------------------------------------------------------------- |
 | `bun run new mech <name>`                    | a plain block on every bone, ready to reshape                 |
-| `bun run new creature <name> <body>`         | the same on another body: beast, bird, monster                |
+| `bun run new creature <name> <body>`         | the same on another body: beast, bird, bug, monster, starship |
 | `bun run new module <name> <slot> <S\|M\|L>` | gun, blade, arm (shield), shoulder, back... of the right size |
 | `bun run new loadout <name> <mech>`          | a refit of a mech                                             |
 | `bun run new effect <name>`                  | fire, smoke, sparks: a burst that works, ready to change      |

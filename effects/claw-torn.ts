@@ -3,7 +3,8 @@ import { defineEffect } from "../src/forge.ts";
 export default defineEffect({
   name: "claw-torn",
   title: "Claw torn off",
-  concept: "A limb as big as a car is torn out of its shoulder: fire where it was, splinters of horn, and sparks of the pink light that ran through it.",
+  concept:
+    "A limb as big as a car is torn out of its shoulder: fire where it was, splinters of horn, and sparks of the pink light that ran through it.",
   duration: 0.5,
   layers: [
     {
@@ -11,10 +12,17 @@ export default defineEffect({
       spawn: { count: 1 },
       life: 0.4,
       size: 1.1,
-      sizeOverLife: [[0, 0.15], [0.3, 0.65], [1, 1]],
+      sizeOverLife: [
+        [0, 0.15],
+        [0.3, 0.65],
+        [1, 1],
+      ],
       color: "#ff8ac8",
       glow: 1.7,
-      alphaOverLife: [[0, 1], [1, 0]],
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
       draw: { as: "sprite", look: "ring", blend: "add", face: "axis" },
     },
     {
@@ -25,10 +33,22 @@ export default defineEffect({
       speed: [0.6, 2],
       move: { drag: 3, gravity: -1.2 },
       size: [0.15, 0.27],
-      sizeOverLife: [[0, 0.4], [0.3, 1], [1, 1.4]],
+      sizeOverLife: [
+        [0, 0.4],
+        [0.3, 1],
+        [1, 1.4],
+      ],
       color: ["#5a3a78", "#2b1a3c"],
-      colorOverLife: [[0, "#ffb060"], [0.2, "#ffffff"], [1, "#ffffff"]],
-      alphaOverLife: [[0, 1], [0.4, 0.8], [1, 0]],
+      colorOverLife: [
+        [0, "#ff8a50"],
+        [0.2, "#ffffff"],
+        [1, "#ffffff"],
+      ],
+      alphaOverLife: [
+        [0, 1],
+        [0.4, 0.8],
+        [1, 0],
+      ],
       angle: [0, 360],
       spin: [-60, 60],
       draw: { as: "sprite", look: "smoke" },
@@ -40,11 +60,19 @@ export default defineEffect({
       from: { shape: "sphere", radius: 0.08 },
       speed: [0.5, 1.8],
       move: { drag: 4, gravity: -2 },
-      size: [0.14, 0.26],
-      sizeOverLife: [[0, 0.5], [0.25, 1], [1, 0.2]],
-      color: ["#ffd060", "#ff5a3a"],
+      size: [0.1, 0.2],
+      sizeOverLife: [
+        [0, 0.5],
+        [0.25, 1],
+        [1, 0.2],
+      ],
+      color: ["#ff9a3a", "#ff4a2a"],
       glow: 1.9,
-      alphaOverLife: [[0, 1], [0.6, 0.8], [1, 0]],
+      alphaOverLife: [
+        [0, 1],
+        [0.6, 0.8],
+        [1, 0],
+      ],
       draw: { as: "sprite", look: "smoke", blend: "add" },
     },
     {
@@ -57,7 +85,11 @@ export default defineEffect({
       size: [0.008, 0.016],
       color: ["#ffd0ee", "#ff3fa8"],
       glow: 3,
-      alphaOverLife: [[0, 1], [0.6, 0.9], [1, 0]],
+      alphaOverLife: [
+        [0, 1],
+        [0.6, 0.9],
+        [1, 0],
+      ],
       draw: { as: "trail", long: 0.06, blend: "add" },
     },
     {
@@ -68,7 +100,11 @@ export default defineEffect({
       speed: [1.4, 3.6],
       move: { gravity: 8, drag: 0.4 },
       size: [0.03, 0.075],
-      sizeOverLife: [[0, 1], [0.8, 1], [1, 0]],
+      sizeOverLife: [
+        [0, 1],
+        [0.8, 1],
+        [1, 0],
+      ],
       color: ["#eadfc4", "#6a2fb0"],
       angle: [0, 360],
       spin: [-700, 700],
@@ -79,7 +115,10 @@ export default defineEffect({
       spawn: { count: 1 },
       life: 0.12,
       size: 0.7,
-      sizeOverLife: [[0, 0.8], [1, 0.3]],
+      sizeOverLife: [
+        [0, 0.8],
+        [1, 0.3],
+      ],
       color: "#ffe2c0",
       glow: 2.6,
       draw: { as: "sprite", look: "soft", blend: "add" },
@@ -90,9 +129,12 @@ export default defineEffect({
       life: 0.45,
       size: 3.4,
       color: "#ff7a90",
-      glow: 6,
-      alphaOverLife: [[0, 1], [1, 0]],
+      glow: 2.8,
+      alphaOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
       draw: { as: "light" },
     },
   ],
-}); // prettier-ignore
+});

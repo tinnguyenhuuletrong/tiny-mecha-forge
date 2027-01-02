@@ -124,7 +124,7 @@ It checks what your change can break, and says what that is. So a new robot take
 ```text
    you add a design         -->  only that design
    you change a design      -->  that one, all that wear it, and the tests
-   you change src/          -->  the 24 core designs, and the tests
+   you change src/          -->  the 26 core designs, and the tests
    every night, on GitHub   -->  all of them, the refits too
 ```
 

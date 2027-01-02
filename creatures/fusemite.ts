@@ -7,7 +7,8 @@ import { free, hull } from "../src/forge.ts";
 export default defineCreature(BUG, {
   name: "fusemite",
   title: "Fusemite",
-  concept: "A child of Broodheart, and a bomb on eight legs. All of its belly is the charge, and it shines through: you see from far what it will do.",
+  concept:
+    "A child of Broodheart, and a bomb on eight legs. All of its belly is the charge, and it shines through: you see from far what it will do.",
   size: 0.6,
   palette: {
     shell: "#6a2fb0",

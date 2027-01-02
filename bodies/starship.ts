@@ -150,7 +150,16 @@ const MOVES: Record<string, BodyMove<StarshipPose>> = {
     time: 1,
     pose: keyed([
       [0, { lid: 60 }],
-      [0.16, { body: { y: 5, z: -6, lean: -18, tilt: -14 }, lid: 78, ...arms({ open: 26, lift: 24, curl: -24 }), tail: { lift: 34, swing: -14, curl: 24 } }, "out"],
+      [
+        0.16,
+        {
+          body: { y: 5, z: -6, lean: -18, tilt: -14 },
+          lid: 78,
+          ...arms({ open: 26, lift: 24, curl: -24 }),
+          tail: { lift: 34, swing: -14, curl: 24 },
+        },
+        "out",
+      ],
       [0.62, { body: { y: -14, z: 4, lean: 24, tilt: 26, turn: 12 }, lid: 8, armL: { open: 10, lift: 20, curl: -6 }, armR: { open: 20, lift: 8, curl: -14 }, tail: { lift: 26, swing: 20, curl: -12 } }, "in"], // prettier-ignore
       [1, { body: { y: -22, z: 8, lean: 12, tilt: 15, turn: 16 }, lid: 3, armL: { open: 12, lift: 2, curl: 8 }, armR: { open: 14, lift: 12, curl: -4 }, tail: { lift: 6, swing: 14, curl: -14 } }, "out"], // prettier-ignore
     ]),

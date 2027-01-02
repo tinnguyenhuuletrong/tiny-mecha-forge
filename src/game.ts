@@ -364,7 +364,7 @@ export async function stiffModel(
     color = painter(paints),
     { rig } = assembly,
     { joints, u } = rigOf(assembly),
-    world = Object.fromEntries(joints.map((j) => [j.name, j.world])) as Record<Bone, readonly [number, number, number]>,
+    world = Object.fromEntries(joints.map((j) => [j.name, j.world])) as unknown as Record<Bone, readonly [number, number, number]>,
     moves = gameClips(assembly),
     solids = new Map<Bone, Painted[][]>();
   /** The bone that carries a part. A foot that never turns against its shin is one piece with it. */
@@ -405,7 +405,8 @@ export async function stiffModel(
 /** A bone keeps its rest in a clip: no turn, no shift. */
 const isStill = ({ tracks }: THREE.AnimationClip, bone: string) =>
   tracks.every(
-    ({ name, values }) => !name.startsWith(`${bone}.`) || (name.endsWith(".quaternion") && values.every((v, i) => Math.abs(v - +(i % 4 === 3)) < 1e-5)),
+    ({ name, values }) =>
+      !name.startsWith(`${bone}.`) || (name.endsWith(".quaternion") && values.every((v, i) => Math.abs(v - +(i % 4 === 3)) < 1e-5)),
   );
 /** Hard edges, and one material for each paint. */
 function flat(name: string, w: Whole, index: Uint32Array, paints: FullPaint[], u = U): THREE.Mesh {

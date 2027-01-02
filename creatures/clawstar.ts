@@ -37,7 +37,16 @@ export default defineCreature(STARSHIP, {
     { name: "tusk", bone: "hull", shape: "free", color: "bone", mesh: free(spike([8, 1, 15], [11, -1, 23], [5, -3, 33], 3.4)), mirror: true },
     // Two fires push it from behind.
     { name: "vent", bone: "hull", shape: "free", color: "flesh", mesh: free(hull(both([7.6, 4, -14], [16, 3, -13], [7.6, -4, -14], [15, -4, -13], [9, 3, -25], [14, 2.4, -24], [9, -3, -25], [14, -3, -24]).filter(([x]) => x > 0))), mirror: true }, // prettier-ignore
-    { name: "fire", bone: "hull", shape: "free", color: "eye", mesh: free(gem(4, [5.6, 3, 5.6])), pos: [11.5, -0.3, -24.6], rot: [-90, 45, 0], mirror: true },
+    {
+      name: "fire",
+      bone: "hull",
+      shape: "free",
+      color: "eye",
+      mesh: free(gem(4, [5.6, 3, 5.6])),
+      pos: [11.5, -0.3, -24.6],
+      rot: [-90, 45, 0],
+      mirror: true,
+    },
 
     { name: "eyeball", bone: "eye", shape: "free", color: "eye", mesh: free(gem(8, [20, 12, 20])), pos: [0, 3.4, 3], rot: [30, 0, 0] },
     { name: "pupil", bone: "eye", shape: "free", color: "flesh", mesh: free(hull(both([1.9, -0.8, 0], [0, -0.8, 7], [0, -0.8, -7], [1.5, 1, 0], [0, 1, 5.6], [0, 1, -5.6]))), pos: [0, 8.2, 5.8], rot: [30, 0, 0] }, // prettier-ignore

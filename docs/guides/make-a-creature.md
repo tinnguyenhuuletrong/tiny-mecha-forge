@@ -62,7 +62,7 @@ export default defineCreature(BEAST, {
 - **From the blueprint you need** [every part](../reference/blueprint.md#every-part), [shapes](../reference/blueprint.md#shapes), [which way things face](../reference/blueprint.md#which-way-things-face) and [free shapes](../reference/blueprint.md#free-shapes-anything-you-can-make). Its bones, slots, modules and loadouts are for robots.
 - `mirror`, `copies`, `weld` and free shapes work as on a mech. `free`, `cut`, `skin`, `range` and the other helpers come from `../src/forge.ts`, also for a creature. See `creatures/postmastiff.ts`. A `.L` part gets its `.R` twin by itself.
 
-`creatures/emberlow.ts` and `creatures/postmastiff.ts` are the beasts to learn from, `creatures/seamswift.ts` the bird, `creatures/portmanteau.ts` the monster.
+`creatures/emberlow.ts` and `creatures/postmastiff.ts` are the beasts to learn from, `creatures/seamswift.ts` the bird, `creatures/portmanteau.ts` the monster. `creatures/broodheart.ts` is the bug: its back is a shell that swings open. `creatures/fusemite.ts` is a small one on the same body, and `creatures/clawstar.ts` the starship. All three are for a game with few triangles: big flat faces from `parts/chitin.ts` (horns, gems, legs, hooks), and no round shapes.
 
 ## The bodies
 
@@ -123,6 +123,42 @@ It flies: nothing of it may touch the floor. Start: `bun run new creature <name>
 | `fly`   | Flies ahead: nose down, legs back, quick shallow beats.             | 0.5, again and again |
 | `snip`  | Rears up with open blades, darts ahead and shuts them on the enemy. | 1.1                  |
 
+### Bug
+
+The sole is 4u under the joint of each foot. Start: `bun run new creature <name> bug`.
+
+| Bone                | Hangs from | Joint at                                    | Breaks off with  |
+| ------------------- | ---------- | ------------------------------------------- | ---------------- |
+| `root`              |            | 0, 0, 0                                     | (no armour here) |
+| `body`              | `root`     | 0, 24, 4                                    | body             |
+| `head`              | `body`     | 0, 24, 20                                   | head             |
+| `fang.L` and right  | `head`     | 6, 20, 32                                   | head             |
+| `belly`             | `body`     | 0, 26, -8                                   | belly            |
+| `case.L` and right  | `belly`    | 3, 39, -8                                   | case             |
+| `leg1.L` and right  | `body`     | 9, 23, 15                                   | leg1             |
+| `shin1.L` and right | `leg1.L`   | 20.697568031187508, 37, 29.972204318527716  | leg1             |
+| `foot1.L` and right | `shin1.L`  | 33.626459013026334, 4, 46.52043014426888    | leg1             |
+| `leg2.L` and right  | `body`     | 12, 23, 6                                   | leg2             |
+| `shin2.L` and right | `leg2.L`   | 30.169790363297672, 37, 11.555062389731999  | leg2             |
+| `foot2.L` and right | `shin2.L`  | 50.252190238521415, 4, 17.69486818890947    | leg2             |
+| `leg3.L` and right  | `body`     | 12, 23, -3                                  | leg3             |
+| `shin3.L` and right | `leg3.L`   | 30.169790363297672, 37, -8.555062389731999  | leg3             |
+| `foot3.L` and right | `shin3.L`  | 50.252190238521415, 4, -14.69486818890947   | leg3             |
+| `leg4.L` and right  | `body`     | 9, 23, -11                                  | leg4             |
+| `shin4.L` and right | `leg4.L`   | 22.498539803417327, 38, -27.086933305498537 | leg4             |
+| `foot4.L` and right | `shin4.L`  | 37.28265482620773, 4, -44.70595549723503    | leg4             |
+
+| Move       | What it does                                                                                   | Seconds              |
+| ---------- | ---------------------------------------------------------------------------------------------- | -------------------- |
+| `idle`     | Stands low, breathes with its belly, and feels about with one front foot, then with the other. | 2.4, again and again |
+| `walk`     | Four feet stand while the other four go ahead.                                                 | 0.8, again and again |
+| `bite`     | Rears up on six legs with open jaws, then falls on the enemy and shuts them.                   | 1.2                  |
+| `hatch`    | Lifts its belly and pumps. This is when small ones come out.                                   | 0.8, again and again |
+| `unfold`   | Sinks down and throws its wing cases open. Backwards it shuts them.                            | 0.5                  |
+| `open`     | Out of breath, with its back open: now it can be hurt.                                         | 1.2, again and again |
+| `flinch`   | Takes a hit in its open back.                                                                  | 0.5                  |
+| `collapse` | Rears up, falls on its belly, and its legs curl in.                                            | 1.1                  |
+
 ### Monster
 
 The sole is 6u under the joint of each foot. Start: `bun run new creature <name> monster`.
@@ -153,6 +189,30 @@ The sole is 6u under the joint of each foot. Start: `bun run new creature <name>
 | `roar`       | Fills its chest, then roars at the sky with its arms wide.                                    | 2.2                  |
 | `bite`       | Leans back with an open jaw, falls forward on one foot and shuts it.                          | 1.4                  |
 | `tail-sweep` | Turns once round on its feet, and the tail comes after it, low and wide.                      | 1.6                  |
+
+### Starship
+
+It flies: nothing of it may touch the floor. Start: `bun run new creature <name> starship`.
+
+| Bone                | Hangs from | Joint at    | Breaks off with  |
+| ------------------- | ---------- | ----------- | ---------------- |
+| `root`              |            | 0, 0, 0     | (no armour here) |
+| `hull`              | `root`     | 0, 46, 0    | hull             |
+| `eye`               | `hull`     | 0, 52, 8    | hull             |
+| `lid`               | `hull`     | 0, 52, 8    | hull             |
+| `arm.L` and right   | `hull`     | 15, 47, -4  | arm              |
+| `blade.L` and right | `arm.L`    | 41, 50, -10 | arm              |
+| `tail1`             | `hull`     | 0, 48, -20  | tail             |
+| `tail2`             | `tail1`    | 0, 52, -37  | tail             |
+
+| Move    | What it does                                                                                                 | Seconds              |
+| ------- | ------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `hover` | Hangs in the air. Its blades breathe, and its eye looks for somebody.                                        | 3, again and again   |
+| `fly`   | Flies ahead, nose down, with its blades laid back.                                                           | 1.2, again and again |
+| `pinch` | Draws its blades wide apart, darts ahead and shuts them on the enemy.                                        | 1.2                  |
+| `gaze`  | Spreads its blades, opens its eye wide and gathers light in it. Then it shoots, and the shot throws it back. | 1.5                  |
+| `shake` | Takes a hard hit: it is thrown over to one side and catches itself.                                          | 0.7                  |
+| `fall`  | Its eye goes out. It rolls over and goes down, nose first.                                                   | 1                    |
 
 <!-- /bodies -->
 

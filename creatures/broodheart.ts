@@ -82,8 +82,26 @@ export default defineCreature(BUG, {
         hull(both([0, 9, 1], [9, 8, -1], [12.5, 1, 2], [9.4, 5.6, 12], [7, 1, 18], [0, 6.6, 15], [8, -5, 3], [6, -4, 16])), // prettier-ignore
       ),
     },
-    { name: "eye", bone: "head", shape: "free", color: "heart", mesh: free(gem(5, [5.6, 4, 6])), pos: [5.8, 6.8, 10.4], rot: [24, 0, -18], mirror: true },
-    { name: "eyelet", bone: "head", shape: "free", color: "heart", mesh: free(gem(4, [3.4, 3, 3.6])), pos: [10, 5.2, 4.8], rot: [10, 0, -30], mirror: true },
+    {
+      name: "eye",
+      bone: "head",
+      shape: "free",
+      color: "heart",
+      mesh: free(gem(5, [5.6, 4, 6])),
+      pos: [5.8, 6.8, 10.4],
+      rot: [24, 0, -18],
+      mirror: true,
+    },
+    {
+      name: "eyelet",
+      bone: "head",
+      shape: "free",
+      color: "heart",
+      mesh: free(gem(4, [3.4, 3, 3.6])),
+      pos: [10, 5.2, 4.8],
+      rot: [10, 0, -30],
+      mirror: true,
+    },
     {
       name: "fang",
       bone: "fang.L",

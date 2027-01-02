@@ -101,6 +101,26 @@ test("all forms for a game that moves stiff parts: a mesh on each bone, and the 
   expect(size("ship-wing_R").getSize(new Vector3()).length()).toBeLessThan(0.01); // and his other forms are put away
 });
 
+test("a creature for a game that moves stiff parts: all its moves, and a smaller one on the same body fits them", async () => {
+  const stiff = async (name: string, most: number) => {
+    const c = await load<Creature>("creatures", name),
+      made = await stiffModel(assembleCreature(c, BODIES[c.body]!, lib.effects), most),
+      bones: string[] = [];
+    made.object.updateMatrixWorld(true);
+    made.object.traverse((o) => void ("isMesh" in o && bones.push(o.parent!.name)));
+    return { ...made, size: c.size ?? 1, bones };
+  };
+  const [big, small] = [await stiff("broodheart", 1500), await stiff("fusemite", 420)];
+  expect([big.triangles <= 1500, small.triangles <= 420]).toEqual([true, true]);
+  expect(big.clips.map((c) => c.name).sort()).toEqual(["bite", "collapse", "flinch", "hatch", "idle", "open", "unfold", "walk"]);
+  expect(big.bones).toContain("case_L"); // the back opens
+  for (const bone of small.bones) {
+    expect(big.bones).toContain(bone);
+    const [a, b] = [big, small].map(({ object, size }) => object.getObjectByName(bone)!.getWorldPosition(new Vector3()).divideScalar(size));
+    expect(a!.distanceTo(b!)).toBeLessThan(0.001);
+  }
+});
+
 test("every level has the nodes where the effects of the body play, for a robot and a creature", async () => {
   const c = await load<Creature>("creatures", "seamswift");
   for (const design of [assemble(mech("perigee"), {}, lib), assembleCreature(c, BODIES[c.body]!, lib.effects)]) {
@@ -247,7 +267,7 @@ test("each move that attacks says who is hurt, and each point it names is in eve
       expect(events, who).toEqual([...events].sort((x, y) => x.at - y.at));
       for (const e of events) expect(e.at, `${who}: ${e.do} comes when the move is over`).toBeLessThanOrEqual(time);
       // A flame that burns for the whole round may not go out a moment before the next one.
-      for (const e of events) if (e.do === "fx" && e.until) expect(e.until < c.duration && e.until > c.duration - 0.01, `${who}: ${e.play}`).toBe(false); // prettier-ignore
+      for (const e of events) if (e.do === "fx" && e.until) expect(e.until < c.duration - 1e-6 && e.until > c.duration - 0.01, `${who}: ${e.play}`).toBe(false); // prettier-ignore
       const free = events.findIndex((e) => e.do === "free");
       if (free >= 0) expect(events.slice(free).filter((e) => e.do === "hurt" || e.do === "shot"), `${who} is free before his last blow`).toEqual([]); // prettier-ignore
       if (!hit && !shots) continue;

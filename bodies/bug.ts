@@ -181,7 +181,11 @@ const MOVES: Record<string, BodyMove<BugPose>> = {
       [0, {}],
       [0.3, { body: { y: 5, z: -7, lean: -20 }, head: { lean: -8 }, fangs: 38, belly: { lift: -10 }, foot1L: { y: 22, z: 8, x: 2 }, foot1R: { y: 22, z: 8, x: 2 } }, "lift"], // prettier-ignore
       [0.5, { body: { y: -4, z: 13, lean: 9 }, head: { lean: 10 }, fangs: 2, belly: { lift: 14 }, foot1L: { z: 9 }, foot1R: { z: 9 } }, "in"],
-      [0.65, { body: { y: -4, z: 10, lean: 5 }, head: { lean: 4, turn: 9 }, fangs: 0, belly: { lift: 5 }, foot1L: { z: 9 }, foot1R: { z: 9 } }, "out"],
+      [
+        0.65,
+        { body: { y: -4, z: 10, lean: 5 }, head: { lean: 4, turn: 9 }, fangs: 0, belly: { lift: 5 }, foot1L: { z: 9 }, foot1R: { z: 9 } },
+        "out",
+      ],
       [0.9, { body: { y: -2, z: 4 }, head: { turn: -6 }, fangs: 12, foot1L: { z: 5, y: 3 }, foot1R: { z: 5 } }],
       [1.2, {}],
     ]),
@@ -210,7 +214,11 @@ const MOVES: Record<string, BodyMove<BugPose>> = {
     pose: keyed([
       [0, {}],
       [0.14, { body: { y: -4 }, belly: { lift: -5 }, head: { lean: 8 }, cases: { open: -1 } }, "out"],
-      [0.34, { body: { y: 2, lean: -5 }, belly: { lift: 12 }, head: { lean: -14 }, fangs: 34, cases: { open: 96, lift: 24, roll: 24 }, ...spread(3, 2) }, "out"],
+      [
+        0.34,
+        { body: { y: 2, lean: -5 }, belly: { lift: 12 }, head: { lean: -14 }, fangs: 34, cases: { open: 96, lift: 24, roll: 24 }, ...spread(3, 2) },
+        "out",
+      ],
       [0.5, { body: { y: -3 }, belly: { lift: 5 }, head: { lean: 2 }, fangs: 20, cases: OPEN, ...spread(4, 2) }],
     ]),
   },
@@ -296,9 +304,7 @@ export const BUG: Body<BugPose, BugBone> = {
     body: { bones: ["body"], hp: 100 },
     belly: { bones: ["belly"], hp: 90, carries: ["case.L", "case.R"] },
     "case.L": { bones: ["case.L"], hp: 50 },
-    ...Object.fromEntries(
-      NUMBERS.map((n) => [`leg${n}.L`, { bones: [`leg${n}.L`, `shin${n}.L`, `foot${n}.L`] as const, hp: 30 }]),
-    ),
+    ...Object.fromEntries(NUMBERS.map((n) => [`leg${n}.L`, { bones: [`leg${n}.L`, `shin${n}.L`, `foot${n}.L`] as const, hp: 30 }])),
   },
   start: [
     { name: "shield", bone: "body", shape: "box", size: [26, 15, 26], pos: [0, 2, 0], chamfer: 4, color: "main" },

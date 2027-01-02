@@ -13,10 +13,18 @@ export default defineEffect({
       from: { shape: "cone", radius: 0.02, angle: 5 },
       speed: [1.1, 1.7],
       size: [0.06, 0.085],
-      sizeOverLife: [[0, 1], [0.4, 0.75], [1, 0.1]],
+      sizeOverLife: [
+        [0, 1],
+        [0.4, 0.75],
+        [1, 0.1],
+      ],
       color: ["#ff8ad2", "#c03cff"],
       glow: 2.1,
-      alphaOverLife: [[0, 1], [0.6, 0.7], [1, 0]],
+      alphaOverLife: [
+        [0, 1],
+        [0.6, 0.7],
+        [1, 0],
+      ],
       draw: { as: "sprite", look: "soft", blend: "add" },
     },
     {
@@ -27,10 +35,13 @@ export default defineEffect({
       speed: [0.8, 1.6],
       move: { gravity: 1.5 },
       size: [0.008, 0.014],
-      sizeOverLife: [[0, 1], [1, 0]],
+      sizeOverLife: [
+        [0, 1],
+        [1, 0],
+      ],
       color: ["#ffc2ea", "#ff5fd0"],
       glow: 2.6,
       draw: { as: "trail", long: 0.05, blend: "add" },
     },
   ],
-}); // prettier-ignore
+});
