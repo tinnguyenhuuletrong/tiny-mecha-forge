@@ -73,6 +73,23 @@ The folder `src/`, file by file:
 
 And around it: `tools/` has one small file for each `bun run` command (`bun run help` lists them) and the tests (`*.test.ts`), `viewer/` has the hangar page, the picture page and the film page.
 
+## The checker
+
+```text
+   a robot                                 a creature
+   src/validate.ts                         src/body.ts
+   slots, shields, a big head              its feet, does it fall over
+         \                                    /
+          +---------> src/checks.ts <--------+       one list: CHECKS. Each check is a small function
+          +---------> src/clash.ts  <--------+       what cuts into what, in which move
+                           |
+                           v
+                   src/clash-ways.ts                 ways out, one small function each: ROBOT, BODY
+                   tried first, then told
+```
+
+So a new check works for robots and creatures at once, and a new way out of a clash is one function and its name in a list.
+
 ## No weights to paint
 
 In most 3D work the skin bends over the joints, and somebody must "paint" how much. Here each solid follows **one** bone. Robots are hard, so this is right, and a whole step is gone.

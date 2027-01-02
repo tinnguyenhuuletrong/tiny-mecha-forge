@@ -1,6 +1,6 @@
 // Free shapes: any mesh an author can make, in code or in a modelling program, baked into plain numbers.
 // The baking repairs what has only one right answer (faces the wrong way round, a sheet with no thickness).
-// What is left to judge - too big, still open, clashing - is validate.ts's job, the same as for every other part.
+// What is left to judge - too big, still open, clashing - is the job of checks.ts and clash.ts, the same as for every other part.
 import * as THREE from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";

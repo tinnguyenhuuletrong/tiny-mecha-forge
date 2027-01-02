@@ -10,7 +10,7 @@ import { type Assembly, FINISHES, type Placed, assemble, expand, isSkull, palett
 import { SPAN, type Second } from "./both.ts";
 import { type Box, boxOf, bvhOf, facets, type Measured, measured, plainId, pointsOf, type Say, type Shaped, type V } from "./measure.ts";
 import { CHECKS, type Result, builtOf, eyesOn, flicker, floating, hanging, seams, strapped } from "./checks.ts";
-import { LOOKS, robotStage, tell } from "./clash.ts";
+import { LOOKS, robotStage, search, tell } from "./clash.ts";
 import { ROBOT, clashesOf } from "./clash-ways.ts";
 import { checkMode } from "./form-checks.ts";
 import { CLIPS } from "./clips.ts";
@@ -334,6 +334,7 @@ function masked(assembly: Assembly): { share: number; by: string } | null {
   }
   return worst;
 }
+const PLACES = 14; // each one takes a look at every move
 /** Tries straps for a shield, nearest first, until one stands free and starts nothing else. */
 function unstick(bp: Mech, loadout: Partial<Loadout>, library: Library, slot: SlotName): string {
   const { pos = [0, 0, 0], ...rest } = assemble(bp, loadout, library).chunks.find((c) => c.slot === slot)!.mount || {},
@@ -347,7 +348,7 @@ function unstick(bp: Mech, loadout: Partial<Loadout>, library: Library, slot: Sl
         : [{ ...bp, mounts: { ...bp.mounts, ...mounts } }, loadout],
       now = assemble(mech, refit, library);
     if ((standing(now, slot).get(slot)?.share ?? 0) > LIMITS.stuck * 0.75) continue;
-    if (++tries > 4) break;
+    if (++tries > PLACES) break;
     const solids = expand(now).map(measured);
     if (
       !strapped(
@@ -356,7 +357,7 @@ function unstick(bp: Mech, loadout: Partial<Loadout>, library: Library, slot: Sl
       )
     )
       continue;
-    if (clashesOf(solids, now, !!loadout.base, robotStage, []).some((c) => c.a.slot === slot || c.b?.slot === slot)) continue;
+    if (search(solids, robotStage(solids, now)).found((s) => s.slot === slot).length) continue;
     return `Set mounts: { "${slot}": { pos: [${at.join(", ")}]${rest.rot ? `, rot: [${rest.rot.join(", ")}]` : ""} } }: tried, and it stands free and stays clear in every clip.`;
   }
   return "";
@@ -738,7 +739,7 @@ export function validate(bp: Mech, { motion = true, loadout = {}, library = { me
       if (cut.share < LIMITS.stuck) continue;
       const by = [...cut.by].sort((a, b) => b[1] - a[1])[0]![0];
       warn(
-        `As it stands, ${Math.round(cut.share * 100)}% of "${assembly.chunks.find((c) => c.slot === slot)!.from}" is inside other parts, most of it in "${by}", so it looks cut off. ${unstick(bp, loadout, library, slot) || `No place within reach of its strap clears it: make "${by}" or the shield smaller where they meet, or give the shield a longer strap and move it out.`}`,
+        `As it stands, ${Math.round(cut.share * 100)}% of "${assembly.chunks.find((c) => c.slot === slot)!.from}" is inside other parts, most of it in "${by}", so it looks cut off. ${unstick(bp, loadout, library, slot) || `None of the ${PLACES} nearest places on its strap clears it: make "${by}" or the shield smaller where they meet, or give the shield a longer strap and move it out.`}`,
       );
     }
 

@@ -51,7 +51,7 @@ Four robots fight by themselves in this film. It does not play here? Open [the f
 
 The puppet has a life bar, and is back three seconds after its end. Let it stand still or fight back. Walls, crates and drums of fuel break, a drum lights the next one, and after a while all of it flies together again. Name somebody in the address, and you are him: `arena/index.html#riposte`.
 
-`viewer/arena.ts` shows what a game has to do: tell the walls, say how far a ray goes, and play each robot's own effects. `viewer/fighter.ts` reads from a design what he can do, `viewer/yard.ts` is the yard that breaks, and `viewer/hud.ts` is what lies over the picture. `viewer/solid.ts` paints them on WebGPU with the light of the hangar, `LIGHT` in `src/stage.ts`, so a robot looks the same in both. So a new design is in the arena without a word about it, and `tools/arena.test.ts` looks if each of his moves can be seen there. While you work on it: `bun dev`, then http://localhost:5173/arena.
+`viewer/blows.ts` shows what a game has to do, and it is the wiring of [the guide](../guides/use-in-a-game.md): `Events` tells `Show` what plays and `Fight` who is hurt. The walls that break are one more listener. `viewer/world.ts` says how far a ray goes, and has the map of the other files. `viewer/fighter.ts` reads from a design what he can do, `viewer/yard.ts` is the yard that breaks, and `viewer/hud.ts` is what lies over the picture. `viewer/solid.ts` paints them on WebGPU with the light of the hangar, `LIGHT` in `src/stage.ts`, so a robot looks the same in both. So a new design is in the arena without a word about it, and `tools/arena.test.ts` looks if each of his moves can be seen there. While you work on it: `bun dev`, then http://localhost:5173/arena.
 
 Look at one: `bun run shot warp-in`, on another robot: `bun run shot warp-in on:tako`, beside him: `bun run shot blast on:tako at:0.9,0.3,0.3`, beside a wall: `bun run shot blast wall`.
 
@@ -170,7 +170,7 @@ An engine without the extras draws the line as a trail, 40 metres long. It does 
    pose = { ...hand, targets: [[2, 0.7, 1], [3, 0.7, -1]] }     the middle of each, the nearest first
 ```
 
-Where it goes is decided at its birth. Who runs away in time is not hit, and so a game should look again at that moment: `great()` in `viewer/arena.ts` does.
+Where it goes is decided at its birth. Who runs away in time is not hit, and so a game should look again at that moment: `Fight` in `fx/fight.ts` does, if you give it the `targets` of now.
 
 ### `sweep`: a line over the body
 

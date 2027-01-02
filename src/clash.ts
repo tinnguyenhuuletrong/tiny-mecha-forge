@@ -139,8 +139,10 @@ export function search(solids: Measured[], { frames: moments, still, pairs, unde
     feet,
     /** Does each of these pairs stay apart in every moment? */
     clear: (list: readonly Pair[], by?: Move) => frames.every((f) => list.every(([a, b]) => !depthAt(f, a, b, LIMITS.clip - 0.3, by))),
-    /** The worst moment of each two things that meet, the deepest first. */
-    found(): Clash[] {
+    /** The worst moment of each two things that meet, the deepest first. Left and right are one thing, so ask for `only` one side to hear of that one. */
+    found(only: (s: Measured) => boolean = () => true): Clash[] {
+      const mine = pairs.filter(([a, b]) => only(a) || only(b)),
+        alone = solids.filter((s) => !s.frame && only(s));
       const worst = new Map<string, Clash>(),
         note = (c: Clash) => {
           const k = [c.a, c.b].map((s) => s && plainId(s)).join("|"); // one line per thing in the way, not one per copy
@@ -148,11 +150,11 @@ export function search(solids: Measured[], { frames: moments, still, pairs, unde
         };
       for (const f of frames) {
         const { clip, time } = f;
-        for (const [a, b] of pairs) {
+        for (const [a, b] of mine) {
           const depth = depthAt(f, a, b, LIMITS.clip);
           if (depth) note({ clip, time, a, b, depth });
         }
-        for (const s of f.hovers ? [] : solids.filter((s) => !s.frame)) {
+        for (const s of f.hovers ? [] : alone) {
           const free = under(s),
             y = free === null ? 0 : get(f, s).box.min.y;
           if (free !== null && y < -free) note({ clip, time, a: s, b: null, depth: -y, free });

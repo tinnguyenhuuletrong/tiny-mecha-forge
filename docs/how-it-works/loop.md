@@ -146,6 +146,7 @@ Four gates, from quick to slow ([all commands](tools.md)). Each one finds what t
 | **Second hand**       | a weapon where the other fist cannot reach                                                           |
 | **As it stands**      | a shield cut in two or off the arm, a weapon over the eyes                                           |
 | **Clashes in motion** | which move, which second, how deep. The armour swings while it looks                                 |
+| **Blows**             | a blow that passes beside an enemy right in front: your game would miss him                          |
 | **The floor**         | anything held or worn that cuts into the ground: a sword, a cape, a pole                             |
 | **The fold**          | what goes through what and when, armour that looks thrown, guns that point backward                  |
 | **The ship**          | too tall to look like a ship, goes through the ground in a move, the robot's head looks out in front |
