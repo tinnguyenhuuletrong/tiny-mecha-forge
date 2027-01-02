@@ -22,6 +22,7 @@ export default defineCreature(STARSHIP, {
     { play: "star-burn", on: ["hover"], bone: "hull", at: [11.5, -0.3, -26], toward: [0, 0, -1], mirror: true },
     { play: "jet", on: ["fly"], bone: "hull", at: [11.5, -0.3, -26], toward: [0, 0, -1], mirror: true, size: 0.5 },
     { play: "star-gather", on: ["gaze"], bone: "eye", at: [0, 9, 10], toward: [0, 0.8, 1] },
+    { play: "star-surge", on: ["gaze"], bone: "hull" },
     { play: "star-glare", on: ["gaze@hit"], bone: "eye", at: [0, 9, 10], toward: [0, 0.8, 1] },
     { play: "clang", on: ["pinch@hit"], bone: "hull", at: [0, 0, 24] },
     { play: "claw-torn", on: ["shake"], bone: "arm.L", at: [0, 2, 0], toward: [0, 1, 0] },

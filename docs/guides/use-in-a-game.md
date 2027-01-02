@@ -110,6 +110,8 @@ What to do with such a file in an engine without skinning: for each bone keep it
 
 - **Show what counts by a move, not only by a colour.** A back that swings open is seen from far, also by somebody who does not see red.
 - **Tear it apart by bones.** Clawstar loses an arm with each hit: do not draw the bones of that arm any more, draw them alone for a moment as they fly away, and play the effect of `break` there.
+- **Say where the power comes from.** Before Clawstar shoots, red lightning runs over its shell (`star-surge`). In the game the eye then gives its light to the wall, thorns grow there, and the shots come out of them. So each thing leads to the next, and a player sees where to look.
+- **Let the plain way tell it all.** Lightning and stones are only for a strong device. The red line on the ground is on all of them, at the same moment.
 - **Two sizes of one body share their moves.** Fusemite has the bones of Broodheart, so the game keeps its mesh only.
 
 Without `--one` or `--parts`, `bun run export kestrel` writes the full model with named materials: the right one to open in Blender.

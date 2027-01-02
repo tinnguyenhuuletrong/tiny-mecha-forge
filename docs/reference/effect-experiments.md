@@ -16,6 +16,7 @@ These are the wilder effects. They are **not** part of the plain [effect format]
 | `blast`            | a shock bends the picture, fire rolls up into smoke, sparks bounce off him       | bend, cloud, sim          |
 | `white-out`        | spikes of ice break out of the floor and run ahead                               | run, over                 |
 | `live-wire`        | lightning jumps from one to the next                                             | target, bolt              |
+| `star-surge`       | red lightning over the whole shell of a starship, until its eye lets go          | skin, bolt                |
 | `return-to-sender` | gates burn open in the air, and a swarm comes out of them and finds everybody    | gate, seek                |
 | `seven-shadows`    | his own shape in points of light flies at them                                   | skin, seek                |
 | `high-water`       | a wave as high as his chest rolls over the floor, and lamps ride on it           | run                       |
