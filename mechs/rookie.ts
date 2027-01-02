@@ -1,6 +1,8 @@
 import { defineMech, polygon } from "../src/forge.ts";
 
 // The first tank of a player in a game seen from above. It is plain on purpose: richer ones come later.
+// Only some plates are `paint`, the colour of a side: the cap, the pack, the gauntlets, the rings of the gun, the panels of the wings.
+// A game changes that one colour and the armour stays, so two sides are easy to tell and he still has a look of his own.
 // As a tank its turret (head, gun and pack) turns all the way round, so the hull is flat and lies lower than the turret.
 export default defineMech({
   name: "rookie",
@@ -9,13 +11,14 @@ export default defineMech({
     "A little battle tank that stands up: the turret with the star is his head, the hull is his chest, and the striped gun goes into his hand.",
   palette: {
     paint: "#0f74e6",
+    armor: { color: "#c3c9cf", finish: "matte" },
+    slate: { color: "#5a636e", finish: "matte" },
     white: { color: "#efeade", finish: "matte" },
-    deep: "#0f2f70",
     dark: { color: "#20242e", finish: "matte" },
     lamp: { color: "#ffe9a8", finish: "glow" },
     frame: { color: "#2c313c", finish: "frame" },
   },
-  theme: { accent: "white" },
+  theme: { main: "armor", accent: "paint" },
   omitFrame: ["neck", "wingmount", "knee", "ankle", "footcore"],
   slots: {
     "hand.R": "striped-gun",
@@ -71,12 +74,24 @@ export default defineMech({
       name: "turret",
       bone: "head",
       shape: "loft",
-      color: "paint",
+      color: "armor",
       corner: 0.28,
       rings: [
         { y: 0, w: 32, d: 32 },
         { y: 6, w: 38, d: 38 },
-        { y: 20, w: 35, d: 35 },
+        { y: 17, w: 35.6, d: 35.6 },
+      ],
+    },
+    // The cap has the colour of his side: it is what one sees of him from above.
+    {
+      name: "cap",
+      bone: "head",
+      shape: "loft",
+      color: "paint",
+      corner: 0.28,
+      rings: [
+        { y: 17, w: 37, d: 37 },
+        { y: 20.4, w: 36, d: 36 },
         { y: 28, w: 26, d: 26, z: -1 },
       ],
     },
@@ -87,7 +102,7 @@ export default defineMech({
     { name: "eyeslot", bone: "head", shape: "box", color: "dark", size: [25, 8, 4], chamfer: 1.4, pos: [0, 14, 17.4] },
     { name: "eye", bone: "head", shape: "box", color: "lamp", size: [6, 4.4, 2], chamfer: 1, pos: [6.4, 14, 19.4], mirror: true },
     { name: "lid", bone: "head", shape: "cyl", color: "dark", r: 11, h: 2, sides: 16, pos: [0, 28.4, -1] },
-    { name: "lidtop", bone: "head", shape: "cyl", color: "paint", r: 9.4, h: 2, sides: 16, pos: [0, 29.2, -1] },
+    { name: "lidtop", bone: "head", shape: "cyl", color: "dark", r: 9.4, h: 2, sides: 16, pos: [0, 29.2, -1] },
     {
       name: "star",
       bone: "head",
@@ -107,7 +122,7 @@ export default defineMech({
       name: "hull",
       bone: "chest",
       shape: "loft",
-      color: "paint",
+      color: "armor",
       corner: 0.2,
       rings: [
         { y: 0, w: 25, d: 17 },
@@ -115,22 +130,22 @@ export default defineMech({
         { y: 18, w: 31, d: 20 },
       ],
     },
-    { name: "bar", bone: "chest", shape: "box", color: "white", size: [13, 3.4, 2.4], chamfer: 0.6, pos: [0, 9, 10.8] },
+    { name: "bar", bone: "chest", shape: "box", color: "paint", size: [13, 3.4, 2.4], chamfer: 0.6, pos: [0, 9, 10.8] },
     { name: "headlight", bone: "chest", shape: "box", color: "dark", size: [6, 6, 3], chamfer: 1, pos: [11, 9, 10], mirror: true },
     { name: "headlamp", bone: "chest", shape: "box", color: "lamp", size: [4, 4, 1.4], chamfer: 0.6, pos: [11, 9, 11.6], mirror: true },
 
-    { name: "fender", bone: "shoulder.L", shape: "box", color: "paint", size: [17, 15, 23], taper: [0.86, 0.9], chamfer: 2.4, pos: [9.5, 0, 0] },
-    { name: "fenderband", bone: "shoulder.L", shape: "box", color: "white", size: [17.8, 3, 23.8], chamfer: 1, pos: [9.5, -5, 0] },
+    { name: "fender", bone: "shoulder.L", shape: "box", color: "armor", size: [17, 15, 23], taper: [0.86, 0.9], chamfer: 2.4, pos: [9.5, 0, 0] },
+    { name: "fenderband", bone: "shoulder.L", shape: "box", color: "armor", size: [17.8, 3, 23.8], chamfer: 1, pos: [9.5, -5, 0] },
     { name: "gauntlet", bone: "foreArm.L", shape: "box", color: "paint", size: [13, 13, 14], taper: [0.86, 0.86], chamfer: 2, pos: [0, -6.4, 0] },
 
     // Hips and legs are darker: from above they are the hull under a bright turret.
     { name: "belt", bone: "hips", shape: "box", color: "dark", size: [20, 7, 15], chamfer: 1.6, pos: [0, 1, 0] },
-    { name: "codplate", bone: "hips", shape: "box", color: "deep", size: [8, 10, 14], taper: [1.4, 1], chamfer: 1.4, pos: [0, -3, 1] },
-    { name: "apron", bone: "skirtF.L", shape: "box", color: "deep", size: [11, 12, 3], chamfer: 0.9, pos: [0.5, -4, 1.4] },
-    { name: "rump", bone: "skirtB", shape: "box", color: "deep", size: [20, 12, 3], chamfer: 0.9, pos: [0, -4, -1.4] },
+    { name: "codplate", bone: "hips", shape: "box", color: "slate", size: [8, 10, 14], taper: [1.4, 1], chamfer: 1.4, pos: [0, -3, 1] },
+    { name: "apron", bone: "skirtF.L", shape: "box", color: "slate", size: [11, 12, 3], chamfer: 0.9, pos: [0.5, -4, 1.4] },
+    { name: "rump", bone: "skirtB", shape: "box", color: "slate", size: [20, 12, 3], chamfer: 0.9, pos: [0, -4, -1.4] },
     { name: "thigh", bone: "upperLeg.L", shape: "box", color: "dark", size: [12, 10, 13], chamfer: 2, pos: [0.5, -7, 0] },
-    { name: "shin", bone: "lowerLeg.L", shape: "box", color: "deep", size: [16.6, 15, 17], taper: [0.84, 0.84], chamfer: 2.2, pos: [0.5, -6.6, 0] },
-    { name: "boot", bone: "foot.L", shape: "box", color: "deep", size: [17.4, 8.4, 25], taper: [0.86, 0.7], chamfer: 1.8, pos: [0.5, -3.8, 2.4] },
+    { name: "shin", bone: "lowerLeg.L", shape: "box", color: "slate", size: [16.6, 15, 17], taper: [0.84, 0.84], chamfer: 2.2, pos: [0.5, -6.6, 0] },
+    { name: "boot", bone: "foot.L", shape: "box", color: "slate", size: [17.4, 8.4, 25], taper: [0.86, 0.7], chamfer: 1.8, pos: [0.5, -3.8, 2.4] },
 
     { name: "engine", bone: "back", shape: "box", color: "paint", size: [26, 15, 12], chamfer: 2, pos: [0, 0, -5] },
     {
