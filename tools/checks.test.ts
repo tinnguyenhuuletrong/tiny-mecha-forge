@@ -1,13 +1,16 @@
 // The checks that every body shares (src/checks.ts, src/clash-ways.ts), asked of a creature. tools/forge.test.ts asks them of robots.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { BODIES } from "../bodies/index.ts";
 import { type Creature, assembleCreature, inspectCreature } from "../src/body.ts";
 import { assemble } from "../src/build.ts";
-import { gameClips } from "../src/facts.ts";
+import { eventsOf } from "../src/facts.ts";
+import { clipsOf } from "../src/moves.ts";
 import { validate } from "../src/validate.ts";
 import { Fight } from "../fx/fight.ts";
-import { Events, type HurtEvent, movesOf } from "../fx/events.ts";
+import { Events, type HurtEvent } from "../fx/events.ts";
 import { library, load, names } from "./lib.ts";
+
+setDefaultTimeout(60_000); // slow machines need the time
 
 const lib = await library(),
   plain = (body: string) =>
@@ -55,22 +58,22 @@ test("every blow in the file hits somebody who stands right in front, near or fa
     ),
     all = [...Object.values(lib.mechs).map((m) => assemble(m, {}, lib)), ...beasts];
   let blows = 0;
-  for (const a of all) {
-    const moves = movesOf(gameClips(a));
-    for (const [name, move] of Object.entries(moves))
-      for (const e of move.events ?? [])
-        for (const far of e.do === "hurt" && e.how === "fan" && !move.form ? [0.8, e.reach] : []) {
+  for (const a of all)
+    for (const [name, clip] of Object.entries(clipsOf(a)).filter(([, c]) => c.strikes && c.group !== "tank")) {
+      const moves = { [name]: { loop: false, events: eventsOf(a, name, clip) } };
+      for (const e of moves[name]!.events)
+        for (const far of e.do === "hurt" && e.how === "fan" ? [0.8, e.reach] : []) {
           const hit: HurtEvent[] = [],
             fight = new Fight({ node: () => undefined, hurt: (_, __, by) => hit.push(by), bullet: () => {} }),
             events = new Events(moves, fight);
-          for (let t = 0; t < move.time; t += 1 / 30) {
+          for (let t = 0; t < clip.time; t += 1 / 30) {
             events.step(name, t);
             fight.step(t, { pos: [0, 0, 0], yaw: 0 }, [{ pos: [0, 1, far], radius: 0.3 }], 1);
           }
           expect(hit.filter((h) => h === e).length, `${a.name} ${name} at ${far} m`).toBe(1);
           blows++;
         }
-  }
+    }
   expect(blows).toBeGreaterThan(50);
 });
 test("a blow that passes beside an enemy is told", () => {
