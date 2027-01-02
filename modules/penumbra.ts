@@ -1,0 +1,58 @@
+import { defineModule } from "../src/forge.ts";
+export default defineModule({
+  name: "penumbra",
+  title: "Penumbra nose laser",
+  concept: "The long lifting nose of Eclipse, with a cyan laser optic set between the two nose chines.",
+  fits: ["ship-gun"],
+  size: "L",
+  muzzles: [[0, 4, 55.7]],
+  effects: [{ play: "eclipse-pulse", on: "shot" }],
+  palette: { blue: "@main", white: "@second", glass: "#12273a", light: { color: "#00deff", finish: "glow" } },
+  parts: [
+    { name: "optic-bezel", shape: "cyl", axis: "z", r: 2.9, r2: 2.2, h: 7, pos: [0, 4, 51.5], sides: 12, color: "glass" },
+    { name: "laser-lens", shape: "cyl", axis: "z", r: 1.7, h: 1.5, pos: [0, 4, 55], sides: 12, color: "light" },
+    {
+      name: "prow",
+      color: "blue",
+      shape: "loft",
+      rot: [90, 0, 0],
+      pos: [0, 4, 0],
+      corner: 0.3,
+      rings: [
+        { y: -11, w: 20, d: 9 },
+        { y: 1, w: 25, d: 11 },
+        { y: 19, w: 22, d: 8 },
+        { y: 41, w: 10, d: 5 },
+        { y: 54, w: 2, d: 2 },
+      ],
+    },
+    {
+      name: "canopy",
+      color: "glass",
+      shape: "loft",
+      rot: [90, 0, 0],
+      pos: [0, 1, 0],
+      rings: [
+        { y: -3, w: 13, d: 5 },
+        { y: 9, w: 15, d: 6 },
+        { y: 31, w: 4, d: 3 },
+      ],
+    },
+    {
+      name: "chine",
+      color: "white",
+      shape: "plate",
+      rot: [90, 0, 0],
+      pos: [0, 4, 0],
+      outline: [
+        [10, 1],
+        [12, 2],
+        [10, 24],
+        [1, 49],
+        [6, 25],
+      ],
+      depth: 1.6,
+      mirror: true,
+    },
+  ],
+});

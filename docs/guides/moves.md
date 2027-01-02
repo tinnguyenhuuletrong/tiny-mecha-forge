@@ -104,7 +104,7 @@ A **loop** goes on until you stop it. Every other move starts and ends in the re
 
 | Move            | What he does                                    | Seconds      | He needs                |
 | --------------- | ----------------------------------------------- | ------------ | ----------------------- |
-| `to-tank`       | The robot becomes a tank.                       | 2.07 to 2.33 |                         |
+| `to-tank`       | The robot becomes a tank.                       | 2.07 to 2.37 |                         |
 | `tank`          | It stands, and the engine shakes it.            | 1.2, loop    |                         |
 | `tank-drive`    | It drives.                                      | 0.8, loop    |                         |
 | `tank-turn`     | The turret turns all the way round.             | 2.4          |                         |
